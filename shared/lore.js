@@ -17,7 +17,7 @@
 export const NPCS = {
   aldegonde: {
     name: 'Mère Aldegonde', title: 'prêtresse de la Veille', look: { body: 0xd8d4c8, head: 0xb8a898, hood: true },
-    schedule: [[0, 24, 'temple']], wander: 0.8,
+    schedule: [[0, 24, 'temple']], wander: 0.5,
     greet: [
       { cond: (c) => !c.known, text: 'Une âme de plus que la cendre nous rend. Approchez de la flamme, elle ne brûle que ceux qui doutent.' },
       { cond: (c) => c.deaths > 0, text: 'La cendre vous a rendu {deaths} fois. Ne la remerciez pas.' },
@@ -40,7 +40,7 @@ export const NPCS = {
   },
   garin: {
     name: 'Garin', title: 'forgeron', look: { body: 0x5a4030, head: 0xb08a6a, apron: true },
-    schedule: [[6, 18, 'forge'], [18, 22, 'taverne'], [22, 30, 'cache']], wander: 1,
+    schedule: [[6, 18, 'forge'], [18, 22, 'taverne_table'], [22, 30, 'maison_garin']], wander: 0.4,
     greet: [
       { cond: (c) => !c.known, text: 'Hm. Un revenant ou un vivant ? Dans les deux cas, ne touchez pas à l\'enclume.' },
       { cond: (c) => c.period === 'soir', text: 'La forge est froide. Je bois. Qu\'est-ce que vous voulez ?' },
@@ -60,7 +60,7 @@ export const NPCS = {
   },
   ysabeau: {
     name: 'Ysabeau', title: 'aubergiste du Dernier Glas', look: { body: 0x7a3a3a, head: 0xd0a888 },
-    schedule: [[8, 24, 'taverne'], [0, 8, 'cache']], wander: 2,
+    schedule: [[0, 24, 'taverne']], wander: 0.6,
     greet: [
       { cond: (c) => !c.known, text: 'Bienvenue au Dernier Glas ! Enfin, « bienvenue »… On dit ça par habitude. Il ne reste plus grand monde pour l\'entendre.' },
       { cond: (c) => c.level >= 3, text: 'Ah, notre héros ! On parle de vous, vous savez. Enfin, Garin grogne, ça compte.' },
@@ -87,7 +87,7 @@ export const NPCS = {
   hugues: {
     name: 'Hugues', title: 'le Veilleur', look: { body: 0x4a4a52, head: 0xb09078, helm: true }, torch: true,
     schedule: [[6, 20, 'ronde'], [20, 30, 'porte_nord']], wander: 0.5,
-    patrol: ['place', 'porte_est', 'forge', 'porte_sud', 'taverne', 'temple'],
+    patrol: ['place', 'porte_est', 'banc_puits', 'porte_sud', 'marche', 'temple_parvis'],
     greet: [
       { cond: (c) => !c.known, text: 'Halte. … Vous respirez, c\'est déjà ça. Pas d\'armes tirées dans l\'enceinte.' },
       { cond: (c) => c.night, text: 'Je compte les vivants chaque nuit. Vous êtes dans le compte. Pour l\'instant.' },
@@ -141,7 +141,7 @@ export const NPCS = {
   },
   fennec: {
     name: 'Fennec', title: 'colporteur', look: { body: 0x8a6a3a, head: 0xc09878, hat: true },
-    schedule: [[9, 19, 'marche'], [19, 33, 'cache']], wander: 0.6,
+    schedule: [[9, 19, 'marche'], [19, 33, 'taverne_coin']], wander: 0.4,
     greet: [
       { cond: (c) => !c.known, text: 'Fennec, colporteur, pour vous servir ! Je déballe bientôt, la route du col était… cendreuse.' },
       { text: 'Toujours en vie ? Excellent pour les affaires.' },
@@ -169,7 +169,7 @@ export const NPC_EXCHANGES = [
 
 // --- Inscriptions et écrits trouvés dans le monde ---------------------------------
 export const LORE_OBJECTS = [
-  { id: 'registre', kind: 'livre', x: 33.5, y: 30.6, title: 'Registre des sépultures', flag: 'lu_registre',
+  { id: 'registre', kind: 'livre', x: 29.5, y: 26.6, title: 'Registre des sépultures', flag: 'lu_registre',
     text: '… Frère Odon, quatre-vingts ans, de vieillesse. — Couché.\nMarthe, lavandière, de la fièvre. — Couchée.\nMélis, fille de Sœur Aldegonde, sept ans, de la fièvre. — Couchée.\n\n(La ligne suivante a été grattée au couteau. On devine un seul mot : « Rouverte ».)' },
   { id: 'stele', kind: 'stele', x: 22.5, y: 46.5, title: 'Stèle à l\'entrée des ruines', flag: 'lu_stele',
     text: 'ICI LA MÈRE-CLOCHE, FONDUE DES CENDRES DE NOS PÈRES.\nSONNÉE À L\'ENDROIT, ELLE COUCHE LES MORTS.\nSONNÉE À REBOURS, ELLE LES APPELLE.\nQUE NUL NE LA SONNE À REBOURS.' },

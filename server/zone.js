@@ -626,7 +626,7 @@ export class Zone {
       p.send({
         t: 'state', time: this.time, hour: +this.hour().toFixed(2), players, monsters, loot, npcs,
         lore: LORE_OBJECTS.map((o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, title: o.title, read: !!p.char.notes?.includes(o.id) })),
-        me: { cooldown: p.cooldown, inCombat: p.inCombatFor > 0, region: regionName(p.x, p.y), safe: this.world.inSafeZone(p.x, p.y) },
+        me: { cooldown: p.cooldown, inCombat: p.inCombatFor > 0, region: regionName(p.x, p.y), safe: this.world.inSafeZone(p.x, p.y), nearTemple: dist(p, this.world.temple) <= 4 },
       });
     }
   }

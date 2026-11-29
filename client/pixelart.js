@@ -238,7 +238,7 @@ function tile(scene, key, style, seed) {
 }
 
 // Bloc isométrique (murs, bâtiments) : dessus, faces gauche et droite, motif de briques.
-function block(scene, key, { top, left, right, height, bricks = true, roof = null, windows = false }) {
+export function block(scene, key, { top, left, right, height, bricks = true, roof = null, windows = false, door = null }) {
   const H = 16 + height;
   paint(scene, key, 32, H, (px) => {
     for (let y = 0; y < H; y++) for (let x = 0; x < 32; x++) {
@@ -249,7 +249,17 @@ function block(scene, key, { top, left, right, height, bricks = true, roof = nul
         let col = isLeft ? left : right;
         const yy = y - topEdge;
         if (bricks && (yy % 5 === 0 || (Math.floor(yy / 5) % 2 ? x % 8 === 3 : x % 8 === 7))) col = '#00000055';
+        if (bricks && col === '#00000055' && door && ((door === 'left' && isLeft) || (door === 'right' && !isLeft))) {
+          const fx = isLeft ? x : 31 - x;
+          if (fx >= 4 && fx <= 11 && yy >= height - 13) col = isLeft ? left : right;
+        }
         if (windows && yy > height * 0.35 && yy < height * 0.65 && (x % 10 === 4 || x % 10 === 5)) col = '#e8a040';
+        // Porte : une ouverture sombre et un encadrement de bois sur la face choisie.
+        const onDoorFace = (door === 'left' && isLeft) || (door === 'right' && !isLeft);
+        if (onDoorFace) {
+          const fx = isLeft ? x : 31 - x;
+          if (fx >= 4 && fx <= 11 && yy >= height - 13) col = (fx === 4 || fx === 11 || yy === height - 13) ? '#5a3d22' : '#0c0806';
+        }
         px(x, y, col);
         if (col === '#00000055') px(x, y, isLeft ? shade(left) : shade(right));
       }
@@ -318,3 +328,48 @@ export function gfxMode() {
   try { return localStorage.getItem(GFX_KEY) ?? 'pixel'; } catch { return 'pixel'; }
 }
 export function setGfxMode(m) { try { localStorage.setItem(GFX_KEY, m); } catch { /* ignoré */ } }
+
+// --- Mobilier d'intérieur ---------------------------------------------------------
+const TONNEAU = [
+  '...kkkkkk...',
+  '..kbBbbBbk..',
+  '.kyyyyyyyyk.',
+  '.kbBbbbbBbk.',
+  '.kbBbbbbBbk.',
+  '.kyyyyyyyyk.',
+  '.kbBbbbbBbk.',
+  '..kbBbbBbk..',
+  '...kkkkkk...',
+];
+const ENCLUME = [
+  '..kkkkkkkkkkk..',
+  '.kmmmmmmmmmmMk.',
+  'kmmmmmmmmmmMMMk',
+  '.kkkMMMMMMkkkk.',
+  '....kMnnMk.....',
+  '....kMnnMk.....',
+  '...kBBBBBBk....',
+  '..kBbbbbbbBk...',
+  '..kkkkkkkkkk...',
+];
+const CIERGES = [
+  '..F....F....',
+  '..f.F..f....',
+  '..w.f..w.F..',
+  '..w.w..w.f..',
+  '.kwkwkkwkwk.',
+  '.kWkWkkWkWk.',
+  '.kkkkkkkkkk.',
+];
+export function buildFurniture(scene) {
+  block(scene, 'f_autel', { top: '#8a8478', left: '#4a4640', right: '#5a564e', height: 8, bricks: false, roof: '#7a2a24' });
+  block(scene, 'f_banc', { top: '#5a4028', left: '#2e2014', right: '#3a2a1a', height: 3, bricks: false });
+  block(scene, 'f_comptoir', { top: '#6a4a2e', left: '#3a2818', right: '#4a321e', height: 8, bricks: false });
+  block(scene, 'f_table', { top: '#5e4228', left: '#33241a', right: '#3e2c1c', height: 5, bricks: false });
+  block(scene, 'f_foyer', { top: '#2a2826', left: '#3a3632', right: '#46423c', height: 7 });
+  block(scene, 'f_etagere', { top: '#4a3420', left: '#2a1c10', right: '#36261a', height: 16, bricks: true });
+  block(scene, 'f_lit', { top: '#6a2a24', left: '#3a2818', right: '#4a321e', height: 4, bricks: false, roof: '#8a3a30' });
+  sprite(scene, 'f_tonneau', TONNEAU);
+  sprite(scene, 'f_enclume', ENCLUME);
+  sprite(scene, 'f_cierges', CIERGES);
+}

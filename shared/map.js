@@ -3,8 +3,43 @@ import { LORE_OBJECTS } from './lore.js';
 // Carte du monde ouvert, générée de façon déterministe (même résultat côté serveur et client).
 // Plus tard : cartes dessinées dans Tiled et chargées depuis des fichiers JSON.
 
-export const T = { GRASS: 0, PATH: 1, WATER: 2, TREE: 3, FLOOR: 4, WALL: 5, DEAD: 6, TEMPLE: 7, GRAVE: 8, DIRT: 9, HOUSE: 10, TAVERN: 11, FORGE: 12, WELL: 13 };
-const BLOCKING = new Set([T.WATER, T.TREE, T.WALL, T.TEMPLE, T.GRAVE, T.HOUSE, T.TAVERN, T.FORGE, T.WELL]);
+export const T = { GRASS: 0, PATH: 1, WATER: 2, TREE: 3, FLOOR: 4, WALL: 5, DEAD: 6, TEMPLE: 7, GRAVE: 8, DIRT: 9, HOUSE: 10, TAVERN: 11, FORGE: 12, WELL: 13, BWALL: 14, BFLOOR: 15, DOOR: 16, FURN: 17 };
+const BLOCKING = new Set([T.WATER, T.TREE, T.WALL, T.TEMPLE, T.GRAVE, T.HOUSE, T.TAVERN, T.FORGE, T.WELL, T.BWALL, T.FURN]);
+
+// Bâtiments : l'intérieur occupe exactement l'empreinte extérieure (même taille dedans et dehors).
+// Les portes sont sur une face visible de l'extérieur (bord y1 = face gauche, bord x1 = face droite).
+export const BUILDINGS = [
+  { id: 'temple', name: 'Temple de la Veille', x0: 23, y0: 25, x1: 30, y1: 30, door: { x: 27, y: 30 }, height: 46,
+    colors: { top: '#4a3e2e', left: '#2c241a', right: '#382e22', roof: '#3a3024' },
+    furniture: [
+      { type: 'autel', x: 26, y: 26 }, { type: 'autel', x: 27, y: 26 },
+      { type: 'banc', x: 24, y: 28 }, { type: 'banc', x: 25, y: 28 }, { type: 'banc', x: 28, y: 28 }, { type: 'banc', x: 29, y: 28 },
+      { type: 'cierges', x: 24, y: 26 }, { type: 'cierges', x: 29, y: 26 },
+    ] },
+  { id: 'auberge', name: 'Auberge du Dernier Glas', x0: 23, y0: 34, x1: 29, y1: 40, door: { x: 29, y: 36 }, height: 40,
+    colors: { top: '#4a2e1e', left: '#2a1c13', right: '#352418', roof: '#3a2216' },
+    furniture: [
+      { type: 'tonneau', x: 24, y: 35 }, { type: 'tonneau', x: 25, y: 35 },
+      { type: 'comptoir', x: 24, y: 37 }, { type: 'comptoir', x: 25, y: 37 },
+      { type: 'table', x: 27, y: 37 }, { type: 'table', x: 27, y: 39 }, { type: 'foyer', x: 28, y: 35 },
+    ] },
+  { id: 'forge', name: 'Forge de Garin', x0: 34, y0: 34, x1: 39, y1: 39, door: { x: 36, y: 39 }, height: 34,
+    colors: { top: '#3a3836', left: '#222120', right: '#2c2a28', roof: '#302e2c' },
+    furniture: [
+      { type: 'foyer', x: 37, y: 35 }, { type: 'foyer', x: 38, y: 35 }, { type: 'enclume', x: 36, y: 37 }, { type: 'etagere', x: 35, y: 35 },
+    ] },
+  { id: 'maison_garin', name: 'Maison de Garin', x0: 34, y0: 25, x1: 39, y1: 29, door: { x: 36, y: 29 }, height: 34,
+    colors: { top: '#3a2420', left: '#221815', right: '#2b1e1a', roof: '#2a1814' },
+    furniture: [
+      { type: 'lit', x: 38, y: 26 }, { type: 'lit', x: 38, y: 27 }, { type: 'table', x: 35, y: 26 }, { type: 'etagere', x: 35, y: 28 },
+    ] },
+];
+const insideOf = (b, x, y) => x >= b.x0 + 1 && x <= b.x1 - 1 && y >= b.y0 + 1 && y <= b.y1 - 1;
+// Bâtiment dont on est à l'intérieur (la porte compte comme l'extérieur), ou null.
+export const buildingAt = (x, y) => {
+  const fx = Math.floor(x), fy = Math.floor(y);
+  return BUILDINGS.find((b) => insideOf(b, fx, fy))?.id ?? null;
+};
 
 function mulberry32(seed) {
   return () => {
@@ -63,13 +98,13 @@ export function buildWorld(seed = 1337) {
   rect(31, V.y0, 32, V.y0, T.FLOOR); // porte nord
   rect(31, V.y1, 32, V.y1, T.FLOOR); // porte sud
   rect(V.x1, 31, V.x1, 32, T.FLOOR); // porte est
-  rect(29, 26, 34, 28, T.TEMPLE);    // temple de la Veille
-  rect(24, 34, 27, 37, T.TAVERN);    // auberge du Dernier Glas
-  rect(36, 34, 38, 36, T.FORGE);     // forge de Garin
-  rect(24, 26, 26, 28, T.HOUSE);     // maisons
-  rect(37, 26, 39, 28, T.HOUSE);
-  rect(35, 38, 39, 39, T.HOUSE);
-  set(31, 34, T.WELL);               // puits
+  for (const b of BUILDINGS) {
+    rect(b.x0, b.y0, b.x1, b.y1, T.BWALL);
+    rect(b.x0 + 1, b.y0 + 1, b.x1 - 1, b.y1 - 1, T.BFLOOR);
+    set(b.door.x, b.door.y, T.DOOR);
+    for (const f of b.furniture) set(f.x, f.y, T.FURN);
+  }
+  set(33, 33, T.WELL);               // puits
 
   // Clairières autour des points d'apparition.
   const spawns = [
@@ -103,14 +138,17 @@ export function buildWorld(seed = 1337) {
   const safeZone = { x0: V.x0, y0: V.y0, x1: V.x1, y1: V.y1 };
   // Lieux nommés utilisés par les emplois du temps des PNJ.
   const places = {
-    temple: { x: 31.5, y: 29.6 }, taverne: { x: 26.5, y: 38.6 }, forge: { x: 36.5, y: 37.4 },
-    puits: { x: 30.5, y: 35.6 }, banc_puits: { x: 32.6, y: 34.6 }, marche: { x: 28.5, y: 31.6 },
-    place: { x: 31.5, y: 32.5 }, porte_nord: { x: 31.5, y: 25.6 }, porte_sud: { x: 31.5, y: 39.6 }, porte_est: { x: 39.6, y: 31.5 },
+    temple: { x: 27.5, y: 27.4 }, temple_parvis: { x: 27.5, y: 31.6 },
+    taverne: { x: 24.8, y: 36.4 }, taverne_table: { x: 26.5, y: 38.4 }, taverne_coin: { x: 25.5, y: 39.4 },
+    forge: { x: 37.5, y: 37.5 }, maison_garin: { x: 37.3, y: 26.6 },
+    puits: { x: 33.5, y: 34.6 }, banc_puits: { x: 32.6, y: 33.6 }, marche: { x: 29.5, y: 32.6 },
+    place: { x: 32, y: 32 }, porte_nord: { x: 31.5, y: 25.6 }, porte_sud: { x: 31.5, y: 39.6 }, porte_est: { x: 39.6, y: 31.5 },
   };
   return {
     W, H, tiles, spawns, safeZone, places,
-    respawn: { x: 31.5, y: 31.5 },
-    temple: { x: 31.5, y: 29.6 },
+    respawn: { x: 27.5, y: 28.8 },
+    temple: { x: 27.5, y: 27.4 },
+    buildings: BUILDINGS, buildingAt,
     name: 'Cendrefort et ses terres',
     walkable: (x, y) => x >= 0 && y >= 0 && x < W && y < H && !BLOCKING.has(tiles[y * W + x]),
     inSafeZone: (x, y) => x >= safeZone.x0 && x <= safeZone.x1 + 1 && y >= safeZone.y0 && y <= safeZone.y1 + 1,
@@ -125,4 +163,7 @@ export const REGIONS = [
   { name: 'Ruines du Glas', test: (x, y) => x <= 24 && y >= 44 },
   { name: 'Lac Noir', test: (x, y) => x <= 22 && y >= 20 && y <= 36 },
 ];
-export const regionName = (x, y) => (REGIONS.find((r) => r.test(x, y))?.name ?? 'Landes grises');
+export const regionName = (x, y) => {
+  const b = BUILDINGS.find((bb) => bb.id === buildingAt(x, y));
+  return b ? b.name : (REGIONS.find((r) => r.test(x, y))?.name ?? 'Landes grises');
+};

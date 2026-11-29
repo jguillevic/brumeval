@@ -4,7 +4,8 @@ import Phaser from 'phaser';
 import { buildWorld, T } from '../shared/map.js';
 import { MONSTERS } from '../shared/monsters.js';
 import { NPCS } from '../shared/lore.js';
-import { buildPixelArt, gfxMode } from './pixelart.js';
+import { buildPixelArt, buildFurniture, block as pixelBlock, gfxMode } from './pixelart.js';
+import { buildingAt } from '../shared/map.js';
 
 const TW = 64, TH = 32;
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
@@ -18,6 +19,7 @@ const GROUND = {
   [T.FLOOR]: [0x32302d, 0x2e2c29, 0x353230],
   [T.DEAD]: [0x1f1b1a, 0x221d1b, 0x1c1918],
   [T.DIRT]: [0x30281e, 0x2c251c, 0x332a20],
+  [T.BFLOOR]: [0x3a2a1c, 0x36271a, 0x3e2d1e],
 };
 // Obscurité selon l'heure (0 = clair, 1 = noir) : même en plein jour, la cendre voile le ciel.
 const darknessAt = (h) => {
@@ -27,6 +29,11 @@ const darknessAt = (h) => {
   return 0.9;
 };
 const CLASS_COLORS = { guerrier: 0x9a3b32, magicien: 0x3d4f9a, clerc: 0xc9b46a };
+
+const shadeHex = (hex, f) => {
+  const v = parseInt(hex.slice(1, 7), 16);
+  return `#${[(v >> 16) & 255, (v >> 8) & 255, v & 255].map((c) => Math.min(255, Math.floor(c * f)).toString(16).padStart(2, '0')).join('')}`;
+};
 
 class WorldScene extends Phaser.Scene {
   constructor(callbacks) {
@@ -226,7 +233,7 @@ class WorldScene extends Phaser.Scene {
     };
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const t = tiles[y * W + x];
-      const groundType = GROUND[t] ? t : (t === T.GRAVE ? T.DEAD : t === T.TREE ? T.GRASS : T.FLOOR);
+      const groundType = GROUND[t] ? t : (t === T.GRAVE ? T.DEAD : t === T.TREE ? T.GRASS : (t === T.BWALL || t === T.DOOR || t === T.FURN) ? T.BFLOOR : T.FLOOR);
       const v = (x * 7 + y * 13) % 3;
       const p = iso(x, y);
       const ch = chunkFor(x, y);
@@ -243,18 +250,69 @@ class WorldScene extends Phaser.Scene {
       else if (t === T.FORGE) this.add.image(base.x, base.y, 'forge').setOrigin(0.5, 1).setDepth(depth);
       else if (t === T.WELL) this.add.image(base.x, base.y - 6, 'puits').setOrigin(0.5, 1).setDepth(depth);
     }
-    // Feux permanents : flamme de la Veille, foyer de la forge, lanterne de l'auberge.
+    // Feux permanents. Chaque feu appartient à un espace (dehors = null, ou un bâtiment).
     this.fires = [];
-    const fire = (tx, ty, r, label) => {
+    const fire = (tx, ty, r, label, z = 0) => {
       const p = iso(tx, ty);
-      const f = this.add.image(p.x, p.y, 'flamme').setOrigin(0.5, 1).setDepth((tx + ty) * 10 + 8);
+      const space = buildingAt(tx, ty);
+      const f = this.add.image(p.x, p.y - z, 'flamme').setOrigin(0.5, 1).setDepth((tx + ty) * 10 + 12);
       this.tweens.add({ targets: f, scaleY: { from: 0.85, to: 1.15 }, scaleX: { from: 1.05, to: 0.9 }, duration: 220, yoyo: true, repeat: -1 });
-      this.fires.push({ x: p.x, y: p.y - 12, r });
-      if (label) this.add.text(p.x, p.y - 44, label, { fontFamily: 'Georgia', fontSize: '11px', color: '#c9a45c' }).setOrigin(0.5).setDepth(99999).setAlpha(0.75);
+      const objs = [f];
+      if (label) objs.push(this.add.text(p.x, p.y - 44 - z, label, { fontFamily: 'Georgia', fontSize: '11px', color: '#c9a45c' }).setOrigin(0.5).setDepth(99999).setAlpha(0.75));
+      this.fires.push({ x: p.x, y: p.y - 12 - z, r, space, objs });
     };
-    fire(31.5, 29.3, 210, 'La Veille');
-    fire(37.2, 37.2, 120);
-    fire(27.4, 38.2, 110, 'Le Dernier Glas');
+    fire(27.5, 26.6, 170, 'La Veille', 16);     // sur l'autel, dans le temple
+    fire(38, 35.6, 120, null, 14);              // foyer de la forge
+    fire(28.5, 35.6, 100, null, 14);            // âtre de l'auberge
+    fire(30.3, 35.4, 90, 'Le Dernier Glas');    // lanterne devant l'auberge
+    fire(26.4, 31.3, 90);                       // brasero du parvis du temple
+    this.buildBuildings();
+  }
+
+  // Bâtiments : vus de dehors comme un bloc fermé ; dedans, toit retiré, murs bas devant, mobilier.
+  buildBuildings() {
+    buildFurniture(this);
+    this.buildings = new Map();
+    this.space = null;
+    for (const b of this.world.buildings) {
+      const lowH = b.height / 2;
+      const doorFace = b.door.y === b.y1 ? 'left' : 'right';
+      pixelBlock(this, `bld_${b.id}`, { ...b.colors, height: lowH, windows: b.id !== 'forge' });
+      pixelBlock(this, `bld_${b.id}_porte`, { ...b.colors, height: lowH, door: doorFace });
+      pixelBlock(this, `iwall_${b.id}`, { top: '#2a2420', left: shadeHex(b.colors.left, 1.5), right: shadeHex(b.colors.right, 1.5), height: lowH });
+      pixelBlock(this, `iwall_low_${b.id}`, { top: '#2a2420', left: b.colors.left, right: b.colors.right, height: 4, bricks: false });
+      const outside = [], inside = [];
+      for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) {
+        const base = iso(x + 1, y + 1), depth = (x + y + 1) * 10;
+        const isDoor = x === b.door.x && y === b.door.y;
+        outside.push(this.add.image(base.x, base.y, isDoor ? `bld_${b.id}_porte` : `bld_${b.id}`).setOrigin(0.5, 1).setDepth(depth));
+        const edgeBack = y === b.y0 || x === b.x0, edgeFront = y === b.y1 || x === b.x1;
+        if (isDoor) continue;
+        if (edgeBack) inside.push(this.add.image(base.x, base.y, `iwall_${b.id}`).setOrigin(0.5, 1).setDepth(depth));
+        else if (edgeFront) inside.push(this.add.image(base.x, base.y, `iwall_low_${b.id}`).setOrigin(0.5, 1).setDepth(depth));
+      }
+      for (const f of b.furniture) {
+        const base = iso(f.x + 1, f.y + 1), depth = (f.x + f.y + 1) * 10;
+        const small = ['tonneau', 'enclume', 'cierges'].includes(f.type);
+        inside.push(this.add.image(small ? iso(f.x + 0.5, f.y + 0.5).x : base.x, small ? iso(f.x + 0.5, f.y + 0.5).y + 6 : base.y, `f_${f.type}`).setOrigin(0.5, 1).setDepth(depth));
+      }
+      for (const o of inside) o.setVisible(false);
+      this.buildings.set(b.id, { def: b, outside, inside });
+    }
+    this.refreshSpace(null, true);
+  }
+
+  // Change ce qui est visible quand on entre ou sort d'un bâtiment.
+  refreshSpace(space, force = false) {
+    if (space === this.space && !force) return;
+    this.space = space;
+    for (const [id, bl] of this.buildings) {
+      const inHere = id === space;
+      for (const o of bl.outside) o.setVisible(!inHere);
+      for (const o of bl.inside) o.setVisible(inHere);
+    }
+    for (const f of this.fires) for (const o of f.objs) o.setVisible(f.space === space || (space === null && f.space === null));
+    for (const f of this.fires) if (f.space !== null) for (const o of f.objs) o.setVisible(f.space === space);
   }
 
   makeAsh() {
@@ -306,8 +364,20 @@ class WorldScene extends Phaser.Scene {
 
   drawDarkness(time) {
     const cam = this.cameras.main, z = cam.zoom, rt = this.darkRT;
-    const dark = darknessAt(this.hour);
+    const dark = this.space ? 0.35 : darknessAt(this.hour);
     rt.clear();
+    if (this.space) {
+      // Dedans : tout est noir sauf l'intérieur du bâtiment (même empreinte que dehors).
+      rt.fill(0x000000, 1);
+      const b = this.buildings.get(this.space).def, wh = b.height;
+      const sc = (x, y, up = 0) => { const p = iso(x, y); return { x: (p.x - cam.worldView.x) * z, y: (p.y - up - cam.worldView.y) * z }; };
+      const pts = [sc(b.x0, b.y0, wh), sc(b.x1 + 1, b.y0, wh), sc(b.x1 + 1, b.y0), sc(b.x1 + 1, b.y1 + 1), sc(b.x0, b.y1 + 1), sc(b.x0, b.y1 + 1, wh)];
+      this.maskG ??= this.make.graphics({ add: false });
+      // Intérieur éclairé à la lanterne, uniformément ; aucune lumière ne déborde dehors.
+      this.maskG.clear().fillStyle(0xffffff, 0.78).fillPoints(pts, true);
+      rt.erase(this.maskG);
+      return;
+    }
     rt.fill(0x030408, dark);
     const light = (wx, wy, radius, strength = 1) => {
       const sx = (wx - cam.worldView.x) * z, sy = (wy - cam.worldView.y) * z;
@@ -318,8 +388,9 @@ class WorldScene extends Phaser.Scene {
     const flick = (seed) => 1 + Math.sin(time / 130 + seed) * 0.03 + Math.sin(time / 57 + seed * 3) * 0.02;
     const me = this.views.get(this.myId);
     if (me) light(me.container.x, me.container.y - 20, (dark > 0.7 ? 190 : 330) * flick(1), 1);
-    for (const f of this.fires) light(f.x, f.y, f.r * flick(f.x), 0.95);
+    for (const f of this.fires) if (f.space === this.space) light(f.x, f.y, f.r * flick(f.x), 0.95);
     for (const v of this.views.values()) {
+      if (!v.container.visible) continue;
       if (v.kind === 'npc' && v.data.torch) light(v.container.x, v.container.y - 30, 130 * flick(v.x), 0.95);
       else if (v.kind === 'loot') light(v.container.x, v.container.y, 70, 0.7);
       else if (v.kind === 'lore' && !v.data.read) light(v.container.x, v.container.y - 10, 55 * flick(v.y), 0.6);
@@ -418,6 +489,9 @@ class WorldScene extends Phaser.Scene {
   }
 
   update(time, delta) {
+    const meV = this.views.get(this.myId);
+    if (meV && this.buildings) this.refreshSpace(buildingAt(meV.x, meV.y));
+    for (const v of this.views.values()) v.container.setVisible(buildingAt(v.x, v.y) === this.space);
     if (this.darkRT) this.drawDarkness(time);
     const k = Math.min(1, delta / 90);
     for (const v of this.views.values()) {

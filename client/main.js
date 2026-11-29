@@ -216,7 +216,7 @@ net.handlers.state = (m) => {
   const h = Math.floor(m.hour ?? 0);
   const periodName = { aube: 'aube', jour: 'jour', soir: 'crépuscule', nuit: 'nuit' }[periodOf(m.hour ?? 0)];
   $('#h-region').textContent = `${m.me.region} · ${h}h, ${periodName}${m.me.inCombat ? ' · en combat' : ''}`;
-  $('#rest-btn').classList.toggle('hidden', !m.me.safe);
+  $('#rest-btn').classList.toggle('hidden', !m.me.nearTemple);
   const auto = document.querySelector('.slot.auto .cd');
   if (auto) auto.style.height = `${Math.min(100, (m.me.cooldown / 2) * 100)}%`;
 };

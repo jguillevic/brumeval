@@ -61,7 +61,8 @@ test('zone : combat, mort lourde et dépouille', () => {
 });
 
 test('PNJ : emploi du temps, dialogue, indices', () => {
-  const zone = new Zone('t', buildWorld(), { onSave: () => {}, startHour: 12 });
+  const w2 = buildWorld();
+  const zone = new Zone('t', w2, { onSave: () => {}, startHour: 12 });
   const msgs = [];
   const c = buildCharacter(input);
   const p = zone.addPlayer(c, (m) => msgs.push(m));
@@ -77,10 +78,11 @@ test('PNJ : emploi du temps, dialogue, indices', () => {
   zone.handle(p, { t: 'read', id: 'registre' });
   for (let i = 0; i < 80 && !c.notes?.includes('registre'); i++) zone.tick(0.1);
   assert.ok(c.notes.includes('registre'));
-  // La nuit, la petite disparaît et Garin rentre chez lui.
+  // La nuit, la petite disparaît et Garin rentre chez lui (en passant par la porte).
   zone.clock = 23 * 3600;
-  for (let i = 0; i < 300; i++) zone.tick(0.1);
+  for (let i = 0; i < 600; i++) zone.tick(0.1);
   assert.equal(zone.npcs.npcs.get('melis').hidden, true);
-  assert.equal(zone.npcs.npcs.get('garin').hidden, true);
+  const garin = zone.npcs.npcs.get('garin');
+  assert.equal(w2.buildingAt(garin.x, garin.y), 'maison_garin', 'Garin dort chez lui');
   assert.equal(zone.npcs.npcs.get('aldegonde').hidden, false, 'la Mère ne dort jamais');
 });
