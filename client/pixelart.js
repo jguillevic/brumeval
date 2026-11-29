@@ -238,7 +238,8 @@ function tile(scene, key, style, seed) {
 }
 
 // Bloc isométrique (murs, bâtiments) : dessus, faces gauche et droite, motif de briques.
-export function block(scene, key, { top, left, right, height, bricks = true, roof = null, windows = false, door = null }) {
+export function block(scene, key, { top, left, right, height, bricks = true, roof = null, windows = false, door = null, timber = false, stone = false, shutters = false }) {
+  if (timber) bricks = false;
   const H = 16 + height;
   paint(scene, key, 32, H, (px) => {
     for (let y = 0; y < H; y++) for (let x = 0; x < 32; x++) {
@@ -253,15 +254,19 @@ export function block(scene, key, { top, left, right, height, bricks = true, roo
           const fx = isLeft ? x : 31 - x;
           if (fx >= 4 && fx <= 11 && yy >= height - 13) col = isLeft ? left : right;
         }
-        if (windows && yy > height * 0.35 && yy < height * 0.65 && (x % 10 === 4 || x % 10 === 5)) col = '#e8a040';
+        // Colombages : poutres sombres sur enduit clair (maisons de village).
+        if (timber && (yy === 0 || yy === height - 1 || yy === Math.floor(height / 2) || x % 16 === 0 || x % 16 === 15 || (x % 16 === yy % 16 && yy < height / 2))) col = '#2a1c12';
+        // Pierre de taille : grands blocs.
+        if (stone && (yy % 6 === 0 || (Math.floor(yy / 6) % 2 ? x % 12 === 5 : x % 12 === 11))) col = '#00000055';
+        if (windows && yy > height * 0.3 && yy < height * 0.62 && (x % 10 === 4 || x % 10 === 5)) col = '#e8a040';
+        if (shutters && yy > height * 0.3 && yy < height * 0.6 && x % 10 >= 3 && x % 10 <= 6) col = '#3a2a1a';
         // Porte : une ouverture sombre et un encadrement de bois sur la face choisie.
         const onDoorFace = (door === 'left' && isLeft) || (door === 'right' && !isLeft);
         if (onDoorFace) {
           const fx = isLeft ? x : 31 - x;
           if (fx >= 4 && fx <= 11 && yy >= height - 13) col = (fx === 4 || fx === 11 || yy === height - 13) ? '#5a3d22' : '#0c0806';
         }
-        px(x, y, col);
-        if (col === '#00000055') px(x, y, isLeft ? shade(left) : shade(right));
+        px(x, y, col === '#00000055' ? (isLeft ? shade(left) : shade(right)) : col);
       }
     }
     for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) {

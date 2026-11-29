@@ -87,7 +87,7 @@ export const NPCS = {
   hugues: {
     name: 'Hugues', title: 'le Veilleur', look: { body: 0x4a4a52, head: 0xb09078, helm: true }, torch: true,
     schedule: [[6, 20, 'ronde'], [20, 30, 'porte_nord']], wander: 0.5,
-    patrol: ['place', 'porte_est', 'banc_puits', 'porte_sud', 'marche', 'temple_parvis'],
+    patrol: ['place', 'porte_est', 'cimetiere_porte', 'porte_nord', 'marche', 'porte_sud'],
     greet: [
       { cond: (c) => !c.known, text: 'Halte. … Vous respirez, c\'est déjà ça. Pas d\'armes tirées dans l\'enceinte.' },
       { cond: (c) => c.night, text: 'Je compte les vivants chaque nuit. Vous êtes dans le compte. Pour l\'instant.' },
@@ -123,7 +123,7 @@ export const NPCS = {
   },
   bertil: {
     name: 'Vieux Bertil', title: 'ancien fossoyeur', look: { body: 0x4a4436, head: 0xa89a80, bent: true },
-    schedule: [[0, 24, 'banc_puits']], wander: 0.4,
+    schedule: [[0, 24, 'cimetiere']], wander: 0.5,
     greet: [
       { cond: (c) => !c.known, text: 'J\'ai creusé ta place aussi, va. Il y a de la place pour tout le monde, en bas.' },
       { text: 'Sept coups, sept hivers, sept fois rien.' },
@@ -169,7 +169,7 @@ export const NPC_EXCHANGES = [
 
 // --- Inscriptions et écrits trouvés dans le monde ---------------------------------
 export const LORE_OBJECTS = [
-  { id: 'registre', kind: 'livre', x: 29.5, y: 26.6, title: 'Registre des sépultures', flag: 'lu_registre',
+  { id: 'registre', kind: 'livre', x: 34.5, y: 24.7, title: 'Registre des sépultures', flag: 'lu_registre',
     text: '… Frère Odon, quatre-vingts ans, de vieillesse. — Couché.\nMarthe, lavandière, de la fièvre. — Couchée.\nMélis, fille de Sœur Aldegonde, sept ans, de la fièvre. — Couchée.\n\n(La ligne suivante a été grattée au couteau. On devine un seul mot : « Rouverte ».)' },
   { id: 'stele', kind: 'stele', x: 22.5, y: 46.5, title: 'Stèle à l\'entrée des ruines', flag: 'lu_stele',
     text: 'ICI LA MÈRE-CLOCHE, FONDUE DES CENDRES DE NOS PÈRES.\nSONNÉE À L\'ENDROIT, ELLE COUCHE LES MORTS.\nSONNÉE À REBOURS, ELLE LES APPELLE.\nQUE NUL NE LA SONNE À REBOURS.' },

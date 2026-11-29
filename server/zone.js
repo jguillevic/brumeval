@@ -414,7 +414,7 @@ export class Zone {
     this.sendSelf(p);
   }
 
-  // Mort lourde : l'or et le sac tombent dans une dépouille, perte d'XP, retour au temple.
+  // Mort lourde : l'or et le sac tombent dans une dépouille, perte d'XP, retour à l'église.
   killPlayer(p) {
     const c = p.char;
     p.dead = true; c.hp = 0; p.path = []; p.target = null;
@@ -438,7 +438,7 @@ export class Zone {
       p.x = this.world.respawn.x; p.y = this.world.respawn.y;
       c.hp = Math.max(1, Math.floor(p.stats.hpMax * DEATH.respawnHpRatio));
       p.prone = 0; p.paralyzed = 0;
-      this.log(p, 'Vous rouvrez les yeux sur les dalles froides du temple de Cendrefort.', 'system');
+      this.log(p, 'Vous rouvrez les yeux sur les dalles froides de l\'église de Cendrefort.', 'system');
       this.sendSelf(p);
       this.persist(p);
     }, 4000);
@@ -483,7 +483,7 @@ export class Zone {
       if (ab.cost === 'slot') {
         if (ab.freeFeat && BACKGROUNDS[p.char.background].feat === ab.freeFeat && r.freeSpell > 0) { r.freeSpell--; return true; }
         if (r.slots > 0) { r.slots--; return true; }
-        this.log(p, 'Plus d\'emplacement de sort. Reposez-vous au temple.', 'warn'); return false;
+        this.log(p, 'Plus d\'emplacement de sort. Reposez-vous à l\'église.', 'warn'); return false;
       }
       if (ab.cost) {
         if (r[ab.cost] > 0) { r[ab.cost]--; return true; }
@@ -545,7 +545,7 @@ export class Zone {
 
   longRest(p) {
     const t = this.world.temple;
-    if (dist(p, t) > 4) return this.log(p, 'Le repos long se prend au temple de Cendrefort.', 'warn');
+    if (dist(p, t) > 4) return this.log(p, 'Le repos long se prend à l\'église de Cendrefort.', 'warn');
     if (p.inCombatFor > 0) return this.log(p, 'Impossible de se reposer en plein combat.', 'warn');
     p.char.hp = p.stats.hpMax;
     p.char.resources = maxResources(p.char);

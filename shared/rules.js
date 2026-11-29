@@ -244,5 +244,5 @@ export const DEATH = {
   xpLossRatio: 0.10,       // perte de 10 % de l'XP du niveau en cours (pas de perte de niveau)
   ownerOnlySeconds: 60,    // seul le défunt peut fouiller sa dépouille pendant 60 s, ensuite tout le monde
   corpseLifetime: 600,     // la dépouille disparaît après 10 min
-  respawnHpRatio: 0.5,     // retour au temple avec la moitié des PV
+  respawnHpRatio: 0.5,     // retour à l'église avec la moitié des PV
 };

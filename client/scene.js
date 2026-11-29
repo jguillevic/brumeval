@@ -261,36 +261,46 @@ class WorldScene extends Phaser.Scene {
       if (label) objs.push(this.add.text(p.x, p.y - 44 - z, label, { fontFamily: 'Georgia', fontSize: '11px', color: '#c9a45c' }).setOrigin(0.5).setDepth(99999).setAlpha(0.75));
       this.fires.push({ x: p.x, y: p.y - 12 - z, r, space, objs });
     };
-    fire(27.5, 26.6, 170, 'La Veille', 16);     // sur l'autel, dans le temple
-    fire(38, 35.6, 120, null, 14);              // foyer de la forge
-    fire(28.5, 35.6, 100, null, 14);            // âtre de l'auberge
-    fire(30.3, 35.4, 90, 'Le Dernier Glas');    // lanterne devant l'auberge
-    fire(26.4, 31.3, 90);                       // brasero du parvis du temple
+    fire(32, 23.6, 170, 'La Veille', 16);       // sur l'autel de l'église
+    fire(43, 34.6, 120, null, 14);              // foyer de la forge
+    fire(24.5, 35.6, 100, null, 14);            // âtre de l'auberge
+    fire(26.4, 36.4, 90, 'Le Dernier Glas');    // lanterne devant l'auberge
+    fire(30.2, 37.5, 90);                       // brasero du parvis
+    fire(33.8, 37.5, 90);
     this.buildBuildings();
   }
 
-  // Bâtiments : vus de dehors comme un bloc fermé ; dedans, toit retiré, murs bas devant, mobilier.
+  // Bâtiments : vus de dehors comme un bloc fermé coiffé d'un toit ; dedans, toit retiré, murs bas devant, mobilier.
   buildBuildings() {
     buildFurniture(this);
     this.buildings = new Map();
     this.space = null;
     for (const b of this.world.buildings) {
-      const lowH = b.height / 2;
-      const doorFace = b.door.y === b.y1 ? 'left' : 'right';
-      pixelBlock(this, `bld_${b.id}`, { ...b.colors, height: lowH, windows: b.id !== 'forge' });
-      pixelBlock(this, `bld_${b.id}_porte`, { ...b.colors, height: lowH, door: doorFace });
-      pixelBlock(this, `iwall_${b.id}`, { top: '#2a2420', left: shadeHex(b.colors.left, 1.5), right: shadeHex(b.colors.right, 1.5), height: lowH });
-      pixelBlock(this, `iwall_low_${b.id}`, { top: '#2a2420', left: b.colors.left, right: b.colors.right, height: 4, bricks: false });
       const outside = [], inside = [];
-      for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) {
-        const base = iso(x + 1, y + 1), depth = (x + y + 1) * 10;
-        const isDoor = x === b.door.x && y === b.door.y;
-        outside.push(this.add.image(base.x, base.y, isDoor ? `bld_${b.id}_porte` : `bld_${b.id}`).setOrigin(0.5, 1).setDepth(depth));
-        const edgeBack = y === b.y0 || x === b.x0, edgeFront = y === b.y1 || x === b.x1;
-        if (isDoor) continue;
-        if (edgeBack) inside.push(this.add.image(base.x, base.y, `iwall_${b.id}`).setOrigin(0.5, 1).setDepth(depth));
-        else if (edgeFront) inside.push(this.add.image(base.x, base.y, `iwall_low_${b.id}`).setOrigin(0.5, 1).setDepth(depth));
+      const style = { ...b.colors, timber: !!b.timber, stone: !!b.stone };
+      const tex = (h, door) => {
+        const k = `bld_${b.id}_${h}${door ? `_${door}` : ''}`;
+        if (!this.textures.exists(k)) pixelBlock(this, k, { ...style, height: h / 2, windows: !b.closed && b.id !== 'forge', door, shutters: !!b.closed });
+        return k;
+      };
+      const inner = (h) => {
+        const k = `iwall_${b.id}_${h}`;
+        if (!this.textures.exists(k)) pixelBlock(this, k, { top: '#2a2420', left: shadeHex(b.colors.left, 1.25), right: shadeHex(b.colors.right, 1.25), height: h / 2, stone: !!b.stone, timber: !!b.timber });
+        return k;
+      };
+      const low = `iwall_low_${b.id}`;
+      if (!this.textures.exists(low)) pixelBlock(this, low, { top: '#2a2420', left: b.colors.left, right: b.colors.right, height: 4, bricks: false });
+      for (const t of b.tiles.values()) {
+        const base = iso(t.x + 1, t.y + 1), depth = (t.x + t.y + 1) * 10;
+        const isDoor = b.door && t.x === b.door.x && t.y === b.door.y;
+        const doorFace = isDoor ? (b.tiles.has(`${t.x + 1},${t.y}`) ? 'left' : 'right') : null;
+        outside.push(this.add.image(base.x, base.y, tex(t.height, doorFace)).setOrigin(0.5, 1).setDepth(depth));
+        if (b.closed || isDoor || !t.wall) continue;
+        // Murs hauts seulement au fond du bâtiment (bords nord et ouest) ; partout ailleurs, murs bas pour bien voir.
+        const tall = !t.front && (t.y === b.y0 || t.x === b.x0);
+        inside.push(this.add.image(base.x, base.y, tall ? inner(Math.min(t.height, 52)) : low).setOrigin(0.5, 1).setDepth(depth));
       }
+      for (const r of b.rects) outside.push(r.roof === 'fleche' ? this.drawSpire(r) : this.drawRoof(r));
       for (const f of b.furniture) {
         const base = iso(f.x + 1, f.y + 1), depth = (f.x + f.y + 1) * 10;
         const small = ['tonneau', 'enclume', 'cierges'].includes(f.type);
@@ -300,6 +310,83 @@ class WorldScene extends Phaser.Scene {
       this.buildings.set(b.id, { def: b, outside, inside });
     }
     this.refreshSpace(null, true);
+  }
+
+  // Toit à deux pans en ardoise ou en tuiles, faîtage dans le sens de la plus grande longueur.
+  drawRoof(r) {
+    const g = this.add.graphics();
+    const h = r.height, rise = Math.min(46, 14 + Math.min(r.x1 - r.x0, r.y1 - r.y0) * 7);
+    const P = (x, y, up = 0) => { const p = iso(x, y); return { x: p.x, y: p.y - up }; };
+    const x0 = r.x0, y0 = r.y0, x1 = r.x1 + 1, y1 = r.y1 + 1;
+    const col = Phaser.Display.Color.HexStringToColor(r.roofColor ?? '#3a3e44').color;
+    const dark = Phaser.Display.Color.ValueToColor(col).darken(25).color;
+    const light = Phaser.Display.Color.ValueToColor(col).lighten(8).color;
+    const lines = Phaser.Display.Color.ValueToColor(col).darken(40).color;
+    const alongY = (y1 - y0) >= (x1 - x0);
+    let faces;
+    if (alongY) {
+      const mx = (x0 + x1) / 2;
+      const R1 = P(mx, y0, h + rise), R2 = P(mx, y1, h + rise);
+      faces = [
+        { pts: [P(x0, y0, h), R1, R2, P(x0, y1, h)], c: dark },          // pan ouest
+        { pts: [P(x1, y0, h), R1, R2, P(x1, y1, h)], c: light },         // pan est (visible)
+        { pts: [P(x0, y1, h), R2, P(x1, y1, h)], c: 0x000000, gable: true }, // pignon
+      ];
+      g.setDepth((r.x1 + r.y1 + 1) * 10 + 5);
+    } else {
+      const my = (y0 + y1) / 2;
+      const R1 = P(x0, my, h + rise), R2 = P(x1, my, h + rise);
+      faces = [
+        { pts: [P(x0, y0, h), R1, R2, P(x1, y0, h)], c: dark },
+        { pts: [P(x0, y1, h), R1, R2, P(x1, y1, h)], c: light },
+        { pts: [P(x1, y0, h), R2, P(x1, y1, h)], c: 0x000000, gable: true },
+      ];
+      g.setDepth((r.x1 + r.y1 + 1) * 10 + 5);
+    }
+    for (const f of faces) {
+      const c = f.gable ? Phaser.Display.Color.HexStringToColor('#3a3228').color : f.c;
+      g.fillStyle(c, 1).fillPoints(f.pts, true);
+      g.lineStyle(1, 0x0a0806, 0.9).strokePoints(f.pts, true);
+    }
+    // Rangs d'ardoises / de tuiles parallèles au faîtage.
+    g.lineStyle(1, lines, 0.55);
+    for (const f of faces.slice(0, 2)) {
+      const [a, r1, r2, d] = f.pts;
+      for (let i = 1; i < 6; i++) {
+        const t = i / 6;
+        g.lineBetween(a.x + (r1.x - a.x) * t, a.y + (r1.y - a.y) * t, d.x + (r2.x - d.x) * t, d.y + (r2.y - d.y) * t);
+      }
+    }
+    return g;
+  }
+
+  // Flèche de clocher : pyramide d'ardoise surmontée d'une croix.
+  drawSpire(r) {
+    const g = this.add.graphics().setDepth((r.x1 + r.y1 + 1) * 10 + 6);
+    const h = r.height;
+    const P = (x, y, up = 0) => { const p = iso(x, y); return { x: p.x, y: p.y - up }; };
+    const x0 = r.x0, y0 = r.y0, x1 = r.x1 + 1, y1 = r.y1 + 1;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const apex = P(cx, cy, h + 150);
+    const A = P(x0, y0, h), B = P(x1, y0, h), C = P(x1, y1, h), D = P(x0, y1, h);
+    g.fillStyle(0x1e2228, 1).fillPoints([A, B, apex], true);
+    g.fillStyle(0x23272e, 1).fillPoints([A, D, apex], true);
+    g.fillStyle(0x2a2f36, 1).fillPoints([D, C, apex], true);   // face visible gauche
+    g.fillStyle(0x363c44, 1).fillPoints([C, B, apex], true);   // face visible droite (éclairée)
+    g.lineStyle(1, 0x0a0806, 1).strokePoints([D, C, apex], true).strokePoints([C, B, apex], true);
+    g.lineStyle(1, 0x15181c, 0.6);
+    for (let i = 1; i < 8; i++) {
+      const t = i / 8;
+      g.lineBetween(D.x + (apex.x - D.x) * t, D.y + (apex.y - D.y) * t, C.x + (apex.x - C.x) * t, C.y + (apex.y - C.y) * t);
+      g.lineBetween(C.x + (apex.x - C.x) * t, C.y + (apex.y - C.y) * t, B.x + (apex.x - B.x) * t, B.y + (apex.y - B.y) * t);
+    }
+    // Abat-sons (ouvertures du beffroi) sous la flèche.
+    const bell = (x, y) => g.fillStyle(0x0a0806, 1).fillRect(x - 3, y - 14, 6, 12);
+    const mL = P(cx, y1, h - 14), mR = P(x1, cy, h - 14);
+    bell(mL.x - 18, mL.y + 6); bell(mR.x + 18, mR.y + 6);
+    // Croix.
+    g.fillStyle(0x8a7a5a, 1).fillRect(apex.x - 1, apex.y - 16, 3, 16).fillRect(apex.x - 6, apex.y - 12, 13, 3);
+    return g;
   }
 
   // Change ce qui est visible quand on entre ou sort d'un bâtiment.
@@ -369,12 +456,15 @@ class WorldScene extends Phaser.Scene {
     if (this.space) {
       // Dedans : tout est noir sauf l'intérieur du bâtiment (même empreinte que dehors).
       rt.fill(0x000000, 1);
-      const b = this.buildings.get(this.space).def, wh = b.height;
+      const b = this.buildings.get(this.space).def;
       const sc = (x, y, up = 0) => { const p = iso(x, y); return { x: (p.x - cam.worldView.x) * z, y: (p.y - up - cam.worldView.y) * z }; };
-      const pts = [sc(b.x0, b.y0, wh), sc(b.x1 + 1, b.y0, wh), sc(b.x1 + 1, b.y0), sc(b.x1 + 1, b.y1 + 1), sc(b.x0, b.y1 + 1), sc(b.x0, b.y1 + 1, wh)];
       this.maskG ??= this.make.graphics({ add: false });
       // Intérieur éclairé à la lanterne, uniformément ; aucune lumière ne déborde dehors.
-      this.maskG.clear().fillStyle(0xffffff, 0.78).fillPoints(pts, true);
+      this.maskG.clear().fillStyle(0xffffff, 0.78);
+      for (const r of b.rects) {
+        const wh = Math.min(r.height, 52);
+        this.maskG.fillPoints([sc(r.x0, r.y0, wh), sc(r.x1 + 1, r.y0, wh), sc(r.x1 + 1, r.y0), sc(r.x1 + 1, r.y1 + 1), sc(r.x0, r.y1 + 1), sc(r.x0, r.y1 + 1, wh)], true);
+      }
       rt.erase(this.maskG);
       return;
     }

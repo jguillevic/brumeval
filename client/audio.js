@@ -215,7 +215,7 @@ export function themeFor({ inCombat, region, night }) {
   if (inCombat) return 'combat';
   if (region === 'Ruines du Glas') return 'ruines';
   if (night) return 'nuit';
-  if (region === 'Cendrefort' || region.startsWith('Temple') || region.startsWith('Auberge') || region.includes('Garin')) return 'village';
+  if (region === 'Cendrefort' || region.startsWith('Église') || region.startsWith('Cimetière') || region.startsWith('Auberge') || region.includes('Garin')) return 'village';
   return 'exploration';
 }
 
