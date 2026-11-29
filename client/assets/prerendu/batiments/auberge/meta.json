@@ -1,0 +1,15 @@
+{
+ "id": "auberge",
+ "exterieur": {
+  "left": -745.0,
+  "top": 478.0,
+  "width": 862,
+  "height": 602
+ },
+ "interieur": {
+  "left": -745.0,
+  "top": 478.0,
+  "width": 862,
+  "height": 602
+ }
+}

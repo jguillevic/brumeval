@@ -22,3 +22,12 @@ Chargé automatiquement par `client/prerendu-batiments.js` (aucun code à ajoute
 - Objets isolés : `client/assets/prerendu/batiments/_props/<clé>.png` + `_props/meta.json` `{"<clé>": {"ox", "oy"}}`,
   (ox, oy) = pixel du point au sol, posé au centre de la case. Clés : `puits`, `grave`, `tree`, `wall`, `f_<meuble>`,
   `lore_<genre>` ; variantes `<clé>.1`, `<clé>.2`… tirées au hasard (stable) par case.
+
+
+## Bâtiments et accessoires du bourg
+
+- `maisons_lib.py` : géométrie (murs, colombages, toits, fenêtres, portes), matériaux procéduraux (pierre, torchis, bois, tuiles, ardoise), mobilier, cadrage automatique et export.
+- `maisons.py [id ...]` : auberge, forge, maison_garin (extérieur + intérieur), maison_1..4 (extérieur seul). Emprises, portes et meubles lus dans `shared/map.js`.
+- `accessoires.py [clé ...]` : puits, tombes (grave, grave_2, grave_3), brasero.
+- `verifier_batiments.py <dossier>` : planche contact + losanges de l'emprise superposés (contrôle de position).
+- Sorties : `client/assets/prerendu/batiments/<id>/{exterieur,interieur}.png` + `meta.json` (left/top = coin haut-gauche de l'image en pixels monde) ; `_props/<clé>.png` + `_props/meta.json` (ox/oy = point des pieds, coin bas du losange de la case).
