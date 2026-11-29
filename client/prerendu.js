@@ -1,4 +1,5 @@
-// Style « prérendu » : personnages rendus en 3D (projet Flare, CC-BY-SA 3.0, voir LICENSE-ASSETS.md).
+// Style « prérendu » : personnages rendus en 3D (projet Flare, CC-BY-SA 3.0, voir LICENSE-ASSETS.md),
+// sauf le loup, modélisé et rendu pour Brumeval avec Blender (tools/blender/loup.py).
 // Planches : 8 lignes (directions Flare) × 16 colonnes (4 attente, 8 course, 4 attaque).
 // Le serveur n'envoie que des positions : direction et marche sont déduites côté client.
 import META from './assets/prerendu/meta.json';
@@ -9,8 +10,9 @@ import gobelin from './assets/prerendu/gobelin.png';
 import squelette from './assets/prerendu/squelette.png';
 import zombie from './assets/prerendu/zombie.png';
 import goule from './assets/prerendu/goule.png';
+import loup from './assets/prerendu/loup.png';
 
-const URLS = { guerrier, magicien, clerc, gobelin, squelette, zombie, goule };
+const URLS = { guerrier, magicien, clerc, gobelin, squelette, zombie, goule, loup };
 const COLS = 16;
 const ANIMS = { idle: [0, 4, 5, -1, true], run: [4, 8, 12, -1, false], swing: [12, 4, 12, 0, false] };
 
@@ -32,7 +34,7 @@ export function createPrerenduAnims(scene) {
   }
 }
 
-// Clé de planche pour une entité (classe de joueur ou type de monstre), ou null (le loup reste en pixel art).
+// Clé de planche pour une entité (classe de joueur ou type de monstre), ou null (pas de planche : pixel art).
 export function prerenduKey(scene, kind, data) {
   const k = kind === 'player' ? data.cls : kind === 'monster' ? data.type : null;
   return k && META[k] && scene.textures.exists(`pr_${k}`) ? k : null;

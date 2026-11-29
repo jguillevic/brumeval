@@ -79,7 +79,7 @@ Une `Zone` simule un espace de jeu ; les **donjons instanciés** seront de nouve
 ## Graphismes
 
 Menu → **Graphismes** fait défiler trois styles (rechargement de la page) : *pixel art* (par défaut, généré par le code), *prérendu* (décor en rendus 3D façon Baldur's Gate / Diablo, essai) et *ancien* (formes simples).
-Le décor prérendu reprend des tuiles de **Flare** (https://github.com/flareteam/flare-game) sous licence **CC-BY-SA 3.0** : attribution obligatoire, et les images modifiées (`client/assets/prerendu/`) restent sous la même licence (partage à l'identique). Détail par fichier : [LICENSE-ASSETS.md](LICENSE-ASSETS.md).
+Le décor prérendu reprend des tuiles de **Flare (le loup et les bâtiments du village sont rendus avec Blender, voir tools/blender/)** (https://github.com/flareteam/flare-game) sous licence **CC-BY-SA 3.0** : attribution obligatoire, et les images modifiées (`client/assets/prerendu/`) restent sous la même licence (partage à l'identique). Détail par fichier : [LICENSE-ASSETS.md](LICENSE-ASSETS.md).
 
 Règles : voir [LICENSE-SRD.md](LICENSE-SRD.md).
 

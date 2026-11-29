@@ -31,3 +31,4 @@ Chargé automatiquement par `client/prerendu-batiments.js` (aucun code à ajoute
 - `accessoires.py [clé ...]` : puits, tombes (grave, grave_2, grave_3), brasero.
 - `verifier_batiments.py <dossier>` : planche contact + losanges de l'emprise superposés (contrôle de position).
 - Sorties : `client/assets/prerendu/batiments/<id>/{exterieur,interieur}.png` + `meta.json` (left/top = coin haut-gauche de l'image en pixels monde) ; `_props/<clé>.png` + `_props/meta.json` (ox/oy = point des pieds, coin bas du losange de la case).
+- `loup.py` : loup affamé (monstre `loup`) du mode prérendu : modèle, animations (attente, galop, morsure), planche `client/assets/prerendu/loup.png` + entrée `loup` de `meta.json` (≈ 8 min, `--test` pour un aperçu rapide).

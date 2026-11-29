@@ -28,7 +28,17 @@ réduites à 256 couleurs. Script : `scripts/prerendu-atlas.py`. Ces planches so
 
 URL de chaque fichier : `https://github.com/flareteam/flare-game/blob/c641d2ac2801617f6be3e327454de39250d489b9/<chemin>`.
 
-Le loup n'existe pas dans Flare : il garde son sprite pixel art (dessiné pour Brumeval) dans ce mode.
+Le loup n'existe pas dans Flare : voir « Loup prérendu » ci-dessous.
+
+### Loup prérendu (œuvre originale de Brumeval)
+
+| Fichier Brumeval | Origine | Auteur | Licence |
+|---|---|---|---|
+| `client/assets/prerendu/loup.png` | modèle, animations, pelage procédural et rendu créés de zéro par le script Blender `tools/blender/loup.py` (aucune ressource tierce) | projet Brumeval | même licence que le code de Brumeval |
+| entrée `loup` de `client/assets/prerendu/meta.json` | dimensions et ancrage calculés par `tools/blender/loup.py` | projet Brumeval | même licence que le code de Brumeval |
+
+Cette planche n'est **pas** une œuvre dérivée de Flare : la clause de partage à l'identique (CC-BY-SA) ne s'y applique pas.
+Elle suit seulement la même mise en page (8 directions × 16 poses : 4 attente, 8 course, 4 morsure) pour être jouée par le même code.
 
 ### Obligations CC-BY-SA 3.0
 
