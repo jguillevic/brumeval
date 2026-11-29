@@ -4,3 +4,4 @@ data/*.sqlite*
 .DS_Store
 dist-solo/
 .claude/
+__pycache__/
