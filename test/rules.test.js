@@ -45,6 +45,7 @@ test('zone : combat, mort lourde et dépouille', () => {
   const c = buildCharacter(input);
   c.gold = 42;
   const p = zone.addPlayer(c, (m) => msgs.push(m));
+  p.stats.hpMax = 999; c.hp = 999; // isole le test du hasard des morsures
   const wolf = [...zone.monsters.values()].find((m) => m.type === 'loup');
   p.x = wolf.x + 1; p.y = wolf.y;
   zone.handle(p, { t: 'target', id: wolf.id });

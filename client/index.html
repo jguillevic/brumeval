@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Brumeval</title>
+  <meta name="claude:viewport-fit-sides" content="cover" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -43,6 +44,7 @@
         <button type="submit" class="primary">Créer et entrer</button>
       </form>
       <p id="lobby-error" class="error"></p>
+      <p id="solo-note" class="hidden"></p>
       <p class="srd">Règles : SRD 5.2.1 (D&amp;D 2024), Wizards of the Coast, licence CC-BY-4.0.</p>
     </div>
   </section>
@@ -58,8 +60,13 @@
     </div>
     <div id="hotbar"></div>
     <button id="rest-btn" class="hidden">Repos long au temple</button>
-    <div id="sheet-toggle" title="Fiche (C)">📜</div>
+    <nav id="toggles">
+      <button id="sheet-toggle" type="button" title="Fiche (C)">Fiche</button>
+      <button id="log-toggle" type="button" title="Journal (J)">Journal</button>
+      <button id="chat-toggle" type="button" title="Discussion">Chat<span id="chat-badge" class="hidden"></span></button>
+    </nav>
     <div id="sheet" class="hidden"></div>
+    <div id="toasts"></div>
     <div id="log"></div>
     <div id="chat">
       <div id="chat-lines"></div>

@@ -11,10 +11,21 @@ const el = (tag, props = {}, ...children) => {
   return e;
 };
 
+// Mode solo (démo jouable hors ligne : le serveur tourne dans la page).
+const SOLO = import.meta.env.MODE === 'solo';
+const TOUCH = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
+if (TOUCH) document.body.classList.add('touch');
+
 // ------------------------------------------------------------------ réseau
 const net = {
-  ws: null, handlers: {},
-  connect() {
+  ws: null, handlers: {}, local: null,
+  ready() { return this.local || this.ws?.readyState === 1; },
+  async connect() {
+    if (SOLO) {
+      const { createLocalNet } = await import('./local-net.js');
+      this.local = createLocalNet((m) => this.handlers[m.t]?.(m));
+      return;
+    }
     return new Promise((resolve, reject) => {
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       const ws = new WebSocket(`${proto}://${location.host}/ws`);
@@ -25,7 +36,10 @@ const net = {
       this.ws = ws;
     });
   },
-  send(msg) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(msg)); },
+  send(msg) {
+    if (this.local) this.local.send(msg);
+    else if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(msg));
+  },
 };
 
 const game = { started: false, self: null, stats: null, scene: null, state: null };
@@ -123,10 +137,31 @@ function renderCreation() {
 }
 renderCreation();
 
+if (SOLO) setupSoloLobby();
+async function setupSoloLobby() {
+  const { loadSave } = await import('./local-net.js');
+  document.querySelectorAll('input[name=password]').forEach((i) => { i.required = false; i.closest('label').classList.add('hidden'); });
+  $('#create-form .grid2').style.gridTemplateColumns = '1fr';
+  const save = loadSave();
+  const note = $('#solo-note');
+  note.classList.remove('hidden');
+  if (save) {
+    $('.tabs button[data-tab=login]').textContent = 'Continuer';
+    const nameInput = $('#login-form input[name=name]');
+    nameInput.value = save.name; nameInput.readOnly = true;
+    $('#login-form button[type=submit]').textContent = `Reprendre avec ${save.name} (niv. ${save.level})`;
+    note.textContent = `Démo solo : la partie est enregistrée dans ce navigateur. Créer un nouveau personnage remplacera ${save.name}.`;
+  } else {
+    $('.tabs button[data-tab=login]').classList.add('hidden');
+    $('.tabs button[data-tab=create]').click();
+    note.textContent = 'Démo solo : pas de compte, la partie est enregistrée dans ce navigateur.';
+  }
+}
+
 async function enter(msg) {
   $('#lobby-error').textContent = '';
   try {
-    if (!net.ws || net.ws.readyState !== 1) await net.connect();
+    if (!net.ready()) await net.connect();
     net.send(msg);
   } catch (e) { showError(e.message); }
 }
@@ -134,7 +169,7 @@ async function enter(msg) {
 $('#login-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const f = new FormData(e.target);
-  enter({ t: 'login', name: f.get('name'), password: f.get('password') });
+  enter({ t: 'login', name: f.get('name'), password: f.get('password') || 'solo' });
 });
 $('#create-form').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -142,7 +177,7 @@ $('#create-form').addEventListener('submit', (e) => {
   const character = { ...creation, name: f.get('name') };
   const v = validateCreation(character);
   if (!v.ok) return showError(v.errors.join(' '));
-  enter({ t: 'create', password: f.get('password'), character });
+  enter({ t: 'create', password: f.get('password') || 'solo', character });
 });
 
 // ------------------------------------------------------------------ messages serveur
@@ -182,9 +217,24 @@ net.handlers.chat = (m) => {
   box.append(line);
   while (box.children.length > 100) box.firstChild.remove();
   box.scrollTop = box.scrollHeight;
+  if (TOUCH && !$('#chat').classList.contains('open') && m.from) {
+    game.unread = (game.unread ?? 0) + 1;
+    $('#chat-badge').textContent = game.unread;
+    $('#chat-badge').classList.remove('hidden');
+  }
 };
 
+const TOAST_KINDS = new Set(['crit', 'bad', 'good', 'heal', 'xp', 'level', 'loot', 'warn', 'system']);
+function toast(text, kind) {
+  const box = $('#toasts');
+  const t = el('div', { className: `k-${kind}`, textContent: text });
+  box.append(t);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => { t.style.opacity = '0'; }, 2600);
+  setTimeout(() => t.remove(), 3300);
+}
 function addLog(text, kind = 'info') {
+  if (TOUCH && TOAST_KINDS.has(kind) && !$('#log').classList.contains('open')) toast(text, kind);
   const box = $('#log');
   box.append(el('div', { className: `k-${kind}`, textContent: text }));
   while (box.children.length > 150) box.firstChild.remove();
@@ -235,7 +285,7 @@ function renderSheet() {
   const c = game.self, s = game.stats;
   const rows = ABILITIES.map((a) => `<tr><td>${ABILITY_LABELS[a]}</td><td>${c.scores[a]} (${fmtMod(mod(c.scores[a]))})</td></tr>`).join('');
   const inv = Object.entries(c.inventory).map(([id, n]) => `<tr><td>${ITEMS[id]?.name ?? id}</td><td>× ${n}</td></tr>`).join('') || '<tr><td>Sac vide</td><td></td></tr>';
-  $('#sheet').innerHTML = `<b>${c.name}</b> — ${SPECIES[c.species].name}, ${BACKGROUNDS[c.background].name}<br>
+  $('#sheet').innerHTML = `<button type="button" class="close">Fermer</button><b>${c.name}</b> — ${SPECIES[c.species].name}, ${BACKGROUNDS[c.background].name}<br>
     ${CLASSES[c.cls].name} niveau ${c.level} · Maîtrise ${fmtMod(s.prof)}
     <h4>Caractéristiques</h4><table>${rows}</table>
     <h4>Combat</h4><table>
@@ -246,7 +296,27 @@ function renderSheet() {
     <h4>Don</h4>${s.feat.name} — <small>${s.feat.desc}</small>
     <h4>Sac (${c.gold} po)</h4><table>${inv}</table>`;
 }
-$('#sheet-toggle').addEventListener('click', () => { $('#sheet').classList.toggle('hidden'); renderSheet(); });
+function toggleSheet() {
+  $('#sheet').classList.toggle('hidden');
+  $('#sheet-toggle').classList.toggle('on', !$('#sheet').classList.contains('hidden'));
+  renderSheet();
+}
+$('#sheet-toggle').addEventListener('click', toggleSheet);
+$('#sheet').addEventListener('click', (e) => { if (e.target.closest('.close')) toggleSheet(); });
+$('#log-toggle').addEventListener('click', () => {
+  const open = $('#log').classList.toggle('open');
+  $('#log-toggle').classList.toggle('on', open);
+  if (open) { $('#chat').classList.remove('open'); $('#chat-toggle').classList.remove('on'); $('#log').scrollTop = $('#log').scrollHeight; }
+});
+$('#chat-toggle').addEventListener('click', () => {
+  const open = $('#chat').classList.toggle('open');
+  $('#chat-toggle').classList.toggle('on', open);
+  if (open) {
+    $('#log').classList.remove('open'); $('#log-toggle').classList.remove('on');
+    game.unread = 0; $('#chat-badge').classList.add('hidden');
+    $('#chat-lines').scrollTop = $('#chat-lines').scrollHeight;
+  }
+});
 $('#rest-btn').addEventListener('click', () => net.send({ t: 'rest' }));
 
 function useKey(key) {
@@ -261,6 +331,7 @@ function useKey(key) {
 
 // ------------------------------------------------------------------ clavier / chat
 const chatInput = $('#chat-input');
+if (TOUCH) chatInput.placeholder = 'Écrire un message…';
 window.addEventListener('keydown', (e) => {
   if (!game.started) return;
   if (document.activeElement === chatInput) {
@@ -272,6 +343,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Enter') { chatInput.focus(); e.preventDefault(); return; }
   if (['1', '2', '9'].includes(e.key)) useKey(e.key);
-  if (e.key === 'c' || e.key === 'C') { $('#sheet').classList.toggle('hidden'); renderSheet(); }
+  if (e.key === 'c' || e.key === 'C') toggleSheet();
+  if (e.key === 'j' || e.key === 'J') $('#log-toggle').click();
   if (e.key === 'Escape') { game.allyTarget = null; game.scene?.clearTarget(); }
 });

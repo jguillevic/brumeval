@@ -22,6 +22,8 @@ npm run build && npm start   # http://localhost:2567
 Options : `PORT`, `MAX_PLAYERS` (plafond technique, 100 par défaut), `DB_FILE`.
 Machine sans carte graphique ou très lente : ajouter `?canvas` à l'URL.
 
+Démo solo hors ligne (un seul fichier HTML, le serveur tourne dans la page) : `npm run build:solo` → `dist-solo/brumeval-solo.html`.
+
 Tests : `npm test`.
 
 ## Commandes en jeu

@@ -33,7 +33,7 @@ class WorldScene extends Phaser.Scene {
     this.makeTextures();
     this.drawMap();
     this.cameras.main.setBackgroundColor('#0b0d10');
-    this.cameras.main.setZoom(1.25);
+    this.cameras.main.setZoom(Math.min(this.scale.width, this.scale.height) < 600 ? 1 : 1.25);
     const dbg = new URLSearchParams(location.search);
     if (this.renderer.type === Phaser.WEBGL && !dbg.has('novfx')) this.cameras.main.postFX.addVignette(0.5, 0.5, 0.85, 0.45);
     if (!dbg.has('noash')) this.makeAsh();

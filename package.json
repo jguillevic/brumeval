@@ -8,9 +8,12 @@
     "dev": "concurrently -k -n serveur,client -c yellow,cyan \"node --watch --no-warnings=ExperimentalWarning server/index.js\" \"vite\"",
     "build": "vite build",
     "start": "node --no-warnings=ExperimentalWarning server/index.js",
-    "test": "node --no-warnings=ExperimentalWarning --test test/*.test.js"
+    "test": "node --no-warnings=ExperimentalWarning --test test/*.test.js",
+    "build:solo": "node scripts/build-solo.mjs"
   },
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "dependencies": {
     "ws": "8.18.3"
   },
