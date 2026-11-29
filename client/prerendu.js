@@ -1,0 +1,47 @@
+// Style « prérendu » : personnages rendus en 3D (projet Flare, CC-BY-SA 3.0, voir LICENSE-ASSETS.md).
+// Planches : 8 lignes (directions Flare) × 16 colonnes (4 attente, 8 course, 4 attaque).
+// Le serveur n'envoie que des positions : direction et marche sont déduites côté client.
+import META from './assets/prerendu/meta.json';
+import guerrier from './assets/prerendu/guerrier.png';
+import magicien from './assets/prerendu/magicien.png';
+import clerc from './assets/prerendu/clerc.png';
+import gobelin from './assets/prerendu/gobelin.png';
+import squelette from './assets/prerendu/squelette.png';
+import zombie from './assets/prerendu/zombie.png';
+import goule from './assets/prerendu/goule.png';
+
+const URLS = { guerrier, magicien, clerc, gobelin, squelette, zombie, goule };
+const COLS = 16;
+const ANIMS = { idle: [0, 4, 5, -1, true], run: [4, 8, 12, -1, false], swing: [12, 4, 12, 0, false] };
+
+export function preloadPrerendu(scene) {
+  for (const [key, url] of Object.entries(URLS)) {
+    scene.load.spritesheet(`pr_${key}`, url, { frameWidth: META[key].w, frameHeight: META[key].h });
+  }
+}
+
+export function createPrerenduAnims(scene) {
+  for (const key of Object.keys(URLS)) {
+    if (!scene.textures.exists(`pr_${key}`)) continue;
+    for (let d = 0; d < 8; d++) {
+      for (const [name, [start, n, rate, repeat, yoyo]] of Object.entries(ANIMS)) {
+        const frames = Array.from({ length: n }, (_, i) => ({ key: `pr_${key}`, frame: d * COLS + start + i }));
+        scene.anims.create({ key: `pr_${key}_${name}_${d}`, frames, frameRate: rate, repeat, yoyo });
+      }
+    }
+  }
+}
+
+// Clé de planche pour une entité (classe de joueur ou type de monstre), ou null (le loup reste en pixel art).
+export function prerenduKey(scene, kind, data) {
+  const k = kind === 'player' ? data.cls : kind === 'monster' ? data.type : null;
+  return k && META[k] && scene.textures.exists(`pr_${k}`) ? k : null;
+}
+
+export const prerenduMeta = (k) => META[k];
+
+// Direction Flare (0 = ouest écran, 2 = nord, 4 = est, 6 = sud/face) d'après un déplacement en cases.
+export function flareDir(dx, dy) {
+  const val = Math.atan2(dy, dx) / (Math.PI / 4);
+  return (((val < 0 ? Math.ceil(val - 0.5) : Math.floor(val + 0.5)) + 5) % 8 + 8) % 8;
+}

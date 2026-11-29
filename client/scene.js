@@ -6,6 +6,7 @@ import { MONSTERS } from '../shared/monsters.js';
 import { NPCS } from '../shared/lore.js';
 import { buildPixelArt, buildFurniture, block as pixelBlock, gfxMode } from './pixelart.js';
 import { buildingAt } from '../shared/map.js';
+import { preloadPrerendu, createPrerenduAnims, prerenduKey, prerenduMeta, flareDir } from './prerendu.js';
 
 const TW = 64, TH = 32;
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
@@ -45,10 +46,18 @@ class WorldScene extends Phaser.Scene {
     this.targetId = null;
   }
 
+  // Les planches prérendues ne sont chargées que dans ce mode (le reste est généré dans create()).
+  preload() {
+    if (gfxMode() === 'prerendu') preloadPrerendu(this);
+  }
+
   create() {
     this.makeTextures();
-    this.pixel = gfxMode() === 'pixel';
+    // Mode « prérendu » : décor en pixel art, personnages rendus en 3D.
+    this.prerendu = gfxMode() === 'prerendu';
+    this.pixel = gfxMode() !== 'ancien';
     if (this.pixel) buildPixelArt(this);
+    if (this.prerendu) createPrerenduAnims(this);
     this.drawMap();
     this.cameras.main.setBackgroundColor('#0b0d10');
     // En pixel art, zoom entier pour des pixels nets.
@@ -493,7 +502,12 @@ class WorldScene extends Phaser.Scene {
       const c = this.add.container(0, 0);
       let sprite;
       if (kind === 'npc' || kind === 'lore') return this.createStatic(id, kind, data);
-      if (kind === 'player') sprite = this.add.image(0, 0, `pc_${data.cls}`).setOrigin(0.5, 1);
+      const pr = this.prerendu ? prerenduKey(this, kind, data) : null;
+      if (pr) {
+        const m = prerenduMeta(pr);
+        sprite = this.add.sprite(0, 0, `pr_${pr}`, 6 * 16).setOrigin(m.ox, m.oy);
+        sprite.play({ key: `pr_${pr}_idle_6`, startFrame: Math.floor(Math.random() * 4) });
+      } else if (kind === 'player') sprite = this.add.image(0, 0, `pc_${data.cls}`).setOrigin(0.5, 1);
       else if (kind === 'monster') sprite = this.add.image(0, 0, `mob_${data.type}`).setOrigin(0.5, 1);
       else sprite = this.add.image(0, 0, data.corpse ? 'corpse' : 'loot').setOrigin(0.5, 0.8);
       const shadow = this.add.ellipse(0, 0, 26, 10, 0x000000, 0.35);
@@ -507,10 +521,11 @@ class WorldScene extends Phaser.Scene {
       c.add([shadow, sprite]);
       if (kind !== 'loot') {
         const color = kind === 'player' ? (id === this.myId ? '#e8d9a8' : '#a8c4e8') : (data.elite ? '#e07a5f' : '#c8b8a8');
-        const label = this.add.text(0, -sprite.height - 14, '', { fontFamily: 'Georgia', fontSize: '11px', color, stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+        const sh = pr ? prerenduMeta(pr).height : sprite.height;
+        const label = this.add.text(0, -sh - 14, '', { fontFamily: 'Georgia', fontSize: '11px', color, stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
         const bar = this.add.graphics();
         c.add([label, bar]);
-        v = { container: c, sprite, label, bar, kind, x: data.x, y: data.y, h: sprite.height };
+        v = { container: c, sprite, label, bar, kind, x: data.x, y: data.y, h: sh, pr, dir: 6, anim: 'idle', moveT: 0 };
       } else {
         const text = data.corpse ? data.label : (data.summary || data.label);
         const label = this.add.text(0, -40, text, {
@@ -531,7 +546,7 @@ class WorldScene extends Phaser.Scene {
     if (v.label && kind !== 'loot') {
       v.label.setText(kind === 'player' ? `${data.name} (${data.level})` : data.name);
       v.bar.clear();
-      const w = 34, ratio = Math.max(0, data.hp / data.hpMax);
+      const w = 34, ratio = Math.min(1, Math.max(0, data.hp / data.hpMax));
       v.bar.fillStyle(0x000000, 0.6).fillRect(-w / 2, -v.h - 6, w, 4);
       v.bar.fillStyle(kind === 'player' ? 0x6fae5a : 0xb13a2f).fillRect(-w / 2, -v.h - 6, w * ratio, 4);
       v.sprite.setAlpha(data.dead ? 0.25 : 1);
@@ -588,11 +603,35 @@ class WorldScene extends Phaser.Scene {
       v.x += (v.tx - v.x) * k; v.y += (v.ty - v.y) * k;
       const p = iso(v.x, v.y);
       v.container.setPosition(p.x, p.y);
+      if (v.pr) this.animatePrerendu(v, time);
       v.container.setDepth((v.x + v.y) * 10 + (v.kind === 'loot' ? 6 : v.kind === 'lore' ? 4 : 1) + (v.bubble ? 5000 : 0));
     }
     const t = this.targetId && this.views.get(this.targetId);
     this.ring.setVisible(!!t);
     if (t) this.ring.setPosition(t.container.x, t.container.y).setDepth(t.container.depth - 1);
+  }
+
+  // Marche / attente / direction déduites de l'écart entre la position affichée et la cible serveur.
+  animatePrerendu(v, time) {
+    const dx = v.tx - v.x, dy = v.ty - v.y;
+    if (Math.hypot(dx, dy) > 0.06) { v.moveT = time; v.dir = flareDir(dx, dy); }
+    if (v.data?.dead) { v.sprite.anims.stop(); return; }
+    if (v.anim === 'swing' && v.sprite.anims.isPlaying) return; // laisser finir le coup
+    const want = time - v.moveT < 160 ? 'run' : 'idle';
+    const key = `pr_${v.pr}_${want}_${v.dir}`;
+    if (v.anim !== want || v.sprite.anims.currentAnim?.key !== key || !v.sprite.anims.isPlaying) {
+      v.sprite.play(key, true);
+      v.anim = want;
+    }
+  }
+
+  // L'attaquant se tourne vers sa cible et joue son coup.
+  playAttack(s, v) {
+    if (!s?.pr || s.data?.dead) return;
+    const dx = v.x - s.x, dy = v.y - s.y;
+    if (dx || dy) s.dir = flareDir(dx, dy);
+    s.sprite.play(`pr_${s.pr}_swing_${s.dir}`);
+    s.anim = 'swing';
   }
 
   // ------------------------------------------------------------ entrées
@@ -633,6 +672,7 @@ class WorldScene extends Phaser.Scene {
     const v = this.views.get(dst);
     if (!v) return;
     const s = this.views.get(src);
+    if (s && s !== v && kind !== 'heal') this.playAttack(s, v);
     if (s && s !== v && s.kind === 'player' && kind !== 'heal') {
       // Petite traînée entre l'attaquant et la cible.
       const line = this.add.line(0, 0, s.container.x, s.container.y - s.h / 2, v.container.x, v.container.y - v.h / 2, 0xc9a45c, 0.5).setOrigin(0).setDepth(99990);
