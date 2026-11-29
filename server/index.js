@@ -1,0 +1,103 @@
+// Serveur Brumeval : HTTP (fichiers du client construit) + WebSocket (jeu).
+import { createServer } from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { extname, join, normalize, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { buildWorld } from '../shared/map.js';
+import { buildCharacter, validateCreation, maxResources } from '../shared/rules.js';
+import { openDb } from './db.js';
+import { Zone } from './zone.js';
+
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+const PORT = Number(process.env.PORT ?? 2567);
+const TICK = 0.1; // 10 mises à jour par seconde
+const MAX_PLAYERS = Number(process.env.MAX_PLAYERS ?? 100);
+
+const db = openDb(process.env.DB_FILE ?? join(ROOT, 'data', 'brumeval.sqlite'));
+const world = buildWorld();
+const zone = new Zone('monde', world, { onSave: (char) => db.save(char.name, char) });
+const online = new Set(); // noms connectés (un seul client par personnage)
+
+// --- HTTP : sert le client construit (npm run build) -------------------------
+const DIST = join(ROOT, 'dist');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
+const http = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://x');
+    let file = normalize(join(DIST, decodeURIComponent(url.pathname)));
+    if (!file.startsWith(DIST)) { res.writeHead(403).end(); return; }
+    if ((await stat(file).catch(() => null))?.isDirectory()) file = join(file, 'index.html');
+    const body = await readFile(file);
+    res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream' }).end(body);
+  } catch {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
+      .end('Client non construit. En développement, ouvrez http://localhost:5173 (npm run dev). En production : npm run build.');
+  }
+});
+
+// --- WebSocket ------------------------------------------------------------------
+const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 16 * 1024 });
+
+wss.on('connection', (ws) => {
+  let player = null;
+  let msgBudget = 30; // limite anti-spam : ~30 messages par seconde
+  const refill = setInterval(() => { msgBudget = 30; }, 1000);
+  const send = (msg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg)); };
+  const fail = (error) => send({ t: 'error', error });
+
+  ws.on('message', (raw) => {
+    if (--msgBudget < 0) return;
+    let msg;
+    try { msg = JSON.parse(raw); } catch { return; }
+    if (!msg || typeof msg !== 'object') return;
+
+    if (!player) {
+      const name = String(msg.name ?? '').trim();
+      const password = String(msg.password ?? '');
+      if (msg.t !== 'login' && msg.t !== 'create') return;
+      if (password.length < 4 || password.length > 100) return fail('Mot de passe : 4 caractères minimum.');
+      if (zone.players.size >= MAX_PLAYERS) return fail('Le serveur est plein.');
+      let char;
+      if (msg.t === 'create') {
+        const v = validateCreation(msg.character ?? {});
+        if (!v.ok) return fail(v.errors.join(' '));
+        if (db.exists(v.name)) return fail('Ce nom est déjà pris.');
+        char = buildCharacter({ ...msg.character, name: v.name });
+        db.create(char.name, password, char);
+      } else {
+        char = db.load(name, password);
+        if (!char) return fail('Nom ou mot de passe incorrect.');
+      }
+      if (online.has(char.name.toLowerCase())) return fail('Ce personnage est déjà connecté.');
+      // Mise à niveau des sauvegardes anciennes (champs ajoutés plus tard).
+      char.resources = { ...maxResources(char), ...(char.resources ?? {}) };
+      online.add(char.name.toLowerCase());
+      send({ t: 'welcome', world: { seed: 1337 } });
+      player = zone.addPlayer(char, send);
+      return;
+    }
+    zone.handle(player, msg);
+  });
+
+  ws.on('close', () => {
+    clearInterval(refill);
+    if (player) { online.delete(player.char.name.toLowerCase()); zone.removePlayer(player); }
+  });
+});
+
+// --- Boucle de jeu --------------------------------------------------------------
+let last = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  const dt = Math.min(0.25, (now - last) / 1000);
+  last = now;
+  zone.tick(dt);
+}, TICK * 1000);
+setInterval(() => zone.saveAll(), 30_000);
+
+const shutdown = () => { zone.saveAll(); db.close(); process.exit(0); };
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+
+http.listen(PORT, () => console.log(`Brumeval écoute sur http://localhost:${PORT} (WebSocket /ws)`));

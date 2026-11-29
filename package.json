@@ -1,0 +1,22 @@
+{
+  "name": "brumeval",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mini-MMO navigateur en fantasy sombre, règles D&D SRD 5.2.1",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n serveur,client -c yellow,cyan \"node --watch --no-warnings=ExperimentalWarning server/index.js\" \"vite\"",
+    "build": "vite build",
+    "start": "node --no-warnings=ExperimentalWarning server/index.js",
+    "test": "node --no-warnings=ExperimentalWarning --test test/*.test.js"
+  },
+  "engines": { "node": ">=22.13" },
+  "dependencies": {
+    "ws": "8.18.3"
+  },
+  "devDependencies": {
+    "concurrently": "9.2.1",
+    "phaser": "3.90.0",
+    "vite": "6.4.1"
+  }
+}

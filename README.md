@@ -1,0 +1,67 @@
+# Brumeval
+
+Mini-MMO navigateur en **fantasy sombre**, vue isométrique, combat en temps réel, règles **D&D 2024 (SRD 5.2.1)**.
+Inspirations : l'esprit de *The 4th Coming* (monde ouvert, mort punitive, social) et de *Baldur's Gate* (règles D&D, groupes, choix).
+
+> Les cendres du Glas tombent depuis sept hivers. Les morts ne restent plus couchés.
+
+## Lancer le jeu (Ubuntu)
+
+Prérequis : Node.js ≥ 22.13 (`node -v`). Sinon : `curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs`.
+
+```bash
+npm install
+npm run dev          # serveur (port 2567) + client avec rechargement auto
+```
+Ouvrir **http://localhost:5173**. Les amis sur le même réseau (ou via ZeroTier / Tailscale) : `http://<ton-ip>:5173`.
+
+Production (un seul port) :
+```bash
+npm run build && npm start   # http://localhost:2567
+```
+Options : `PORT`, `MAX_PLAYERS` (plafond technique, 100 par défaut), `DB_FILE`.
+Machine sans carte graphique ou très lente : ajouter `?canvas` à l'URL.
+
+Tests : `npm test`.
+
+## Commandes en jeu
+
+| Action | Commande |
+|---|---|
+| Se déplacer | Clic sur le sol |
+| Attaquer (auto) | Clic sur un ennemi |
+| Capacités | Touches **1**, **2** ; **9** = potion |
+| Ramasser | Clic sur un butin / une dépouille |
+| Soigner un allié (clerc) | Clic sur l'allié, puis **2** |
+| Fiche de personnage | **C** |
+| Parler | **Entrée** |
+| Repos long | Bouton au temple de Cendrefort |
+
+## Contenu du prototype (v0.1)
+
+- Création de personnage SRD 5.2.1 : 3 classes (guerrier, magicien, clerc), 4 espèces, 4 historiques avec don d'origine, achat de points (27), bonus +2/+1 ou +1/+1/+1.
+- Monde ouvert 64×64 : village sûr de Cendrefort, forêt des Loups, camp des pillards, ruines du Glas (morts-vivants, goule élite).
+- Combat temps réel : d20 contre CA, critiques, avantage/désavantage, maîtrise d'armes (Sape, Renversement), vulnérabilités, Ténacité des morts-vivants, paralysie de la goule.
+- Sorts : Trait de feu, Projectile magique, Flamme sacrée, Soins ; emplacements de sorts rechargés au repos long.
+- **Mort lourde** : or et sac tombent dans une dépouille (le défunt seul peut la fouiller 60 s, puis tout le monde), −10 % de l'XP du niveau, retour au temple à mi-PV. Réglages dans `shared/rules.js` (`DEATH`).
+- Multijoueur : joueurs visibles en temps réel, chat, XP partagée entre joueurs proches.
+- Comptes et personnages sauvegardés (SQLite).
+
+## Architecture
+
+```
+shared/   règles SRD, créatures, carte (communs serveur et client)
+server/   serveur faisant autorité : WebSocket, zones, IA des monstres, pathfinding A*, base SQLite
+client/   Phaser 3 (rendu isométrique) + interface HTML
+```
+Une `Zone` simule un espace de jeu ; les **donjons instanciés** seront de nouvelles zones créées à la demande pour un groupe.
+
+## Feuille de route
+
+1. ~~Prototype : carte, multi, combat, création, chat, mort lourde~~
+2. Groupes sans limite (invitations, partage XP/butin), donjons instanciés à difficulté adaptative, PNJ à dialogues, quêtes, marchand, inventaire/équipement
+3. Guildes, commerce, factions et réputation, mode MJ dans le navigateur
+4. Mise en ligne (HTTPS), PostgreSQL, cartes dessinées dans Tiled, graphismes
+5. Option : PNJ conversationnels via IA locale
+
+Règles : voir [LICENSE-SRD.md](LICENSE-SRD.md).
