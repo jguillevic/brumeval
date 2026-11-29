@@ -21,6 +21,7 @@ npm run build && npm start   # http://localhost:2567
 ```
 Options : `PORT`, `MAX_PLAYERS` (plafond technique, 100 par défaut), `DB_FILE`.
 Machine sans carte graphique ou très lente : ajouter `?canvas` à l'URL.
+Styles graphiques (Menu → Graphismes) : pixel art (par défaut), prérendu (essai : personnages rendus en 3D), ancien.
 
 Démo solo hors ligne (un seul fichier HTML, le serveur tourne dans la page) : `npm run build:solo` → `dist-solo/brumeval-solo.html`.
 
@@ -76,3 +77,5 @@ Une `Zone` simule un espace de jeu ; les **donjons instanciés** seront de nouve
 5. Option : PNJ conversationnels via IA locale
 
 Règles : voir [LICENSE-SRD.md](LICENSE-SRD.md).
+
+Images tierces : voir [LICENSE-ASSETS.md](LICENSE-ASSETS.md). Les personnages du mode **Graphismes : prérendu (essai)** viennent du projet [Flare](https://github.com/flareteam/flare-game) sous **CC-BY-SA 3.0** : toute redistribution doit citer les auteurs (attribution), et les images modifiées (nos planches le sont) doivent rester sous la même licence (partage à l'identique). Les planches se régénèrent avec `scripts/prerendu-atlas.py` à partir d'un clone de flare-game.

@@ -521,9 +521,11 @@ soundBtn.addEventListener('click', () => { audio.unlock(); audio.cycleMode(); so
 
 // ------------------------------------------------------------------ graphismes
 const gfxBtn = $('#gfx-toggle');
-gfxBtn.textContent = gfxMode() === 'pixel' ? 'Graphismes : pixel art' : 'Graphismes : ancien';
+const GFX_MODES = { pixel: 'pixel art', prerendu: 'prérendu (essai)', ancien: 'ancien' };
+const GFX_ORDER = Object.keys(GFX_MODES);
+gfxBtn.textContent = `Graphismes : ${GFX_MODES[gfxMode()] ?? GFX_MODES.pixel}`;
 gfxBtn.addEventListener('click', () => {
-  setGfxMode(gfxMode() === 'pixel' ? 'ancien' : 'pixel');
+  setGfxMode(GFX_ORDER[(GFX_ORDER.indexOf(gfxMode()) + 1) % GFX_ORDER.length]);
   addLog('Changement de style graphique…', 'system');
   setTimeout(() => location.reload(), 300);
 });
