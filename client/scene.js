@@ -8,6 +8,7 @@ import { buildPixelArt, buildFurniture, block as pixelBlock, gfxMode } from './p
 import { buildingAt } from '../shared/map.js';
 import { preloadPrerendu, createPrerenduAnims, prerenduKey, prerenduMeta, flareDir } from './prerendu.js';
 import { preloadPrerenduDecor, PrerenduDecor } from './prerendu-decor.js';
+import { preloadBatiments, buildingRender, exteriorStrips, interiorImage, interiorMask, propTexture } from './prerendu-batiments.js';
 
 const TW = 64, TH = 32;
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
@@ -49,7 +50,7 @@ class WorldScene extends Phaser.Scene {
 
   // Les planches prérendues ne sont chargées que dans ce mode (le reste est généré dans create()).
   preload() {
-    if (gfxMode() === 'prerendu') { preloadPrerendu(this); preloadPrerenduDecor(this); }
+    if (gfxMode() === 'prerendu') { preloadPrerendu(this); preloadPrerenduDecor(this); preloadBatiments(this); }
   }
 
   create() {
@@ -242,6 +243,7 @@ class WorldScene extends Phaser.Scene {
       }
       return chunks.get(k);
     };
+    const n0 = this.children.list.length;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const t = tiles[y * W + x];
       const groundType = GROUND[t] ? t : (t === T.GRAVE ? T.DEAD : t === T.TREE ? T.GRASS : (t === T.BWALL || t === T.DOOR || t === T.FURN) ? T.BFLOOR : T.FLOOR);
@@ -263,11 +265,16 @@ class WorldScene extends Phaser.Scene {
       else if (t === T.FORGE) this.add.image(base.x, base.y, 'forge').setOrigin(0.5, 1).setDepth(depth);
       else if (t === T.WELL) this.add.image(base.x, base.y - 6, 'puits').setOrigin(0.5, 1).setDepth(depth);
     }
+    // Décor du monde (sol, arbres, murs…) : masqué dans un intérieur rendu, dont l'image couvre ce qui est derrière.
+    this.mapObjects = this.children.list.slice(n0);
     // Feux permanents. Chaque feu appartient à un espace (dehors = null, ou un bâtiment).
     this.fires = [];
     const fire = (tx, ty, r, label, z = 0) => {
       const p = iso(tx, ty);
       const space = buildingAt(tx, ty);
+      // Bâtiment rendu dans Blender : la flamme se pose à la hauteur indiquée par le rendu (ex. la coupe de l'autel).
+      const fz = space && this.prerendu ? buildingRender(this, space)?.meta.flammes?.[label] : undefined;
+      if (fz !== undefined) z = fz * 39.19;
       const f = this.add.image(p.x, p.y - z, 'flamme').setOrigin(0.5, 1).setDepth((tx + ty) * 10 + 12);
       this.tweens.add({ targets: f, scaleY: { from: 0.85, to: 1.15 }, scaleX: { from: 1.05, to: 0.9 }, duration: 220, yoyo: true, repeat: -1 });
       const objs = [f];
@@ -287,6 +294,8 @@ class WorldScene extends Phaser.Scene {
   buildBuildings() {
     buildFurniture(this);
     this.buildings = new Map();
+    this.renderedLore ??= new Set();
+    this.glows = [];
     this.space = null;
     for (const b of this.world.buildings) {
       const outside = [], inside = [];
@@ -307,18 +316,22 @@ class WorldScene extends Phaser.Scene {
       };
       const low = `iwall_low_${b.id}`;
       if (!this.textures.exists(low)) pixelBlock(this, low, { top: '#2a2420', left: b.colors.left, right: b.colors.right, height: 4, bricks: false });
+      // Mode prérendu : vues rendues dans Blender (extérieur en bandes, intérieur d'un seul tenant) si elles existent.
+      const render = this.prerendu ? buildingRender(this, b.id) : null;
+      if (render?.ext) outside.push(...exteriorStrips(this, b, render));
+      if (render?.int && !b.closed) inside.push(interiorImage(this, render));
       for (const t of b.tiles.values()) {
         const base = iso(t.x + 1, t.y + 1), depth = (t.x + t.y + 1) * 10;
         const isDoor = b.door && t.x === b.door.x && t.y === b.door.y;
         const doorFace = isDoor ? (b.tiles.has(`${t.x + 1},${t.y}`) ? 'left' : 'right') : null;
-        outside.push(this.add.image(base.x, base.y, tex(t.height, doorFace)).setOrigin(0.5, 1).setDepth(depth));
-        if (b.closed || isDoor || !t.wall) continue;
+        if (!render?.ext) outside.push(this.add.image(base.x, base.y, tex(t.height, doorFace)).setOrigin(0.5, 1).setDepth(depth));
+        if (b.closed || isDoor || !t.wall || render?.int) continue;
         // Murs hauts seulement au fond du bâtiment (bords nord et ouest) ; partout ailleurs, murs bas pour bien voir.
         const tall = !t.front && (t.y === b.y0 || t.x === b.x0);
         inside.push(this.add.image(base.x, base.y, tall ? inner(Math.min(t.height, 52)) : low).setOrigin(0.5, 1).setDepth(depth));
       }
-      for (const r of b.rects) outside.push(r.roof === 'fleche' ? this.drawSpire(r) : this.drawRoof(r));
-      for (const f of b.furniture) {
+      if (!render?.ext) for (const r of b.rects) outside.push(r.roof === 'fleche' ? this.drawSpire(r) : this.drawRoof(r));
+      for (const f of render?.int ? [] : b.furniture) {
         const base = iso(f.x + 1, f.y + 1), depth = (f.x + f.y + 1) * 10;
         const pr = this.decor?.furniture(f);
         if (pr) { inside.push(pr); continue; }
@@ -326,7 +339,11 @@ class WorldScene extends Phaser.Scene {
         inside.push(this.add.image(small ? iso(f.x + 0.5, f.y + 0.5).x : base.x, small ? iso(f.x + 0.5, f.y + 0.5).y + 6 : base.y, `f_${f.type}`).setOrigin(0.5, 1).setDepth(depth));
       }
       for (const o of inside) o.setVisible(false);
-      this.buildings.set(b.id, { def: b, outside, inside });
+      const mask = render?.int ? { img: interiorMask(this, render), m: render.meta.interieur } : null;
+      for (const id of render?.meta.lore ?? []) this.renderedLore.add(id);
+      // Vitraux et fenêtres du rendu qui luisent dans l'obscurité, vus de dehors : [x, y, hauteur] en cases.
+      if (render?.ext) for (const [x, y, zz] of render.meta.lueurs ?? []) { const p = iso(x, y); this.glows.push({ x: p.x, y: p.y - zz * 39.19 }); }
+      this.buildings.set(b.id, { def: b, outside, inside, mask });
     }
     this.refreshSpace(null, true);
   }
@@ -412,9 +429,12 @@ class WorldScene extends Phaser.Scene {
   refreshSpace(space, force = false) {
     if (space === this.space && !force) return;
     this.space = space;
+    // Dans un intérieur rendu (Blender), seul ce bâtiment est visible : le reste serait dessiné par-dessus son image.
+    const hideWorld = !!this.buildings.get(space)?.mask;
+    for (const o of this.mapObjects) o.setVisible(!hideWorld);
     for (const [id, bl] of this.buildings) {
       const inHere = id === space;
-      for (const o of bl.outside) o.setVisible(!inHere);
+      for (const o of bl.outside) o.setVisible(!inHere && !hideWorld);
       for (const o of bl.inside) o.setVisible(inHere);
     }
     for (const f of this.fires) for (const o of f.objs) o.setVisible(f.space === space || (space === null && f.space === null));
@@ -475,7 +495,14 @@ class WorldScene extends Phaser.Scene {
     if (this.space) {
       // Dedans : tout est noir sauf l'intérieur du bâtiment (même empreinte que dehors).
       rt.fill(0x000000, 1);
-      const b = this.buildings.get(this.space).def;
+      const bl = this.buildings.get(this.space), b = bl.def;
+      if (bl.mask) {
+        // Intérieur rendu : la zone visible est exactement celle de l'image (son alpha), faiblement voilée.
+        const { img, m } = bl.mask;
+        img.setScale(z).setAlpha(0.8);
+        rt.erase(img, (m.left - cam.worldView.x) * z, (m.top - cam.worldView.y) * z);
+        return;
+      }
       const sc = (x, y, up = 0) => { const p = iso(x, y); return { x: (p.x - cam.worldView.x) * z, y: (p.y - up - cam.worldView.y) * z }; };
       this.maskG ??= this.make.graphics({ add: false });
       // Intérieur éclairé à la lanterne, uniformément ; aucune lumière ne déborde dehors.
@@ -498,6 +525,7 @@ class WorldScene extends Phaser.Scene {
     const me = this.views.get(this.myId);
     if (me) light(me.container.x, me.container.y - 20, (dark > 0.7 ? 190 : 330) * flick(1), 1);
     for (const f of this.fires) if (f.space === this.space) light(f.x, f.y, f.r * flick(f.x), 0.95);
+    for (const g of this.glows) light(g.x, g.y, 34 * flick(g.x), 0.55);
     for (const v of this.views.values()) {
       if (!v.container.visible) continue;
       if (v.kind === 'npc' && v.data.torch) light(v.container.x, v.container.y - 30, 130 * flick(v.x), 0.95);
@@ -577,7 +605,10 @@ class WorldScene extends Phaser.Scene {
       c.add([shadow, sprite, torch, label]);
       v = { container: c, sprite, label, torch, kind, x: data.x, y: data.y, h: sprite.height };
     } else {
-      const sprite = this.add.image(0, 0, `lore_${data.kind}`).setOrigin(0.5, 0.85);
+      const pt = this.prerendu ? propTexture(this, `lore_${data.kind}`) : null;
+      const sprite = pt ? this.add.image(0, 0, pt.key).setDisplayOrigin(pt.ox, pt.oy) : this.add.image(0, 0, `lore_${data.kind}`).setOrigin(0.5, 0.85);
+      // Écrit déjà dessiné dans le rendu d'un bâtiment (ex. le registre sur son lutrin) : on ne garde que la lueur.
+      if (this.renderedLore?.has(data.id)) sprite.setVisible(false);
       const glow = this.add.image(0, -6, 'glow_or').setScale(0.8, 0.45).setAlpha(0.5).setVisible(!data.read);
       this.tweens.add({ targets: glow, alpha: { from: 0.2, to: 0.6 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       c.add([glow, sprite]);
