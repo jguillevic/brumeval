@@ -1,0 +1,15 @@
+{
+ "id": "maison_garin",
+ "exterieur": {
+  "left": -411.0,
+  "top": 446.0,
+  "width": 670,
+  "height": 456
+ },
+ "interieur": {
+  "left": -411.0,
+  "top": 446.0,
+  "width": 670,
+  "height": 456
+ }
+}
