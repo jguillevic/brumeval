@@ -1,0 +1,208 @@
+// Mode graphique « prérendu » pour le DÉCOR (sol, arbres, murs, bâtiments, mobilier) :
+// rendus 3D de Flare (CC-BY-SA 3.0, voir LICENSE-ASSETS.md), réduits à la grille 64×32
+// et assombris par scripts hors dépôt. Module autonome : scene.js n'appelle que
+// preloadPrerenduDecor() et les méthodes de PrerenduDecor (chacune peut répondre null
+// pour garder le rendu par défaut).
+import { T } from '../shared/map.js';
+import solUrl from './assets/prerendu/decor/sol.png';
+import objUrl from './assets/prerendu/decor/objets.png';
+import ATLAS from './assets/prerendu/decor/decor.json';
+
+const TW = 64, TH = 32;
+const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
+// Hachage déterministe d'une case (variantes sans motif visible).
+const hash = (x, y, s = 0) => {
+  let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+const pick = (list, x, y, s) => list[Math.floor(hash(x, y, s) * list.length)];
+const range = (prefix, n) => Array.from({ length: n }, (_, i) => `${prefix}_${i}`);
+
+const GROUND = {
+  [T.GRASS]: range('grass', 8), [T.PATH]: range('path', 8), [T.WATER]: range('water', 4),
+  [T.FLOOR]: range('floor', 6), [T.DEAD]: range('dead', 6), [T.DIRT]: range('dirt', 6), [T.BFLOOR]: range('wood', 4),
+};
+const PINES = range('tree_pine', 4), LEAVES = range('tree_leaf', 4), DEAD_TREES = range('tree_dead', 4);
+const GRAVES = range('grave', 4);
+const RUINS = ['wall_a', 'wall_b', 'ruin_broken', 'ruin_pillar', 'ruin_rubble', 'ruin_broken'];
+const CAMP = ['tent_0', 'tent_1', 'crates', 'logs', 'crate_open'];
+const FURN = { autel: 'f_autel', banc: 'f_banc', comptoir: 'f_comptoir', table: 'f_table', tonneau: 'f_tonneau', foyer: 'f_foyer', etagere: 'f_etagere', lit: 'f_lit', enclume: 'f_enclume' };
+
+export function preloadPrerenduDecor(scene) {
+  scene.load.image('pr_sol', solUrl);
+  scene.load.image('pr_obj', objUrl);
+}
+
+export class PrerenduDecor {
+  constructor(scene) {
+    this.scene = scene;
+    this.world = scene.world;
+    for (const [key, frames] of [['pr_sol', ATLAS.sol], ['pr_obj', ATLAS.objets]]) {
+      const tex = scene.textures.get(key);
+      for (const [name, f] of Object.entries(frames)) tex.add(name, 0, f.x, f.y, f.w, f.h);
+    }
+    // Cases des bâtiments en pierre : dallage au lieu du plancher.
+    this.stoneFloor = new Set();
+    for (const b of this.world.buildings) if (b.stone) for (const k of b.tiles.keys()) this.stoneFloor.add(k);
+  }
+
+  // Sol : [texture, cadre] ou null.
+  groundFrame(t, x, y) {
+    if (t === T.BFLOOR && this.stoneFloor.has(`${x},${y}`)) return ['pr_sol', pick(range('church', 4), x, y, 1)];
+    const list = GROUND[t];
+    return list ? ['pr_sol', pick(list, x, y, t)] : null;
+  }
+
+  // Image ancrée au centre de la case (point d'ancrage Flare).
+  image(name, x, y, depth, dy = 0) {
+    const f = ATLAS.objets[name];
+    const c = iso(x + 0.5, y + 0.5);
+    return this.scene.add.image(c.x, c.y + dy, 'pr_obj', name).setOrigin(f.ax / f.w, f.ay / f.h).setDepth(depth);
+  }
+
+  // Objets posés sur la carte. Renvoie true si la case est prise en charge.
+  placeObject(t, x, y) {
+    const depth = (x + y + 1) * 10;
+    const base = iso(x + 1, y + 1);
+    const w = this.world;
+    if (t === T.TREE) {
+      const ruins = x <= 24 && y >= 45;
+      const list = ruins ? DEAD_TREES : (y < 18 || hash(x, y, 3) < 0.7 ? PINES : LEAVES);
+      const img = this.image(pick(list, x, y, 4), x, y, depth);
+      const s = 0.9 + hash(x, y, 5) * 0.25;
+      img.setScale(s).setFlipX(hash(x, y, 6) < 0.5);
+      return true;
+    }
+    if (t === T.GRAVE) { this.image(pick(GRAVES, x, y, 7), x, y, depth); return true; }
+    if (t === T.WELL) { this.image('puits', x, y, depth); return true; }
+    if (t === T.WALL) {
+      if (w.inSafeZone(x, y)) {
+        this.scene.add.image(base.x, base.y, this.block(hash(x, y, 8) < 0.5 ? 'wall_a' : 'wall_b', 34)).setOrigin(0.5, 1).setDepth(depth);
+      } else if (x >= 47) this.image(pick(CAMP, x, y, 9), x, y, depth);
+      else this.image(pick(RUINS, x, y, 10), x, y, depth);
+      return true;
+    }
+    return false;
+  }
+
+  // Bloc de pierre 64×(32+side), ancré au coin bas (origine 0.5, 1) comme les blocs pixel art.
+  // Recomposé colonne par colonne : chapeau et pied gardés, milieu répété (ou étiré pour une porte).
+  block(src, side, { door = null, stretch = false } = {}) {
+    const key = `pr_blk_${src}_${side}_${door ?? ''}`;
+    const scene = this.scene;
+    if (scene.textures.exists(key)) return key;
+    const H = 32 + side;
+    const tex = scene.textures.createCanvas(key, TW, H);
+    const ctx = tex.getContext();
+    const img = scene.textures.get('pr_obj').getSourceImage();
+    const draw = (name, flip, x0, x1, stretchMid) => {
+      const f = ATLAS.objets[name];
+      const srcSide = Math.round(f.ay - 16);
+      const K = Math.min(7, Math.floor(side / 3)), B = Math.min(12, Math.floor(side / 3));
+      const M = side - K - B, P = srcSide - K - B;
+      for (let cx = x0; cx < x1; cx++) {
+        // Colonne de la source correspondant à la colonne cx du bloc (miroir si porte à droite).
+        const sx = Math.round(flip ? (f.ax - (cx - 32) - 1) : (f.ax + (cx - 32)));
+        if (sx < 0 || sx >= f.w) continue;
+        const e = Math.floor(16 + (32 - Math.abs(cx + 0.5 - 32)) / 2); // bas du losange supérieur
+        const col = (y, h, dy, dh = h) => { if (h > 0 && dh > 0) ctx.drawImage(img, f.x + sx, f.y + y, 1, h, cx, dy, 1, dh); };
+        col(0, e + K, 0);                                 // dessus + premier rang
+        if (stretchMid) col(e + K, P, e + K, M);          // milieu étiré
+        else for (let d = 0; d < M; d += P) col(e + K, Math.min(P, M - d), e + K + d); // milieu répété
+        col(e + srcSide - B, Math.min(B, H - (e + side - B)), e + side - B); // pied
+      }
+    };
+    if (door) {
+      draw('wall_a', false, door === 'left' ? 32 : 0, door === 'left' ? 64 : 32, false);
+      draw('gate_l', door === 'right', door === 'left' ? 0 : 32, door === 'left' ? 32 : 64, true);
+    } else draw(src, false, 0, 64, stretch);
+    tex.refresh();
+    return key;
+  }
+
+  // Bloc à colombages : pied de pierre, enduit, poutres sombres (peint, lissé, éclairage doux).
+  timber(b, side, { door = null, shutters = false, windows = false, inner = false } = {}) {
+    const key = `pr_tim_${b.id}_${side}_${door ?? ''}_${shutters ? 1 : 0}${windows ? 1 : 0}${inner ? 1 : 0}`;
+    const scene = this.scene;
+    if (scene.textures.exists(key)) return key;
+    const base = this.block('wall_b', side);
+    const H = 32 + side;
+    const tex = scene.textures.createCanvas(key, TW, H);
+    const ctx = tex.getContext();
+    ctx.drawImage(scene.textures.get(base).getSourceImage(), 0, 0);
+    const plinth = Math.min(8, Math.floor(side / 4));
+    const face = (left) => {
+      // Parallélogramme de la face : x de 0..32 (gauche) ou 32..64 (droite).
+      ctx.save();
+      const top = (x) => (left ? 16 + x / 2 : 32 - (x - 32) / 2);
+      ctx.beginPath();
+      const xa = left ? 0 : 32, xb = left ? 32 : 64;
+      ctx.moveTo(xa, top(xa)); ctx.lineTo(xb, top(xb)); ctx.lineTo(xb, top(xb) + side - plinth); ctx.lineTo(xa, top(xa) + side - plinth); ctx.closePath();
+      ctx.clip();
+      const g = ctx.createLinearGradient(0, 16, 0, H);
+      const lum = left ? 0.72 : 0.95;
+      const c = (r, gg, bb, a = 1) => `rgba(${Math.round(r * lum)},${Math.round(gg * lum)},${Math.round(bb * lum)},${a})`;
+      g.addColorStop(0, c(122, 110, 92)); g.addColorStop(1, c(88, 78, 64));
+      ctx.fillStyle = g; ctx.fillRect(xa, 0, 32, H);
+      // Grain d'enduit.
+      for (let i = 0; i < 70; i++) {
+        const px = xa + hash(i, side, left ? 1 : 2) * 32, py = 16 + hash(side, i, 3) * side;
+        ctx.fillStyle = c(60, 52, 42, 0.25); ctx.fillRect(px, py, 1.5, 1);
+      }
+      // Poutres : sablières, poteaux, écharpes.
+      ctx.strokeStyle = c(48, 32, 20); ctx.lineCap = 'square';
+      const line = (x1, y1, x2, y2, w = 2.2) => { ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+      const sl = (x, d) => top(x) + d;
+      const mid = Math.floor((side - plinth) / 2);
+      for (const d of [1, mid, side - plinth - 1]) line(xa, sl(xa, d), xb, sl(xb, d), 2.4);
+      for (const x of [xa + 1, xa + 16, xb - 1]) line(x, sl(x, 0), x, sl(x, side - plinth), 2.2);
+      line(xa + 1, sl(xa + 1, mid), xa + 16, sl(xa + 16, 1), 1.8);
+      line(xb - 1, sl(xb - 1, mid), xa + 16, sl(xa + 16, 1), 1.8);
+      // Fenêtres (volets clos ou lueur), porte.
+      const onDoor = door === (left ? 'left' : 'right');
+      if (!onDoor && (windows || shutters) && !inner && side >= 24) {
+        const wx = xa + 7, wy = sl(wx, mid + 3);
+        const wh = Math.min(9, side - plinth - mid - 6);
+        ctx.fillStyle = shutters ? c(58, 40, 26) : 'rgba(232,160,64,0.9)';
+        ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + 6, wy + (left ? 3 : -3)); ctx.lineTo(wx + 6, wy + (left ? 3 : -3) + wh); ctx.lineTo(wx, wy + wh); ctx.closePath(); ctx.fill();
+      }
+      if (onDoor) {
+        const dx = xa + (left ? 18 : 6), dw = 9, dh = Math.min(20, side - 2);
+        const y0 = sl(dx, side - dh), slope = left ? dw / 2 : -dw / 2;
+        ctx.fillStyle = 'rgba(14,10,8,1)';
+        ctx.beginPath(); ctx.moveTo(dx, y0); ctx.lineTo(dx + dw, y0 + slope); ctx.lineTo(dx + dw, y0 + slope + dh); ctx.lineTo(dx, y0 + dh); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = c(70, 48, 28); ctx.lineWidth = 1.5; ctx.stroke();
+      }
+      ctx.restore();
+    };
+    face(true); face(false);
+    // Dessus : poutre / enduit sombre.
+    ctx.fillStyle = 'rgba(40,30,24,1)';
+    ctx.beginPath(); ctx.moveTo(32, 0); ctx.lineTo(64, 16); ctx.lineTo(32, 32); ctx.lineTo(0, 16); ctx.closePath(); ctx.fill();
+    tex.refresh();
+    return key;
+  }
+
+  // Bloc extérieur d'une case de bâtiment (hauteur h en pixels écran, porte 'left'/'right').
+  buildingTex(b, h, door) {
+    if (b.stone) return this.block('wall_a', h, { door });
+    if (b.timber) return this.timber(b, h, { door, shutters: !!b.closed, windows: !b.closed });
+    return null;
+  }
+
+  // Murs intérieurs (fond haut, ou bas devant : h ≤ 8).
+  innerTex(b, h) {
+    if (h < 16) return null;
+    if (b.stone) return this.block('wall_a', h);
+    if (b.timber) return this.timber(b, h, { inner: true });
+    return null;
+  }
+
+  // Meuble : image prérendue, ou null pour garder le meuble par défaut.
+  furniture(f) {
+    const name = FURN[f.type];
+    if (!name) return null;
+    return this.image(name, f.x, f.y, (f.x + f.y + 1) * 10);
+  }
+}
