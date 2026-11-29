@@ -7,6 +7,7 @@ import { T } from '../shared/map.js';
 import solUrl from './assets/prerendu/decor/sol.png';
 import objUrl from './assets/prerendu/decor/objets.png';
 import ATLAS from './assets/prerendu/decor/decor.json';
+import { propImage } from './prerendu-batiments.js';
 
 const TW = 64, TH = 32;
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
@@ -66,6 +67,9 @@ export class PrerenduDecor {
     const depth = (x + y + 1) * 10;
     const base = iso(x + 1, y + 1);
     const w = this.world;
+    // Objet rendu dans Blender (assets/prerendu/batiments/_props) prioritaire sur l'atlas Flare.
+    const propKey = { [T.TREE]: 'tree', [T.GRAVE]: 'grave', [T.WELL]: 'puits' }[t] ?? (t === T.WALL && w.inSafeZone(x, y) ? 'wall' : null);
+    if (propKey && propImage(this.scene, propKey, x, y, depth)) return true;
     if (t === T.TREE) {
       const ruins = x <= 24 && y >= 45;
       const list = ruins ? DEAD_TREES : (y < 18 || hash(x, y, 3) < 0.7 ? PINES : LEAVES);
@@ -201,6 +205,8 @@ export class PrerenduDecor {
 
   // Meuble : image prérendue, ou null pour garder le meuble par défaut.
   furniture(f) {
+    const prop = propImage(this.scene, `f_${f.type}`, f.x, f.y, (f.x + f.y + 1) * 10);
+    if (prop) return prop;
     const name = FURN[f.type];
     if (!name) return null;
     return this.image(name, f.x, f.y, (f.x + f.y + 1) * 10);
