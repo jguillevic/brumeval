@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import { buildWorld, T } from '../shared/map.js';
 import { MONSTERS } from '../shared/monsters.js';
 import { NPCS } from '../shared/lore.js';
+import { buildPixelArt, gfxMode } from './pixelart.js';
 
 const TW = 64, TH = 32;
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
@@ -39,9 +40,13 @@ class WorldScene extends Phaser.Scene {
 
   create() {
     this.makeTextures();
+    this.pixel = gfxMode() === 'pixel';
+    if (this.pixel) buildPixelArt(this);
     this.drawMap();
     this.cameras.main.setBackgroundColor('#0b0d10');
-    this.cameras.main.setZoom(Math.min(this.scale.width, this.scale.height) < 600 ? 1 : 1.25);
+    // En pixel art, zoom entier pour des pixels nets.
+    this.cameras.main.setZoom(this.pixel || Math.min(this.scale.width, this.scale.height) < 600 ? 1 : 1.25);
+    this.cameras.main.roundPixels = this.pixel;
     const dbg = new URLSearchParams(location.search);
     if (this.renderer.type === Phaser.WEBGL && !dbg.has('novfx')) this.cameras.main.postFX.addVignette(0.5, 0.5, 0.85, 0.45);
     if (!dbg.has('noash')) this.makeAsh();

@@ -7,6 +7,7 @@ import { periodOf } from '../server/npcs.js';
 import { startGame } from './scene.js';
 import { icon } from './icons.js';
 import { audio, themeFor } from './audio.js';
+import { gfxMode, setGfxMode } from './pixelart.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...children) => {
@@ -517,3 +518,12 @@ $('#notes-toggle').addEventListener('click', toggleNotes);
 const soundBtn = $('#sound-toggle');
 soundBtn.textContent = audio.label();
 soundBtn.addEventListener('click', () => { audio.unlock(); audio.cycleMode(); soundBtn.textContent = audio.label(); addLog(audio.label(), 'system'); });
+
+// ------------------------------------------------------------------ graphismes
+const gfxBtn = $('#gfx-toggle');
+gfxBtn.textContent = gfxMode() === 'pixel' ? 'Graphismes : pixel art' : 'Graphismes : ancien';
+gfxBtn.addEventListener('click', () => {
+  setGfxMode(gfxMode() === 'pixel' ? 'ancien' : 'pixel');
+  addLog('Changement de style graphique…', 'system');
+  setTimeout(() => location.reload(), 300);
+});
