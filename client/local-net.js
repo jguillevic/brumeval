@@ -25,6 +25,7 @@ window.claude?.hot?.snapshot?.(() => ({ char: current ?? loadSave() }));
 
 export function createLocalNet(dispatch) {
   const zone = new Zone('solo', buildWorld(), { onSave: save });
+  if (new URLSearchParams(location.search).has('debug')) window.__zone = zone;
   let player = null;
   const deliver = (msg) => queueMicrotask(() => dispatch(msg.t === 'self' ? structuredClone(msg) : msg));
   const fail = (error) => deliver({ t: 'error', error });

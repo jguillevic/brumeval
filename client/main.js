@@ -3,6 +3,7 @@ import {
   SPECIES, WEAPONS, XP_TABLE, acFor, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, validateCreation,
 } from '../shared/rules.js';
 import { startGame } from './scene.js';
+import { icon } from './icons.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...children) => {
@@ -195,7 +196,7 @@ net.handlers.welcome = () => {
 };
 net.handlers.self = (m) => {
   game.self = m.char; game.stats = m.stats; game.myId = m.id;
-  game.scene?.setMyId(m.id);
+  game.scene?.setMyId(m.id, m.char.name);
   $('#death').classList.toggle('hidden', !m.dead);
   renderHud();
 };
@@ -260,6 +261,8 @@ function renderHud() {
   $('#h-res').innerHTML = parts.join(' · ');
   renderHotbar();
   if (!$('#sheet').classList.contains('hidden')) renderSheet();
+  renderBag();
+  requestAnimationFrame(layoutHud);
 }
 
 function renderHotbar() {
@@ -284,7 +287,6 @@ function renderHotbar() {
 function renderSheet() {
   const c = game.self, s = game.stats;
   const rows = ABILITIES.map((a) => `<tr><td>${ABILITY_LABELS[a]}</td><td>${c.scores[a]} (${fmtMod(mod(c.scores[a]))})</td></tr>`).join('');
-  const inv = Object.entries(c.inventory).map(([id, n]) => `<tr><td>${ITEMS[id]?.name ?? id}</td><td>× ${n}</td></tr>`).join('') || '<tr><td>Sac vide</td><td></td></tr>';
   $('#sheet').innerHTML = `<button type="button" class="close">Fermer</button><b>${c.name}</b> — ${SPECIES[c.species].name}, ${BACKGROUNDS[c.background].name}<br>
     ${CLASSES[c.cls].name} niveau ${c.level} · Maîtrise ${fmtMod(s.prof)}
     <h4>Caractéristiques</h4><table>${rows}</table>
@@ -293,10 +295,63 @@ function renderSheet() {
       <tr><td>${s.weapon.name}</td><td>${fmtMod(s.weaponAttack)}, ${s.weapon.dice[0]}d${s.weapon.dice[1]}${fmtMod(s.weaponDmgMod)}</td></tr>
       ${s.maxResources.slots ? `<tr><td>Attaque de sort / DD</td><td>${fmtMod(s.spellAttack)} / ${s.spellDC}</td></tr>` : ''}
     </table>
-    <h4>Don</h4>${s.feat.name} — <small>${s.feat.desc}</small>
-    <h4>Sac (${c.gold} po)</h4><table>${inv}</table>`;
+    <h4>Don</h4>${s.feat.name} — <small>${s.feat.desc}</small>`;
 }
+
+// ------------------------------------------------------------------ sac
+const BAG_SLOTS = 20;
+function renderBag() {
+  const c = game.self;
+  if (!c || $('#bag').classList.contains('hidden')) return;
+  const cls = CLASSES[c.cls];
+  const items = Object.entries(c.inventory).filter(([, n]) => n > 0);
+  if (game.bagSel && !c.inventory[game.bagSel]) game.bagSel = null;
+  const cells = [];
+  for (let i = 0; i < BAG_SLOTS; i++) {
+    const it = items[i];
+    if (!it) { cells.push('<div class="cell empty"></div>'); continue; }
+    const [id, n] = it;
+    cells.push(`<button type="button" class="cell${game.bagSel === id ? ' sel' : ''}" data-item="${id}" title="${ITEMS[id]?.name ?? id}">${icon(id)}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`);
+  }
+  const sel = game.bagSel && ITEMS[game.bagSel];
+  const detail = sel
+    ? `<div class="detail">${icon(game.bagSel)}<div><b>${sel.name}</b><small>${sel.desc}</small></div>${game.bagSel === 'potion_soins' ? '<button type="button" class="use" data-use="9">Boire</button>' : ''}</div>`
+    : '<div class="detail hint">Touchez un objet pour le détail.</div>';
+  const armorIcon = cls.armor.base >= 13 ? 'armure' : 'robe';
+  $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold">${icon('or')}${c.gold} po</span><button type="button" class="close">Fermer</button></div>
+    <div class="equip">
+      <div class="eq">${icon(cls.weapon)}<span>${WEAPONS[cls.weapon].name}</span></div>
+      <div class="eq">${icon(armorIcon)}<span>${cls.armor.name}</span></div>
+    </div>
+    <div class="grid">${cells.join('')}</div>${detail}
+    <p class="warn-death">À votre mort, l'or et le contenu du sac tombent dans votre dépouille. L'équipement porté reste sur vous.</p>`;
+}
+function toggleBag() {
+  const open = $('#bag').classList.toggle('hidden') === false;
+  $('#bag-toggle').classList.toggle('on', open);
+  if (open) { $('#sheet').classList.add('hidden'); $('#sheet-toggle').classList.remove('on'); }
+  renderBag();
+}
+$('#bag-toggle').addEventListener('click', toggleBag);
+$('#bag').addEventListener('click', (e) => {
+  if (e.target.closest('.close')) return toggleBag();
+  const use = e.target.closest('[data-use]');
+  if (use) return useKey(use.dataset.use);
+  const cell = e.target.closest('[data-item]');
+  if (cell) { game.bagSel = game.bagSel === cell.dataset.item ? null : cell.dataset.item; renderBag(); }
+});
+
+// Place journal et notifications entre le portrait et les boutons (écrans tactiles).
+function layoutHud() {
+  const p = $('#portrait').getBoundingClientRect();
+  const t = $('#toggles').getBoundingClientRect();
+  const root = document.documentElement.style;
+  root.setProperty('--hud-top', `${Math.round(p.bottom + 8)}px`);
+  root.setProperty('--hud-bottom', `${Math.round(innerHeight - t.top + 8)}px`);
+}
+addEventListener('resize', layoutHud);
 function toggleSheet() {
+  $('#bag').classList.add('hidden'); $('#bag-toggle').classList.remove('on');
   $('#sheet').classList.toggle('hidden');
   $('#sheet-toggle').classList.toggle('on', !$('#sheet').classList.contains('hidden'));
   renderSheet();
@@ -344,6 +399,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { chatInput.focus(); e.preventDefault(); return; }
   if (['1', '2', '9'].includes(e.key)) useKey(e.key);
   if (e.key === 'c' || e.key === 'C') toggleSheet();
+  if (e.key === 'i' || e.key === 'I') toggleBag();
   if (e.key === 'j' || e.key === 'J') $('#log-toggle').click();
   if (e.key === 'Escape') { game.allyTarget = null; game.scene?.clearTarget(); }
 });

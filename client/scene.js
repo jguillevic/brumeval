@@ -103,13 +103,29 @@ class WorldScene extends Phaser.Scene {
       } else if (def.shape === 'small') humanoid(`mob_${type}`, def.color, 0x6e8a3a, 34);
       else humanoid(`mob_${type}`, def.color, type === 'squelette' ? 0xe8e0c8 : 0x8a9a7a, def.elite ? 50 : 44);
     }
-    // Butin / dépouille.
+    // Butin : coffre lumineux. Dépouille : sac et crâne.
     g.clear();
-    g.fillStyle(0x5a3d1e).fillRect(4, 8, 20, 12).fillStyle(0xc9a45c).fillRect(4, 12, 20, 2);
-    g.generateTexture('loot', 28, 22);
+    g.fillStyle(0x6b4520).fillRect(4, 14, 32, 18);
+    g.fillStyle(0x8a5a2a).fillRoundedRect(4, 6, 32, 12, { tl: 6, tr: 6, bl: 0, br: 0 });
+    g.fillStyle(0xe3c27a).fillRect(4, 16, 32, 3).fillRect(18, 6, 4, 26);
+    g.fillStyle(0xfff0b0).fillRect(18, 15, 4, 5);
+    g.lineStyle(1.5, 0x2a1a0a).strokeRect(4, 6, 32, 26);
+    g.generateTexture('loot', 40, 34);
     g.clear();
-    g.fillStyle(0x3a2a2a).fillEllipse(16, 14, 30, 12).fillStyle(0xd8d0b8).fillCircle(8, 12, 4);
-    g.generateTexture('corpse', 32, 24);
+    g.fillStyle(0x4a3a2e).fillEllipse(20, 22, 34, 16);
+    g.fillStyle(0x5e4a3a).fillEllipse(20, 18, 26, 12);
+    g.fillStyle(0xe8e0c8).fillCircle(10, 14, 6);
+    g.fillStyle(0x1a1a1a).fillCircle(8, 13, 1.6).fillCircle(12, 13, 1.6);
+    g.generateTexture('corpse', 40, 32);
+    // Halos en dégradé radial, déjà colorés (la teinte n'existe pas en mode Canvas).
+    for (const [key, rgb] of [['glow_or', '255,200,80'], ['glow_mort', '220,60,50']]) {
+      const tex = this.textures.createCanvas(key, 64, 64);
+      const ctx = tex.getContext();
+      const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, `rgba(${rgb},0.9)`); grad.addColorStop(0.5, `rgba(${rgb},0.35)`); grad.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
+      tex.refresh();
+    }
     g.clear();
     g.fillStyle(0xbab2a6).fillCircle(2, 2, 2);
     g.generateTexture('ash', 4, 4);
@@ -159,7 +175,7 @@ class WorldScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------ état serveur
-  setMyId(id) { this.myId = id; }
+  setMyId(id, name) { this.myId = id; if (name) this.myName = name; }
 
   applyState(state) {
     if (!this.ready) { this.pending = state; return; }
@@ -183,8 +199,15 @@ class WorldScene extends Phaser.Scene {
       let sprite;
       if (kind === 'player') sprite = this.add.image(0, 0, `pc_${data.cls}`).setOrigin(0.5, 1);
       else if (kind === 'monster') sprite = this.add.image(0, 0, `mob_${data.type}`).setOrigin(0.5, 1);
-      else sprite = this.add.image(0, 0, data.corpse ? 'corpse' : 'loot').setOrigin(0.5, 0.7);
+      else sprite = this.add.image(0, 0, data.corpse ? 'corpse' : 'loot').setOrigin(0.5, 0.8);
       const shadow = this.add.ellipse(0, 0, 26, 10, 0x000000, 0.35);
+      if (kind === 'loot') {
+        // Halo pulsant (doré : butin, rouge : dépouille) pour repérer le butin de loin.
+        const glow = this.add.image(0, -2, data.corpse ? 'glow_mort' : 'glow_or').setScale(1.3, 0.65).setAlpha(0.7);
+        this.tweens.add({ targets: glow, alpha: { from: 0.45, to: 1 }, scaleX: { from: 1.1, to: 1.6 }, scaleY: { from: 0.55, to: 0.8 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: sprite, y: -4, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        c.add(glow);
+      }
       c.add([shadow, sprite]);
       if (kind !== 'loot') {
         const color = kind === 'player' ? (id === this.myId ? '#e8d9a8' : '#a8c4e8') : (data.elite ? '#e07a5f' : '#c8b8a8');
@@ -193,9 +216,13 @@ class WorldScene extends Phaser.Scene {
         c.add([label, bar]);
         v = { container: c, sprite, label, bar, kind, x: data.x, y: data.y, h: sprite.height };
       } else {
-        const label = this.add.text(0, -18, data.label, { fontFamily: 'Georgia', fontSize: '10px', color: '#c9b97a', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setAlpha(0.85);
+        const text = data.corpse ? data.label : (data.summary || data.label);
+        const label = this.add.text(0, -40, text, {
+          fontFamily: 'Georgia', fontSize: '12px', color: data.corpse ? '#ff9a8a' : '#ffe08a',
+          backgroundColor: 'rgba(10,10,12,0.75)', padding: { x: 5, y: 2 },
+        }).setOrigin(0.5);
         c.add(label);
-        v = { container: c, sprite, kind, x: data.x, y: data.y, h: 16 };
+        v = { container: c, sprite, kind, x: data.x, y: data.y, h: 30 };
       }
       this.views.set(id, v);
       const p = iso(data.x, data.y);
@@ -221,7 +248,7 @@ class WorldScene extends Phaser.Scene {
       v.x += (v.tx - v.x) * k; v.y += (v.ty - v.y) * k;
       const p = iso(v.x, v.y);
       v.container.setPosition(p.x, p.y);
-      v.container.setDepth((v.x + v.y) * 10 + (v.kind === 'loot' ? -2 : 1));
+      v.container.setDepth((v.x + v.y) * 10 + (v.kind === 'loot' ? 6 : 1));
     }
     const t = this.targetId && this.views.get(this.targetId);
     this.ring.setVisible(!!t);
@@ -233,11 +260,11 @@ class WorldScene extends Phaser.Scene {
     if (pointer.rightButtonDown()) return;
     const wx = pointer.worldX, wy = pointer.worldY;
     // Test en coordonnées écran sur le corps des sprites (priorité : monstre > butin > joueur).
-    let best = null, bestD = 26;
+    let best = null, bestD = this.sys.game.device.input.touch ? 40 : 26;
     for (const [id, v] of this.views) {
       if (id === this.myId) continue;
       const d = Math.hypot(wx - v.container.x, wy - (v.container.y - v.h / 2));
-      const prio = v.kind === 'monster' ? 0 : v.kind === 'loot' ? 4 : 8;
+      const prio = v.kind === 'monster' ? 0 : v.kind === 'loot' ? 2 : 8;
       if (d + prio < bestD) { best = [id, v]; bestD = d + prio; }
     }
     if (best) {

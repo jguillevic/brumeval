@@ -555,7 +555,10 @@ export class Zone {
       id: m.id, type: m.type, name: m.def.name, x: +m.x.toFixed(2), y: +m.y.toFixed(2),
       hp: m.hp, hpMax: m.hpMax, prone: m.prone > 0, elite: !!m.def.elite,
     }));
-    const loot = [...this.loot.values()].map((l) => ({ id: l.id, x: l.x, y: l.y, label: l.label, corpse: l.corpse }));
+    const loot = [...this.loot.values()].map((l) => ({
+      id: l.id, x: l.x, y: l.y, label: l.label, corpse: l.corpse, owner: l.owner,
+      summary: [l.gold ? `${l.gold} po` : null, ...Object.entries(l.items).map(([id, n]) => `${n > 1 ? `${n} × ` : ''}${ITEMS[id]?.name ?? id}`)].filter(Boolean).join(', '),
+    }));
     for (const p of this.players.values()) {
       p.send({
         t: 'state', time: this.time, players, monsters, loot,
