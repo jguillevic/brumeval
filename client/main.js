@@ -6,6 +6,7 @@ import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
 import { periodOf } from '../server/npcs.js';
 import { startGame } from './scene.js';
 import { icon } from './icons.js';
+import { audio, themeFor } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...children) => {
@@ -162,6 +163,7 @@ async function setupSoloLobby() {
 }
 
 async function enter(msg) {
+  audio.unlock(); // le clic sur « Entrer » autorise le son
   $('#lobby-error').textContent = '';
   try {
     if (!net.ready()) await net.connect();
@@ -199,6 +201,8 @@ net.handlers.welcome = () => {
   });
 };
 net.handlers.self = (m) => {
+  if (m.dead && !game.wasDead) audio.sfx('mort');
+  game.wasDead = m.dead;
   game.self = m.char; game.stats = m.stats; game.myId = m.id;
   game.scene?.setMyId(m.id, m.char.name);
   $('#death').classList.toggle('hidden', !m.dead);
@@ -207,6 +211,7 @@ net.handlers.self = (m) => {
 net.handlers.state = (m) => {
   game.state = m;
   game.scene?.applyState(m);
+  audio.play(themeFor({ inCombat: m.me.inCombat, region: m.me.region, night: periodOf(m.hour ?? 12) === 'nuit' }));
   const h = Math.floor(m.hour ?? 0);
   const periodName = { aube: 'aube', jour: 'jour', soir: 'crépuscule', nuit: 'nuit' }[periodOf(m.hour ?? 0)];
   $('#h-region').textContent = `${m.me.region} · ${h}h, ${periodName}${m.me.inCombat ? ' · en combat' : ''}`;
@@ -214,14 +219,24 @@ net.handlers.state = (m) => {
   const auto = document.querySelector('.slot.auto .cd');
   if (auto) auto.style.height = `${Math.min(100, (m.me.cooldown / 2) * 100)}%`;
 };
-net.handlers.fx = (m) => game.scene?.showFx(m);
+net.handlers.fx = (m) => {
+  game.scene?.showFx(m);
+  if (m.dst === game.myId && m.kind !== 'heal' && m.kind !== 'miss') audio.sfx('blesse');
+  else if (m.kind === 'heal' && m.dst === game.myId) audio.sfx('soin');
+  else if (m.src === game.myId) audio.sfx(m.kind === 'crit' ? 'critique' : m.kind === 'miss' ? 'rate' : 'coup');
+};
 net.handlers.bark = (m) => {
   game.scene?.showBark(m.id, m.text);
+  audio.sfx('parole');
   addLog(`${m.name} : « ${m.text} »`, 'npc');
 };
 net.handlers.dialogue = (m) => openDialogue(m);
-net.handlers.reading = (m) => openReading(m);
-net.handlers.log = (m) => addLog(m.text, m.kind);
+net.handlers.reading = (m) => { if (m.isNew) audio.sfx('fragment'); openReading(m); };
+net.handlers.log = (m) => {
+  addLog(m.text, m.kind);
+  if (m.kind === 'loot') audio.sfx('or');
+  if (m.kind === 'level' && m.text.startsWith('Niveau')) audio.sfx('niveau');
+};
 net.handlers.chat = (m) => {
   const line = el('div');
   if (m.from) line.append(el('b', { textContent: `${m.from} : ` }), m.text);
@@ -415,6 +430,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'c' || e.key === 'C') toggleSheet();
   if (e.key === 'i' || e.key === 'I') toggleBag();
   if (e.key === 'n' || e.key === 'N') toggleNotes();
+  if (e.key === 'm' || e.key === 'M') $('#sound-toggle').click();
   if (e.key === 'j' || e.key === 'J') $('#log-toggle').click();
   if (e.key === 'Escape') { game.allyTarget = null; game.scene?.clearTarget(); }
 });
@@ -496,3 +512,8 @@ function toggleNotes() {
   renderNotes();
 }
 $('#notes-toggle').addEventListener('click', toggleNotes);
+
+// ------------------------------------------------------------------ son
+const soundBtn = $('#sound-toggle');
+soundBtn.textContent = audio.label();
+soundBtn.addEventListener('click', () => { audio.unlock(); audio.cycleMode(); soundBtn.textContent = audio.label(); addLog(audio.label(), 'system'); });

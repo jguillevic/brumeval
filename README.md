@@ -56,6 +56,7 @@ Tests : `npm test`.
 - **7 PNJ vivants** (IA de comportement, sans IA générative) : emplois du temps jour/nuit, déplacements, mémoire des joueurs, réactions au contexte (blessures, morts, objets portés, nuit), sujets débloqués par les découvertes, échanges entre PNJ.
 - **Cycle jour/nuit** (une journée = 24 min) : obscurité, lumières des flammes et des torches, monstres plus agressifs la nuit.
 - **Fragments** : écrits à trouver dans le monde, objets lisibles, menu « Fragments ».
+- **Musique 8 bits** synthétisée en direct (`client/audio.js`) : 5 thèmes originaux (village, nuit, exploration, ruines, combat) et bruitages. Menu → Son (ou touche M).
 
 ## Architecture
 
