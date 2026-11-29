@@ -49,6 +49,14 @@ Tests : `npm test`.
 - Multijoueur : joueurs visibles en temps réel, chat, XP partagée entre joueurs proches.
 - Comptes et personnages sauvegardés (SQLite).
 
+## Univers et PNJ (v0.3)
+
+- **Histoire jamais racontée** : elle se reconstitue par fragments (PNJ, inscriptions, tombes, objets). La vérité cachée est documentée en tête de `shared/lore.js` (spoilers).
+- **Village de Cendrefort** : temple de la Veille, auberge du Dernier Glas, forge, puits, maisons.
+- **7 PNJ vivants** (IA de comportement, sans IA générative) : emplois du temps jour/nuit, déplacements, mémoire des joueurs, réactions au contexte (blessures, morts, objets portés, nuit), sujets débloqués par les découvertes, échanges entre PNJ.
+- **Cycle jour/nuit** (une journée = 24 min) : obscurité, lumières des flammes et des torches, monstres plus agressifs la nuit.
+- **Fragments** : écrits à trouver dans le monde, objets lisibles, menu « Fragments ».
+
 ## Architecture
 
 ```

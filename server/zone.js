@@ -7,16 +7,20 @@ import {
   cantripDice, d20, deriveStats, hpMaxFor, levelForXp, maxResources, mod, roll, XP_TABLE,
 } from '../shared/rules.js';
 import { regionName } from '../shared/map.js';
+import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
+import { NpcSystem, periodOf } from './npcs.js';
 
 const PLAYER_SPEED = 4;          // cases par seconde
 const SHORT_REST_AFTER = 30;     // secondes hors combat avant un repos court automatique
 const COMBAT_TIMEOUT = 6;        // secondes sans coup donné/reçu pour sortir du combat
+const GAME_SPEED = 60;           // 1 seconde réelle = 1 minute de jeu (une journée = 24 min)
 
 let nextId = 1;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export class Zone {
-  constructor(id, world, { rng = Math.random, onSave = () => {} } = {}) {
+  constructor(id, world, opts = {}) {
+    const { rng = Math.random, onSave = () => {} } = opts;
     this.id = id;
     this.world = world;
     this.rng = rng;
@@ -25,8 +29,13 @@ export class Zone {
     this.monsters = new Map();
     this.loot = new Map();
     this.time = 0;
+    this.clock = (opts.startHour ?? 16) * 3600; // horloge du jeu, en secondes de jeu
     for (const s of world.spawns) for (let i = 0; i < s.count; i++) this.spawnMonster(s);
+    this.npcs = new NpcSystem(this);
   }
+
+  hour() { return (this.clock / 3600) % 24; }
+  isNight() { return periodOf(this.hour()) === 'nuit'; }
 
   // ---------------------------------------------------------------- monstres
   spawnMonster(spawn) {
@@ -56,7 +65,7 @@ export class Zone {
       ? char.pos : { ...this.world.respawn };
     const p = {
       id: `p${nextId++}`, kind: 'player', char, send,
-      x: pos.x, y: pos.y, path: [], target: null, pendingPickup: null,
+      x: pos.x, y: pos.y, path: [], target: null, pendingPickup: null, pendingTalk: null, pendingRead: null,
       cooldown: 0, inCombatFor: 0, outOfCombat: SHORT_REST_AFTER, repathIn: 0,
       prone: 0, paralyzed: 0, sapped: false, surge: 0, dead: false,
     };
@@ -88,7 +97,7 @@ export class Zone {
       case 'move': {
         const x = Number(msg.x), y = Number(msg.y);
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-        p.target = null; p.pendingPickup = null;
+        p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = null;
         const dest = nearestWalkable(this.world, x, y);
         if (!dest) return;
         p.path = findPath(this.world, p.x, p.y, dest.x, dest.y) ?? [];
@@ -99,6 +108,29 @@ export class Zone {
         if (!m || m.dead) return;
         if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Les armes restent au fourreau dans l\'enceinte de Cendrefort.', 'warn');
         p.target = m.id; p.pendingPickup = null; p.path = [];
+        break;
+      }
+      case 'talk': {
+        const n = [...this.npcs.npcs.values()].find((x) => x.id === msg.id);
+        if (!n || n.hidden) return;
+        if (msg.topic) return this.npcs.talk(p, n.id, String(msg.topic));
+        p.target = null; p.pendingPickup = null; p.pendingRead = null; p.pendingTalk = n.id;
+        const dest = nearestWalkable(this.world, n.x, n.y, 2);
+        p.path = dest ? (findPath(this.world, p.x, p.y, dest.x, dest.y) ?? []) : [];
+        break;
+      }
+      case 'read': {
+        const o = LORE_OBJECTS.find((x) => x.id === msg.id);
+        if (!o) return;
+        p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = o.id;
+        const dest = nearestWalkable(this.world, o.x, o.y + 1, 2);
+        p.path = dest ? (findPath(this.world, p.x, p.y, dest.x, dest.y) ?? []) : [];
+        break;
+      }
+      case 'readItem': {
+        const it = LORE_ITEMS[msg.item];
+        if (!it || !p.char.inventory[msg.item]) return;
+        this.discover(p, msg.item, it.title, it.text, it.flag);
         break;
       }
       case 'pickup': {
@@ -123,6 +155,8 @@ export class Zone {
     this.time += dt;
     for (const p of this.players.values()) this.tickPlayer(p, dt);
     for (const m of this.monsters.values()) this.tickMonster(m, dt);
+    this.clock += dt * GAME_SPEED;
+    this.npcs.tick(dt);
     for (const l of this.loot.values()) if (this.time > l.expiresAt) this.loot.delete(l.id);
     this.broadcastState();
   }
@@ -170,6 +204,21 @@ export class Zone {
       return;
     }
     this.moveAlong(p, PLAYER_SPEED * slow, dt);
+    if (p.pendingTalk) {
+      const n = [...this.npcs.npcs.values()].find((x) => x.id === p.pendingTalk);
+      if (!n || n.hidden) p.pendingTalk = null;
+      else if (dist(p, n) <= 2.4) { p.path = []; p.pendingTalk = null; this.npcs.talk(p, n.id); }
+      else if (!p.path.length) {
+        const dest = nearestWalkable(this.world, n.x, n.y, 2);
+        p.path = dest ? (findPath(this.world, p.x, p.y, dest.x, dest.y) ?? []) : [];
+        if (!p.path.length) p.pendingTalk = null;
+      }
+    }
+    if (p.pendingRead) {
+      const o = LORE_OBJECTS.find((x) => x.id === p.pendingRead);
+      if (dist(p, o) <= 2.6) { p.path = []; p.pendingRead = null; this.discover(p, o.id, o.title, o.text, o.flag); }
+      else if (!p.path.length) p.pendingRead = null;
+    }
     if (p.pendingPickup) {
       const l = this.loot.get(p.pendingPickup);
       if (!l) p.pendingPickup = null;
@@ -194,7 +243,7 @@ export class Zone {
       let best = null, bestD = Infinity;
       for (const p of this.players.values()) {
         if (p.dead || this.world.inSafeZone(p.x, p.y)) continue;
-        const aggro = def.aggro - (p.char.species === 'elfe' ? 2 : 0);
+        const aggro = def.aggro - (p.char.species === 'elfe' ? 2 : 0) + (this.isNight() ? 2 : 0);
         const d = dist(m, p);
         if (d < aggro && d < bestD) { best = p; bestD = d; }
       }
@@ -369,6 +418,7 @@ export class Zone {
   killPlayer(p) {
     const c = p.char;
     p.dead = true; c.hp = 0; p.path = []; p.target = null;
+    c.deaths = (c.deaths ?? 0) + 1;
     const items = DEATH.dropInventory ? { ...c.inventory } : {};
     const gold = DEATH.dropGold ? c.gold : 0;
     if (DEATH.dropInventory) c.inventory = {};
@@ -504,6 +554,18 @@ export class Zone {
     this.persist(p);
   }
 
+  // ---------------------------------------------------------------- écrits
+  discover(p, id, title, text, flag) {
+    const c = p.char;
+    c.notes ??= []; c.flags ??= {};
+    const isNew = !c.notes.includes(id);
+    if (isNew) c.notes.push(id);
+    if (flag) c.flags[flag] = true;
+    p.send({ t: 'reading', id, title, text, isNew });
+    if (isNew) this.log(p, `Nouveau fragment : ${title}.`, 'level');
+    this.sendSelf(p);
+  }
+
   // ---------------------------------------------------------------- butin
   dropLoot(x, y, gold, items, label, owner, lifetime) {
     const l = { id: `l${nextId++}`, x, y, gold, items, label, owner, ownerUntil: this.time + DEATH.ownerOnlySeconds, expiresAt: this.time + lifetime, corpse: !!owner };
@@ -559,9 +621,11 @@ export class Zone {
       id: l.id, x: l.x, y: l.y, label: l.label, corpse: l.corpse, owner: l.owner,
       summary: [l.gold ? `${l.gold} po` : null, ...Object.entries(l.items).map(([id, n]) => `${n > 1 ? `${n} × ` : ''}${ITEMS[id]?.name ?? id}`)].filter(Boolean).join(', '),
     }));
+    const npcs = this.npcs.snapshot();
     for (const p of this.players.values()) {
       p.send({
-        t: 'state', time: this.time, players, monsters, loot,
+        t: 'state', time: this.time, hour: +this.hour().toFixed(2), players, monsters, loot, npcs,
+        lore: LORE_OBJECTS.map((o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, title: o.title, read: !!p.char.notes?.includes(o.id) })),
         me: { cooldown: p.cooldown, inCombat: p.inCombatFor > 0, region: regionName(p.x, p.y), safe: this.world.inSafeZone(p.x, p.y) },
       });
     }

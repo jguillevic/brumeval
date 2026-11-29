@@ -59,3 +59,28 @@ test('zone : combat, mort lourde et dépouille', () => {
   assert.equal(corpse.gold, 42);
   assert.equal(corpse.owner, 'Aldric');
 });
+
+test('PNJ : emploi du temps, dialogue, indices', () => {
+  const zone = new Zone('t', buildWorld(), { onSave: () => {}, startHour: 12 });
+  const msgs = [];
+  const c = buildCharacter(input);
+  const p = zone.addPlayer(c, (m) => msgs.push(m));
+  const melis = zone.npcs.npcs.get('melis');
+  assert.equal(melis.hidden, false, 'la petite est au puits en journée');
+  p.x = melis.x + 1; p.y = melis.y;
+  zone.tick(0.1);
+  assert.ok(c.flags.vu_melis, 'la croiser débloque le sujet');
+  zone.handle(p, { t: 'talk', id: 'n_bertil' });
+  for (let i = 0; i < 40 && !msgs.some((m) => m.t === 'dialogue'); i++) zone.tick(0.1);
+  const d = msgs.find((m) => m.t === 'dialogue');
+  assert.ok(d && d.topics.some((t) => t.id === 'melis'), 'Bertil peut parler de Mélis');
+  zone.handle(p, { t: 'read', id: 'registre' });
+  for (let i = 0; i < 80 && !c.notes?.includes('registre'); i++) zone.tick(0.1);
+  assert.ok(c.notes.includes('registre'));
+  // La nuit, la petite disparaît et Garin rentre chez lui.
+  zone.clock = 23 * 3600;
+  for (let i = 0; i < 300; i++) zone.tick(0.1);
+  assert.equal(zone.npcs.npcs.get('melis').hidden, true);
+  assert.equal(zone.npcs.npcs.get('garin').hidden, true);
+  assert.equal(zone.npcs.npcs.get('aldegonde').hidden, false, 'la Mère ne dort jamais');
+});

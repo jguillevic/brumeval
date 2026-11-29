@@ -9,7 +9,7 @@ export const MONSTERS = {
   gobelin: {
     name: 'Gobelin pillard', ac: 15, hp: [3, 6, 0], speed: 3.5, xp: 50,
     attack: { name: 'Cimeterre', bonus: 4, dice: [1, 6], dmgBonus: 2, dmgType: 'tranchant', range: 1.6 },
-    aggro: 6, leash: 12, gold: [1, 8], drops: [['potion_soins', 0.2]], color: 0x5a7a2a, shape: 'small',
+    aggro: 6, leash: 12, gold: [1, 8], drops: [['potion_soins', 0.2], ['eclat_cloche', 0.25]], color: 0x5a7a2a, shape: 'small',
   },
   squelette: {
     name: 'Squelette', ac: 13, hp: [2, 8, 4], speed: 3, xp: 50,
@@ -24,10 +24,10 @@ export const MONSTERS = {
     aggro: 5, leash: 10, gold: [0, 2], drops: [], color: 0x4a6a4a, shape: 'humanoid', undead: true,
   },
   goule: {
-    name: 'Goule', ac: 12, hp: [5, 8, 0], speed: 3.5, xp: 200, elite: true,
+    name: 'Frère sans visage', ac: 12, hp: [5, 8, 0], speed: 3.5, xp: 200, elite: true,
     attack: { name: 'Griffes', bonus: 4, dice: [1, 4], dmgBonus: 2, dmgType: 'tranchant', range: 1.6,
       paralyze: { save: 'con', dc: 10, seconds: 2 } },
     immune: ['poison'],
-    aggro: 7, leash: 10, gold: [5, 20], drops: [['potion_soins', 0.6], ['os_grave', 0.5]], color: 0x7a4a6a, shape: 'humanoid', undead: true,
+    aggro: 7, leash: 10, gold: [5, 20], drops: [['carnet_anselme', 1], ['potion_soins', 0.6]], color: 0x7a4a6a, shape: 'humanoid', undead: true,
   },
 };

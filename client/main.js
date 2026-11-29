@@ -2,6 +2,8 @@ import {
   ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, FEATS, ITEMS, MASTERIES, POINT_BUY_BUDGET,
   SPECIES, WEAPONS, XP_TABLE, acFor, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, validateCreation,
 } from '../shared/rules.js';
+import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
+import { periodOf } from '../server/npcs.js';
 import { startGame } from './scene.js';
 import { icon } from './icons.js';
 
@@ -188,10 +190,12 @@ net.handlers.welcome = () => {
   $('#hud').classList.remove('hidden');
   game.started = true;
   game.scene = startGame($('#game'), {
-    onClickGround: (x, y) => net.send({ t: 'move', x, y }),
+    onClickGround: (x, y) => { closePanels(); net.send({ t: 'move', x, y }); },
     onClickMonster: (id) => net.send({ t: 'target', id }),
     onClickLoot: (id) => net.send({ t: 'pickup', id }),
     onClickPlayer: (id) => { game.allyTarget = id; addLog('Allié sélectionné pour vos soins.', 'system'); },
+    onClickNpc: (id) => net.send({ t: 'talk', id }),
+    onClickLore: (id) => net.send({ t: 'read', id }),
   });
 };
 net.handlers.self = (m) => {
@@ -203,12 +207,20 @@ net.handlers.self = (m) => {
 net.handlers.state = (m) => {
   game.state = m;
   game.scene?.applyState(m);
-  $('#h-region').textContent = `${m.me.region}${m.me.safe ? ' — zone sûre' : ''}${m.me.inCombat ? ' — en combat' : ''}`;
+  const h = Math.floor(m.hour ?? 0);
+  const periodName = { aube: 'aube', jour: 'jour', soir: 'crépuscule', nuit: 'nuit' }[periodOf(m.hour ?? 0)];
+  $('#h-region').textContent = `${m.me.region} · ${h}h, ${periodName}${m.me.inCombat ? ' · en combat' : ''}`;
   $('#rest-btn').classList.toggle('hidden', !m.me.safe);
   const auto = document.querySelector('.slot.auto .cd');
   if (auto) auto.style.height = `${Math.min(100, (m.me.cooldown / 2) * 100)}%`;
 };
 net.handlers.fx = (m) => game.scene?.showFx(m);
+net.handlers.bark = (m) => {
+  game.scene?.showBark(m.id, m.text);
+  addLog(`${m.name} : « ${m.text} »`, 'npc');
+};
+net.handlers.dialogue = (m) => openDialogue(m);
+net.handlers.reading = (m) => openReading(m);
 net.handlers.log = (m) => addLog(m.text, m.kind);
 net.handlers.chat = (m) => {
   const line = el('div');
@@ -262,6 +274,7 @@ function renderHud() {
   renderHotbar();
   if (!$('#sheet').classList.contains('hidden')) renderSheet();
   renderBag();
+  renderNotes();
   requestAnimationFrame(layoutHud);
 }
 
@@ -315,7 +328,7 @@ function renderBag() {
   }
   const sel = game.bagSel && ITEMS[game.bagSel];
   const detail = sel
-    ? `<div class="detail">${icon(game.bagSel)}<div><b>${sel.name}</b><small>${sel.desc}</small></div>${game.bagSel === 'potion_soins' ? '<button type="button" class="use" data-use="9">Boire</button>' : ''}</div>`
+    ? `<div class="detail">${icon(game.bagSel)}<div><b>${sel.name}</b><small>${sel.desc}</small></div>${game.bagSel === 'potion_soins' ? '<button type="button" class="use" data-use="9">Boire</button>' : ''}${LORE_ITEMS[game.bagSel] ? `<button type="button" class="use" data-read="${game.bagSel}">Lire</button>` : ''}</div>`
     : '<div class="detail hint">Touchez un objet pour le détail.</div>';
   const armorIcon = cls.armor.base >= 13 ? 'armure' : 'robe';
   $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold">${icon('or')}${c.gold} po</span><button type="button" class="close">Fermer</button></div>
@@ -335,6 +348,8 @@ function toggleBag() {
 $('#bag-toggle').addEventListener('click', toggleBag);
 $('#bag').addEventListener('click', (e) => {
   if (e.target.closest('.close')) return toggleBag();
+  const rd = e.target.closest('[data-read]');
+  if (rd) return net.send({ t: 'readItem', item: rd.dataset.read });
   const use = e.target.closest('[data-use]');
   if (use) return useKey(use.dataset.use);
   const cell = e.target.closest('[data-item]');
@@ -344,10 +359,9 @@ $('#bag').addEventListener('click', (e) => {
 // Place journal et notifications entre le portrait et les boutons (écrans tactiles).
 function layoutHud() {
   const p = $('#portrait').getBoundingClientRect();
-  const t = $('#toggles').getBoundingClientRect();
   const root = document.documentElement.style;
   root.setProperty('--hud-top', `${Math.round(p.bottom + 8)}px`);
-  root.setProperty('--hud-bottom', `${Math.round(innerHeight - t.top + 8)}px`);
+  root.setProperty('--hud-bottom', `${Math.round(innerHeight - $('#hotbar').getBoundingClientRect().top + 8)}px`);
 }
 addEventListener('resize', layoutHud);
 function toggleSheet() {
@@ -400,6 +414,85 @@ window.addEventListener('keydown', (e) => {
   if (['1', '2', '9'].includes(e.key)) useKey(e.key);
   if (e.key === 'c' || e.key === 'C') toggleSheet();
   if (e.key === 'i' || e.key === 'I') toggleBag();
+  if (e.key === 'n' || e.key === 'N') toggleNotes();
   if (e.key === 'j' || e.key === 'J') $('#log-toggle').click();
   if (e.key === 'Escape') { game.allyTarget = null; game.scene?.clearTarget(); }
 });
+
+// ------------------------------------------------------------------ menu (téléphone)
+const menuBtn = $('#menu-btn');
+menuBtn.addEventListener('click', () => {
+  const open = $('#toggles').classList.toggle('open');
+  menuBtn.setAttribute('aria-expanded', String(open));
+});
+$('#toggles').addEventListener('click', (e) => {
+  if (e.target.closest('button') && TOUCH) { $('#toggles').classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false'); }
+});
+// Le badge du menu reprend celui du chat.
+new MutationObserver(() => {
+  $('#menu-badge').textContent = $('#chat-badge').textContent;
+  $('#menu-badge').classList.toggle('hidden', $('#chat-badge').classList.contains('hidden'));
+}).observe($('#chat-badge'), { attributes: true, childList: true });
+
+function closePanels() {
+  $('#dialogue').classList.add('hidden');
+  $('#reading').classList.add('hidden');
+  $('#toggles').classList.remove('open');
+}
+
+// ------------------------------------------------------------------ dialogues
+function openDialogue(m) {
+  game.dialogueNpc = m.id;
+  const box = $('#dialogue');
+  box.replaceChildren(
+    el('div', { className: 'dlg-head' }, el('b', { textContent: m.name }), el('span', { textContent: m.title ? `, ${m.title}` : '' })),
+    el('p', { className: 'dlg-text', textContent: `« ${m.text} »` }),
+    ...(m.after ? [el('p', { className: 'dlg-after', textContent: m.after })] : []),
+    el('div', { className: 'dlg-topics' },
+      ...m.topics.map((t) => {
+        const b = el('button', { type: 'button', className: t.heard ? 'heard' : '', textContent: t.label });
+        b.addEventListener('click', () => net.send({ t: 'talk', id: m.id, topic: t.id }));
+        return b;
+      }),
+      (() => { const b = el('button', { type: 'button', className: 'bye', textContent: 'Partir' }); b.addEventListener('click', () => box.classList.add('hidden')); return b; })(),
+    ),
+  );
+  box.classList.remove('hidden');
+}
+
+// ------------------------------------------------------------------ écrits et fragments
+function openReading(m) {
+  const box = $('#reading');
+  const close = el('button', { type: 'button', className: 'close', textContent: 'Fermer' });
+  close.addEventListener('click', () => box.classList.add('hidden'));
+  box.replaceChildren(el('div', { className: 'parchment' }, el('h4', { textContent: m.title }), el('p', { textContent: m.text }), close));
+  box.classList.remove('hidden');
+}
+
+function fragmentText(id) {
+  const o = LORE_OBJECTS.find((x) => x.id === id);
+  if (o) return { title: o.title, text: o.text };
+  const it = LORE_ITEMS[id];
+  return it ? { title: it.title, text: it.text } : null;
+}
+
+function renderNotes() {
+  const c = game.self;
+  if (!c || $('#notes').classList.contains('hidden')) return;
+  const notes = (c.notes ?? []).map(fragmentText).filter(Boolean);
+  const close = el('button', { type: 'button', className: 'close', textContent: 'Fermer' });
+  close.addEventListener('click', toggleNotes);
+  $('#notes').replaceChildren(
+    el('div', { className: 'bag-head' }, el('b', { textContent: 'Fragments' }), el('span', { className: 'count', textContent: `${notes.length} trouvé${notes.length > 1 ? 's' : ''}` }), close),
+    notes.length
+      ? el('div', { className: 'frag-list' }, ...notes.map((n) => el('details', {}, el('summary', { textContent: n.title }), el('p', { textContent: n.text }))))
+      : el('p', { className: 'frag-empty', textContent: 'Rien encore. Les murs, les tombes et les morts ont pourtant beaucoup à dire, à qui sait regarder.' }),
+  );
+}
+function toggleNotes() {
+  const open = $('#notes').classList.toggle('hidden') === false;
+  $('#notes-toggle').classList.toggle('on', open);
+  if (open) { $('#bag').classList.add('hidden'); $('#sheet').classList.add('hidden'); $('#bag-toggle').classList.remove('on'); $('#sheet-toggle').classList.remove('on'); }
+  renderNotes();
+}
+$('#notes-toggle').addEventListener('click', toggleNotes);

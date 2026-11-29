@@ -3,19 +3,27 @@
 import Phaser from 'phaser';
 import { buildWorld, T } from '../shared/map.js';
 import { MONSTERS } from '../shared/monsters.js';
+import { NPCS } from '../shared/lore.js';
 
 const TW = 64, TH = 32;
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
 const unIso = (sx, sy) => ({ x: (sx / (TW / 2) + sy / (TH / 2)) / 2, y: (sy / (TH / 2) - sx / (TW / 2)) / 2 });
 
-// Palette « fantasy sombre » : couleurs désaturées.
+// Palette « fantasy sombre » : couleurs éteintes, presque monochromes, la lumière vient des flammes.
 const GROUND = {
-  [T.GRASS]: [0x2f3a2a, 0x2c3727, 0x33402d],
-  [T.PATH]: [0x5a4f3e, 0x564b3a, 0x5e5341],
-  [T.WATER]: [0x16222c, 0x18252f, 0x152029],
-  [T.FLOOR]: [0x4a4744, 0x464340, 0x4e4b47],
-  [T.DEAD]: [0x2e2a28, 0x332d2a, 0x2a2725],
-  [T.DIRT]: [0x4a3d2c, 0x463a2a, 0x4f412f],
+  [T.GRASS]: [0x1e2620, 0x1b231d, 0x212a22],
+  [T.PATH]: [0x3a3328, 0x362f25, 0x3e362a],
+  [T.WATER]: [0x0a1117, 0x0b131a, 0x091015],
+  [T.FLOOR]: [0x32302d, 0x2e2c29, 0x353230],
+  [T.DEAD]: [0x1f1b1a, 0x221d1b, 0x1c1918],
+  [T.DIRT]: [0x30281e, 0x2c251c, 0x332a20],
+};
+// Obscurité selon l'heure (0 = clair, 1 = noir) : même en plein jour, la cendre voile le ciel.
+const darknessAt = (h) => {
+  if (h >= 8 && h < 17) return 0.5;
+  if (h >= 17 && h < 20) return 0.5 + ((h - 17) / 3) * 0.4;
+  if (h >= 5 && h < 8) return 0.9 - ((h - 5) / 3) * 0.4;
+  return 0.9;
 };
 const CLASS_COLORS = { guerrier: 0x9a3b32, magicien: 0x3d4f9a, clerc: 0xc9b46a };
 
@@ -39,7 +47,14 @@ class WorldScene extends Phaser.Scene {
     if (!dbg.has('noash')) this.makeAsh();
     this.ring = this.add.ellipse(0, 0, 44, 22).setStrokeStyle(2, 0xc9a45c).setVisible(false).setDepth(1);
     this.input.on('pointerdown', (p) => this.onClick(p));
-    this.scale.on('resize', () => this.cameras.main.setSize(this.scale.width, this.scale.height));
+    this.setupDarkness();
+    this.scale.on('resize', () => {
+      const w = this.scale.width, h = this.scale.height;
+      this.cameras.main.setSize(w, h);
+      this.uiCam.setSize(w, h);
+      this.darkRT.resize(w, h);
+      this.applyFollowOffset();
+    });
     this.ready = true;
     if (this.pending) this.applyState(this.pending);
   }
@@ -65,16 +80,16 @@ class WorldScene extends Phaser.Scene {
       g.fillStyle(top).fillPoints([{ x: 32, y: 0 }, { x: 64, y: 16 }, { x: 32, y: 32 }, { x: 0, y: 16 }], true);
       g.generateTexture(key, 64, 32 + h);
     };
-    block('wall', 0x5d5953, 0x3d3a36, 0x4a4641, 30);
-    block('temple', 0x6e5a3e, 0x4a3b28, 0x574632, 46);
+    block('wall', 0x403d39, 0x26241f, 0x312e2a, 30);
+    block('temple', 0x4a3e2e, 0x2c241a, 0x382e22, 46);
 
     // Arbre : tronc + houppier sombre.
     g.clear();
     g.fillStyle(0x000000, 0.25).fillEllipse(32, 86, 40, 14);
-    g.fillStyle(0x3a2a1c).fillRect(28, 58, 8, 28);
-    g.fillStyle(0x1c2a1f).fillCircle(32, 40, 22);
-    g.fillStyle(0x223326).fillCircle(24, 32, 15);
-    g.fillStyle(0x283b2c).fillCircle(38, 26, 13);
+    g.fillStyle(0x261b12).fillRect(28, 58, 8, 28);
+    g.fillStyle(0x121a14).fillCircle(32, 40, 22);
+    g.fillStyle(0x16201a).fillCircle(24, 32, 15);
+    g.fillStyle(0x1a261d).fillCircle(38, 26, 13);
     g.generateTexture('tree', 64, 96);
 
     // Tombe.
@@ -83,6 +98,49 @@ class WorldScene extends Phaser.Scene {
     g.fillStyle(0x6a6762).fillRoundedRect(24, 14, 16, 26, { tl: 8, tr: 8, bl: 0, br: 0 });
     g.fillStyle(0x4a4844).fillRect(30, 20, 4, 12).fillRect(27, 23, 10, 3);
     g.generateTexture('grave', 64, 48);
+
+    // Bâtiments du village.
+    block('maison', 0x3a2420, 0x221815, 0x2b1e1a, 34);
+    block('auberge', 0x4a2e1e, 0x2a1c13, 0x352418, 40);
+    block('forge', 0x3a3836, 0x222120, 0x2c2a28, 30);
+    g.clear();
+    g.fillStyle(0x000000, 0.3).fillEllipse(32, 34, 34, 12);
+    g.fillStyle(0x3e3c3a).fillEllipse(32, 28, 30, 14).fillStyle(0x0a0c10).fillEllipse(32, 26, 20, 8);
+    g.fillStyle(0x4a3a2a).fillRect(17, 6, 3, 22).fillRect(44, 6, 3, 22).fillRect(17, 6, 30, 3);
+    g.generateTexture('puits', 64, 40);
+    // Flamme (temple, forge, torches).
+    g.clear();
+    g.fillStyle(0xff7a20).fillTriangle(8, 20, 16, 0, 24, 20).fillStyle(0xffd060).fillTriangle(11, 20, 16, 7, 21, 20);
+    g.fillStyle(0xff7a20).fillCircle(16, 20, 8).fillStyle(0xffd060).fillCircle(16, 21, 5);
+    g.generateTexture('flamme', 32, 30);
+    // Écrits : pupitre, stèle, note, tombe.
+    g.clear();
+    g.fillStyle(0x3a2a1c).fillRect(14, 14, 4, 18).fillStyle(0x4a3424).fillRect(6, 10, 20, 6);
+    g.fillStyle(0xd8ccb0).fillRect(7, 6, 9, 5).fillRect(16, 6, 9, 5);
+    g.generateTexture('lore_livre', 32, 34);
+    g.clear();
+    g.fillStyle(0x000000, 0.3).fillEllipse(16, 44, 26, 8);
+    g.fillStyle(0x55524e).fillRoundedRect(6, 4, 20, 40, { tl: 10, tr: 10, bl: 0, br: 0 });
+    g.fillStyle(0x3a3835).fillRect(10, 14, 12, 2).fillRect(10, 19, 12, 2).fillRect(10, 24, 12, 2).fillRect(10, 29, 9, 2);
+    g.generateTexture('lore_stele', 32, 48);
+    g.clear();
+    g.fillStyle(0xcfc2a2).fillTriangle(4, 14, 22, 8, 28, 18).fillTriangle(4, 14, 28, 18, 10, 22);
+    g.fillStyle(0x6a5a40).fillRect(10, 13, 10, 1).fillRect(11, 16, 10, 1);
+    g.generateTexture('lore_note', 32, 26);
+    g.clear();
+    g.fillStyle(0x000000, 0.3).fillEllipse(20, 22, 38, 12);
+    g.fillStyle(0x4e4b47).fillPoints([{ x: 2, y: 16 }, { x: 22, y: 6 }, { x: 38, y: 14 }, { x: 18, y: 24 }], true);
+    g.lineStyle(1.5, 0x1a1a1a).lineBetween(14, 12, 26, 19);
+    g.generateTexture('lore_tombe', 40, 30);
+    // Lumière : dégradé radial blanc (sert à percer l'obscurité).
+    {
+      const tex = this.textures.createCanvas('light', 256, 256);
+      const ctx = tex.getContext();
+      const grad = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+      grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.45, 'rgba(255,255,255,0.75)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, 256, 256);
+      tex.refresh();
+    }
 
     // Personnages (silhouette générique colorée par classe).
     const humanoid = (key, body, head = 0xc8a888, h = 44) => {
@@ -93,6 +151,21 @@ class WorldScene extends Phaser.Scene {
       g.generateTexture(key, 32, h);
     };
     for (const [cls, color] of Object.entries(CLASS_COLORS)) humanoid(`pc_${cls}`, color);
+    // PNJ : silhouettes distinctes (capuche, casque, chapeau, tablier, enfant, dos voûté).
+    for (const [key, def] of Object.entries(NPCS)) {
+      const L = def.look, h = L.small ? 34 : 44, w = 32;
+      const top = L.bent ? 4 : 0;
+      g.clear();
+      g.fillStyle(L.body).fillRoundedRect(L.small ? 10 : 8, h - (L.small ? 22 : 30) + top, L.small ? 12 : 16, L.small ? 20 : 26 - top, 5);
+      if (L.apron) g.fillStyle(0x2a2016).fillRect(10, h - 22, 12, 16);
+      g.fillStyle(0x000000, 0.35).fillRect(L.small ? 10 : 8, h - 8, L.small ? 12 : 16, 4);
+      const hx = L.bent ? 20 : 16, hy = h - (L.small ? 26 : 34) + top;
+      g.fillStyle(L.head).fillCircle(hx, hy, L.small ? 5.5 : 7);
+      if (L.hood) g.fillStyle(L.body).fillTriangle(hx - 9, hy + 4, hx, hy - 11, hx + 9, hy + 4);
+      if (L.helm) g.fillStyle(0x6a6e76).fillRect(hx - 7, hy - 8, 14, 6);
+      if (L.hat) g.fillStyle(0x3a2a1a).fillRect(hx - 10, hy - 6, 20, 3).fillRect(hx - 5, hy - 12, 10, 7);
+      g.generateTexture(`npc_${key}`, w, h);
+    }
     for (const [type, def] of Object.entries(MONSTERS)) {
       if (def.shape === 'beast') {
         g.clear();
@@ -148,7 +221,7 @@ class WorldScene extends Phaser.Scene {
     };
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const t = tiles[y * W + x];
-      const groundType = GROUND[t] ? t : (t === T.WALL || t === T.TEMPLE ? T.FLOOR : t === T.GRAVE ? T.DEAD : T.GRASS);
+      const groundType = GROUND[t] ? t : (t === T.GRAVE ? T.DEAD : t === T.TREE ? T.GRASS : T.FLOOR);
       const v = (x * 7 + y * 13) % 3;
       const p = iso(x, y);
       const ch = chunkFor(x, y);
@@ -160,10 +233,23 @@ class WorldScene extends Phaser.Scene {
       else if (t === T.WALL) this.add.image(base.x, base.y, 'wall').setOrigin(0.5, 1).setDepth(depth);
       else if (t === T.TEMPLE) this.add.image(base.x, base.y, 'temple').setOrigin(0.5, 1).setDepth(depth);
       else if (t === T.GRAVE) this.add.image(base.x, base.y - 8, 'grave').setOrigin(0.5, 1).setDepth(depth);
+      else if (t === T.HOUSE) this.add.image(base.x, base.y, 'maison').setOrigin(0.5, 1).setDepth(depth);
+      else if (t === T.TAVERN) this.add.image(base.x, base.y, 'auberge').setOrigin(0.5, 1).setDepth(depth);
+      else if (t === T.FORGE) this.add.image(base.x, base.y, 'forge').setOrigin(0.5, 1).setDepth(depth);
+      else if (t === T.WELL) this.add.image(base.x, base.y - 6, 'puits').setOrigin(0.5, 1).setDepth(depth);
     }
-    const tp = iso(this.world.temple.x, this.world.temple.y - 1.6);
-    this.add.text(tp.x, tp.y - 60, 'Temple de Cendrefort', { fontFamily: 'Georgia', fontSize: '12px', color: '#c9a45c' })
-      .setOrigin(0.5).setDepth(99999).setAlpha(0.8);
+    // Feux permanents : flamme de la Veille, foyer de la forge, lanterne de l'auberge.
+    this.fires = [];
+    const fire = (tx, ty, r, label) => {
+      const p = iso(tx, ty);
+      const f = this.add.image(p.x, p.y, 'flamme').setOrigin(0.5, 1).setDepth((tx + ty) * 10 + 8);
+      this.tweens.add({ targets: f, scaleY: { from: 0.85, to: 1.15 }, scaleX: { from: 1.05, to: 0.9 }, duration: 220, yoyo: true, repeat: -1 });
+      this.fires.push({ x: p.x, y: p.y - 12, r });
+      if (label) this.add.text(p.x, p.y - 44, label, { fontFamily: 'Georgia', fontSize: '11px', color: '#c9a45c' }).setOrigin(0.5).setDepth(99999).setAlpha(0.75);
+    };
+    fire(31.5, 29.3, 210, 'La Veille');
+    fire(37.2, 37.2, 120);
+    fire(27.4, 38.2, 110, 'Le Dernier Glas');
   }
 
   makeAsh() {
@@ -183,12 +269,55 @@ class WorldScene extends Phaser.Scene {
     for (const p of state.players) { seen.add(p.id); this.upsert(p.id, 'player', p); }
     for (const m of state.monsters) { seen.add(m.id); this.upsert(m.id, 'monster', m); }
     for (const l of state.loot) { seen.add(l.id); this.upsert(l.id, 'loot', l); }
+    this.hour = state.hour ?? 16;
+    for (const n of state.npcs ?? []) { seen.add(n.id); this.upsert(n.id, 'npc', n); }
+    for (const o of state.lore ?? []) { seen.add(o.id); this.upsert(o.id, 'lore', o); }
     for (const [id, v] of this.views) if (!seen.has(id)) { v.container.destroy(); this.views.delete(id); }
     const me = state.players.find((p) => p.id === this.myId);
     if (me) {
       this.targetId = me.target ?? (this.views.has(this.targetId) ? this.targetId : null);
       const v = this.views.get(this.myId);
-      if (v && !this.followed) { this.cameras.main.startFollow(v.container, true, 0.12, 0.12); this.followed = true; }
+      if (v && !this.followed) { this.cameras.main.startFollow(v.container, true, 0.12, 0.12); this.followed = true; this.applyFollowOffset(); }
+    }
+  }
+
+  // Sur téléphone, le personnage est placé un peu au-dessus du centre : plus de place pour toucher vers le bas.
+  applyFollowOffset() {
+    const touch = this.sys.game.device.input.touch;
+    this.cameras.main.setFollowOffset(0, touch ? -(this.scale.height * 0.1) / this.cameras.main.zoom : 0);
+  }
+
+  // Obscurité : une texture plein écran sur une seconde caméra, percée par les sources de lumière.
+  setupDarkness() {
+    const w = this.scale.width, h = this.scale.height;
+    this.darkRT = this.add.renderTexture(0, 0, w, h).setOrigin(0).setDepth(200000);
+    this.cameras.main.ignore(this.darkRT);
+    this.uiCam = this.cameras.add(0, 0, w, h);
+    this.uiCam.ignore(this.children.list.filter((o) => o !== this.darkRT));
+    this.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, (go) => { if (go !== this.darkRT) this.uiCam.ignore(go); });
+    this.lightImg = this.make.image({ key: 'light', add: false }).setOrigin(0.5);
+    this.hour = 16;
+  }
+
+  drawDarkness(time) {
+    const cam = this.cameras.main, z = cam.zoom, rt = this.darkRT;
+    const dark = darknessAt(this.hour);
+    rt.clear();
+    rt.fill(0x030408, dark);
+    const light = (wx, wy, radius, strength = 1) => {
+      const sx = (wx - cam.worldView.x) * z, sy = (wy - cam.worldView.y) * z;
+      if (sx < -radius || sy < -radius || sx > cam.width + radius || sy > cam.height + radius) return;
+      this.lightImg.setScale((radius * 2 * z) / 256).setAlpha(strength);
+      rt.erase(this.lightImg, sx, sy);
+    };
+    const flick = (seed) => 1 + Math.sin(time / 130 + seed) * 0.03 + Math.sin(time / 57 + seed * 3) * 0.02;
+    const me = this.views.get(this.myId);
+    if (me) light(me.container.x, me.container.y - 20, (dark > 0.7 ? 190 : 330) * flick(1), 1);
+    for (const f of this.fires) light(f.x, f.y, f.r * flick(f.x), 0.95);
+    for (const v of this.views.values()) {
+      if (v.kind === 'npc' && v.data.torch) light(v.container.x, v.container.y - 30, 130 * flick(v.x), 0.95);
+      else if (v.kind === 'loot') light(v.container.x, v.container.y, 70, 0.7);
+      else if (v.kind === 'lore' && !v.data.read) light(v.container.x, v.container.y - 10, 55 * flick(v.y), 0.6);
     }
   }
 
@@ -197,6 +326,7 @@ class WorldScene extends Phaser.Scene {
     if (!v) {
       const c = this.add.container(0, 0);
       let sprite;
+      if (kind === 'npc' || kind === 'lore') return this.createStatic(id, kind, data);
       if (kind === 'player') sprite = this.add.image(0, 0, `pc_${data.cls}`).setOrigin(0.5, 1);
       else if (kind === 'monster') sprite = this.add.image(0, 0, `mob_${data.type}`).setOrigin(0.5, 1);
       else sprite = this.add.image(0, 0, data.corpse ? 'corpse' : 'loot').setOrigin(0.5, 0.8);
@@ -230,6 +360,8 @@ class WorldScene extends Phaser.Scene {
     }
     v.data = data;
     v.tx = data.x; v.ty = data.y;
+    if (kind === 'npc') { v.torch?.setVisible(!!data.torch); return; }
+    if (kind === 'lore') { v.glow?.setVisible(!data.read); return; }
     if (v.label && kind !== 'loot') {
       v.label.setText(kind === 'player' ? `${data.name} (${data.level})` : data.name);
       v.bar.clear();
@@ -242,13 +374,52 @@ class WorldScene extends Phaser.Scene {
     }
   }
 
-  update(_, delta) {
+  createStatic(id, kind, data) {
+    const c = this.add.container(0, 0);
+    let v;
+    if (kind === 'npc') {
+      const sprite = this.add.image(0, 0, `npc_${data.key}`).setOrigin(0.5, 1);
+      const shadow = this.add.ellipse(0, 0, 24, 9, 0x000000, 0.35);
+      const label = this.add.text(0, -sprite.height - 10, data.name, { fontFamily: 'Georgia', fontSize: '11px', color: '#d8c8a0', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+      const torch = this.add.image(10, -30, 'flamme').setScale(0.55).setOrigin(0.5, 1).setVisible(!!data.torch);
+      this.tweens.add({ targets: torch, scaleY: { from: 0.45, to: 0.65 }, duration: 200, yoyo: true, repeat: -1 });
+      c.add([shadow, sprite, torch, label]);
+      v = { container: c, sprite, label, torch, kind, x: data.x, y: data.y, h: sprite.height };
+    } else {
+      const sprite = this.add.image(0, 0, `lore_${data.kind}`).setOrigin(0.5, 0.85);
+      const glow = this.add.image(0, -6, 'glow_or').setScale(0.8, 0.45).setAlpha(0.5).setVisible(!data.read);
+      this.tweens.add({ targets: glow, alpha: { from: 0.2, to: 0.6 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      c.add([glow, sprite]);
+      v = { container: c, sprite, glow, kind, x: data.x, y: data.y, h: 24 };
+    }
+    v.data = data; v.tx = data.x; v.ty = data.y;
+    const p = iso(data.x, data.y);
+    c.setPosition(p.x, p.y);
+    this.views.set(id, v);
+  }
+
+  // Bulle de parole au-dessus d'un PNJ.
+  showBark(id, text) {
+    const v = this.views.get(id);
+    if (!v) return;
+    v.bubble?.destroy();
+    const b = this.add.text(0, -v.h - 30, text, {
+      fontFamily: 'Georgia', fontSize: '12px', fontStyle: 'italic', color: '#ece4d0', align: 'center',
+      backgroundColor: 'rgba(12,12,14,0.85)', padding: { x: 7, y: 4 }, wordWrap: { width: 170 },
+    }).setOrigin(0.5, 1);
+    v.container.add(b);
+    v.bubble = b;
+    this.time.delayedCall(Math.min(7000, 2500 + text.length * 45), () => { if (v.bubble === b) { b.destroy(); v.bubble = null; } });
+  }
+
+  update(time, delta) {
+    if (this.darkRT) this.drawDarkness(time);
     const k = Math.min(1, delta / 90);
     for (const v of this.views.values()) {
       v.x += (v.tx - v.x) * k; v.y += (v.ty - v.y) * k;
       const p = iso(v.x, v.y);
       v.container.setPosition(p.x, p.y);
-      v.container.setDepth((v.x + v.y) * 10 + (v.kind === 'loot' ? 6 : 1));
+      v.container.setDepth((v.x + v.y) * 10 + (v.kind === 'loot' ? 6 : v.kind === 'lore' ? 4 : 1) + (v.bubble ? 5000 : 0));
     }
     const t = this.targetId && this.views.get(this.targetId);
     this.ring.setVisible(!!t);
@@ -264,13 +435,15 @@ class WorldScene extends Phaser.Scene {
     for (const [id, v] of this.views) {
       if (id === this.myId) continue;
       const d = Math.hypot(wx - v.container.x, wy - (v.container.y - v.h / 2));
-      const prio = v.kind === 'monster' ? 0 : v.kind === 'loot' ? 2 : 8;
+      const prio = v.kind === 'monster' ? 0 : v.kind === 'npc' ? 1 : v.kind === 'loot' ? 2 : v.kind === 'lore' ? 3 : 8;
       if (d + prio < bestD) { best = [id, v]; bestD = d + prio; }
     }
     if (best) {
       const [id, v] = best;
       if (v.kind === 'monster') { this.targetId = id; return this.cb.onClickMonster(id); }
       if (v.kind === 'loot') return this.cb.onClickLoot(id);
+      if (v.kind === 'npc') return this.cb.onClickNpc(id);
+      if (v.kind === 'lore') return this.cb.onClickLore(id);
       if (v.kind === 'player') return this.cb.onClickPlayer(id);
     }
     this.targetId = null;

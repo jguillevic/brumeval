@@ -107,9 +107,11 @@ export const ABILITY_DEFS = {
 };
 
 export const ITEMS = {
-  potion_soins: { name: 'Potion de soins', desc: 'Rend 2d4+2 PV.' },
-  dent_loup: { name: 'Croc de loup', desc: 'Trophée. Se revend chez le marchand (bientôt).' },
-  os_grave: { name: 'Os gravé de runes', desc: 'Un os couvert de symboles impies.' },
+  potion_soins: { name: 'Potion de soins', desc: 'Rend 2d4+2 PV. Les prêtres de la Veille la coupent de cendre : « pour que le corps se souvienne d\'être vivant ».' },
+  dent_loup: { name: 'Croc de loup', desc: 'Usé jusqu\'à la racine. Ces loups ont rongé des os qui se débattaient.' },
+  os_grave: { name: 'Os gravé', desc: 'Sept encoches, puis le même signe répété jusqu\'au bout de l\'os. Les frères du Glas comptaient ainsi les coups de cloche.' },
+  eclat_cloche: { name: 'Éclat de bronze', desc: 'Un morceau de cloche, froid au toucher. Approché de l\'oreille, il ne fait aucun bruit, ce qui est étrange pour du bronze.' },
+  carnet_anselme: { name: 'Carnet de Frère Anselme', desc: 'Un carnet aux pages collées par la cendre. La dernière phrase s\'arrête au milieu.', readable: true },
 };
 
 // --- Création et dérivation ----------------------------------------------------

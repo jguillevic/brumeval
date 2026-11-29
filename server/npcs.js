@@ -1,0 +1,189 @@
+// IA de comportement des PNJ : emplois du temps, déplacements, mémoire des joueurs,
+// réactions au contexte (heure, blessures, morts, objets portés) et échanges entre PNJ.
+// Volontairement sans IA générative : fiable, gratuit, et toujours dans le ton.
+import { findPath, nearestWalkable } from './pathfinding.js';
+import { NPCS, NPC_EXCHANGES } from '../shared/lore.js';
+
+const SPEED = 1.6;
+const BARK_RANGE = 4.5;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const pick = (arr, rng) => arr[Math.floor(rng() * arr.length)];
+
+export function periodOf(hour) {
+  if (hour >= 5 && hour < 8) return 'aube';
+  if (hour >= 8 && hour < 18) return 'jour';
+  if (hour >= 18 && hour < 22) return 'soir';
+  return 'nuit';
+}
+
+export class NpcSystem {
+  constructor(zone) {
+    this.zone = zone;
+    this.npcs = new Map();
+    this.exchangeIn = 20;
+    for (const [key, def] of Object.entries(NPCS)) {
+      const home = this.placeFor(def, zone.hour());
+      const pos = home ?? zone.world.places.place;
+      this.npcs.set(key, {
+        id: `n_${key}`, key, def, x: pos.x, y: pos.y, path: [], hidden: !home,
+        goal: null, idleIn: 2 + zone.rng() * 4, patrolIdx: 0, barkCd: {}, speaking: 0,
+      });
+    }
+  }
+
+  // Lieu prévu à cette heure (null = caché / chez soi).
+  placeFor(def, hour) {
+    for (const [from, to, where] of def.schedule) {
+      const h = hour < from ? hour + 24 : hour;
+      if (h >= from && h < to) {
+        if (where === 'cache') return null;
+        if (where === 'ronde') return this.zone.world.places[def.patrol[0]];
+        return this.zone.world.places[where];
+      }
+    }
+    return null;
+  }
+
+  context(p) {
+    const c = p.char;
+    const hour = this.zone.hour();
+    c.flags ??= {};
+    return {
+      night: periodOf(hour) === 'nuit', period: periodOf(hour), hour,
+      hpLow: c.hp < p.stats.hpMax * 0.4, deaths: c.deaths ?? 0, level: c.level, name: c.name,
+      has: (item) => (c.inventory[item] ?? 0) > 0, flag: (f) => !!c.flags[f], known: false,
+    };
+  }
+
+  fill(text, ctx) { return text.replace('{deaths}', ctx.deaths).replace('{name}', ctx.name); }
+
+  tick(dt) {
+    const hour = this.zone.hour();
+    for (const n of this.npcs.values()) {
+      n.speaking = Math.max(0, n.speaking - dt);
+      const def = n.def;
+      let target;
+      const sched = def.schedule.find(([from, to]) => { const h = hour < from ? hour + 24 : hour; return h >= from && h < to; });
+      const where = sched?.[2];
+      if (where === 'ronde') {
+        target = this.zone.world.places[def.patrol[n.patrolIdx % def.patrol.length]];
+        if (dist(n, target) < 0.6 && !n.path.length) {
+          n.idleIn -= dt;
+          if (n.idleIn <= 0) { n.patrolIdx++; n.idleIn = 4 + this.zone.rng() * 6; }
+        }
+      } else target = where && where !== 'cache' ? this.zone.world.places[where] : null;
+
+      if (!target) {
+        // Rentre chez soi : marche jusqu'à la porte la plus proche puis disparaît.
+        if (!n.hidden) {
+          const door = this.zone.world.places.taverne;
+          if (!n.path.length && dist(n, door) > 0.8) n.path = findPath(this.zone.world, n.x, n.y, door.x, door.y) ?? [];
+          if (dist(n, door) <= 0.8 || !n.path.length) n.hidden = true;
+        }
+      } else {
+        if (n.hidden) { // réapparaît à la porte la plus proche de sa destination
+          n.hidden = false; n.x = target.x; n.y = target.y; n.path = [];
+        }
+        if (!n.goal || n.goal.base !== target) n.goal = { base: target, x: target.x, y: target.y };
+        if (dist(n, n.goal) > 0.5 && !n.path.length) {
+          const dest = nearestWalkable(this.zone.world, n.goal.x, n.goal.y, 2);
+          n.path = dest ? (findPath(this.zone.world, n.x, n.y, dest.x, dest.y) ?? []) : [];
+        } else if (!n.path.length && where !== 'ronde' && n.speaking === 0) {
+          // Petite errance autour du lieu : on ne reste pas planté comme un piquet.
+          n.idleIn -= dt;
+          if (n.idleIn <= 0) {
+            n.idleIn = 3 + this.zone.rng() * 7;
+            const r = def.wander ?? 1;
+            n.goal = { base: target, x: target.x + (this.zone.rng() * 2 - 1) * r, y: target.y + (this.zone.rng() * 2 - 1) * r };
+          }
+        }
+      }
+      if (n.speaking === 0) this.zone.moveAlong(n, SPEED, dt);
+    }
+    this.proximity(dt);
+    this.exchanges(dt);
+  }
+
+  // Le PNJ remarque les joueurs proches et réagit (avec un délai par joueur).
+  proximity() {
+    const now = this.zone.time;
+    for (const n of this.npcs.values()) {
+      if (n.hidden) continue;
+      for (const p of this.zone.players.values()) {
+        if (p.dead || dist(n, p) > BARK_RANGE) continue;
+        const c = p.char;
+        c.flags ??= {};
+        if (n.def.setsOnSight && !c.flags[n.def.setsOnSight] && dist(n, p) < 3.5) {
+          c.flags[n.def.setsOnSight] = true;
+        }
+        if ((n.barkCd[p.id] ?? -1) > now) continue;
+        n.barkCd[p.id] = now + 25 + this.zone.rng() * 20;
+        const ctx = this.context(p);
+        const options = n.def.barks.filter((b) => !b.cond || b.cond(ctx));
+        // Les répliques conditionnelles (blessure, nuit, mort) passent en priorité.
+        const special = options.filter((b) => b.cond);
+        const b = special.length && this.zone.rng() < 0.7 ? pick(special, this.zone.rng) : pick(options, this.zone.rng);
+        if (b) this.bark(n, this.fill(b.text, ctx));
+      }
+    }
+  }
+
+  exchanges(dt) {
+    this.exchangeIn -= dt;
+    if (this.exchangeIn > 0) return;
+    this.exchangeIn = 25 + this.zone.rng() * 25;
+    const near = NPC_EXCHANGES.filter((e) => {
+      const a = this.npcs.get(e.a), b = this.npcs.get(e.b);
+      return !a.hidden && !b.hidden && dist(a, b) < 4 && !a.speaking && !b.speaking;
+    });
+    if (!near.length) return;
+    const ex = pick(near, this.zone.rng);
+    ex.lines.forEach(([who, text], i) => {
+      setTimeout(() => { const n = this.npcs.get(who); if (n && !n.hidden) this.bark(n, text); }, i * 3200);
+    });
+  }
+
+  bark(n, text) {
+    n.speaking = Math.max(n.speaking, 1.5);
+    const msg = { t: 'bark', id: n.id, name: n.def.name, text };
+    for (const p of this.zone.players.values()) if (dist(p, n) < 14) p.send(msg);
+  }
+
+  // --- Dialogue ---------------------------------------------------------------
+  talk(p, id, topicId) {
+    const n = [...this.npcs.values()].find((x) => x.id === id);
+    if (!n || n.hidden) return;
+    if (dist(n, p) > 2.6) return this.zone.log(p, 'Approchez-vous pour parler.', 'warn');
+    const c = p.char;
+    c.flags ??= {}; c.met ??= {};
+    const ctx = this.context(p);
+    ctx.known = !!c.met[n.key];
+    n.speaking = 6; // s'arrête pour vous parler
+    let text, after;
+    if (!topicId) {
+      const g = n.def.greet.find((x) => !x.cond || x.cond(ctx));
+      text = this.fill(g.text, ctx);
+      c.met[n.key] = true;
+    } else {
+      const t = n.def.topics.find((x) => x.id === topicId && (!x.cond || x.cond(ctx)));
+      if (!t) return;
+      text = t.rumor ? pick(n.def.rumors, this.zone.rng) : this.fill(t.text, ctx);
+      after = t.after;
+      if (t.sets) c.flags[t.sets] = true;
+      c.heard ??= {};
+      c.heard[`${n.key}:${t.id}`] = true;
+    }
+    const ctx2 = this.context(p);
+    const topics = n.def.topics.filter((x) => !x.cond || x.cond(ctx2)).map((x) => ({
+      id: x.id, label: x.label, heard: !!c.heard?.[`${n.key}:${x.id}`] && !x.rumor,
+    }));
+    p.send({ t: 'dialogue', id: n.id, name: n.def.name, title: n.def.title, text, after, topics });
+  }
+
+  snapshot() {
+    return [...this.npcs.values()].filter((n) => !n.hidden).map((n) => ({
+      id: n.id, key: n.key, name: n.def.name, title: n.def.title, x: +n.x.toFixed(2), y: +n.y.toFixed(2),
+      look: n.def.look, torch: !!n.def.torch && periodOf(this.zone.hour()) !== 'jour',
+    }));
+  }
+}
