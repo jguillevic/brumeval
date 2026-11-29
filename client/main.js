@@ -521,7 +521,7 @@ soundBtn.addEventListener('click', () => { audio.unlock(); audio.cycleMode(); so
 
 // ------------------------------------------------------------------ graphismes
 const gfxBtn = $('#gfx-toggle');
-const GFX_MODES = { pixel: 'pixel art', prerendu: 'prérendu (essai)', ancien: 'ancien' };
+const GFX_MODES = { pixel: 'pixel art', prerendu: 'prérendu', ancien: 'ancien' };
 const GFX_ORDER = Object.keys(GFX_MODES);
 gfxBtn.textContent = `Graphismes : ${GFX_MODES[gfxMode()] ?? GFX_MODES.pixel}`;
 gfxBtn.addEventListener('click', () => {

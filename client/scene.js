@@ -7,6 +7,7 @@ import { NPCS } from '../shared/lore.js';
 import { buildPixelArt, buildFurniture, block as pixelBlock, gfxMode } from './pixelart.js';
 import { buildingAt } from '../shared/map.js';
 import { preloadPrerendu, createPrerenduAnims, prerenduKey, prerenduMeta, flareDir } from './prerendu.js';
+import { preloadPrerenduDecor, PrerenduDecor } from './prerendu-decor.js';
 
 const TW = 64, TH = 32;
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
@@ -48,16 +49,17 @@ class WorldScene extends Phaser.Scene {
 
   // Les planches prérendues ne sont chargées que dans ce mode (le reste est généré dans create()).
   preload() {
-    if (gfxMode() === 'prerendu') preloadPrerendu(this);
+    if (gfxMode() === 'prerendu') { preloadPrerendu(this); preloadPrerenduDecor(this); }
   }
 
   create() {
     this.makeTextures();
-    // Mode « prérendu » : décor en pixel art, personnages rendus en 3D.
+    // Mode « prérendu » : personnages et décor rendus en 3D (Flare) ; le pixel art sert de repli.
     this.prerendu = gfxMode() === 'prerendu';
     this.pixel = gfxMode() !== 'ancien';
     if (this.pixel) buildPixelArt(this);
     if (this.prerendu) createPrerenduAnims(this);
+    this.decor = this.prerendu ? new PrerenduDecor(this) : null;
     this.drawMap();
     this.cameras.main.setBackgroundColor('#0b0d10');
     // En pixel art, zoom entier pour des pixels nets.
@@ -246,10 +248,12 @@ class WorldScene extends Phaser.Scene {
       const v = (x * 7 + y * 13) % 3;
       const p = iso(x, y);
       const ch = chunkFor(x, y);
-      ch.rt.drawFrame(`g${groundType}_${v}`, undefined, p.x - TW / 2 - ch.ox, p.y - ch.oy);
+      const [gk, gf] = this.decor?.groundFrame(groundType, x, y) ?? [`g${groundType}_${v}`];
+      ch.rt.drawFrame(gk, gf, p.x - TW / 2 - ch.ox, p.y - ch.oy);
       // Objets en hauteur : sprites séparés pour le tri de profondeur.
       const base = iso(x + 1, y + 1);
       const depth = (x + y + 1) * 10;
+      if (this.decor?.placeObject(t, x, y)) continue;
       if (t === T.TREE) this.add.image(base.x, base.y - 6, 'tree').setOrigin(0.5, 1).setDepth(depth).setAlpha(0.97);
       else if (t === T.WALL) this.add.image(base.x, base.y, 'wall').setOrigin(0.5, 1).setDepth(depth);
       else if (t === T.TEMPLE) this.add.image(base.x, base.y, 'temple').setOrigin(0.5, 1).setDepth(depth);
@@ -289,11 +293,15 @@ class WorldScene extends Phaser.Scene {
       const style = { ...b.colors, timber: !!b.timber, stone: !!b.stone };
       const tex = (h, door) => {
         const k = `bld_${b.id}_${h}${door ? `_${door}` : ''}`;
+        const pr = this.decor?.buildingTex(b, h, door);
+        if (pr) return pr;
         if (!this.textures.exists(k)) pixelBlock(this, k, { ...style, height: h / 2, windows: !b.closed && b.id !== 'forge', door, shutters: !!b.closed });
         return k;
       };
       const inner = (h) => {
         const k = `iwall_${b.id}_${h}`;
+        const pr = this.decor?.innerTex(b, h);
+        if (pr) return pr;
         if (!this.textures.exists(k)) pixelBlock(this, k, { top: '#2a2420', left: shadeHex(b.colors.left, 1.25), right: shadeHex(b.colors.right, 1.25), height: h / 2, stone: !!b.stone, timber: !!b.timber });
         return k;
       };
@@ -312,6 +320,8 @@ class WorldScene extends Phaser.Scene {
       for (const r of b.rects) outside.push(r.roof === 'fleche' ? this.drawSpire(r) : this.drawRoof(r));
       for (const f of b.furniture) {
         const base = iso(f.x + 1, f.y + 1), depth = (f.x + f.y + 1) * 10;
+        const pr = this.decor?.furniture(f);
+        if (pr) { inside.push(pr); continue; }
         const small = ['tonneau', 'enclume', 'cierges'].includes(f.type);
         inside.push(this.add.image(small ? iso(f.x + 0.5, f.y + 0.5).x : base.x, small ? iso(f.x + 0.5, f.y + 0.5).y + 6 : base.y, `f_${f.type}`).setOrigin(0.5, 1).setDepth(depth));
       }
@@ -510,7 +520,7 @@ class WorldScene extends Phaser.Scene {
       } else if (kind === 'player') sprite = this.add.image(0, 0, `pc_${data.cls}`).setOrigin(0.5, 1);
       else if (kind === 'monster') sprite = this.add.image(0, 0, `mob_${data.type}`).setOrigin(0.5, 1);
       else sprite = this.add.image(0, 0, data.corpse ? 'corpse' : 'loot').setOrigin(0.5, 0.8);
-      const shadow = this.add.ellipse(0, 0, 26, 10, 0x000000, 0.35);
+      const shadow = this.add.ellipse(0, 0, 26, 10, 0x000000, pr ? 0 : 0.35); // les sprites Flare ont déjà leur ombre
       if (kind === 'loot') {
         // Halo pulsant (doré : butin, rouge : dépouille) pour repérer le butin de loin.
         const glow = this.add.image(0, -2, data.corpse ? 'glow_mort' : 'glow_or').setScale(1.3, 0.65).setAlpha(0.7);
