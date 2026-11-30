@@ -694,8 +694,10 @@ class WorldScene extends Phaser.Scene {
       if (id !== this.myId && this.distance(data) > FAR) return;
       const pr = kind === 'loot' || kind === 'lore' ? null : this.sheetFor(kind, data);
       if (pr === false) return;
-      // Dépouille d'un monstre : sa planche (le corps couché) ; repli sur le sac et le crâne si elle manque.
-      const corpseSheet = kind === 'loot' && data.monster ? this.sheetFor('monster', { type: data.monster, x: data.x, y: data.y }) : null;
+      // Dépouille d'un monstre ou d'un joueur : sa planche (le corps couché) ; repli sur le sac et le crâne si elle manque.
+      const corpseSheet = kind !== 'loot' ? null
+        : data.monster ? this.sheetFor('monster', { type: data.monster, x: data.x, y: data.y })
+          : data.cls ? this.sheetFor('player', { cls: data.cls, x: data.x, y: data.y }) : null;
       if (corpseSheet === false) return;
       if (kind === 'npc' || kind === 'lore') return this.createStatic(id, kind, data, pr);
       const c = this.add.container(0, 0);

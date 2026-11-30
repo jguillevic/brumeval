@@ -91,3 +91,13 @@ test('la dépouille d’un joueur reste réservée à son propriétaire pendant 
   assert.equal(q.openLoot ?? null, null);
   assert.ok(msgs2.some((m) => m.t === 'log' && /Seul Aldric/.test(m.text)));
 });
+
+test('un joueur mort laisse toujours sa dépouille, même les poches vides', () => {
+  const { zone, p } = setup();
+  p.char.gold = 0; p.char.inventory = {};
+  zone.killPlayer(p);
+  const l = [...zone.loot.values()].find((x) => x.owner === 'Aldric');
+  assert.ok(l, 'dépouille posée');
+  assert.equal(l.cls, 'guerrier');
+  assert.ok(zone.lootEmpty(l), 'vide : un simple décor');
+});

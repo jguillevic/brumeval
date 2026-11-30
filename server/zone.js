@@ -580,9 +580,8 @@ export class Zone {
     const gold = DEATH.dropGold ? c.gold : 0;
     if (DEATH.dropInventory) c.inventory = {};
     if (DEATH.dropGold) c.gold = 0;
-    if (gold || Object.keys(items).length) {
-      this.dropLoot(p.x, p.y, gold, items, `Dépouille de ${c.name}`, c.name, DEATH.corpseLifetime);
-    }
+    // Dépouille du joueur, toujours laissée (comme celle d'un monstre) : vide, ce n'est qu'un décor.
+    this.dropLoot(p.x, p.y, gold, items, `Dépouille de ${c.name}`, c.name, DEATH.corpseLifetime, { cls: c.cls });
     const floor = XP_TABLE[c.level - 1];
     const lost = Math.floor((c.xp - floor) * DEATH.xpLossRatio);
     c.xp -= lost;
@@ -778,7 +777,7 @@ export class Zone {
   // ---------------------------------------------------------------- butin
   // Dépouille (d'un joueur : owner ; d'un monstre : opts.monster). Ce qu'elle contient se transfère objet par objet.
   dropLoot(x, y, gold, items, label, owner, lifetime, opts = {}) {
-    const l = { id: `l${nextId++}`, x, y, gold, items, label, owner, ownerUntil: this.time + DEATH.ownerOnlySeconds, expiresAt: this.time + lifetime, corpse: true, monster: opts.monster ?? null };
+    const l = { id: `l${nextId++}`, x, y, gold, items, label, owner, ownerUntil: this.time + DEATH.ownerOnlySeconds, expiresAt: this.time + lifetime, corpse: true, monster: opts.monster ?? null, cls: opts.cls ?? null };
     this.loot.set(l.id, l);
     return l;
   }
@@ -956,7 +955,7 @@ export class Zone {
       hp: m.hp, hpMax: m.hpMax, prone: m.prone > 0, elite: !!m.def.elite,
     }));
     const loot = [...this.loot.values()].map((l) => ({ area: areaOf(l),
-      id: l.id, x: l.x, y: l.y, label: l.label, corpse: l.corpse, owner: l.owner, monster: l.monster, empty: this.lootEmpty(l),
+      id: l.id, x: l.x, y: l.y, label: l.label, corpse: l.corpse, owner: l.owner, monster: l.monster, cls: l.cls, empty: this.lootEmpty(l),
       summary: [l.gold ? `${l.gold} po` : null, ...Object.entries(l.items).map(([id, n]) => `${n > 1 ? `${n} × ` : ''}${ITEMS[id]?.name ?? id}`)].filter(Boolean).join(', '),
     }));
     const npcs = this.npcs.snapshot();
