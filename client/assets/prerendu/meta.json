@@ -103,5 +103,138 @@
   "height": 50,
   "ox": 0.4489,
   "oy": 0.8069
+ },
+ "villageois_paysan": {
+  "w": 104,
+  "h": 84,
+  "height": 49,
+  "ox": 0.4458,
+  "oy": 0.8028
+ },
+ "villageois_paysanne": {
+  "w": 63,
+  "h": 69,
+  "height": 46,
+  "ox": 0.4324,
+  "oy": 0.8746
+ },
+ "villageois_garde": {
+  "w": 113,
+  "h": 93,
+  "height": 51,
+  "ox": 0.4425,
+  "oy": 0.7711
+ },
+ "villageois_garde.1": {
+  "w": 113,
+  "h": 93,
+  "height": 51,
+  "ox": 0.4425,
+  "oy": 0.7711
+ },
+ "villageois_boulanger": {
+  "w": 80,
+  "h": 76,
+  "height": 50,
+  "ox": 0.4545,
+  "oy": 0.8026
+ },
+ "villageois_marchand": {
+  "w": 80,
+  "h": 76,
+  "height": 50,
+  "ox": 0.4545,
+  "oy": 0.8026
+ },
+ "villageois_lavandiere": {
+  "w": 90,
+  "h": 78,
+  "height": 47,
+  "ox": 0.4419,
+  "oy": 0.8528
+ },
+ "villageois_vieillard": {
+  "w": 92,
+  "h": 78,
+  "height": 45,
+  "ox": 0.4336,
+  "oy": 0.7916
+ },
+ "villageois_moine": {
+  "w": 77,
+  "h": 74,
+  "height": 50,
+  "ox": 0.4558,
+  "oy": 0.8058
+ },
+ "villageois_paysan.1": {
+  "w": 99,
+  "h": 81,
+  "height": 50,
+  "ox": 0.4344,
+  "oy": 0.7916
+ },
+ "villageois_paysan.2": {
+  "w": 76,
+  "h": 72,
+  "height": 48,
+  "ox": 0.4528,
+  "oy": 0.8069
+ },
+ "villageois_paysanne.1": {
+  "w": 64,
+  "h": 71,
+  "height": 47,
+  "ox": 0.4349,
+  "oy": 0.8684
+ },
+ "villageois_paysanne.2": {
+  "w": 63,
+  "h": 69,
+  "height": 46,
+  "ox": 0.4324,
+  "oy": 0.8746
+ },
+ "villageois_garde.2": {
+  "w": 113,
+  "h": 93,
+  "height": 51,
+  "ox": 0.4425,
+  "oy": 0.7711
+ },
+ "villageois_marchand.1": {
+  "w": 80,
+  "h": 76,
+  "height": 50,
+  "ox": 0.4545,
+  "oy": 0.8026
+ },
+ "villageois_forgeron_apprenti": {
+  "w": 109,
+  "h": 88,
+  "height": 49,
+  "ox": 0.4394,
+  "oy": 0.7751
+ },
+ "villageois_chasseur": {
+  "w": 80,
+  "h": 76,
+  "height": 50,
+  "ox": 0.4545,
+  "oy": 0.8026
+ },
+ "villageois_pelerin": {
+  "w": 100,
+  "h": 85,
+  "height": 50,
+  "ox": 0.434,
+  "oy": 0.7904
+ },
+ "villageois_mendiant": {
+  "w": 75,
+  "h": 71,
+  "height": 47,
+  "ox": 0.4557,
+  "oy": 0.8075
  }
 }

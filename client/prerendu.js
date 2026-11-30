@@ -19,11 +19,18 @@ import npc_hugues from './assets/prerendu/npc_hugues.png';
 import npc_melis from './assets/prerendu/npc_melis.png';
 import npc_bertil from './assets/prerendu/npc_bertil.png';
 import npc_fennec from './assets/prerendu/npc_fennec.png';
+// Habitants anonymes et leurs variantes (table VILLAGEOIS du même script, ex. « villageois_garde.1 ») :
+// toutes les planches villageois_*.png sont chargées ; le serveur choisit la planche via `sprite`.
+const VILLAGEOIS = import.meta.glob('./assets/prerendu/villageois_*.png', { eager: true, import: 'default' });
 
 const URLS = {
   guerrier, magicien, clerc, gobelin, squelette, zombie, goule, loup,
   npc_aldegonde, npc_garin, npc_ysabeau, npc_hugues, npc_melis, npc_bertil, npc_fennec,
 };
+for (const [path, url] of Object.entries(VILLAGEOIS)) {
+  const key = path.slice(path.lastIndexOf('/') + 1, -4);
+  if (META[key]) URLS[key] = url;
+}
 const COLS = 16;
 const ANIMS = { idle: [0, 4, 5, -1, true], run: [4, 8, 12, -1, false], swing: [12, 4, 12, 0, false] };
 
@@ -45,10 +52,14 @@ export function createPrerenduAnims(scene) {
   }
 }
 
+const usable = (scene, k) => !!(k && META[k] && scene.textures.exists(`pr_${k}`));
+
 // Clé de planche pour une entité (classe de joueur, type de monstre ou PNJ), ou null (pas de planche : pixel art).
+// PNJ : `data.sprite` (ex. 'villageois_garde.1') s'il désigne une planche chargée, sinon `npc_<key>`.
 export function prerenduKey(scene, kind, data) {
+  if (kind === 'npc' && usable(scene, data.sprite)) return data.sprite;
   const k = kind === 'player' ? data.cls : kind === 'monster' ? data.type : kind === 'npc' ? `npc_${data.key}` : null;
-  return k && META[k] && scene.textures.exists(`pr_${k}`) ? k : null;
+  return usable(scene, k) ? k : null;
 }
 
 export const prerenduMeta = (k) => META[k];
