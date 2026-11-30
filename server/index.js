@@ -1,6 +1,7 @@
 // Serveur Brumeval : HTTP (fichiers du client construit) + WebSocket (jeu).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
@@ -16,7 +17,14 @@ const MAX_PLAYERS = Number(process.env.MAX_PLAYERS ?? 100);
 
 const db = openDb(process.env.DB_FILE ?? join(ROOT, 'data', 'brumeval.sqlite'));
 const world = buildWorld();
-const zone = new Zone('monde', world, { onSave: (char) => db.save(char.name, char) });
+const WORLD_FILE = process.env.WORLD_FILE ?? join(ROOT, 'data', 'monde.json');
+let savedWorld = null;
+try { savedWorld = JSON.parse(readFileSync(WORLD_FILE, 'utf8')); } catch { /* premier lancement */ }
+const zone = new Zone('monde', world, {
+  onSave: (char) => db.save(char.name, char),
+  world: savedWorld,
+  onSaveWorld: (w) => { try { writeFileSync(WORLD_FILE, JSON.stringify(w)); } catch { /* ignoré */ } },
+});
 const online = new Set(); // noms connectés (un seul client par personnage)
 
 // --- HTTP : sert le client construit (npm run build) -------------------------

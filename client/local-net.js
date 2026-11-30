@@ -24,7 +24,12 @@ function save(char) {
 window.claude?.hot?.snapshot?.(() => ({ char: current ?? loadSave() }));
 
 export function createLocalNet(dispatch) {
-  const zone = new Zone('solo', buildWorld(), { onSave: save });
+  let monde = null;
+  try { monde = JSON.parse(localStorage.getItem(KEY + '-monde')); } catch { /* indisponible */ }
+  const zone = new Zone('solo', buildWorld(), {
+    onSave: save, world: monde,
+    onSaveWorld: (w) => { try { localStorage.setItem(KEY + '-monde', JSON.stringify(w)); } catch { /* ignoré */ } },
+  });
   if (new URLSearchParams(location.search).has('debug')) window.__zone = zone;
   let player = null;
   const deliver = (msg) => queueMicrotask(() => dispatch(msg.t === 'self' ? structuredClone(msg) : msg));

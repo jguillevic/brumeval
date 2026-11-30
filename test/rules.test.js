@@ -86,3 +86,18 @@ test('PNJ : emploi du temps, dialogue, indices', () => {
   assert.equal(w2.buildingAt(garin.x, garin.y), 'maison_garin', 'Garin dort chez lui');
   assert.equal(zone.npcs.npcs.get('aldegonde').hidden, false, 'la Mère ne dort jamais');
 });
+
+test('calendrier et météo', async () => {
+  const { calendarAt, DAY, DAYS_PER_SEASON } = await import('../shared/calendar.js');
+  const { Weather } = await import('../server/weather.js');
+  const hiver = calendarAt(3 * DAYS_PER_SEASON * DAY + 17 * 3600);
+  assert.equal(hiver.season, 'hiver');
+  assert.equal(hiver.period, 'soir', 'en hiver, la nuit tombe tôt');
+  assert.equal(calendarAt(DAYS_PER_SEASON * DAY + 17 * 3600).period, 'jour', 'en été, 17 h est encore le jour');
+  // La météo reste dans le climat de la saison et change au fil des heures.
+  const w = new Weather(() => 0.99);
+  const vus = new Set();
+  for (let i = 0; i < 2000; i++) { w.tick(600, 'hiver'); vus.add(w.type); }
+  assert.ok(!vus.has('orage'), 'pas d\'orage en hiver');
+  assert.ok(w.intensity >= 0 && w.intensity <= 1);
+});

@@ -6,6 +6,8 @@ import { MONSTERS } from '../shared/monsters.js';
 import { NPCS } from '../shared/lore.js';
 import { buildPixelArt, buildFurniture, block as pixelBlock, gfxMode } from './pixelart.js';
 import { buildingAt } from '../shared/map.js';
+import { SEASONS, skyDarkness } from '../shared/calendar.js';
+import { WeatherFx } from './weather-fx.js';
 import { preloadFeu, hasFeu, makeFeu } from './prerendu-feu.js';
 import { preloadPrerendu, createPrerenduAnims, prerenduKey, prerenduMeta, flareDir } from './prerendu.js';
 import { preloadPrerenduDecor, PrerenduDecor } from './prerendu-decor.js';
@@ -75,6 +77,7 @@ class WorldScene extends Phaser.Scene {
     this.ring = this.add.ellipse(0, 0, 44, 22).setStrokeStyle(2, 0xc9a45c).setVisible(false).setDepth(1);
     this.input.on('pointerdown', (p) => this.onClick(p));
     this.setupDarkness();
+    this.weatherFx = new WeatherFx(this, this.world, this.uiCam);
     this.scale.on('resize', () => {
       const w = this.scale.width, h = this.scale.height;
       this.cameras.main.setSize(w, h);
@@ -272,23 +275,28 @@ class WorldScene extends Phaser.Scene {
     this.mapObjects = this.children.list.slice(n0);
     // Feux permanents. Chaque feu appartient à un espace (dehors = null, ou un bâtiment).
     this.fires = [];
-    const fire = (tx, ty, r, label, z = 0, scale = 1) => {
+    const fire = (tx, ty, r, label, z = 0, scale = 1, opts = {}) => {
       const p = iso(tx, ty);
       const space = buildingAt(tx, ty);
       // Bâtiment rendu dans Blender : la flamme se pose à la hauteur indiquée par le rendu (ex. la coupe de l'autel).
       const fz = space && this.prerendu ? buildingRender(this, space)?.meta.flammes?.[label] : undefined;
       if (fz !== undefined) z = fz * 39.19;
       let f;
-      if (this.prerendu && hasFeu(this)) f = makeFeu(this, p.x, p.y - z, scale).setDepth((tx + ty) * 10 + 12);
+      // Brasero rendu dans Blender : la vasque d'abord, la flamme posée sur les braises.
+      const bras = opts.brasero && this.prerendu ? propTexture(this, 'brasero') : null;
+      const extra = [];
+      if (bras) { extra.push(this.add.image(p.x, p.y, bras.key).setDisplayOrigin(bras.ox, bras.oy).setDepth((tx + ty) * 10 + 11)); z += 0.72 * 39.19; }
+      if (opts.lumiere) f = this.add.zone(p.x, p.y, 1, 1); // simple source de lumière (la lanterne est dans le rendu)
+      else if (this.prerendu && hasFeu(this)) f = makeFeu(this, p.x, p.y - z, scale).setDepth((tx + ty) * 10 + 12);
       else {
         f = this.add.image(p.x, p.y - z, 'flamme').setOrigin(0.5, 1).setDepth((tx + ty) * 10 + 12);
         this.tweens.add({ targets: f, scaleY: { from: 0.85, to: 1.15 }, scaleX: { from: 1.05, to: 0.9 }, duration: 220, yoyo: true, repeat: -1 });
       }
-      const objs = [f];
+      const objs = [f, ...extra];
       if (label) objs.push(this.add.text(p.x, p.y - 44 - z, label, { fontFamily: 'Georgia', fontSize: '11px', color: '#c9a45c' }).setOrigin(0.5).setDepth(99999).setAlpha(0.75));
       this.fires.push({ x: p.x, y: p.y - 12 - z, r, space, objs });
     };
-    for (const f of this.world.fires) fire(f.x, f.y, f.r, f.label ?? null, f.z ?? 0, f.s ?? 1);
+    for (const f of this.world.fires) fire(f.x, f.y, f.r, f.label ?? null, f.z ?? 0, f.s ?? 1, f);
     this.buildBuildings();
   }
 
@@ -446,7 +454,7 @@ class WorldScene extends Phaser.Scene {
 
   makeAsh() {
     // Cendres qui tombent, attachées à la caméra.
-    this.add.particles(0, 0, 'ash', {
+    this.ash = this.add.particles(0, 0, 'ash', {
       x: { min: 0, max: 2000 }, y: -10, lifespan: 9000, speedY: { min: 15, max: 35 }, speedX: { min: -10, max: 10 },
       scale: { min: 0.3, max: 0.9 }, alpha: { start: 0.5, end: 0 }, frequency: 120, quantity: 1,
     }).setScrollFactor(0).setDepth(100000);
@@ -462,6 +470,8 @@ class WorldScene extends Phaser.Scene {
     for (const m of state.monsters) { seen.add(m.id); this.upsert(m.id, 'monster', m); }
     for (const l of state.loot) { seen.add(l.id); this.upsert(l.id, 'loot', l); }
     this.hour = state.hour ?? 16;
+    if (state.cal) this.cal = state.cal;
+    if (state.meteo) this.meteo = state.meteo;
     for (const n of state.npcs ?? []) { seen.add(n.id); this.upsert(n.id, 'npc', n); }
     for (const o of state.lore ?? []) { seen.add(o.id); this.upsert(o.id, 'lore', o); }
     for (const [id, v] of this.views) if (!seen.has(id)) { v.container.destroy(); v.bubble?.destroy(); v.ghost?.destroy(); v.ghostLabel?.destroy(); this.views.delete(id); }
@@ -493,7 +503,9 @@ class WorldScene extends Phaser.Scene {
 
   drawDarkness(time) {
     const cam = this.cameras.main, z = cam.zoom, rt = this.darkRT;
-    const dark = this.space ? 0.35 : darknessAt(this.hour);
+    const season = SEASONS.find((x) => x.id === this.cal?.season) ?? SEASONS[2];
+    const wdark = { couvert: 0.05, brume: 0.05, pluie: 0.1, orage: 0.18, neige: 0.04, cendres: 0.12 }[this.meteo?.type] ?? 0;
+    const dark = this.space ? 0.35 : Math.min(0.95, skyDarkness(this.hour, season) + wdark * (this.meteo?.intensity ?? 0));
     rt.clear();
     if (this.space) {
       // Dedans : tout est noir sauf l'intérieur du bâtiment (même empreinte que dehors).
@@ -654,6 +666,8 @@ class WorldScene extends Phaser.Scene {
   }
 
   update(time, delta) {
+    this.weatherFx?.update(delta / 1000, this.cal, this.meteo, !!this.space);
+    if (this.ash) this.ash.frequency = this.meteo?.type === 'cendres' && !this.space ? Math.max(12, 120 - 108 * this.meteo.intensity) : 120;
     const meV = this.views.get(this.myId);
     if (meV && this.buildings) this.refreshSpace(buildingAt(meV.x, meV.y));
     for (const v of this.views.values()) v.container.setVisible(buildingAt(v.x, v.y) === this.space);

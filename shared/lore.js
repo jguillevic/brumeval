@@ -34,6 +34,8 @@ export const NPCS = {
     barks: [
       { cond: (c) => c.hpLow, text: 'Vous saignez sur mes dalles. Reposez-vous ici.' },
       { cond: (c) => c.night, text: 'Sept coups… non. Ne pas compter.' },
+      { cond: (c) => c.weather === 'cendres', text: 'Elle sonne encore. Écoutez la cendre qui tombe : c\'est le même rythme.' },
+      { cond: (c) => c.weather === 'orage', text: 'Chaque éclair, je crois l\'entendre. Sept, toujours sept.' },
       { text: 'La flamme vacille quand ils approchent.' },
       { text: 'Ne restez pas dehors quand la cendre s\'épaissit.' },
     ],
@@ -55,6 +57,7 @@ export const NPCS = {
     barks: [
       { cond: (c) => c.period === 'jour', text: '(Le marteau frappe. Sept fois. Puis il recommence.)' },
       { cond: (c) => c.period === 'soir', text: 'Ysabeau, la même. Et ne me parle pas de mon fils.' },
+      { cond: (c) => c.season === 'hiver', text: 'L\'hiver, le métal casse comme du verre. Comme les gens.' },
       { text: 'Le bronze, il lui faut le bon bronze.' },
     ],
   },
@@ -80,6 +83,8 @@ export const NPCS = {
     ],
     barks: [
       { cond: (c) => c.hpLow, text: 'Par la Veille, vous êtes tout pâle ! Allez voir la Mère, vite.' },
+      { cond: (c) => c.weather === 'pluie' || c.weather === 'orage', text: 'Entrez donc vous sécher, vous allez attraper la mort ! … Façon de parler.' },
+      { cond: (c) => c.weather === 'neige', text: 'Avec cette neige, plus personne ne passe le col. On est entre nous. Et eux.' },
       { text: 'Soupe de navets ! Il ne reste que des navets.' },
       { text: 'Quelqu\'un a vu Garin ? Il me doit trois chopes.' },
     ],
@@ -100,6 +105,8 @@ export const NPCS = {
     ],
     barks: [
       { cond: (c) => c.night, text: 'Gardez votre torche allumée, si vous en avez une.' },
+      { cond: (c) => c.weather === 'brume', text: 'Brume épaisse. Je les entends, je ne les vois pas. Restez près des feux.' },
+      { cond: (c) => c.weather === 'pluie', text: 'Sale temps pour monter la garde. La pluie efface les traces dans la cendre.' },
       { text: 'Trente et un… non. Vingt-neuf.' },
       { text: 'Les loups rôdent plus près cette saison. Ils ont faim de ce qui reste mort.' },
     ],
@@ -117,6 +124,8 @@ export const NPCS = {
     ],
     barks: [
       { text: '♪ Un coup pour dormir, deux coups pour rêver… ♪' },
+      { cond: (c) => c.weather === 'neige', text: 'La neige, ça fait comme de la cendre, mais froid. Maman dit que c\'est pareil.' },
+      { cond: (c) => c.weather === 'pluie', text: 'Je ne suis pas mouillée. Tu as vu ? Jamais.' },
       { text: 'Tu sens ? Ça sent la cloche.' },
       { text: 'Quand la cendre tombe, c\'est que maman pense à moi.' },
     ],
@@ -136,6 +145,8 @@ export const NPCS = {
     barks: [
       { text: 'Sept coups, sept hivers, sept fois rien.' },
       { cond: (c) => c.deaths > 0, text: 'Toi, tu as déjà goûté la terre. Ça se voit aux yeux.' },
+      { cond: (c) => c.weather === 'neige', text: 'La neige couvre les tombes. Ça ne les retient pas pour autant.' },
+      { cond: (c) => c.weather === 'orage', text: 'Nuit d\'orage, nuit de relève. Fermez vos portes.' },
       { text: 'Elle laisse pas de traces, la petite. Pas de traces.' },
     ],
   },
@@ -152,6 +163,8 @@ export const NPCS = {
       { id: 'fragment', label: 'L\'éclat de bronze', cond: (c) => c.has('eclat_cloche'), text: 'Ça ? Je n\'y toucherais pas. Les gobelins m\'en ont proposé contre du sel. Ils disaient que c\'est « un morceau qui chante plus ». Je n\'ai pas voulu savoir.' },
     ],
     barks: [
+      { cond: (c) => c.season === 'hiver', text: 'Le col sera fermé tout l\'hiver. Me voilà votre voisin, hé hé.' },
+      { cond: (c) => c.weather === 'cendres', text: 'Encore cette pluie grise. Mes étoffes ne s\'en remettront pas.' },
       { text: 'Bientôt du sel, du fil et des chandelles !' },
       { cond: (c) => c.night, text: 'Je ne voyage jamais de nuit ici. Jamais.' },
     ],

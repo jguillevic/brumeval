@@ -14,8 +14,8 @@ import bpy
 sys.path.insert(0, os.path.dirname(__file__))
 from iso_common import reset, setup_camera, g2b  # noqa: E402
 
-FRAMES = 16
-W, H = 40, 64           # taille d'une image à l'échelle 1 (pixels)
+FRAMES = 24
+W, H = 48, 80           # taille d'une image à l'échelle 1 (pixels)
 OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'client', 'assets', 'prerendu')
 TMP = '/tmp/brumeval-feu'
 os.makedirs(TMP, exist_ok=True)
@@ -28,9 +28,11 @@ sc.render.threads = 2
 sc.world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.0
 # Fond noir opaque : la flamme sera affichée en mode additif (sa lumière s'ajoute à l'image).
 sc.render.film_transparent = False
+# AgX : les hautes lumières du feu virent à l'orange doré au lieu de saturer en blanc.
+sc.view_settings.view_transform = 'AgX'
 
 # Domaine du feu : un cylindre posé au centre de la case (0.5, 0.5).
-bpy.ops.mesh.primitive_cylinder_add(radius=0.22, depth=0.9, location=g2b(0.5, 0.5, 0.45), vertices=24)
+bpy.ops.mesh.primitive_cylinder_add(radius=0.3, depth=1.1, location=g2b(0.5, 0.5, 0.55), vertices=24)
 dom = bpy.context.active_object
 mat = bpy.data.materials.new('flamme')
 mat.use_nodes = True
@@ -64,42 +66,54 @@ def _math(op, a=None, b=None, v1=None, v2=None):
 
 
 # h : hauteur normalisée 0 (base) → 1 (pointe) ; r : distance à l'axe.
-h = _math('ADD', sep.outputs['Z'], None, None, 0.45)
-h = _math('DIVIDE', h, None, None, 0.9)
-r = _math('POWER', sep.outputs['X'], None, None, 2.0)
-r2 = _math('POWER', sep.outputs['Y'], None, None, 2.0)
+h = _math('ADD', sep.outputs['Z'], None, None, 0.55)
+h = _math('DIVIDE', h, None, None, 1.1)
+turb = nodes.new('ShaderNodeTexNoise')
+turb.noise_dimensions = '4D'
+turb.inputs['Scale'].default_value = 2.2
+turb.inputs['Detail'].default_value = 2.0
+tmap = nodes.new('ShaderNodeMapping')
+links.new(tc.outputs['Object'], tmap.inputs['Vector'])
+tmap.inputs['Scale'].default_value = (1.0, 1.0, 0.6)
+links.new(tmap.outputs['Vector'], turb.inputs['Vector'])
+tsep = nodes.new('ShaderNodeSeparateColor')
+links.new(turb.outputs['Color'], tsep.inputs['Color'])
+amp = _math('MULTIPLY', h, None, None, 0.22)
+ox = _math('ADD', sep.outputs['X'], _math('MULTIPLY', _math('SUBTRACT', tsep.outputs[0], None, None, 0.5), amp))
+oy = _math('ADD', sep.outputs['Y'], _math('MULTIPLY', _math('SUBTRACT', tsep.outputs[1], None, None, 0.5), amp))
+r = _math('POWER', ox, None, None, 2.0)
+r2 = _math('POWER', oy, None, None, 2.0)
 r = _math('SQRT', _math('ADD', r, r2))
-# Rayon du cône qui se resserre vers le haut (avec un ventre près de la base).
-radius = _math('MULTIPLY', _math('POWER', _math('SUBTRACT', None, h, 1.0), None, None, 1.4), None, None, 0.2)
-cone = _math('SUBTRACT', None, _math('DIVIDE', r, radius), 1.0)
-cone = _math('MAXIMUM', cone, None, None, 0.0)
-
 # Bruit 4D qui « monte » : le temps décale le bruit vers le haut et fait tourner la 4e dimension.
 mapn = nodes.new('ShaderNodeMapping')
 links.new(tc.outputs['Object'], mapn.inputs['Vector'])
-mapn.inputs['Scale'].default_value = (6.0, 6.0, 3.2)
+mapn.inputs['Scale'].default_value = (5.5, 5.5, 2.2)
 noise = nodes.new('ShaderNodeTexNoise')
 noise.noise_dimensions = '4D'
-noise.inputs['Scale'].default_value = 1.6
-noise.inputs['Detail'].default_value = 6.0
-noise.inputs['Roughness'].default_value = 0.6
+noise.inputs['Scale'].default_value = 1.4
+noise.inputs['Detail'].default_value = 5.0
+noise.inputs['Roughness'].default_value = 0.55
 links.new(mapn.outputs['Vector'], noise.inputs['Vector'])
-fl = _math('SUBTRACT', noise.outputs['Fac'], None, None, 0.32)
-fl = _math('MULTIPLY', fl, None, None, 3.5)
-dens = _math('MULTIPLY', cone, fl)
-dens = _math('MAXIMUM', dens, None, None, 0.0)
-dens = _math('MULTIPLY', dens, _math('SUBTRACT', None, h, 1.15))  # s'éteint en montant
-links.new(_math('MULTIPLY', dens, None, None, 55.0), vol.inputs['Emission Strength'])
+# Chaleur = bruit contrasté − distance à l'axe − hauteur : le bruit découpe des langues irrégulières.
+fac = _math('ADD', _math('MULTIPLY', _math('SUBTRACT', noise.outputs['Fac'], None, None, 0.5), None, None, 2.6), None, None, 0.5)
+heat = _math('SUBTRACT', _math('MULTIPLY', fac, None, None, 1.3), _math('DIVIDE', r, None, None, 0.27))
+heat = _math('SUBTRACT', heat, _math('MULTIPLY', h, None, None, 0.85))
+heat = _math('MAXIMUM', heat, None, None, 0.0)
+# Pied de flamme plus discret (pas de boule blanche à la base).
+base = _math('MINIMUM', _math('MULTIPLY', h, None, None, 5.0), None, None, 1.0)
+heat = _math('MULTIPLY', heat, base)
+links.new(_math('MULTIPLY', heat, None, None, 30.0), vol.inputs['Emission Strength'])
 
 ramp = nodes.new('ShaderNodeValToRGB')
 els = ramp.color_ramp.elements
-els[0].position, els[0].color = 0.0, (1.0, 0.92, 0.6, 1)
-els[1].position, els[1].color = 1.0, (0.35, 0.03, 0.0, 1)
-mid = els.new(0.35)
-mid.color = (1.0, 0.55, 0.08, 1)
-mid2 = els.new(0.7)
-mid2.color = (0.85, 0.18, 0.02, 1)
-links.new(h, ramp.inputs['Fac'])
+els[0].position, els[0].color = 0.0, (1.0, 0.78, 0.35, 1)
+els[1].position, els[1].color = 1.0, (0.3, 0.02, 0.0, 1)
+mid = els.new(0.3)
+mid.color = (1.0, 0.45, 0.05, 1)
+mid2 = els.new(0.65)
+mid2.color = (0.78, 0.14, 0.01, 1)
+# Couleur : cœur chaud jaune-orangé, bords et pointes plus froids, rouges.
+links.new(_math('SUBTRACT', None, _math('MULTIPLY', heat, None, None, 2.2), 1.0), ramp.inputs['Fac'])
 links.new(ramp.outputs['Color'], vol.inputs['Emission Color'])
 dom.data.materials.append(mat)
 
@@ -114,14 +128,17 @@ b.inputs['Base Color'].default_value = (0.05, 0.02, 0.01, 1)
 b.inputs['Emission Color'].default_value = (1.0, 0.3, 0.05, 1)
 b.inputs['Emission Strength'].default_value = 0.8
 emb.data.materials.append(em)
+emb.hide_render = True
 
-cam = setup_camera((0.5, 0.5, 0.5), W, H)
+cam = setup_camera((0.5, 0.5, 0.62), W, H)
 
 frames = []
 for f in range(FRAMES):
     t = f / FRAMES
-    mapn.inputs['Location'].default_value = (0, 0, -t * 1.6)
-    noise.inputs['W'].default_value = math.sin(t * 2 * math.pi) * 0.6
+    mapn.inputs['Location'].default_value = (0, 0, -t * 2.4)
+    noise.inputs['W'].default_value = math.sin(t * 2 * math.pi) * 0.8
+    tmap.inputs['Location'].default_value = (0, 0, -t * 1.5)
+    turb.inputs['W'].default_value = math.cos(t * 2 * math.pi) * 0.7
     noise.inputs['Vector'].default_value = (0, 0, 0)
     path = os.path.join(TMP, f'f{f:02d}.png')
     sc.render.filepath = path

@@ -3,6 +3,7 @@
 // Volontairement sans IA générative : fiable, gratuit, et toujours dans le ton.
 import { findPath, nearestWalkable } from './pathfinding.js';
 import { NPCS, NPC_EXCHANGES } from '../shared/lore.js';
+import { SEASONS, periodAt } from '../shared/calendar.js';
 
 const SPEED = 1.6;
 const BARK_RANGE = 4.5;
@@ -12,12 +13,8 @@ import { buildingAt } from '../shared/map.js';
 const sameSpace = (a, b) => buildingAt(a.x, a.y) === buildingAt(b.x, b.y);
 const pick = (arr, rng) => arr[Math.floor(rng() * arr.length)];
 
-export function periodOf(hour) {
-  if (hour >= 5 && hour < 8) return 'aube';
-  if (hour >= 8 && hour < 18) return 'jour';
-  if (hour >= 18 && hour < 22) return 'soir';
-  return 'nuit';
-}
+// Période de la journée selon l'heure (printemps par défaut ; le monde utilise calendarAt).
+export function periodOf(hour, season = SEASONS[0]) { return periodAt(hour, season); }
 
 export class NpcSystem {
   constructor(zone) {
@@ -50,9 +47,10 @@ export class NpcSystem {
   context(p) {
     const c = p.char;
     const hour = this.zone.hour();
+    const cal = this.zone.calendar();
     c.flags ??= {};
     return {
-      night: periodOf(hour) === 'nuit', period: periodOf(hour), hour,
+      night: cal.period === 'nuit', period: cal.period, hour, season: cal.season, weather: this.zone.weather.intensity > 0.3 ? this.zone.weather.type : 'clair',
       hpLow: c.hp < p.stats.hpMax * 0.4, deaths: c.deaths ?? 0, level: c.level, name: c.name,
       has: (item) => (c.inventory[item] ?? 0) > 0, flag: (f) => !!c.flags[f], known: false,
     };
@@ -182,7 +180,7 @@ export class NpcSystem {
   snapshot() {
     return [...this.npcs.values()].filter((n) => !n.hidden).map((n) => ({
       id: n.id, key: n.key, name: n.def.name, title: n.def.title, x: +n.x.toFixed(2), y: +n.y.toFixed(2),
-      look: n.def.look, torch: !!n.def.torch && periodOf(this.zone.hour()) !== 'jour',
+      look: n.def.look, torch: !!n.def.torch && this.zone.calendar().period !== 'jour',
     }));
   }
 }

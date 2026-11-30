@@ -187,6 +187,29 @@ class Chip {
     src.connect(filt).connect(g).connect(out); src.start(t, Math.random() * 0.5); src.stop(t + d + 0.02);
   }
 
+  // ---------------------------------------------------------------- météo
+  // Bruit de pluie (bruit filtré en boucle) et vent (bruit grave), dosés selon l'intensité.
+  setWeather(meteo, inside) {
+    if (!this.ctx) return;
+    const c = this.ctx;
+    if (!this.rainSrc) {
+      const mk = (type, freq, q) => {
+        const src = c.createBufferSource(); src.buffer = this.noise; src.loop = true;
+        const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+        const g = c.createGain(); g.gain.value = 0;
+        src.connect(f).connect(g).connect(this.sfxBus); src.start();
+        return g;
+      };
+      this.rainSrc = mk('bandpass', 1400, 0.6);
+      this.windSrc = mk('lowpass', 320, 0.7);
+    }
+    const t = meteo?.type, k = (meteo?.intensity ?? 0) * (inside ? 0.35 : 1);
+    const rain = t === 'pluie' ? 0.05 * k : t === 'orage' ? 0.08 * k : 0;
+    const wind = t === 'neige' || t === 'brume' ? 0.05 * k : t === 'orage' ? 0.06 * k : t === 'cendres' ? 0.04 * k : 0.008;
+    this.rainSrc.gain.setTargetAtTime(this.mode === 'muet' ? 0 : rain, c.currentTime, 0.8);
+    this.windSrc.gain.setTargetAtTime(this.mode === 'muet' ? 0 : wind, c.currentTime, 0.8);
+  }
+
   // ---------------------------------------------------------------- bruitages
   sfx(name) {
     if (!this.ctx || this.mode === 'muet') return;
@@ -202,6 +225,13 @@ class Chip {
       case 'niveau': seq(['C5', 'E5', 'G5', 'C6', 'G5', 'C6'], 'pulse25', 0.09, 0.08); break;
       case 'mort': seq(['A4', 'G#4', 'G4', 'F#4', 'F4', 'E4', 'D#4'], 'pulse50', 0.18, 0.08); break; // sept notes, à rebours
       case 'fragment': this.tone('pulse50', freq('E6'), t, 0.1, 0.05, out, true); this.tone('triangle', freq('B5'), t + 0.12, 0.1, 0.08, out, true); break;
+      case 'tonnerre': {
+        const src = this.ctx.createBufferSource(); src.buffer = this.noise;
+        const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 220;
+        const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t + 0.3); g.gain.exponentialRampToValueAtTime(0.5, t + 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.8);
+        src.connect(f).connect(g).connect(out); src.start(t + 0.3, Math.random() * 0.3); src.stop(t + 3);
+        break;
+      }
       case 'parole': this.tone('pulse25', 520 + Math.random() * 200, t, 0.03, 0.025, out); break;
     }
   }

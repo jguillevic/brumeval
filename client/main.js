@@ -3,7 +3,7 @@ import {
   SPECIES, WEAPONS, XP_TABLE, acFor, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, validateCreation,
 } from '../shared/rules.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
-import { periodOf } from '../server/npcs.js';
+
 import { startGame } from './scene.js';
 import { icon } from './icons.js';
 import { audio, themeFor } from './audio.js';
@@ -198,6 +198,7 @@ net.handlers.welcome = () => {
     onClickLoot: (id) => net.send({ t: 'pickup', id }),
     onClickPlayer: (id) => { game.allyTarget = id; addLog('Allié sélectionné pour vos soins.', 'system'); },
     onClickNpc: (id) => net.send({ t: 'talk', id }),
+    onThunder: () => audio.sfx('tonnerre'),
     onClickLore: (id) => net.send({ t: 'read', id }),
   });
 };
@@ -212,10 +213,14 @@ net.handlers.self = (m) => {
 net.handlers.state = (m) => {
   game.state = m;
   game.scene?.applyState(m);
-  audio.play(themeFor({ inCombat: m.me.inCombat, region: m.me.region, night: periodOf(m.hour ?? 12) === 'nuit' }));
+  const period = m.cal?.period ?? 'jour';
+  game.cal = m.cal; game.meteo = m.meteo;
+  audio.play(themeFor({ inCombat: m.me.inCombat, region: m.me.region, night: period === 'nuit' }));
+  audio.setWeather(m.meteo, !!game.scene?.space);
   const h = Math.floor(m.hour ?? 0);
-  const periodName = { aube: 'aube', jour: 'jour', soir: 'crépuscule', nuit: 'nuit' }[periodOf(m.hour ?? 0)];
-  $('#h-region').textContent = `${m.me.region} · ${h}h, ${periodName}${m.me.inCombat ? ' · en combat' : ''}`;
+  const periodName = { aube: 'aube', jour: 'jour', soir: 'crépuscule', nuit: 'nuit' }[period];
+  const temps = m.meteo && m.meteo.intensity > 0.2 ? `, ${m.meteo.name}` : '';
+  $('#h-region').textContent = `${m.me.region} · ${h}h, ${periodName}${temps}${m.me.inCombat ? ' · en combat' : ''}`;
   $('#rest-btn').classList.toggle('hidden', !m.me.nearTemple);
   const auto = document.querySelector('.slot.auto .cd');
   if (auto) auto.style.height = `${Math.min(100, (m.me.cooldown / 2) * 100)}%`;
@@ -318,6 +323,7 @@ function renderSheet() {
   const rows = ABILITIES.map((a) => `<tr><td>${ABILITY_LABELS[a]}</td><td>${c.scores[a]} (${fmtMod(mod(c.scores[a]))})</td></tr>`).join('');
   $('#sheet').innerHTML = `<button type="button" class="close">Fermer</button><b>${c.name}</b> — ${SPECIES[c.species].name}, ${BACKGROUNDS[c.background].name}<br>
     ${CLASSES[c.cls].name} niveau ${c.level} · Maîtrise ${fmtMod(s.prof)}
+    ${game.cal ? `<h4>Calendrier</h4>${game.cal.day}e jour de la ${game.cal.lune} (${game.cal.seasonName}), an ${game.cal.year} après le Glas<br><small>Soleil : ${Math.floor(game.cal.sunrise)}h – ${Math.floor(game.cal.sunset)}h${game.meteo ? ` · ${game.meteo.name}` : ''}</small>` : ''}
     <h4>Caractéristiques</h4><table>${rows}</table>
     <h4>Combat</h4><table>
       <tr><td>Classe d'armure</td><td>${s.ac}</td></tr>

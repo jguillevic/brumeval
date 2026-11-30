@@ -8,7 +8,10 @@ import {
 } from '../shared/rules.js';
 import { regionName } from '../shared/map.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
-import { NpcSystem, periodOf } from './npcs.js';
+import { NpcSystem } from './npcs.js';
+import { Weather } from './weather.js';
+import { DAY, calendarAt } from '../shared/calendar.js';
+import { buildingAt } from '../shared/map.js';
 
 const PLAYER_SPEED = 4;          // cases par seconde
 const SHORT_REST_AFTER = 30;     // secondes hors combat avant un repos court automatique
@@ -29,13 +32,17 @@ export class Zone {
     this.monsters = new Map();
     this.loot = new Map();
     this.time = 0;
-    this.clock = (opts.startHour ?? 16) * 3600; // horloge du jeu, en secondes de jeu
+    // Horloge du jeu en secondes de jeu ; par défaut, 1er jour de la Lune des Brumes (automne), 16 h.
+    this.clock = opts.world?.clock ?? ((opts.startDay ?? 14) * DAY + (opts.startHour ?? 16) * 3600);
+    this.weather = new Weather(rng, opts.world?.weather);
+    this.onSaveWorld = opts.onSaveWorld ?? (() => {});
     for (const s of world.spawns) for (let i = 0; i < s.count; i++) this.spawnMonster(s);
     this.npcs = new NpcSystem(this);
   }
 
   hour() { return (this.clock / 3600) % 24; }
-  isNight() { return periodOf(this.hour()) === 'nuit'; }
+  calendar() { return calendarAt(this.clock); }
+  isNight() { return this.calendar().period === 'nuit'; }
 
   // ---------------------------------------------------------------- monstres
   spawnMonster(spawn) {
@@ -156,6 +163,7 @@ export class Zone {
     for (const p of this.players.values()) this.tickPlayer(p, dt);
     for (const m of this.monsters.values()) this.tickMonster(m, dt);
     this.clock += dt * GAME_SPEED;
+    this.weather.tick(dt * GAME_SPEED, this.calendar().season);
     this.npcs.tick(dt);
     for (const l of this.loot.values()) if (this.time > l.expiresAt) this.loot.delete(l.id);
     this.broadcastState();
@@ -183,7 +191,7 @@ export class Zone {
     }
     if (p.paralyzed > 0) return;
 
-    const slow = p.prone > 0 ? 0.3 : 1;
+    const slow = (p.prone > 0 ? 0.3 : 1) * (buildingAt(p.x, p.y) ? 1 : this.weather.effects.speed);
     if (p.target) {
       const m = this.monsters.get(p.target);
       if (!m || m.dead) { p.target = null; return; }
@@ -243,7 +251,8 @@ export class Zone {
       let best = null, bestD = Infinity;
       for (const p of this.players.values()) {
         if (p.dead || this.world.inSafeZone(p.x, p.y)) continue;
-        const aggro = def.aggro - (p.char.species === 'elfe' ? 2 : 0) + (this.isNight() ? 2 : 0);
+        const fx = this.weather.effects;
+        const aggro = def.aggro - (p.char.species === 'elfe' ? 2 : 0) + (this.isNight() ? 2 : 0) + fx.aggro + (def.undead ? fx.undeadAggro : 0);
         const d = dist(m, p);
         if (d < aggro && d < bestD) { best = p; bestD = d; }
       }
@@ -622,15 +631,21 @@ export class Zone {
       summary: [l.gold ? `${l.gold} po` : null, ...Object.entries(l.items).map(([id, n]) => `${n > 1 ? `${n} × ` : ''}${ITEMS[id]?.name ?? id}`)].filter(Boolean).join(', '),
     }));
     const npcs = this.npcs.snapshot();
+    const c = this.calendar();
+    const cal = { day: c.day, lune: c.lune, season: c.season, seasonName: c.seasonName, year: c.year, period: c.period, sunrise: c.sunrise, sunset: c.sunset };
+    const meteo = { ...this.weather.snapshot(), lightning: this.weather.lightning };
     for (const p of this.players.values()) {
       p.send({
-        t: 'state', time: this.time, hour: +this.hour().toFixed(2), players, monsters, loot, npcs,
+        t: 'state', time: this.time, hour: +this.hour().toFixed(2), cal, meteo, players, monsters, loot, npcs,
         lore: LORE_OBJECTS.map((o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, title: o.title, read: !!p.char.notes?.includes(o.id) })),
         me: { cooldown: p.cooldown, inCombat: p.inCombatFor > 0, region: regionName(p.x, p.y), safe: this.world.inSafeZone(p.x, p.y), nearTemple: dist(p, this.world.temple) <= 4 },
       });
     }
   }
 
-  saveAll() { for (const p of this.players.values()) this.persist(p); }
+  saveAll() {
+    for (const p of this.players.values()) this.persist(p);
+    this.onSaveWorld({ clock: this.clock, weather: this.weather.save() });
+  }
 }
 

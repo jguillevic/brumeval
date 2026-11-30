@@ -59,6 +59,13 @@ Tests : `npm test`.
 - **Fragments** : écrits à trouver dans le monde, objets lisibles, menu « Fragments ».
 - **Musique 8 bits** synthétisée en direct (`client/audio.js`) : 5 thèmes originaux (village, nuit, exploration, ruines, combat) et bruitages. Menu → Son (ou touche M).
 
+## Calendrier, météo et saisons (v0.11)
+
+- **Calendrier** (`shared/calendar.js`) : 4 saisons de 7 jours (Lune des Semailles, des Moissons, des Brumes, du Glas), années comptées depuis la nuit du Glas. Une journée = 24 minutes réelles ; le lever et le coucher du soleil suivent la saison.
+- **Météo** (`server/weather.js`) : commune à tous les joueurs, tirée selon le climat de la saison avec transitions douces — ciel dégagé, couvert, brume, pluie, orage, neige, pluie de cendres. Effets : brume (monstres moins perceptifs), neige (déplacements ralentis dehors), orage et cendres (morts-vivants plus agressifs).
+- **Rendu** (`client/weather-fx.js`) : pluie, flocons, nappes de brume, éclairs, manteau de neige au sol, teinte de saison ; sons de pluie, de vent et de tonnerre. Les PNJ commentent le temps.
+- Le monde (heure et météo) est sauvegardé (`data/monde.json` côté serveur, navigateur en solo).
+
 ## Architecture
 
 ```

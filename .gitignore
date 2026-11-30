@@ -6,3 +6,4 @@ dist-solo/
 .claude/
 __pycache__/
 *.bundle
+data/monde.json
