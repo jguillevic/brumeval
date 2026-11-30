@@ -119,7 +119,7 @@ Le décor prérendu reprend des tuiles de **Flare (le loup et les bâtiments du 
 ### Portraits
 
 Portraits façon Baldur's Gate : choisis à la création (vignettes, l'espèce choisie d'abord ; flèches sur téléphone), en grand sur la fiche (**C**),
-en médaillon dans le HUD, et ceux des PNJ (et de certains habitants) dans les dialogues ; un PNJ sans portrait (Mélis, par exemple) a un médaillon à son initiale.
+en médaillon dans le HUD, et ceux des PNJ dans les dialogues ; un interlocuteur sans portrait (Mélis, les habitants) a un médaillon à son initiale.
 Les anciens personnages reçoivent un portrait de leur espèce et de leur classe (`portraitOf` dans `shared/rules.js`).
 - Une seule liste : `client/assets/portraits/index.json` (id, fichier, espèces, genre, classes conseillées, PNJ attribué `npc` — clé de
   `shared/lore.js`, `villageois:<type>` ou `monstre:<id>` —, cadrage `focus`, auteur, licence, source). Les images peuvent avoir n'importe quelle
