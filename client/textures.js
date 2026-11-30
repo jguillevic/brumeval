@@ -18,6 +18,12 @@ const images = new Map();   // clé -> HTMLImageElement décodée
 const pending = new Map();  // clé -> { promise, resolve, reject, priority }
 const queue = [];           // clés en attente de départ
 const failed = new Map();   // clé -> nombre d'échecs
+// Un échec n'est pas définitif : remis à zéro au retour du réseau et au bout de 30 s (puis la scène redemandera).
+const forgetFailures = () => failed.clear();
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', forgetFailures);
+  setInterval(forgetFailures, 30000);
+}
 let running = 0;
 
 function pump() {

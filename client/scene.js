@@ -23,6 +23,9 @@ const TW = 64, TH = 32;
 const FAR = 26; // au-delà (en cases), une entité n'a pas de vue : elle est hors de l'écran
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
 const unIso = (sx, sy) => ({ x: (sx / (TW / 2) + sy / (TH / 2)) / 2, y: (sy / (TH / 2) - sx / (TW / 2)) / 2 });
+// Points de test des silhouettes (tableau réutilisé à chaque appel).
+const OCC_DX = [0, 0, 0, -6, 6], OCC_F = [0.75, 0.45, 0.15, 0.45, 0.45];
+const OCC_PTS = OCC_DX.map(() => [0, 0]);
 // Prérendu : main libre de Hugues (pied de la flamme de sa torche) selon la direction Flare 0..7.
 const TORCH_HAND = [[11, -33], [-13, -35], [-9, -31], [1, -31], [-12, -31], [13, -32], [9, -33], [1, -31]];
 
@@ -420,8 +423,12 @@ class WorldScene extends Phaser.Scene {
     while (this.zoneQueue.length && (performance.now() - t0 < budget || !this.zones.size)) this.buildZone(this.zoneQueue.shift());
     // Bâtiments des zones construites, en attente de leurs textures.
     let waiting = 0;
+    // Bâtiments : au chargement tous d'un coup ; ensuite un budget de quelques ms par image (au moins un), car l'analyse de
+    // leurs pixels et la création des bandes coûtent cher d'un seul bloc (pointe en sortant d'un bâtiment).
+    const tb = performance.now();
     for (const bl of this.buildings.values()) {
       if (bl.built || !bl.zones.some((k) => this.zones.has(k))) continue;
+      if (this.shown && performance.now() - tb > 4) { waiting++; continue; }
       if (!this.tryBuilding(bl, 2)) waiting++;
     }
     this.buildingsWaiting = waiting;
@@ -468,7 +475,6 @@ class WorldScene extends Phaser.Scene {
       if (bl.insideBuilt && bl.keys?.int) used.add(bl.keys.int);
     }
     for (const v of this.views.values()) if (v.pr) used.add(`pr_${v.pr}`);
-    for (const k of this.sheetsKept ?? []) used.add(k);
     for (const key of this.textures.getTextureKeys()) {
       if (used.has(key) || !declared(key) || BASE_TEXTURES.includes(key)) continue;
       if (!key.startsWith('bat_') && !key.startsWith('pr_')) continue;
@@ -661,7 +667,9 @@ class WorldScene extends Phaser.Scene {
   // Distance (en cases) d'une entité au point de référence.
   distance(d) { return this.focus && d ? Math.hypot(d.x - this.focus.x, d.y - this.focus.y) : 0; }
 
-  dropView(id, v) { v.container.destroy(); v.bubble?.destroy(); v.ghost?.destroy(); v.ghostLabel?.destroy(); this.views.delete(id); }
+  dropView(id, v) {
+    this.tweens.killTweensOf(v.container.list); // halo, rebond, lueur : tweens infinis, arrêtés avec la vue
+    v.container.destroy(); v.bubble?.destroy(); v.ghost?.destroy(); v.ghostLabel?.destroy(); this.views.delete(id); }
 
   // Planche prérendue d'une entité : clé si elle est prête (animations comprises), null s'il n'y en a pas (silhouette
   // de repli), false si elle est en chargement (la vue sera créée avec un prochain état du serveur).
@@ -691,7 +699,7 @@ class WorldScene extends Phaser.Scene {
         const def = MONSTERS[data.type] ?? {};
         sprite = this.add.image(0, 0, this.lookTexture(`mob_${data.type}`, { body: def.color ?? 0x5a5a5a, head: 0x8a9a7a, small: def.shape === 'small' })).setOrigin(0.5, 1);
       } else sprite = this.add.image(0, 0, data.corpse ? 'corpse' : 'loot').setOrigin(0.5, 0.8);
-      const shadow = this.add.ellipse(0, 0, 26, 10, 0x000000, pr ? 0 : 0.35); // les sprites Flare ont déjà leur ombre
+      const shadow = pr ? null : this.add.ellipse(0, 0, 26, 10, 0x000000, 0.35); // les sprites Flare ont déjà leur ombre
       if (kind === 'loot') {
         // Halo pulsant (doré : butin, rouge : dépouille) pour repérer le butin de loin.
         const glow = this.add.image(0, -2, data.corpse ? 'glow_mort' : 'glow_or').setScale(1.3, 0.65).setAlpha(0.7);
@@ -699,7 +707,7 @@ class WorldScene extends Phaser.Scene {
         this.tweens.add({ targets: sprite, y: -4, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
         c.add(glow);
       }
-      c.add([shadow, sprite]);
+      c.add([shadow, sprite].filter(Boolean));
       if (kind !== 'loot') {
         const color = kind === 'player' ? (id === this.myId ? '#e8d9a8' : '#a8c4e8') : (data.elite ? '#e07a5f' : '#c8b8a8');
         const sh = pr ? prerenduMeta(pr).height : sprite.height;
@@ -722,14 +730,21 @@ class WorldScene extends Phaser.Scene {
     }
     v.data = data;
     this.retarget(v, data.x, data.y);
-    if (kind === 'npc') { v.torch?.setVisible(!!data.torch); return; }
+    if (kind === 'npc') {
+      if (data.torch && !v.torch) { v.torch = makeFeu(this, 10, -30, 0.45); v.container.add(v.torch); }
+      v.torch?.setVisible(!!data.torch);
+      return;
+    }
     if (kind === 'lore') { v.glow?.setVisible(!data.read); return; }
     if (v.label && kind !== 'loot') {
       v.label.setText(kind === 'player' ? `${data.name} (${data.level})` : data.name);
-      v.bar.clear();
-      const w = 34, ratio = Math.min(1, Math.max(0, data.hp / data.hpMax));
-      v.bar.fillStyle(0x000000, 0.6).fillRect(-w / 2, -v.h - 6, w, 4);
-      v.bar.fillStyle(kind === 'player' ? 0x6fae5a : 0xb13a2f).fillRect(-w / 2, -v.h - 6, w * ratio, 4);
+      if (v.barHp !== data.hp || v.barMax !== data.hpMax) { // barre redessinée seulement si les PV changent
+        v.barHp = data.hp; v.barMax = data.hpMax;
+        v.bar.clear();
+        const w = 34, ratio = Math.min(1, Math.max(0, data.hp / data.hpMax));
+        v.bar.fillStyle(0x000000, 0.6).fillRect(-w / 2, -v.h - 6, w, 4);
+        v.bar.fillStyle(kind === 'player' ? 0x6fae5a : 0xb13a2f).fillRect(-w / 2, -v.h - 6, w * ratio, 4);
+      }
       v.sprite.setAlpha(data.dead ? 0.25 : 1);
       v.sprite.setAngle(data.prone ? 80 : 0);
       v.sprite.setTint(data.paralyzed ? 0x8899ff : 0xffffff);
@@ -758,7 +773,7 @@ class WorldScene extends Phaser.Scene {
       const shadow = pr ? null : this.add.ellipse(0, 0, 24, 9, 0x000000, 0.35);
       // Les villageois anonymes portent un nom plus discret que les PNJ de l'histoire.
       const label = this.add.text(0, -h - 10, data.name, { fontFamily: FONT_NOM, fontSize: data.villager ? '12px' : '13px', fontStyle: '600', color: data.villager ? '#b4a88e' : '#e0d0a8', stroke: '#0a0806', strokeThickness: 3 }).setOrigin(0.5).setAlpha(data.villager ? 0.75 : 1);
-      const torch = makeFeu(this, 10, -30, 0.45).setVisible(!!data.torch);
+      const torch = data.torch ? makeFeu(this, 10, -30, 0.45) : null; // créée seulement quand le PNJ porte une torche
       c.add([shadow, sprite, torch, label].filter(Boolean));
       v = { container: c, sprite, label, torch, kind, x: data.x, y: data.y, h, pr, dir: 6, anim: 'idle', moveT: 0 };
     } else {
@@ -878,7 +893,7 @@ class WorldScene extends Phaser.Scene {
       n++;
       let occluded = false;
       if (v.container.visible && !this.space) {
-        const c = v.container, moved = !v.occAt || Math.abs(c.x - v.occAt.x) > 6 || Math.abs(c.y - v.occAt.y) > 6 || c.depth !== v.occAt.d;
+        const c = v.container, moved = !v.occAt || Math.abs(c.x - v.occAt.x) > 6 || Math.abs(c.y - v.occAt.y) > 6;
         if (moved || (this.ghostFrame + n) % 4 === 0) { v.occ = this.isOccluded(v); v.occAt = { x: c.x, y: c.y, d: c.depth }; }
         occluded = v.occ;
       } else v.occAt = null;
@@ -903,7 +918,8 @@ class WorldScene extends Phaser.Scene {
   // masque réduit calculé une fois par texture (opacityMask), pas d'une lecture de la texture à chaque image.
   isOccluded(v) {
     const cx = Math.round(v.container.x), by = Math.round(v.container.y), d = v.container.depth, h = v.h;
-    const pts = [[0, 0.75], [0, 0.45], [0, 0.15], [-6, 0.45], [6, 0.45]].map(([dx, f]) => [cx + dx, by - h * f]);
+    const pts = OCC_PTS;
+    for (let i = 0; i < 5; i++) { pts[i][0] = cx + OCC_DX[i]; pts[i][1] = by - h * OCC_F[i]; }
     for (const bl of this.buildings.values()) {
       if (!bl.built) continue;
       // Boîte englobante des images rendues du bâtiment : on écarte d'emblée ceux qui sont loin.
@@ -1032,10 +1048,27 @@ class WorldScene extends Phaser.Scene {
 
 export function startGame(parent, callbacks) {
   const scene = new WorldScene(callbacks);
-  new Phaser.Game({
+  const game = new Phaser.Game({
     type: new URLSearchParams(location.search).has('canvas') ? Phaser.CANVAS : Phaser.AUTO, parent, backgroundColor: '#0b0d10',
     scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight },
     scene, render: { antialias: true }, disableContextMenu: true,
+  });
+  // Contexte WebGL perdu (mémoire, pilote, retour de veille) : les textures générées et l'obscurité sont perdues,
+  // la reprise à chaud n'est pas fiable. Message, puis rechargement : la partie est sauvegardée à la fermeture de la page.
+  game.events.once('ready', () => {
+    const canvas = game.canvas;
+    if (!canvas || game.renderer?.type !== Phaser.WEBGL) return; // sans effet en Canvas
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      scene.contextLost = true;
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      const note = document.createElement('div');
+      note.textContent = 'L\'affichage a été interrompu. Rechargement…';
+      note.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0b0d10;color:#e8d9a8;font:18px serif;z-index:99999';
+      document.body.append(note);
+      setTimeout(() => location.reload(), 600);
+    });
   });
   if (new URLSearchParams(location.search).has('debug')) window.__scene = scene;
   return scene;

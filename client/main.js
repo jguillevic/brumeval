@@ -221,14 +221,54 @@ function preloadOnTitle(save) {
 // tranquillement une fois en jeu, pour que le cache du navigateur les serve vite à l'approche.
 function warmRest() {
   if (typeof __BRUMEVAL_SW__ !== 'undefined' && 'serviceWorker' in navigator) return; // le service worker s'en charge
-  const start = new Set(preloadState()?.keys ?? []);
-  setTimeout(() => warm(catalogKeys().filter((k) => !start.has(k)).map(urlOf)), 5000);
+  warmFallback();
 }
 // Cache hors ligne (version web publiée seulement) : enregistré une fois le démarrage chargé, pour ne pas lui
 // disputer la bande passante.
 function registerServiceWorker() {
   if (typeof __BRUMEVAL_SW__ === 'undefined' || !('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('service worker', e));
+  navigator.serviceWorker.register('./sw.js').then(watchUpdates).catch((e) => {
+    console.warn('service worker', e);
+    warmFallback(); // pas de service worker : le préchauffage du cache du navigateur prend le relais
+  });
+}
+// Données économes (économiseur de données, réseau 2g/3g) : aucun préchauffage supplémentaire.
+function lowData() {
+  const c = navigator.connection;
+  return !!c && (c.saveData || c.effectiveType === '2g' || c.effectiveType === '3g' || c.effectiveType === 'slow-2g');
+}
+function warmFallback() {
+  if (lowData()) return;
+  const start = new Set(preloadState()?.keys ?? []);
+  setTimeout(() => warm(catalogKeys().filter((k) => !start.has(k)).map(urlOf)), 5000);
+}
+// Nouvelle version : bandeau discret ; l'activation n'a lieu que si le joueur le demande (ou à la fermeture des onglets).
+function watchUpdates(reg) {
+  // Les textures du démarrage, déjà chargées avant l'enregistrement, rejoignent le cache hors ligne (sans nouveau téléchargement).
+  navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ precache: (preloadState()?.keys ?? []).map(urlOf).filter(Boolean) })).catch(() => {});
+  const offer = (worker) => {
+    if (!navigator.serviceWorker.controller || document.getElementById('maj-sw')) return;
+    const bar = document.createElement('div');
+    bar.id = 'maj-sw';
+    bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:99999;background:#1a1612;color:#e8d9a8;border:1px solid #c9a45c;border-radius:6px;padding:8px 12px;font:14px "EB Garamond",serif;display:flex;gap:10px;align-items:center;box-shadow:0 2px 10px #000a';
+    const text = document.createElement('span');
+    text.textContent = 'Nouvelle version disponible';
+    const go = document.createElement('button');
+    go.type = 'button'; go.textContent = 'Recharger';
+    go.style.cssText = 'font:inherit;color:inherit;background:#3a2e1c;border:1px solid #c9a45c;border-radius:4px;padding:2px 8px;cursor:pointer';
+    go.onclick = () => {
+      navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+      worker.postMessage('skipWaiting');
+    };
+    bar.append(text, go);
+    document.body.append(bar);
+  };
+  if (reg.waiting) offer(reg.waiting);
+  reg.addEventListener('updatefound', () => {
+    const w = reg.installing;
+    w?.addEventListener('statechange', () => { if (w.state === 'installed') offer(w); });
+  });
 }
 if (!SOLO) preloadOnTitle(null);
 
