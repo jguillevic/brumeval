@@ -34,8 +34,8 @@ test('niveaux', () => {
 
 test('carte : chemins du village vers chaque région', () => {
   const w = buildWorld();
-  assert.ok(w.walkable(31, 31));
-  for (const s of w.spawns) assert.ok(findPath(w, 31.5, 31.5, s.x, s.y, 20000), `pas de chemin vers ${s.type}`);
+  assert.ok(w.walkable(Math.floor(w.respawn.x), Math.floor(w.respawn.y)));
+  for (const s of w.spawns) assert.ok(findPath(w, w.respawn.x, w.respawn.y, s.x, s.y, 60000), `pas de chemin vers ${s.type}`);
 });
 
 test('zone : combat, mort lourde et dépouille', () => {

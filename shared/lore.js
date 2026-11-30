@@ -169,15 +169,15 @@ export const NPC_EXCHANGES = [
 
 // --- Inscriptions et écrits trouvés dans le monde ---------------------------------
 export const LORE_OBJECTS = [
-  { id: 'registre', kind: 'livre', x: 34.5, y: 24.7, title: 'Registre des sépultures', flag: 'lu_registre',
+  { id: 'registre', kind: 'livre', x: 50.5, y: 36.7, title: 'Registre des sépultures', flag: 'lu_registre',
     text: '… Frère Odon, quatre-vingts ans, de vieillesse. — Couché.\nMarthe, lavandière, de la fièvre. — Couchée.\nMélis, fille de Sœur Aldegonde, sept ans, de la fièvre. — Couchée.\n\n(La ligne suivante a été grattée au couteau. On devine un seul mot : « Rouverte ».)' },
-  { id: 'stele', kind: 'stele', x: 22.5, y: 46.5, title: 'Stèle à l\'entrée des ruines', flag: 'lu_stele',
+  { id: 'stele', kind: 'stele', x: 33.5, y: 70.5, title: 'Stèle à l\'entrée des ruines', flag: 'lu_stele',
     text: 'ICI LA MÈRE-CLOCHE, FONDUE DES CENDRES DE NOS PÈRES.\nSONNÉE À L\'ENDROIT, ELLE COUCHE LES MORTS.\nSONNÉE À REBOURS, ELLE LES APPELLE.\nQUE NUL NE LA SONNE À REBOURS.' },
-  { id: 'chasseur', kind: 'note', x: 25.5, y: 13.5, title: 'Carnet de chasseur, détrempé', flag: 'lu_chasseur',
+  { id: 'chasseur', kind: 'note', x: 38.5, y: 20.5, title: 'Carnet de chasseur, détrempé', flag: 'lu_chasseur',
     text: 'Troisième jour. Le cerf que j\'ai abattu hier s\'est relevé pendant que je le dépeçais. Il est reparti vers le sud-ouest, à moitié vidé.\nLes loups n\'ont plus rien à manger qui reste mort. Ils commencent à regarder vers le village.\nJe redescends demain. Si la cendre me laisse.' },
-  { id: 'gobelin', kind: 'note', x: 51.5, y: 33.5, title: 'Peau griffonnée', flag: 'lu_gobelin',
+  { id: 'gobelin', kind: 'note', x: 77.5, y: 50.5, title: 'Peau griffonnée', flag: 'lu_gobelin',
     text: '(Des dessins maladroits, au charbon.)\nMorceau qui chante = morts marchent.\nMorceau qui chante PAS = morts dorment.\nPrendre morceaux. Mettre sous nos morts.\nHumains gardent grosse cloche cassée. Humains pas comprendre.' },
-  { id: 'tombe_abbe', kind: 'tombe', x: 16.5, y: 53.5, title: 'Tombe de l\'abbé', flag: 'lu_tombe',
+  { id: 'tombe_abbe', kind: 'tombe', x: 25.5, y: 80.5, title: 'Tombe de l\'abbé', flag: 'lu_tombe',
     text: 'DOM HÉLIER, ABBÉ DU GLAS.\nIL A FAIT FONDRE LA CLOCHE.\nPUISSE-T-ELLE LUI PARDONNER.\n\n(La dalle est fendue. Il n\'y a rien dessous.)' },
 ];
 

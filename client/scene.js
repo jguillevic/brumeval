@@ -281,12 +281,7 @@ class WorldScene extends Phaser.Scene {
       if (label) objs.push(this.add.text(p.x, p.y - 44 - z, label, { fontFamily: 'Georgia', fontSize: '11px', color: '#c9a45c' }).setOrigin(0.5).setDepth(99999).setAlpha(0.75));
       this.fires.push({ x: p.x, y: p.y - 12 - z, r, space, objs });
     };
-    fire(32, 23.6, 170, 'La Veille', 16);       // sur l'autel de l'église
-    fire(43, 34.6, 120, null, 14);              // foyer de la forge
-    fire(24.5, 35.6, 100, null, 14);            // âtre de l'auberge
-    fire(26.4, 36.4, 90, 'Le Dernier Glas');    // lanterne devant l'auberge
-    fire(30.2, 37.5, 90);                       // brasero du parvis
-    fire(33.8, 37.5, 90);
+    for (const f of this.world.fires) fire(f.x, f.y, f.r, f.label ?? null, f.z ?? 0);
     this.buildBuildings();
   }
 

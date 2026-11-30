@@ -1,5 +1,5 @@
 // A* sur grille, 8 directions, sans couper les coins.
-export function findPath(world, sx, sy, tx, ty, maxNodes = 5000) {
+export function findPath(world, sx, sy, tx, ty, maxNodes = 15000) {
   sx = Math.floor(sx); sy = Math.floor(sy); tx = Math.floor(tx); ty = Math.floor(ty);
   if (!world.walkable(tx, ty)) return null;
   if (sx === tx && sy === ty) return [];

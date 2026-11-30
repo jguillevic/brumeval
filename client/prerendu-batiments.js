@@ -1,3 +1,4 @@
+import { BUILDINGS } from '../shared/map.js';
 // Mode « prérendu » : bâtiments et objets modélisés dans Blender (tools/blender), chargés s'ils existent.
 //
 // Format (un dossier par bâtiment, id = celui de shared/map.js) :
@@ -33,7 +34,22 @@ for (const [path, meta] of Object.entries(METAS)) {
     continue;
   }
   const id = meta.id ?? dir;
+  recaler(id, meta);
   RENDERS[id] = { meta, exterieur: meta.exterieur ? url('exterieur') : null, interieur: meta.interieur ? url('interieur') : null };
+}
+
+// Un bâtiment déplacé sur la carte garde son rendu : on translate simplement l'image.
+// meta.origine (ou, à défaut, l'origine d'origine du bâtiment) = coin de l'empreinte au moment du rendu.
+function recaler(id, meta) {
+  const b = BUILDINGS.find((x) => x.id === id);
+  if (!b) return;
+  const o = meta.origine ?? b.origine;
+  const dx = b.x0 - o.x0, dy = b.y0 - o.y0;
+  if (!dx && !dy) return;
+  const px = (dx - dy) * 32, py = (dx + dy) * 16;
+  for (const k of ['exterieur', 'interieur', 'ombre']) if (meta[k]) meta[k] = { ...meta[k], left: meta[k].left + px, top: meta[k].top + py };
+  if (meta.lueurs) meta.lueurs = meta.lueurs.map(([x, y, z]) => [x + dx, y + dy, z]);
+  meta.origine = { x0: b.x0, y0: b.y0 };
 }
 // Variantes d'un objet : 'grave', 'grave.1', 'grave.2'…
 const VARIANTS = {};
