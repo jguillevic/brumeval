@@ -6,6 +6,7 @@ import { MONSTERS } from '../shared/monsters.js';
 import { NPCS } from '../shared/lore.js';
 import { buildPixelArt, buildFurniture, block as pixelBlock, gfxMode } from './pixelart.js';
 import { buildingAt } from '../shared/map.js';
+import { preloadFeu, hasFeu, makeFeu } from './prerendu-feu.js';
 import { preloadPrerendu, createPrerenduAnims, prerenduKey, prerenduMeta, flareDir } from './prerendu.js';
 import { preloadPrerenduDecor, PrerenduDecor } from './prerendu-decor.js';
 import { preloadBatiments, buildingRender, exteriorStrips, interiorImage, interiorMask, propTexture, shadowImage } from './prerendu-batiments.js';
@@ -50,7 +51,7 @@ class WorldScene extends Phaser.Scene {
 
   // Les planches prérendues ne sont chargées que dans ce mode (le reste est généré dans create()).
   preload() {
-    if (gfxMode() === 'prerendu') { preloadPrerendu(this); preloadPrerenduDecor(this); preloadBatiments(this); }
+    if (gfxMode() === 'prerendu') { preloadPrerendu(this); preloadPrerenduDecor(this); preloadFeu(this); preloadBatiments(this); }
   }
 
   create() {
@@ -269,19 +270,23 @@ class WorldScene extends Phaser.Scene {
     this.mapObjects = this.children.list.slice(n0);
     // Feux permanents. Chaque feu appartient à un espace (dehors = null, ou un bâtiment).
     this.fires = [];
-    const fire = (tx, ty, r, label, z = 0) => {
+    const fire = (tx, ty, r, label, z = 0, scale = 1) => {
       const p = iso(tx, ty);
       const space = buildingAt(tx, ty);
       // Bâtiment rendu dans Blender : la flamme se pose à la hauteur indiquée par le rendu (ex. la coupe de l'autel).
       const fz = space && this.prerendu ? buildingRender(this, space)?.meta.flammes?.[label] : undefined;
       if (fz !== undefined) z = fz * 39.19;
-      const f = this.add.image(p.x, p.y - z, 'flamme').setOrigin(0.5, 1).setDepth((tx + ty) * 10 + 12);
-      this.tweens.add({ targets: f, scaleY: { from: 0.85, to: 1.15 }, scaleX: { from: 1.05, to: 0.9 }, duration: 220, yoyo: true, repeat: -1 });
+      let f;
+      if (this.prerendu && hasFeu(this)) f = makeFeu(this, p.x, p.y - z, scale).setDepth((tx + ty) * 10 + 12);
+      else {
+        f = this.add.image(p.x, p.y - z, 'flamme').setOrigin(0.5, 1).setDepth((tx + ty) * 10 + 12);
+        this.tweens.add({ targets: f, scaleY: { from: 0.85, to: 1.15 }, scaleX: { from: 1.05, to: 0.9 }, duration: 220, yoyo: true, repeat: -1 });
+      }
       const objs = [f];
       if (label) objs.push(this.add.text(p.x, p.y - 44 - z, label, { fontFamily: 'Georgia', fontSize: '11px', color: '#c9a45c' }).setOrigin(0.5).setDepth(99999).setAlpha(0.75));
       this.fires.push({ x: p.x, y: p.y - 12 - z, r, space, objs });
     };
-    for (const f of this.world.fires) fire(f.x, f.y, f.r, f.label ?? null, f.z ?? 0);
+    for (const f of this.world.fires) fire(f.x, f.y, f.r, f.label ?? null, f.z ?? 0, f.s ?? 1);
     this.buildBuildings();
   }
 
@@ -596,8 +601,12 @@ class WorldScene extends Phaser.Scene {
       const sprite = this.add.image(0, 0, `npc_${data.key}`).setOrigin(0.5, 1);
       const shadow = this.add.ellipse(0, 0, 24, 9, 0x000000, 0.35);
       const label = this.add.text(0, -sprite.height - 10, data.name, { fontFamily: 'Georgia', fontSize: '11px', color: '#d8c8a0', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
-      const torch = this.add.image(10, -30, 'flamme').setScale(0.55).setOrigin(0.5, 1).setVisible(!!data.torch);
-      this.tweens.add({ targets: torch, scaleY: { from: 0.45, to: 0.65 }, duration: 200, yoyo: true, repeat: -1 });
+      let torch;
+      if (this.prerendu && hasFeu(this)) torch = makeFeu(this, 10, -30, 0.45).setVisible(!!data.torch);
+      else {
+        torch = this.add.image(10, -30, 'flamme').setScale(0.55).setOrigin(0.5, 1).setVisible(!!data.torch);
+        this.tweens.add({ targets: torch, scaleY: { from: 0.45, to: 0.65 }, duration: 200, yoyo: true, repeat: -1 });
+      }
       c.add([shadow, sprite, torch, label]);
       v = { container: c, sprite, label, torch, kind, x: data.x, y: data.y, h: sprite.height };
     } else {

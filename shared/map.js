@@ -194,11 +194,11 @@ export function buildWorld(seed = 1337) {
   };
   // Feux permanents (x, y, rayon de lumière, étiquette, hauteur au-dessus du sol en pixels).
   const fires = [
-    { x: 48, y: 35.6, r: 170, label: 'La Veille', z: 16 },   // sur l'autel de l'église
-    { x: 62, y: 49.6, r: 120, z: 14 },                       // foyer de la forge
-    { x: 35.5, y: 49.6, r: 100, z: 14 },                     // âtre de l'auberge
-    { x: 37.4, y: 50.4, r: 90, label: 'Le Dernier Glas' },   // lanterne devant l'auberge
-    { x: 46.2, y: 49.6, r: 90 }, { x: 49.8, y: 49.6, r: 90 }, // braseros du parvis
+    { x: 48, y: 35.6, r: 170, label: 'La Veille', z: 16, s: 0.4 },   // sur l'autel de l'église
+    { x: 62, y: 49.6, r: 120, z: 14, s: 0.8 },                       // foyer de la forge
+    { x: 35.5, y: 49.6, r: 100, z: 14, s: 0.7 },                     // âtre de l'auberge
+    { x: 37.4, y: 50.4, r: 90, label: 'Le Dernier Glas', s: 0.35 },  // lanterne devant l'auberge
+    { x: 46.2, y: 49.6, r: 90, s: 0.85 }, { x: 49.8, y: 49.6, r: 90, s: 0.85 }, // braseros du parvis
   ];
 
   return {
