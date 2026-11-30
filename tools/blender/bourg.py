@@ -40,7 +40,12 @@ MODELES = {
     'maison_pierre': dict(taille=(5, 5), porte=2),
     'grange': dict(taille=(8, 5), porte=3),
     'ecurie': dict(taille=(7, 4), porte=3),
-    'tour_garde': dict(taille=(3, 3), porte=1),
+    # tours de porte : un rendu par tour (côté d'où arrive la courtine), _a pour les portes nord et sud,
+    # _b (transposé) pour les portes ouest (n1, n2) et est (s1, s2) ; porche face y1 en _a, face x1 en _b
+    'tour_porte_n1': dict(taille=(3, 3), porte=1),
+    'tour_porte_n2': dict(taille=(3, 3), porte=1),
+    'tour_porte_s1': dict(taille=(3, 3), porte=1),
+    'tour_porte_s2': dict(taille=(3, 3), porte=1),
     # tours rondes le long des courtines (rempart.py) : un rendu par côté de l'enceinte, tronçons de mur compris
     'tour_courtine_n': dict(taille=(3, 3), porte=1, unique=True),
     'tour_courtine_s': dict(taille=(3, 3), porte=1, unique=True),
@@ -544,13 +549,27 @@ def _horse_head(x, face_y, M):
         box('oeil', x + sx * 0.092 - 0.005, face_y + 0.12, 1.42, x + sx * 0.092 + 0.005, face_y + 0.16, 1.45, mane, 0)
 
 
-def b_tour_garde(C):
+def b_tour_porte(side, end):
+    """Tour de porte : courtine arrivant du côté `end` ('-' : x bas, '+' : x haut ; transposé en _b), raccordée
+    par un avant-corps percé d'une porte au niveau du chemin de ronde (rempart.py) ; même parement que l'enceinte."""
+    def f(C):
+        return b_tour_garde(C, side, end)
+    return f
+
+
+def b_tour_garde(C, side='n', end='-'):
     M = make_mats(C, roof='slate', moss=0.4)
     M['roof'] = L.mat_roof('ardoise_cone', 'd', (0.11, 0.12, 0.14), (0.16, 0.17, 0.19), slate=True, moss=0.3, scale=1.4)
+    # parement photo de l'enceinte ; phase de la maçonnerie : x0 des tours nord/sud pair, y0 des tours est/ouest impair
+    R.mats_rempart(M, 0.0, (0, 1) if C.swap else (0, 0))
+    M['ashlar'] = M['taille_y']
+    rnd = random.Random(C.seed)
+    R.troncons(M, side, end, rnd)
+    R.porte_chemin(M, side, end, rnd)
     cx = cy = 1.5
     r = 1.36
     hz = 6.6
-    st = L.mat_stone('pierre_tour', (0.30, 0.29, 0.27), 3.6, 0.5)
+    st = M['rp_y']
     cylinder('talus', cx, cy, 0, 0.9, 1.46, st, 40, r1=r)
     cylinder('fut', cx, cy, 0.9, hz, r, st, 40)
     cylinder('cordon', cx, cy, 3.3, 3.42, r + 0.05, M['ashlar'], 40)
@@ -858,7 +877,8 @@ def b_tour_courtine(side):
 
 
 BUILDERS = {'masure': b_masure, 'maison_petite': b_maison_petite, 'maison': b_maison, 'maison_haute': b_maison_haute,
-            'maison_pierre': b_maison_pierre, 'grange': b_grange, 'ecurie': b_ecurie, 'tour_garde': b_tour_garde,
+            'maison_pierre': b_maison_pierre, 'grange': b_grange, 'ecurie': b_ecurie,
+            **{f'tour_porte_{s}{k}': b_tour_porte(s, '-' if k == 1 else '+') for s in 'ns' for k in (1, 2)},
             'boulangerie': b_boulangerie, 'echoppe': b_echoppe,
             **{f'tour_courtine_{s}': b_tour_courtine(s) for s in 'nsoe'}}
 INT_H = {'boulangerie': 2.4, 'echoppe': 2.35}
