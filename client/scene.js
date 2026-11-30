@@ -506,6 +506,7 @@ class WorldScene extends Phaser.Scene {
     const season = SEASONS.find((x) => x.id === this.cal?.season) ?? SEASONS[2];
     const wdark = { couvert: 0.05, brume: 0.05, pluie: 0.1, orage: 0.18, neige: 0.04, cendres: 0.12 }[this.meteo?.type] ?? 0;
     const dark = this.space ? 0.35 : Math.min(0.95, skyDarkness(this.hour, season) + wdark * (this.meteo?.intensity ?? 0));
+    const lit = this.weatherFx?.flashLight ?? 0; // l'éclair illumine un instant toute la scène
     rt.clear();
     if (this.space) {
       // Dedans : tout est noir sauf l'intérieur du bâtiment (même empreinte que dehors).
@@ -529,7 +530,7 @@ class WorldScene extends Phaser.Scene {
       rt.erase(this.maskG);
       return;
     }
-    rt.fill(0x030408, dark);
+    rt.fill(0x030408, dark * (1 - 0.75 * lit));
     const light = (wx, wy, radius, strength = 1) => {
       const sx = (wx - cam.worldView.x) * z, sy = (wy - cam.worldView.y) * z;
       if (sx < -radius || sy < -radius || sx > cam.width + radius || sy > cam.height + radius) return;
