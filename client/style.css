@@ -546,6 +546,22 @@ body.touch .slot.auto, body.touch .slot .key { display: none; }
 body.touch .slot .name { width: 74px; font-size: 12px; }
 body.touch #rest-btn { left: auto; right: calc(14px + env(safe-area-inset-right, 0px)); transform: none; bottom: calc(126px + env(safe-area-inset-bottom, 0px)); font-size: 12.5px; padding: 0 12px; }
 
+/* Joystick virtuel (déplacement en 8 directions), en bas à gauche : libre sur téléphone, le chat s'ouvre par-dessus. */
+#joystick { display: none; }
+body.touch #joystick {
+  display: block; position: absolute; left: calc(16px + env(safe-area-inset-left, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  width: 96px; height: 96px; border-radius: 50%; touch-action: none; opacity: 0.55; transition: opacity 0.15s;
+  background: radial-gradient(circle, rgba(40, 32, 24, 0.9) 0%, rgba(12, 9, 7, 0.92) 70%) padding-box, var(--brass-ring) border-box;
+  border: 2px solid transparent;
+}
+body.touch #joystick.on { opacity: 0.9; }
+body.touch #chat.open ~ #joystick { display: none; }
+#joystick .knob {
+  position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 50% 35%, rgba(120, 96, 60, 0.95), rgba(40, 30, 20, 0.95));
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
 /* Menu : un seul bouton, panneau orné en grille. */
 body.touch #menu-btn { display: flex; }
 body.touch #toggles {

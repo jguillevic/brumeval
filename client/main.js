@@ -11,6 +11,7 @@ import { icon, uiIcon } from './icons.js';
 import { drawPortrait } from './ui-portrait.js';
 import { audio, themeFor } from './audio.js';
 import { gfxMode, setGfxMode } from './pixelart.js';
+import { installJoystick, installKeyboardMove } from './clavier.js';
 
 const $ = (s) => document.querySelector(s);
 // Typographie française : espaces insécables avant « ; : ! ? » et à l'intérieur des guillemets.
@@ -201,14 +202,16 @@ net.handlers.welcome = () => {
   $('#hud').classList.remove('hidden');
   game.started = true;
   game.scene = startGame($('#game'), {
-    onClickGround: (x, y) => { closePanels(); net.send({ t: 'move', x, y }); },
-    onClickMonster: (id) => net.send({ t: 'target', id }),
-    onClickLoot: (id) => net.send({ t: 'pickup', id }),
+    // Un clic reprend la main sur le clavier : le serveur oublie la direction en cours.
+    onClickGround: (x, y) => { closePanels(); keyboard.forget(); net.send({ t: 'move', x, y }); },
+    onClickMonster: (id) => { keyboard.forget(); net.send({ t: 'target', id }); },
+    onClickLoot: (id) => { keyboard.forget(); net.send({ t: 'pickup', id }); },
     onClickPlayer: (id) => { game.allyTarget = id; addLog('Allié sélectionné pour vos soins.', 'system'); },
-    onClickNpc: (id) => net.send({ t: 'talk', id }),
+    onClickNpc: (id) => { keyboard.forget(); net.send({ t: 'talk', id }); },
     onThunder: () => audio.sfx('tonnerre'),
-    onClickLore: (id) => net.send({ t: 'read', id }),
+    onClickLore: (id) => { keyboard.forget(); net.send({ t: 'read', id }); },
   });
+  if (!TOUCH) addLog('Déplacement : clic, ou ZQSD (WASD en QWERTY) et les flèches. Deux touches pour les diagonales.', 'system');
   // Médaillon : recadrage du sprite du joueur (léger : ne redessine que si l'image change).
   setInterval(() => {
     const ok = drawPortrait(game.scene, $('#h-face'));
@@ -335,7 +338,7 @@ function renderHotbar() {
       className: `slot${auto ? ' auto' : ''}${timed ? ' timed' : ''}${count !== '' && !count ? ' spent' : ''}`,
       title: auto ? `${def.name} (automatique : touchez un ennemi)` : `${def.name} (touche ${key})`,
     });
-    b.innerHTML = `<span class="face">${icon(id)}</span><span class="cd"></span><span class="key">${auto ? 'A' : key}</span>`
+    b.innerHTML = `<span class="face">${icon(id)}</span><span class="cd"></span><span class="key">${auto ? 'auto' : key}</span>`
       + `<span class="name">${def.name}</span>${count !== '' ? `<span class="count">${count ?? 0}</span>` : ''}`;
     if (!auto) { b.setAttribute('role', 'button'); b.addEventListener('click', () => useKey(key)); }
     return b;
@@ -477,6 +480,15 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'j' || e.key === 'J') $('#log-toggle').click();
   if (e.key === 'Escape') { game.allyTarget = null; game.scene?.clearTarget(); }
 });
+
+// Déplacement au clavier (ZQSD / WASD / flèches), sauf pendant une saisie ou sous un panneau modal
+// (élément [data-modal] visible). Se mettre en marche ferme le dialogue ou l'écrit ouvert et lâche la cible.
+const keyboard = installKeyboardMove({
+  send: (msg) => net.send(msg),
+  enabled: () => game.started && !document.querySelector('[data-modal]:not(.hidden)'),
+  onStart: () => { closePanels(); game.scene?.clearTarget(); },
+});
+installJoystick($('#joystick'), (dirs) => keyboard.setStick(dirs));
 
 // ------------------------------------------------------------------ menu (téléphone)
 const menuBtn = $('#menu-btn');

@@ -532,6 +532,10 @@ class WorldScene extends Phaser.Scene {
 
   applyState(state) {
     if (!this.ready) { this.pending = state; return; }
+    // Intervalle moyen entre deux états du serveur (~100 ms), pour l'interpolation des déplacements.
+    const now = this.time.now;
+    if (this.lastStateAt) this.stateDt = Phaser.Math.Clamp((this.stateDt ?? 100) * 0.8 + (now - this.lastStateAt) * 0.2, 50, 300);
+    this.lastStateAt = now;
     const seen = new Set();
     for (const p of state.players) { seen.add(p.id); this.upsert(p.id, 'player', p); }
     for (const m of state.monsters) { seen.add(m.id); this.upsert(m.id, 'monster', m); }
@@ -662,7 +666,7 @@ class WorldScene extends Phaser.Scene {
       c.setPosition(p.x, p.y);
     }
     v.data = data;
-    v.tx = data.x; v.ty = data.y;
+    this.retarget(v, data.x, data.y);
     if (kind === 'npc') { v.torch?.setVisible(!!data.torch); return; }
     if (kind === 'lore') { v.glow?.setVisible(!data.read); return; }
     if (v.label && kind !== 'loot') {
@@ -719,7 +723,7 @@ class WorldScene extends Phaser.Scene {
       c.add([glow, sprite]);
       v = { container: c, sprite, glow, kind, x: data.x, y: data.y, h: 24 };
     }
-    v.data = data; v.tx = data.x; v.ty = data.y;
+    v.data = data; this.retarget(v, data.x, data.y);
     const p = iso(data.x, data.y);
     c.setPosition(p.x, p.y);
     this.views.set(id, v);
@@ -757,9 +761,14 @@ class WorldScene extends Phaser.Scene {
       c.setVisible(near && buildingAt(v.x, v.y) === this.space);
     }
     if (this.darkRT) this.drawDarkness(time);
-    const k = Math.min(1, delta / 90);
+    // Chaque nouvelle position serveur est rejointe à vitesse constante en un peu plus d'un intervalle d'état :
+    // la marche (clic ou clavier) reste continue d'un tick à l'autre, sans à-coups.
+    const dur = (this.stateDt ?? 100) * 1.15;
     for (const v of this.views.values()) {
-      v.x += (v.tx - v.x) * k; v.y += (v.ty - v.y) * k;
+      if (v.t0 !== undefined) {
+        const u = Math.min(1, (time - v.t0) / dur);
+        v.x = v.fromX + (v.tx - v.fromX) * u; v.y = v.fromY + (v.ty - v.fromY) * u;
+      }
       const p = iso(v.x, v.y);
       v.container.setPosition(p.x, p.y);
       if (v.pr) this.animatePrerendu(v, time);
@@ -821,6 +830,14 @@ class WorldScene extends Phaser.Scene {
       }
     }
     return false;
+  }
+
+  // Nouvelle position serveur d'une entité : départ d'un segment d'interpolation depuis la position affichée.
+  retarget(v, x, y) {
+    if (v.tx === x && v.ty === y) return;
+    v.tx = x; v.ty = y;
+    if (Math.hypot(x - v.x, y - v.y) > 4) { v.x = x; v.y = y; } // téléportation (réapparition) : pas de glissade
+    v.fromX = v.x; v.fromY = v.y; v.t0 = this.time.now;
   }
 
   // Marche / attente / direction déduites de l'écart entre la position affichée et la cible serveur.

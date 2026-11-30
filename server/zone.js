@@ -14,6 +14,7 @@ import { DAY, DAYS_PER_SEASON, DISABLED_WEATHERS, SEASONS, WEATHERS, calendarAt,
 import { buildingAt } from '../shared/map.js';
 
 const PLAYER_SPEED = 4;          // cases par seconde
+const PLAYER_RADIUS = 0.3;       // demi-largeur du joueur pour les collisions du déplacement au clavier (en cases)
 const SHORT_REST_AFTER = 30;     // secondes hors combat avant un repos court automatique
 const COMBAT_TIMEOUT = 6;        // secondes sans coup donné/reçu pour sortir du combat
 const GAME_SPEED = 60;           // 1 seconde réelle = 1 minute de jeu (une journée = 24 min)
@@ -74,7 +75,7 @@ export class Zone {
       ? char.pos : { ...this.world.respawn };
     const p = {
       id: `p${nextId++}`, kind: 'player', char, send,
-      x: pos.x, y: pos.y, path: [], target: null, pendingPickup: null, pendingTalk: null, pendingRead: null,
+      x: pos.x, y: pos.y, path: [], dir: null, target: null, pendingPickup: null, pendingTalk: null, pendingRead: null,
       cooldown: 0, inCombatFor: 0, outOfCombat: SHORT_REST_AFTER, repathIn: 0,
       prone: 0, paralyzed: 0, sapped: false, surge: 0, dead: false,
     };
@@ -106,24 +107,35 @@ export class Zone {
       case 'move': {
         const x = Number(msg.x), y = Number(msg.y);
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-        p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = null;
+        p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = null; p.dir = null;
         const dest = nearestWalkable(this.world, x, y);
         if (!dest) return;
         p.path = findPath(this.world, p.x, p.y, dest.x, dest.y) ?? [];
+        break;
+      }
+      // Déplacement au clavier (ou joystick) : direction dans la grille, appliquée à chaque tick
+      // avec les collisions, jusqu'au message suivant ({ x: 0, y: 0 } pour s'arrêter net).
+      case 'dir': {
+        const x = Number(msg.x), y = Number(msg.y);
+        const n = Math.hypot(x, y);
+        if (!Number.isFinite(n) || n < 1e-6) { p.dir = null; break; }
+        p.dir = { x: x / n, y: y / n };
+        // Marcher interrompt l'attaque, la conversation, la lecture ou le ramassage en cours.
+        p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = null; p.path = [];
         break;
       }
       case 'target': {
         const m = this.monsters.get(msg.id);
         if (!m || m.dead) return;
         if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Les armes restent au fourreau dans l\'enceinte de Cendrefort.', 'warn');
-        p.target = m.id; p.pendingPickup = null; p.path = [];
+        p.target = m.id; p.pendingPickup = null; p.path = []; p.dir = null;
         break;
       }
       case 'talk': {
         const n = [...this.npcs.npcs.values()].find((x) => x.id === msg.id);
         if (!n || n.hidden) return;
         if (msg.topic) return this.npcs.talk(p, n.id, String(msg.topic));
-        p.target = null; p.pendingPickup = null; p.pendingRead = null; p.pendingTalk = n.id;
+        p.target = null; p.pendingPickup = null; p.pendingRead = null; p.pendingTalk = n.id; p.dir = null;
         const dest = nearestWalkable(this.world, n.x, n.y, 2);
         p.path = dest ? (findPath(this.world, p.x, p.y, dest.x, dest.y) ?? []) : [];
         break;
@@ -131,7 +143,7 @@ export class Zone {
       case 'read': {
         const o = LORE_OBJECTS.find((x) => x.id === msg.id);
         if (!o) return;
-        p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = o.id;
+        p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = o.id; p.dir = null;
         const dest = nearestWalkable(this.world, o.x, o.y + 1, 2);
         p.path = dest ? (findPath(this.world, p.x, p.y, dest.x, dest.y) ?? []) : [];
         break;
@@ -145,7 +157,7 @@ export class Zone {
       case 'pickup': {
         const l = this.loot.get(msg.id);
         if (!l) return;
-        p.target = null; p.pendingPickup = l.id;
+        p.target = null; p.pendingPickup = l.id; p.dir = null;
         p.path = findPath(this.world, p.x, p.y, l.x, l.y) ?? [];
         break;
       }
@@ -182,6 +194,55 @@ export class Zone {
     }
   }
 
+  // Le carré du joueur (demi-largeur PLAYER_RADIUS) centré en (x, y) ne touche-t-il que des cases praticables ?
+  // Murs, bâtiments, mobilier, décor bloquant et eau sont tous des cases non praticables (world.walkable).
+  fits(x, y) {
+    const r = PLAYER_RADIUS, e = 1e-6;
+    for (let ty = Math.floor(y - r); ty <= Math.floor(y + r - e); ty++) {
+      for (let tx = Math.floor(x - r); tx <= Math.floor(x + r - e); tx++) if (!this.world.walkable(tx, ty)) return false;
+    }
+    return true;
+  }
+
+  // Avance selon p.dir, axe par axe : si la direction exacte est bloquée, la composante libre
+  // continue seule (on glisse le long du mur) et l'autre s'arrête au contact.
+  moveDir(p, speed, dt) {
+    let budget = speed * dt;
+    // Joueur déjà à cheval sur un obstacle (ancienne sauvegarde, réapparition) : test au centre seulement.
+    const fits = this.fits(p.x, p.y) ? (x, y) => this.fits(x, y) : (x, y) => this.world.walkable(Math.floor(x), Math.floor(y));
+    while (budget > 1e-9) {
+      const s = Math.min(budget, 0.2); // petits pas : jamais de traversée d'un obstacle, contact précis
+      budget -= s;
+      const sx = p.dir.x * s, sy = p.dir.y * s;
+      let moved = false;
+      if (sx) {
+        if (fits(p.x + sx, p.y)) { p.x += sx; moved = true; }
+        else if (!sy) moved = this.nudge(p, 'y', s, fits);
+      }
+      if (sy) {
+        if (fits(p.x, p.y + sy)) { p.y += sy; moved = true; }
+        else if (!sx) moved = this.nudge(p, 'x', s, fits) || moved;
+      }
+      if (!moved) break;
+    }
+  }
+
+  // Marche droit dans l'axe de la grille contre un coin : si la case juste devant le centre est libre
+  // (porte, passage d'une case), on recentre doucement sur la rangée pour s'y engager au lieu de bloquer.
+  nudge(p, axis, s, fits) {
+    const ahead = axis === 'y'
+      ? this.world.walkable(Math.floor(p.x + Math.sign(p.dir.x) * (PLAYER_RADIUS + 0.05)), Math.floor(p.y))
+      : this.world.walkable(Math.floor(p.x), Math.floor(p.y + Math.sign(p.dir.y) * (PLAYER_RADIUS + 0.05)));
+    if (!ahead) return false;
+    const c = Math.floor(p[axis]) + 0.5, d = c - p[axis];
+    if (Math.abs(d) < 1e-6) return false;
+    const v = Math.sign(d) * Math.min(Math.abs(d), s);
+    const nx = axis === 'x' ? p.x + v : p.x, ny = axis === 'y' ? p.y + v : p.y;
+    if (!fits(nx, ny)) return false;
+    p.x = nx; p.y = ny;
+    return true;
+  }
+
   tickPlayer(p, dt) {
     if (p.dead) return;
     p.cooldown = Math.max(0, p.cooldown - dt);
@@ -195,6 +256,18 @@ export class Zone {
     if (p.paralyzed > 0) return;
 
     const slow = (p.prone > 0 ? 0.3 : 1) * (buildingAt(p.x, p.y) ? 1 : this.weather.effects.speed);
+    if (p.dir) {
+      // Déplacement au clavier : il prime sur la poursuite. Une cible prise en marchant (sort lancé)
+      // n'est pas poursuivie, mais l'attaque automatique part si elle est à portée.
+      this.moveDir(p, PLAYER_SPEED * slow, dt);
+      const m = p.target && this.monsters.get(p.target);
+      if (p.target && (!m || m.dead)) p.target = null;
+      else if (m) {
+        const ab = this.autoAbility(p);
+        if (dist(p, m) <= (ab.range ?? p.stats.weapon.range) && p.cooldown === 0 && p.prone === 0) this.performAttack(p, m, ab);
+      }
+      return;
+    }
     if (p.target) {
       const m = this.monsters.get(p.target);
       if (!m || m.dead) { p.target = null; return; }
@@ -429,7 +502,7 @@ export class Zone {
   // Mort lourde : l'or et le sac tombent dans une dépouille, perte d'XP, retour à l'église.
   killPlayer(p) {
     const c = p.char;
-    p.dead = true; c.hp = 0; p.path = []; p.target = null;
+    p.dead = true; c.hp = 0; p.path = []; p.target = null; p.dir = null;
     c.deaths = (c.deaths ?? 0) + 1;
     const items = DEATH.dropInventory ? { ...c.inventory } : {};
     const gold = DEATH.dropGold ? c.gold : 0;
@@ -571,7 +644,7 @@ export class Zone {
     const [cmd, ...args] = text.slice(1).trim().split(/\s+/);
     const c = (cmd ?? '').toLowerCase();
     const sansAccents = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    const aide = () => this.log(p, 'Commandes de MJ : /meteo <clair|couvert|brume|pluie|orage|cendres> [0-100], /saison <printemps|ete|automne|hiver>, /heure <0-23>, /date (sans MJ).', 'system');
+    const aide = () => this.log(p, 'Déplacement : clic, ou ZQSD (WASD en QWERTY) et les flèches ; deux touches pour les diagonales. Commandes de MJ : /meteo <clair|couvert|brume|pluie|orage|cendres> [0-100], /saison <printemps|ete|automne|hiver>, /heure <0-23>, /date (sans MJ).', 'system');
     if (c === 'date') {
       const k = this.calendar();
       return this.log(p, `${ordinal(k.day)} jour de la ${k.lune} (${k.seasonName}), an ${k.year} après le Glas, ${Math.floor(k.hour)} h. Temps : ${this.weather.snapshot().name}.`, 'system');

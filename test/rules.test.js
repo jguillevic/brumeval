@@ -193,3 +193,49 @@ test('commandes de MJ', () => {
   zone.handle(autre, { t: 'chat', text: '/meteo clair' });
   assert.equal(zone.weather.type, 'pluie', 'un joueur non MJ ne peut pas changer le temps');
 });
+
+test('zone : déplacement au clavier, glissement contre un mur et arrêt net', () => {
+  const w = buildWorld();
+  const zone = new Zone('t', w, { onSave: () => {}, startHour: 12 });
+  const p = zone.addPlayer(buildCharacter(input), () => {});
+  zone.weather.effects.speed = 1; // isole le test de la météo
+  // Un pan de mur droit (colonne x+1 bloquante) longé par deux colonnes praticables.
+  let spot = null;
+  for (let y = 40; y < 95 && !spot; y++) for (let x = 35; x < 95 && !spot; x++) {
+    let ok = true;
+    for (let k = -3; k <= 3; k++) if (w.walkable(x + 1, y + k) || !w.walkable(x, y + k) || !w.walkable(x - 1, y + k)) ok = false;
+    if (ok) spot = { x, y };
+  }
+  assert.ok(spot, 'un mur droit existe');
+  p.x = spot.x + 0.5; p.y = spot.y + 0.5;
+  // Vers la droite de l'écran (x+1, y−1) : la composante x butte contre le mur, la composante y glisse.
+  zone.handle(p, { t: 'dir', x: 1, y: -1 });
+  const y0 = p.y;
+  for (let i = 0; i < 5; i++) zone.tick(0.1);
+  assert.ok(p.x <= spot.x + 0.7 + 1e-9, 'le mur arrête la composante x');
+  assert.ok(p.x > spot.x + 0.6, 'on avance jusqu\'au contact du mur');
+  assert.ok(y0 - p.y > 1.2, 'on glisse le long du mur');
+  // Relâchement : arrêt net.
+  zone.handle(p, { t: 'dir', x: 0, y: 0 });
+  const stop = { x: p.x, y: p.y };
+  for (let i = 0; i < 5; i++) zone.tick(0.1);
+  assert.deepEqual({ x: p.x, y: p.y }, stop);
+  // Droit dans le mur : bloqué, sans le traverser.
+  zone.handle(p, { t: 'dir', x: 1, y: 0 });
+  for (let i = 0; i < 10; i++) zone.tick(0.1);
+  assert.ok(p.x <= spot.x + 0.7 + 1e-9, 'pas de traversée');
+  // En terrain libre : la vitesse du clic (4 cases/s).
+  zone.handle(p, { t: 'dir', x: -1, y: 0 });
+  const x1 = p.x;
+  for (let i = 0; i < 2; i++) zone.tick(0.1);
+  assert.ok(Math.abs(x1 - p.x - 0.8) < 1e-6);
+  // Un clic reprend la main ; une direction interrompt une conversation en cours.
+  zone.handle(p, { t: 'move', x: p.x - 3, y: p.y });
+  assert.equal(p.dir, null);
+  p.pendingTalk = 'n_bertil';
+  zone.handle(p, { t: 'dir', x: 'n', y: 1 });
+  assert.equal(p.dir, null, 'direction invalide ignorée');
+  zone.handle(p, { t: 'dir', x: 0, y: 1 });
+  assert.equal(p.pendingTalk, null);
+  assert.equal(p.path.length, 0);
+});
