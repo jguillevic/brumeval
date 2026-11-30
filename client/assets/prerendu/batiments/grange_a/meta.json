@@ -1,0 +1,29 @@
+{
+ "id": "grange_a",
+ "modele": "grange",
+ "orientation": "a",
+ "taille": [
+  8,
+  5
+ ],
+ "porte": [
+  3,
+  4
+ ],
+ "origine": {
+  "x0": 0,
+  "y0": 0
+ },
+ "exterieur": {
+  "left": -184.0,
+  "top": -258.0,
+  "width": 698,
+  "height": 472
+ },
+ "ombre": {
+  "left": -184.0,
+  "top": -258.0,
+  "width": 698,
+  "height": 472
+ }
+}

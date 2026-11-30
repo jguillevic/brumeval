@@ -1,0 +1,29 @@
+{
+ "id": "tour_garde_b",
+ "modele": "tour_garde",
+ "orientation": "b",
+ "taille": [
+  3,
+  3
+ ],
+ "porte": [
+  2,
+  1
+ ],
+ "origine": {
+  "x0": 0,
+  "y0": 0
+ },
+ "exterieur": {
+  "left": -115.0,
+  "top": -439.0,
+  "width": 638,
+  "height": 540
+ },
+ "ombre": {
+  "left": -115.0,
+  "top": -439.0,
+  "width": 638,
+  "height": 540
+ }
+}

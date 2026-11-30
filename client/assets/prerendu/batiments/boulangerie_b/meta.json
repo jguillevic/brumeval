@@ -1,0 +1,72 @@
+{
+ "id": "boulangerie_b",
+ "modele": "boulangerie",
+ "orientation": "b",
+ "taille": [
+  5,
+  6
+ ],
+ "porte": [
+  4,
+  2
+ ],
+ "origine": {
+  "x0": 0,
+  "y0": 0
+ },
+ "exterieur": {
+  "left": -205.0,
+  "top": -319.0,
+  "width": 688,
+  "height": 494
+ },
+ "ombre": {
+  "left": -205.0,
+  "top": -319.0,
+  "width": 688,
+  "height": 494
+ },
+ "interieur": {
+  "left": -205.0,
+  "top": -319.0,
+  "width": 688,
+  "height": 494
+ },
+ "meubles": [
+  {
+   "type": "four",
+   "x": 1,
+   "y": 4
+  },
+  {
+   "type": "petrin",
+   "x": 1,
+   "y": 2
+  },
+  {
+   "type": "petrin",
+   "x": 1,
+   "y": 3
+  },
+  {
+   "type": "etagere",
+   "x": 1,
+   "y": 1
+  },
+  {
+   "type": "comptoir",
+   "x": 3,
+   "y": 3
+  },
+  {
+   "type": "comptoir",
+   "x": 3,
+   "y": 4
+  },
+  {
+   "type": "sacs",
+   "x": 3,
+   "y": 1
+  }
+ ]
+}

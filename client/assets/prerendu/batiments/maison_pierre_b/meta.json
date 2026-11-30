@@ -1,0 +1,29 @@
+{
+ "id": "maison_pierre_b",
+ "modele": "maison_pierre",
+ "orientation": "b",
+ "taille": [
+  5,
+  5
+ ],
+ "porte": [
+  4,
+  2
+ ],
+ "origine": {
+  "x0": 0,
+  "y0": 0
+ },
+ "exterieur": {
+  "left": -186.0,
+  "top": -233.0,
+  "width": 580,
+  "height": 402
+ },
+ "ombre": {
+  "left": -186.0,
+  "top": -233.0,
+  "width": 580,
+  "height": 402
+ }
+}

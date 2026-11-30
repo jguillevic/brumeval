@@ -1,0 +1,29 @@
+{
+ "id": "ecurie_a",
+ "modele": "ecurie",
+ "orientation": "a",
+ "taille": [
+  7,
+  4
+ ],
+ "porte": [
+  3,
+  3
+ ],
+ "origine": {
+  "x0": 0,
+  "y0": 0
+ },
+ "exterieur": {
+  "left": -155.0,
+  "top": -187.0,
+  "width": 570,
+  "height": 372
+ },
+ "ombre": {
+  "left": -155.0,
+  "top": -187.0,
+  "width": 570,
+  "height": 372
+ }
+}

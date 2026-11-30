@@ -1,0 +1,29 @@
+{
+ "id": "masure_a",
+ "modele": "masure",
+ "orientation": "a",
+ "taille": [
+  4,
+  3
+ ],
+ "porte": [
+  1,
+  2
+ ],
+ "origine": {
+  "x0": 0,
+  "y0": 0
+ },
+ "exterieur": {
+  "left": -115.0,
+  "top": -182.0,
+  "width": 424,
+  "height": 300
+ },
+ "ombre": {
+  "left": -115.0,
+  "top": -182.0,
+  "width": 424,
+  "height": 300
+ }
+}
