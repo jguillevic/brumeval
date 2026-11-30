@@ -65,6 +65,8 @@ export function request(key, priority = 10) {
 
 export const isLoaded = (key) => images.has(key);
 export const isPending = (key) => pending.has(key);
+// Échec de chargement (fichier introuvable) et plus de demande en cours.
+export const hasFailed = (key) => !images.has(key) && !pending.has(key) && (failed.get(key) ?? 0) > 0;
 
 // Charge un groupe de clés ; onProgress(fait, total) à chaque fichier. Les échecs comptent comme faits.
 export function loadGroup(keys, onProgress, priority = 0) {

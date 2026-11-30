@@ -12,18 +12,21 @@ import { WeatherFx } from './weather-fx.js';
 const FONT_NOM = '"EB Garamond", Garamond, Georgia, serif';
 const FONT_LIEU = 'Cinzel, "Times New Roman", Georgia, serif';
 import { makeFeu } from './prerendu-feu.js';
-import { createPrerenduAnims, prerenduKey, prerenduMeta, flareDir } from './prerendu.js';
+import { createPrerenduAnims, removePrerenduAnims, prerenduKey, prerenduMeta, flareDir } from './prerendu.js';
 import { PrerenduDecor } from './prerendu-decor.js';
-import { catalogKeys, ensureTexture } from './textures.js';
-import { buildingRender, exteriorStrips, interiorImage, interiorMask, propTexture, shadowImage, viewRect, renderGlows, decorImage } from './prerendu-batiments.js';
+import { declared, ensureTexture, hasFailed, release, request } from './textures.js';
+import { ZONE, ENTER_MARGIN, LEAVE_MARGIN, TALL, indexWorld, planZones, zoneBox, zonesNear } from './zones.js';
+import { BASE_KEYS as BASE_TEXTURES } from './preload.js';
+import { buildingKeys, buildingRender, exteriorStrips, interiorImage, interiorMask, propTexture, shadowImage, viewRect, renderGlows, decorImage } from './prerendu-batiments.js';
 
 const TW = 64, TH = 32;
+const FAR = 26; // au-delà (en cases), une entité n'a pas de vue : elle est hors de l'écran
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
 const unIso = (sx, sy) => ({ x: (sx / (TW / 2) + sy / (TH / 2)) / 2, y: (sy / (TH / 2) - sx / (TW / 2)) / 2 });
 // Prérendu : main libre de Hugues (pied de la flamme de sa torche) selon la direction Flare 0..7.
 const TORCH_HAND = [[11, -33], [-13, -35], [-9, -31], [1, -31], [-12, -31], [13, -32], [9, -33], [1, -31]];
 
-// Types de case qui ont leur propre sol (les autres prennent celui de leur voisinage, voir drawMap).
+// Types de case qui ont leur propre sol (les autres prennent celui de leur voisinage, voir buildZone).
 const GROUND = new Set([T.GRASS, T.PATH, T.WATER, T.FLOOR, T.DEAD, T.DIRT, T.BFLOOR]);
 // Obscurité selon l'heure (0 = clair, 1 = noir) : même en plein jour, la cendre voile le ciel.
 const darknessAt = (h) => {
@@ -65,9 +68,9 @@ class WorldScene extends Phaser.Scene {
         .then(() => document.fonts.ready).then(() => this.refreshFonts()).catch(() => {});
     } catch { /* pas de document.fonts */ }
     this.makeTextures();
-    for (const k of catalogKeys()) if (ensureTexture(this, k) && k.startsWith('pr_') && k !== 'pr_sol' && k !== 'pr_obj' && k !== 'pr_feu') createPrerenduAnims(this, k.slice(3));
+    for (const k of BASE_TEXTURES) ensureTexture(this, k, 0); // chargées avant l'entrée en jeu (voir preload.js)
     this.decor = new PrerenduDecor(this);
-    this.drawMap();
+    this.setupWorld();
     this.cameras.main.setBackgroundColor('#0b0d10');
     // Zoom 1 et positions entières : les rendus gardent leur netteté d'origine.
     this.cameras.main.setZoom(1);
@@ -176,41 +179,33 @@ class WorldScene extends Phaser.Scene {
     return key;
   }
 
-  drawMap() {
-    const { W, H, tiles } = this.world;
-    // Sol découpé en morceaux de 16×16 cases (textures de 1024×512, compatibles avec les GPU modestes).
-    const C = 16;
-    const chunks = new Map();
-    const chunkFor = (x, y) => {
-      const cx = Math.floor(x / C), cy = Math.floor(y / C), k = `${cx},${cy}`;
-      if (!chunks.has(k)) {
-        const ox = (cx * C - cy * C - C) * (TW / 2), oy = (cx * C + cy * C) * (TH / 2);
-        const rt = this.add.renderTexture(ox, oy, C * TW, C * TH).setOrigin(0).setDepth(-1000);
-        chunks.set(k, { rt, ox, oy });
-      }
-      return chunks.get(k);
-    };
-    const n0 = this.children.list.length;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      let t = tiles[y * W + x];
-      if (t === T.PROP) t = this.world.propGround.get(y * W + x) ?? T.FLOOR; // objet de décor : dessiné à part
-      const groundType = GROUND.has(t) ? t : (t === T.GRAVE ? T.DEAD : t === T.TREE ? T.GRASS : (t === T.BWALL || t === T.DOOR || t === T.FURN) ? T.BFLOOR : T.FLOOR);
-      const p = iso(x, y);
-      const ch = chunkFor(x, y);
-      const [gk, gf] = this.decor.groundFrame(groundType, x, y);
-      ch.rt.drawFrame(gk, gf, p.x - TW / 2 - ch.ox, p.y - ch.oy);
-      // Objets en hauteur (arbres, tombes, murs, puits) : sprites séparés pour le tri de profondeur.
-      this.decor.placeObject(t, x, y);
+  // ------------------------------------------------------------ zones
+  // Le monde est découpé en zones de ZONE × ZONE cases (client/zones.js). Seules les zones proches de la caméra
+  // existent dans Phaser (sol, arbres, remparts, décor) ; les bâtiments existent tant qu'une de leurs zones existe,
+  // et leurs textures se chargent à l'approche puis sont libérées quand on s'éloigne.
+  setupWorld() {
+    this.zoneIndex = indexWorld(this.world, ZONE);
+    this.zones = new Map();     // clé -> { objs, lamps }
+    this.zoneQueue = [];        // zones à construire, les plus proches d'abord
+    this.statics = new Set();   // objets fixes vivants (pour le tri hors champ, voir cull)
+    this.lamps = [];
+    this.glows = [];
+    this.space = null;
+    this.buildings = new Map();
+    this.renderedLore = new Set();
+    for (const b of this.world.buildings) {
+      const r = buildingRender(this, b, true);
+      for (const id of r?.meta.lore ?? []) this.renderedLore.add(id);
+      this.buildings.set(b.id, { def: b, keys: buildingKeys(b), zones: this.zoneIndex.buildingZones.get(b.id) ?? [],
+        outside: [], inside: [], mask: null, glows: [], built: false, insideBuilt: false, hasInt: !!(r?.int && !b.closed) });
     }
-    // Décor du monde (sol, arbres, murs…) : masqué dans un intérieur rendu, dont l'image couvre ce qui est derrière.
-    this.mapObjects = this.children.list.slice(n0);
-    // Feux permanents. Chaque feu appartient à un espace (dehors = null, ou un bâtiment).
+    // Feux permanents (une poignée) : créés une fois. Chaque feu appartient à un espace (dehors = null, ou un bâtiment).
     this.fires = [];
     const fire = (tx, ty, r, label, z = 0, scale = 1, opts = {}) => {
       const p = iso(tx, ty);
       const space = buildingAt(tx, ty);
       // Bâtiment rendu dans Blender : la flamme se pose à la hauteur indiquée par le rendu (ex. la coupe de l'autel).
-      const fz = space ? buildingRender(this, this.world.buildings.find((b) => b.id === space))?.meta.flammes?.[label] : undefined;
+      const fz = space ? buildingRender(this, this.world.buildings.find((b) => b.id === space), true)?.meta.flammes?.[label] : undefined;
       if (fz !== undefined) z = fz * 39.19;
       let f;
       // Brasero rendu dans Blender : la vasque d'abord, la flamme posée sur les braises.
@@ -224,83 +219,268 @@ class WorldScene extends Phaser.Scene {
       this.fires.push({ x: p.x, y: p.y - 12 - z, r, space, objs });
     };
     for (const f of this.world.fires) fire(f.x, f.y, f.r, f.label ?? null, f.z ?? 0, f.s ?? 1, f);
-    this.buildDecor();
-    this.buildBuildings();
+    this.refreshSpace(null, true);
   }
 
-  // Objets de décor du bourg : rendu Blender s'il existe, sinon l'atlas Flare (des caisses pour un objet inconnu).
-  // Profondeur : celle de la case de l'objet la plus proche du spectateur (comme les objets de la carte).
-  buildDecor() {
-    this.lamps = [];
+  // Visibilité voulue d'un objet du décor extérieur (masqué dans un intérieur rendu, qui couvre tout).
+  hideWorld() { return !!this.buildings.get(this.space)?.mask; }
+
+  addStatic(o, want) {
+    o._bounds = o.getBounds ? o.getBounds() : null;
+    o._in = undefined;
+    this.statics.add(o);
+    this.want(o, want);
+    this.cullOne(o);
+  }
+  dropStatics(list) { for (const o of list) { this.statics.delete(o); o.destroy(); } }
+
+  // Construit une zone : sol (une texture de rendu), objets des cases (arbres, tombes, remparts, puits), décor.
+  buildZone(key) {
+    const [zx, zy] = key.split(',').map(Number);
+    const { W, tiles } = this.world, C = ZONE;
+    const z = { objs: [], lamps: [] };
+    const ox = (zx * C - zy * C - C) * (TW / 2), oy = (zx * C + zy * C) * (TH / 2);
+    const rt = this.add.renderTexture(ox, oy, C * TW, C * TH).setOrigin(0).setDepth(-1000);
+    const n0 = this.children.list.length;
+    rt.beginDraw();
+    for (let y = zy * C; y < Math.min(this.world.H, zy * C + C); y++) for (let x = zx * C; x < Math.min(W, zx * C + C); x++) {
+      let t = tiles[y * W + x];
+      if (t === T.PROP) t = this.world.propGround.get(y * W + x) ?? T.FLOOR; // objet de décor : dessiné à part
+      const groundType = GROUND.has(t) ? t : (t === T.GRAVE ? T.DEAD : t === T.TREE ? T.GRASS : (t === T.BWALL || t === T.DOOR || t === T.FURN) ? T.BFLOOR : T.FLOOR);
+      const p = iso(x, y);
+      const [gk, gf] = this.decor.groundFrame(groundType, x, y);
+      rt.batchDrawFrame(gk, gf, p.x - TW / 2 - ox, p.y - oy);
+      // Objets en hauteur (arbres, tombes, murs, puits) : sprites séparés pour le tri de profondeur.
+      this.decor.placeObject(t, x, y);
+    }
+    rt.endDraw();
+    z.objs.push(rt, ...this.children.list.slice(n0));
+    // Objets de décor du bourg : rendu Blender s'il existe, sinon l'atlas Flare (des caisses pour un objet inconnu).
+    // Profondeur : celle de la case de l'objet la plus proche du spectateur (comme les objets de la carte).
     const flare = { arbre_village: (d) => `tree_leaf_${Math.floor(((d.x * 7 + d.y * 13) % 4 + 4) % 4)}`, caisses: () => 'crates', tas_bois: () => 'logs', tonneaux: () => 'f_tonneau', banc: () => 'f_banc' };
-    for (const d of this.world.decor) {
+    for (const i of this.zoneIndex.get(key).decor) {
+      const d = this.world.decor[i];
       const far = Math.max(...d.cases.map(([cx, cy]) => cx + cy));
       const depth = d.blocks ? (d.x + d.y + 1 + far) * 10 : (d.x + d.y) * 10 - 2; // le potager reste sous les pieds
       const img = decorImage(this, d) ?? this.decor.image(flare[d.key]?.(d) ?? 'crates', d.x, d.y, depth);
       img.setDepth(depth);
-      this.mapObjects.push(img);
+      z.objs.push(img);
       if (d.key === 'lanterne') {
         // Position de la flamme dans le rendu Blender (« lumiere » du méta : x, y depuis le coin de la case, hauteur).
         const [lx, ly, lz] = [0.88, 0.5, 1.97];
         const p = iso(d.x + lx, d.y + ly), hy = p.y - lz * 39.19;
-        const glow = this.add.image(p.x, hy, 'glow_or').setScale(0.55).setAlpha(0.8).setDepth(depth + 1).setVisible(false);
-        this.mapObjects.push(glow);
-        this.lamps.push({ x: p.x, y: hy, glow });
+        const glow = this.add.image(p.x, hy, 'glow_or').setScale(0.55).setAlpha(0.8).setDepth(depth + 1);
+        z.lamps.push({ x: p.x, y: hy, glow });
+      }
+    }
+    const hide = this.hideWorld();
+    for (const o of z.objs) this.addStatic(o, !hide);
+    for (const l of z.lamps) this.addStatic(l.glow, !hide && !!this.lampsOn);
+    this.zones.set(key, z);
+    this.lightsDirty = true;
+  }
+
+  dropZone(key) {
+    const z = this.zones.get(key);
+    if (!z) return;
+    this.dropStatics(z.objs);
+    this.dropStatics(z.lamps.map((l) => l.glow));
+    this.zones.delete(key);
+    this.lightsDirty = true;
+  }
+
+  // Textures d'un bâtiment : 'ok' (dans Phaser), 'wait' (chargement demandé) ou 'fail' (introuvable : rendu de repli).
+  texState(key, priority) {
+    if (!key) return 'ok';
+    if (ensureTexture(this, key, priority)) return 'ok';
+    return hasFailed(key) ? 'fail' : 'wait';
+  }
+
+  // Bâtiment dont une zone existe : construit dès que ses textures sont là.
+  tryBuilding(bl, priority) {
+    if (bl.built) return true;
+    const k = bl.keys;
+    const states = [this.texState(k?.ext, priority), this.texState(k?.ombre, priority + 1)];
+    if (states.includes('wait')) return false;
+    const b = bl.def;
+    const render = buildingRender(this, b);
+    const outside = [];
+    if (render?.ext) outside.push(...exteriorStrips(this, b, render));
+    if (render?.ombre) { const sh = shadowImage(this, render); if (sh) outside.push(sh); }
+    if (!render?.ext) {
+      // Repli pour un bâtiment encore sans rendu (ou dont le rendu n'a pas pu être chargé) : un volume de pierre ou
+      // de colombages (toutes ses cases à pleine hauteur).
+      for (const t of b.tiles.values()) {
+        const base = iso(t.x + 1, t.y + 1), depth = (t.x + t.y + 1) * 10;
+        const isDoor = b.door && t.x === b.door.x && t.y === b.door.y;
+        const door = isDoor ? (b.tiles.has(`${t.x + 1},${t.y}`) ? 'left' : 'right') : null;
+        const tk = this.decor.buildingTex(b, t.height, door) ?? this.decor.block('wall_a', t.height, { door });
+        outside.push(this.add.image(base.x, base.y, tk).setOrigin(0.5, 1).setDepth(depth));
+      }
+    }
+    bl.outside = outside;
+    // Vitraux et fenêtres du rendu qui luisent dans l'obscurité, vus de dehors : [x, y, hauteur] en cases.
+    bl.glows = render?.ext ? renderGlows(render).map(([x, y, zz]) => { const p = iso(x, y); return { x: p.x, y: p.y - zz * 39.19 }; }) : [];
+    bl.built = true;
+    bl.box = undefined; // boîte des silhouettes, recalculée (voir isOccluded)
+    const hide = this.hideWorld(), inHere = this.space === b.id;
+    for (const o of outside) this.addStatic(o, !inHere && !hide);
+    if (!bl.hasInt) this.buildInside(bl); // intérieur de repli (sans rendu) : murs du fond et mobilier de l'atlas
+    this.lightsDirty = true;
+    return true;
+  }
+
+  // Intérieur : vue rendue d'un seul tenant (texture chargée à l'approche de la porte), ou repli : murs hauts au fond
+  // (bords nord et ouest) et mobilier de l'atlas Flare.
+  buildInside(bl) {
+    if (bl.insideBuilt) return;
+    const b = bl.def;
+    const render = bl.hasInt ? buildingRender(this, b) : null;
+    if (bl.hasInt && !render?.int) return;
+    const inside = [];
+    if (render?.int) inside.push(interiorImage(this, render));
+    else if (!b.closed) {
+      for (const t of b.tiles.values()) {
+        const base = iso(t.x + 1, t.y + 1), depth = (t.x + t.y + 1) * 10;
+        const isDoor = b.door && t.x === b.door.x && t.y === b.door.y;
+        if (isDoor || !t.wall || t.front || (t.y !== b.y0 && t.x !== b.x0)) continue;
+        const k = this.decor.innerTex(b, Math.min(t.height, 52));
+        if (k) inside.push(this.add.image(base.x, base.y, k).setOrigin(0.5, 1).setDepth(depth));
+      }
+      for (const f of b.furniture) { const img = this.decor.furniture(f); if (img) inside.push(img); }
+    }
+    bl.inside = inside;
+    bl.mask = render?.int ? { img: interiorMask(this, render), m: viewRect(render, 'interieur') } : null;
+    bl.insideBuilt = true;
+    for (const o of inside) this.addStatic(o, this.space === b.id);
+    // On est déjà dedans (intérieur arrivé après nous) : le reste du monde disparaît derrière l'image.
+    if (this.space === b.id && bl.mask) this.refreshSpace(this.space, true);
+  }
+
+  dropInside(bl) {
+    if (!bl.insideBuilt) return;
+    this.dropStatics(bl.inside);
+    bl.mask?.img.destroy();
+    bl.inside = []; bl.mask = null; bl.insideBuilt = false;
+  }
+
+  dropBuilding(bl) {
+    if (!bl.built) return;
+    this.dropStatics(bl.outside);
+    this.dropInside(bl);
+    bl.outside = []; bl.glows = []; bl.built = false; bl.box = undefined; bl.imgs = null;
+    this.lightsDirty = true;
+  }
+
+  // Une fois par image : zones à créer ou à détruire, au plus quelques millisecondes de construction
+  // (tout d'un coup pendant l'écran de chargement), textures à l'approche, intérieurs près des portes.
+  updateZones(force = false) {
+    // Vue calculée depuis le défilement courant (worldView n'est mis à jour qu'au rendu : un temps de retard).
+    const cam = this.cameras.main, w = cam.width / cam.zoom, h = cam.height / cam.zoom;
+    const v = { x: cam.scrollX + (cam.width - w) / 2, y: cam.scrollY + (cam.height - h) / 2, width: w, height: h };
+    v.centerX = v.x + w / 2; v.centerY = v.y + h / 2;
+    const moved = !this.zonesAt || Math.abs(v.x - this.zonesAt.x) > 32 || Math.abs(v.y - this.zonesAt.y) > 32 || v.width !== this.zonesAt.w || v.height !== this.zonesAt.h;
+    if (force || moved) {
+      this.zonesAt = { x: v.x, y: v.y, w: v.width, h: v.height };
+      const active = new Set([...this.zones.keys(), ...this.zoneQueue]);
+      const plan = planZones(active, v, { W: this.world.W, H: this.world.H, size: ZONE, enter: ENTER_MARGIN, leave: LEAVE_MARGIN, tall: TALL });
+      for (const k of plan.remove) { this.dropZone(k); this.zoneQueue = this.zoneQueue.filter((q) => q !== k); }
+      this.zoneQueue = [...this.zoneQueue, ...plan.add];
+      // Les plus proches du centre d'abord.
+      const cx = v.centerX, cy = v.centerY;
+      const d = (k) => { const [zx, zy] = k.split(',').map(Number), b = zoneBox(zx, zy, ZONE); return Math.hypot((b.left + b.right) / 2 - cx, (b.top + b.bottom) / 2 - cy); };
+      this.zoneQueue.sort((a, b) => d(a) - d(b));
+      if (plan.remove.length) {
+        // Bâtiments dont plus aucune zone n'existe : détruits.
+        for (const bl of this.buildings.values()) if (bl.built && !bl.zones.some((k) => this.zones.has(k) || this.zoneQueue.includes(k))) this.dropBuilding(bl);
+      }
+      this.prefetch(v);
+    }
+    const budget = this.shown ? 5 : 1e9;
+    const t0 = performance.now();
+    while (this.zoneQueue.length && (performance.now() - t0 < budget || !this.zones.size)) this.buildZone(this.zoneQueue.shift());
+    // Bâtiments des zones construites, en attente de leurs textures.
+    let waiting = 0;
+    for (const bl of this.buildings.values()) {
+      if (bl.built || !bl.zones.some((k) => this.zones.has(k))) continue;
+      if (!this.tryBuilding(bl, 2)) waiting++;
+    }
+    this.buildingsWaiting = waiting;
+    if (!this.shown) this.cb.onBuildProgress?.(this.zones.size / Math.max(1, this.zones.size + this.zoneQueue.length + waiting));
+    this.updateInteriors();
+    if (this.lightsDirty) this.rebuildLights();
+  }
+
+  // Préchargement à l'approche : textures des bâtiments des zones un peu plus loin que celles qui existent.
+  prefetch(v) {
+    const near = zonesNear(v, { W: this.world.W, H: this.world.H, size: ZONE, margin: LEAVE_MARGIN + 256, tall: TALL });
+    const wanted = new Set();
+    for (const k of near) for (const id of this.zoneIndex.get(k).buildings) {
+      const keys = this.buildings.get(id).keys;
+      for (const key of [keys?.ext, keys?.ombre]) if (key) { wanted.add(key); request(key, 20).catch(() => {}); }
+    }
+    this.wantedTextures = wanted;
+  }
+
+  // Intérieurs rendus : texture demandée quand le joueur approche de la porte, libérée quand il s'éloigne.
+  updateInteriors() {
+    const me = this.views.get(this.myId);
+    if (!me) return;
+    for (const bl of this.buildings.values()) {
+      if (!bl.hasInt) continue;
+      const b = bl.def, door = b.door ?? { x: b.x0, y: b.y0 };
+      const d = Math.hypot(me.x - door.x, me.y - door.y);
+      const here = this.space === b.id;
+      if (here || (bl.built && d < 14)) {
+        if (!bl.insideBuilt && this.texState(bl.keys.int, here ? 0 : 3) === 'ok') this.buildInside(bl);
+      } else if (bl.insideBuilt && d > 22) {
+        this.dropInside(bl);
       }
     }
   }
 
-  // Bâtiments : vues rendues dans Blender (extérieur en bandes, intérieur d'un seul tenant).
-  // Repli pour un bâtiment encore sans rendu : un volume de pierre ou de colombages (toutes ses cases à pleine
-  // hauteur) et, s'il est ouvert, les murs du fond et le mobilier de l'atlas Flare.
-  buildBuildings() {
-    this.buildings = new Map();
-    this.renderedLore ??= new Set();
-    this.glows = [];
-    this.space = null;
-    for (const b of this.world.buildings) {
-      const outside = [], inside = [];
-      const render = buildingRender(this, b);
-      if (render?.ext) outside.push(...exteriorStrips(this, b, render));
-      if (render?.ombre) { const sh = shadowImage(this, render); if (sh) outside.push(sh); }
-      if (render?.int && !b.closed) inside.push(interiorImage(this, render));
-      for (const t of b.tiles.values()) {
-        const base = iso(t.x + 1, t.y + 1), depth = (t.x + t.y + 1) * 10;
-        const isDoor = b.door && t.x === b.door.x && t.y === b.door.y;
-        if (!render?.ext) {
-          const door = isDoor ? (b.tiles.has(`${t.x + 1},${t.y}`) ? 'left' : 'right') : null;
-          const k = this.decor.buildingTex(b, t.height, door) ?? this.decor.block('wall_a', t.height, { door });
-          outside.push(this.add.image(base.x, base.y, k).setOrigin(0.5, 1).setDepth(depth));
-        }
-        // Repli d'un intérieur : murs hauts au fond (bords nord et ouest) seulement, pour bien voir.
-        if (b.closed || isDoor || !t.wall || render?.int || t.front || (t.y !== b.y0 && t.x !== b.x0)) continue;
-        const k = this.decor.innerTex(b, Math.min(t.height, 52));
-        if (k) inside.push(this.add.image(base.x, base.y, k).setOrigin(0.5, 1).setDepth(depth));
-      }
-      if (!render?.int && !b.closed) for (const f of b.furniture) { const img = this.decor.furniture(f); if (img) inside.push(img); }
-      for (const o of inside) o.setVisible(false);
-      const mask = render?.int ? { img: interiorMask(this, render), m: viewRect(render, 'interieur') } : null;
-      for (const id of render?.meta.lore ?? []) this.renderedLore.add(id);
-      // Vitraux et fenêtres du rendu qui luisent dans l'obscurité, vus de dehors : [x, y, hauteur] en cases.
-      if (render?.ext) for (const [x, y, zz] of renderGlows(render)) { const p = iso(x, y); this.glows.push({ x: p.x, y: p.y - zz * 39.19 }); }
-      this.buildings.set(b.id, { def: b, outside, inside, mask });
+  // Libère les textures de bâtiments et les planches de personnages dont plus rien ne se sert (toutes les 3 s).
+  collectTextures(time) {
+    if (time - (this.gcAt ?? 0) < 3000) return;
+    this.gcAt = time;
+    const used = new Set(this.wantedTextures ?? []);
+    for (const bl of this.buildings.values()) {
+      if (bl.built) for (const k of [bl.keys?.ext, bl.keys?.ombre]) if (k) used.add(k);
+      if (bl.insideBuilt && bl.keys?.int) used.add(bl.keys.int);
     }
-    this.refreshSpace(null, true);
+    for (const v of this.views.values()) if (v.pr) used.add(`pr_${v.pr}`);
+    for (const k of this.sheetsKept ?? []) used.add(k);
+    for (const key of this.textures.getTextureKeys()) {
+      if (used.has(key) || !declared(key) || BASE_TEXTURES.includes(key)) continue;
+      if (!key.startsWith('bat_') && !key.startsWith('pr_')) continue;
+      if (key.startsWith('pr_')) removePrerenduAnims(this, key.slice(3));
+      release(this, key);
+    }
   }
+
+  // Lumières du décor (lanternes, vitraux) des zones et bâtiments vivants.
+  rebuildLights() {
+    this.lightsDirty = false;
+    this.lamps = [...this.zones.values()].flatMap((z) => z.lamps);
+    this.glows = [...this.buildings.values()].flatMap((bl) => bl.glows);
+  }
+
+  // Le décor autour de la caméra est construit (et ses bâtiments ont leurs textures) : fin de l'écran de chargement.
+  worldReady() { return this.zones.size > 0 && !this.zoneQueue.length && !this.buildingsWaiting; }
 
   // Change ce qui est visible quand on entre ou sort d'un bâtiment.
   refreshSpace(space, force = false) {
     if (space === this.space && !force) return;
     this.space = space;
     // Dans un intérieur rendu (Blender), seul ce bâtiment est visible : le reste serait dessiné par-dessus son image.
-    const hideWorld = !!this.buildings.get(space)?.mask;
-    for (const o of this.mapObjects) this.want(o, !hideWorld);
+    const hideWorld = this.hideWorld();
+    for (const z of this.zones.values()) for (const o of z.objs) this.want(o, !hideWorld);
     for (const [id, bl] of this.buildings) {
       const inHere = id === space;
       for (const o of bl.outside) this.want(o, !inHere && !hideWorld);
       for (const o of bl.inside) this.want(o, inHere);
     }
-    for (const l of this.lamps ?? []) this.want(l.glow, !hideWorld && this.lampsOn);
+    for (const l of this.lamps) this.want(l.glow, !hideWorld && this.lampsOn);
     for (const f of this.fires) for (const o of f.objs) o.setVisible(f.space === space || (space === null && f.space === null));
     for (const f of this.fires) if (f.space !== null) for (const o of f.objs) o.setVisible(f.space === space);
   }
@@ -308,26 +488,20 @@ class WorldScene extends Phaser.Scene {
   // Visibilité d'un objet fixe = voulue (espace, nuit…) ET dans le champ de la caméra (voir cull).
   want(o, v) { o._want = v; o.setVisible(v && o._in !== false); }
 
-  // Les objets fixes hors du champ ne sont pas dessinés (Phaser ne les écarte pas seul) : la carte est grande.
+  // Les objets fixes hors du champ ne sont pas dessinés (Phaser ne les écarte pas seul).
+  cullOne(o) {
+    const b = o._bounds, r = this.cullRect;
+    if (!b || !r) return;
+    const inView = b.right >= r.x0 && b.x <= r.x1 && b.bottom >= r.y0 && b.y <= r.y1;
+    if (inView !== o._in) { o._in = inView; o.setVisible(inView && o._want !== false); }
+  }
   cull(force = false) {
     const cam = this.cameras.main, v = cam.worldView;
     if (!force && this.cullAt && Math.abs(v.x - this.cullAt.x) < 48 && Math.abs(v.y - this.cullAt.y) < 48 && v.width === this.cullAt.w) return;
     this.cullAt = { x: v.x, y: v.y, w: v.width };
-    const m = 260, x0 = v.x - m, y0 = v.y - m, x1 = v.right + m, y1 = v.bottom + m;
-    if (!this.statics) {
-      this.statics = [...this.mapObjects];
-      for (const bl of this.buildings.values()) this.statics.push(...bl.outside, ...bl.inside);
-      for (const o of this.statics) {
-        o._bounds ??= o.getBounds ? o.getBounds() : null;
-        if (o._want === undefined) o._want = o.visible;
-      }
-    }
-    for (const o of this.statics) {
-      const b = o._bounds;
-      if (!b) continue;
-      const inView = b.right >= x0 && b.x <= x1 && b.bottom >= y0 && b.y <= y1;
-      if (inView !== o._in) { o._in = inView; o.setVisible(inView && o._want !== false); }
-    }
+    const m = 260;
+    this.cullRect = { x0: v.x - m, y0: v.y - m, x1: v.right + m, y1: v.bottom + m };
+    for (const o of this.statics) this.cullOne(o);
   }
 
   makeAsh() {
@@ -347,6 +521,9 @@ class WorldScene extends Phaser.Scene {
     const now = this.time.now;
     if (this.lastStateAt) this.stateDt = Phaser.Math.Clamp((this.stateDt ?? 100) * 0.8 + (now - this.lastStateAt) * 0.2, 50, 300);
     this.lastStateAt = now;
+    // Point de référence pour les entités lointaines : notre personnage, sinon le centre de la caméra.
+    const meS = state.players.find((p) => p.id === this.myId);
+    if (meS) this.focus = { x: meS.x, y: meS.y };
     const seen = new Set();
     for (const p of state.players) { seen.add(p.id); this.upsert(p.id, 'player', p); }
     for (const m of state.monsters) { seen.add(m.id); this.upsert(m.id, 'monster', m); }
@@ -356,7 +533,7 @@ class WorldScene extends Phaser.Scene {
     if (state.meteo) this.meteo = state.meteo;
     for (const n of state.npcs ?? []) { seen.add(n.id); this.upsert(n.id, 'npc', n); }
     for (const o of state.lore ?? []) { seen.add(o.id); this.upsert(o.id, 'lore', o); }
-    for (const [id, v] of this.views) if (!seen.has(id)) { v.container.destroy(); v.bubble?.destroy(); v.ghost?.destroy(); v.ghostLabel?.destroy(); this.views.delete(id); }
+    for (const [id, v] of this.views) if (!seen.has(id) || (id !== this.myId && id !== this.targetId && this.distance(v.data) > FAR + 10)) this.dropView(id, v);
     const me = state.players.find((p) => p.id === this.myId);
     if (me) {
       this.targetId = me.target ?? (this.views.has(this.targetId) ? this.targetId : null);
@@ -433,13 +610,30 @@ class WorldScene extends Phaser.Scene {
     }
   }
 
+  // Distance (en cases) d'une entité au point de référence.
+  distance(d) { return this.focus && d ? Math.hypot(d.x - this.focus.x, d.y - this.focus.y) : 0; }
+
+  dropView(id, v) { v.container.destroy(); v.bubble?.destroy(); v.ghost?.destroy(); v.ghostLabel?.destroy(); this.views.delete(id); }
+
+  // Planche prérendue d'une entité : clé si elle est prête (animations comprises), null s'il n'y en a pas (silhouette
+  // de repli), false si elle est en chargement (la vue sera créée avec un prochain état du serveur).
+  sheetFor(kind, data) {
+    const pr = prerenduKey(this, kind, data);
+    if (!pr) return null;
+    if (ensureTexture(this, `pr_${pr}`, 1 + this.distance(data) / 10)) { createPrerenduAnims(this, pr); return pr; }
+    return hasFailed(`pr_${pr}`) ? null : false;
+  }
+
   upsert(id, kind, data) {
     let v = this.views.get(id);
     if (!v) {
+      // Entité lointaine : pas de vue (ni de planche en mémoire) tant qu'elle ne s'approche pas.
+      if (id !== this.myId && this.distance(data) > FAR) return;
+      const pr = kind === 'loot' || kind === 'lore' ? null : this.sheetFor(kind, data);
+      if (pr === false) return;
+      if (kind === 'npc' || kind === 'lore') return this.createStatic(id, kind, data, pr);
       const c = this.add.container(0, 0);
       let sprite;
-      if (kind === 'npc' || kind === 'lore') return this.createStatic(id, kind, data);
-      const pr = prerenduKey(this, kind, data);
       if (pr) {
         const m = prerenduMeta(pr);
         sprite = this.add.sprite(0, 0, `pr_${pr}`, 6 * 16).setOrigin(m.ox, m.oy);
@@ -494,13 +688,12 @@ class WorldScene extends Phaser.Scene {
     }
   }
 
-  createStatic(id, kind, data) {
+  createStatic(id, kind, data, pr) {
     const c = this.add.container(0, 0);
     let v;
     if (kind === 'npc') {
       // Prérendu : sprite animé comme les joueurs (attente / marche / direction via animatePrerendu).
       // Villageois : planche choisie par le serveur (data.sprite, variante), puis la planche de base, puis la silhouette.
-      const pr = prerenduKey(this, kind, data);
       let sprite, h;
       if (pr) {
         const m = prerenduMeta(pr);
@@ -581,8 +774,10 @@ class WorldScene extends Phaser.Scene {
     if (this.buildings) {
       // Lanternes allumées du soir à l'aube.
       const on = !!this.cal && this.cal.period !== 'jour';
-      if (on !== this.lampsOn) { this.lampsOn = on; const hide = !!this.buildings.get(this.space)?.mask; for (const l of this.lamps) this.want(l.glow, on && !hide); }
+      if (on !== this.lampsOn) { this.lampsOn = on; const hide = this.hideWorld(); for (const l of this.lamps) this.want(l.glow, on && !hide); }
+      if (this.followed) this.updateZones();
       this.cull();
+      this.collectTextures(time);
     }
     // Personnages : visibles dans le même espace que nous, et seulement près du champ de la caméra.
     const wv = this.cameras.main.worldView, vm = 200;
@@ -649,6 +844,7 @@ class WorldScene extends Phaser.Scene {
     const cx = Math.round(v.container.x), by = Math.round(v.container.y), d = v.container.depth, h = v.h;
     const pts = [[0, 0.75], [0, 0.45], [0, 0.15], [-6, 0.45], [6, 0.45]].map(([dx, f]) => [cx + dx, by - h * f]);
     for (const bl of this.buildings.values()) {
+      if (!bl.built) continue;
       // Boîte englobante des images rendues du bâtiment : on écarte d'emblée ceux qui sont loin.
       if (bl.box === undefined) {
         const imgs = bl.outside.filter((o) => o.type === 'Image' && o.texture.key.startsWith('bat_') && !o.texture.key.endsWith('_ombre'));

@@ -15,7 +15,7 @@ import { audio, themeFor } from './audio.js';
 import { installJoystick, installKeyboardMove } from './clavier.js';
 import { createPauseUi } from './pause-ui.js';
 import { startPreload, preloadState } from './preload.js';
-import { loadGroup, catalogKeys } from './textures.js';
+import { catalogKeys, urlOf, warm } from './textures.js';
 
 const $ = (s) => document.querySelector(s);
 // Typographie française : espaces insécables avant « ; : ! ? » et à l'intérieur des guillemets.
@@ -217,6 +217,13 @@ function preloadOnTitle(save) {
   });
   st.promise.then(registerServiceWorker);
 }
+// Sans service worker (navigateur ancien, page non sécurisée…), le reste des images est quand même téléchargé
+// tranquillement une fois en jeu, pour que le cache du navigateur les serve vite à l'approche.
+function warmRest() {
+  if (typeof __BRUMEVAL_SW__ !== 'undefined' && 'serviceWorker' in navigator) return; // le service worker s'en charge
+  const start = new Set(preloadState()?.keys ?? []);
+  setTimeout(() => warm(catalogKeys().filter((k) => !start.has(k)).map(urlOf)), 5000);
+}
 // Cache hors ligne (version web publiée seulement) : enregistré une fois le démarrage chargé, pour ne pas lui
 // disputer la bande passante.
 function registerServiceWorker() {
@@ -255,9 +262,8 @@ async function loadWorld() {
   st.listeners.add(onFiles);
   await st.promise;
   st.listeners.delete(onFiles);
-  // Toutes les autres textures (le découpage en zones viendra plus tard).
-  await loadGroup(catalogKeys(), (done, total) => loading.progress(0.8, `Chargement des images… ${done} / ${total}`), 5);
-  loading.progress(0.85, 'Le bourg prend forme…');
+  loading.progress(0.8, 'Le bourg prend forme…');
+  warmRest();
 }
 
 if (SOLO) setupSoloLobby();
@@ -318,6 +324,13 @@ $('#create-form').addEventListener('submit', (e) => {
 
 // ------------------------------------------------------------------ messages serveur
 net.handlers.error = (m) => showError(m.error, game.started);
+function showGame() {
+  if (game.shown) return;
+  game.shown = true;
+  loading.progress(1); loading.hide();
+  $('#hud').classList.remove('hidden');
+  requestAnimationFrame(layoutHud);
+}
 net.handlers.welcome = async () => {
   $('#lobby').classList.add('hidden');
   game.started = true;
@@ -325,8 +338,8 @@ net.handlers.welcome = async () => {
   await loadWorld();
   game.scene = startGame($('#game'), {
     // Le bourg est construit autour du personnage : fin de l'écran de chargement.
-    onShown: () => { loading.progress(1); loading.hide(); $('#hud').classList.remove('hidden'); requestAnimationFrame(layoutHud); },
-    onBuildProgress: (k) => loading.progress(0.85 + 0.15 * k),
+    onShown: () => showGame(),
+    onBuildProgress: (k) => loading.progress(0.8 + 0.2 * k),
     // Un clic reprend la main sur le clavier : le serveur oublie la direction en cours.
     onClickGround: (x, y) => { closePanels(); keyboard.forget(); net.send({ t: 'move', x, y }); },
     onClickMonster: (id) => { keyboard.forget(); net.send({ t: 'target', id }); },
@@ -337,6 +350,7 @@ net.handlers.welcome = async () => {
     onClickLore: (id) => { keyboard.forget(); net.send({ t: 'read', id }); },
   });
   if (game.myId) game.scene.setMyId(game.myId, game.self?.name);
+  setTimeout(showGame, 20000); // filet de sécurité : un fichier qui ne vient pas ne bloque pas l'entrée en jeu
   if (game.state) game.scene.applyState(game.state);
   if (!TOUCH) addLog('Déplacement : clic, ou ZQSD (WASD en QWERTY) et les flèches. Deux touches pour les diagonales.', 'system');
   // Médaillon : recadrage du sprite du joueur (léger : ne redessine que si l'image change).

@@ -7,7 +7,7 @@
 
 export const ZONE = 16;
 // Marges par défaut (pixels) : entrée, sortie, et hauteur maximale d'un objet au-dessus de ses cases (clocher).
-export const ENTER_MARGIN = 256, LEAVE_MARGIN = 640, TALL = 512;
+export const ENTER_MARGIN = 192, LEAVE_MARGIN = 448, TALL = 448;
 const TW = 64, TH = 32;
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
 
