@@ -308,6 +308,15 @@ for (const b of BUILDINGS) {
 // Bâtiment dont on est à l'intérieur (la porte compte comme l'extérieur), ou null.
 export const buildingAt = (x, y) => INSIDE.get(key(Math.floor(x), Math.floor(y))) ?? null;
 
+// Zones (façon Baldur's Gate) : le dehors, et l'intérieur de chaque bâtiment ouvert. Les intérieurs restent dessinés
+// à leurs coordonnées sur la grille, mais un joueur ne franchit plus une porte en marchant : il clique dessus,
+// et passe d'une zone à l'autre (fondu au noir). Les PNJ, eux, continuent d'entrer et de sortir à pied.
+export const OUTSIDE = 'dehors';
+export const areaAt = (x, y) => buildingAt(x, y) ?? OUTSIDE;
+// Portes praticables : bâtiments ouverts. entry = case devant la porte (dehors), inner = case derrière (dedans).
+export const DOORS = BUILDINGS.filter((b) => b.door && !b.closed);
+for (const b of DOORS) b.inner = { x: 2 * b.door.x - b.entry.x, y: 2 * b.door.y - b.entry.y };
+
 function mulberry32(seed) {
   return () => {
     seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
@@ -462,9 +471,11 @@ export function buildWorld(seed = 1337) {
     respawn: { x: 49.5, y: 50.4 },
     temple: { x: 49.5, y: 47.0 },
     fires, decor: DECOR, propGround,
-    buildings: BUILDINGS, buildingAt,
+    buildings: BUILDINGS, buildingAt, areaAt, doors: DOORS,
     name: 'Cendrefort et ses terres',
     walkable: (x, y) => x >= 0 && y >= 0 && x < W && y < H && !BLOCKING.has(tiles[y * W + x]),
+    // Pour les joueurs, la case de porte ne se traverse pas : on change de zone en cliquant sur la porte.
+    playerWalkable: (x, y) => x >= 0 && y >= 0 && x < W && y < H && !BLOCKING.has(tiles[y * W + x]) && tiles[y * W + x] !== T.DOOR,
     inSafeZone: (x, y) => x >= safeZone.x0 && x <= safeZone.x1 + 1 && y >= safeZone.y0 && y <= safeZone.y1 + 1,
     tileAt: (x, y) => tiles[Math.floor(y) * W + Math.floor(x)],
   };

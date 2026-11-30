@@ -148,6 +148,10 @@ test('PNJ : emploi du temps, dialogue, indices', () => {
   for (let i = 0; i < 120 && !msgs.some((m) => m.t === 'dialogue'); i++) zone.tick(0.1);
   const d = msgs.find((m) => m.t === 'dialogue');
   assert.ok(d && d.topics.some((t) => t.id === 'melis'), 'Bertil peut parler de Mélis');
+  // Le registre est dans l'église : on y entre par la porte (clic), on n'y entre plus en marchant.
+  zone.handle(p, { t: 'door', id: 'eglise' });
+  for (let i = 0; i < 200 && w2.buildingAt(p.x, p.y) !== 'eglise'; i++) zone.tick(0.1);
+  assert.equal(w2.buildingAt(p.x, p.y), 'eglise', "entré dans l'église par la porte");
   zone.handle(p, { t: 'read', id: 'registre' });
   for (let i = 0; i < 80 && !c.notes?.includes('registre'); i++) zone.tick(0.1);
   assert.ok(c.notes.includes('registre'));

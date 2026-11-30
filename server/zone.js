@@ -11,7 +11,7 @@ import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
 import { NpcSystem } from './npcs.js';
 import { Weather } from './weather.js';
 import { DAY, DAYS_PER_SEASON, DISABLED_WEATHERS, SEASONS, WEATHERS, calendarAt, ordinal } from '../shared/calendar.js';
-import { buildingAt } from '../shared/map.js';
+import { OUTSIDE, buildingAt } from '../shared/map.js';
 import { AUTO_PAUSES, ENEMY_FORGET, ENEMY_SIGHT, GamePause, PAUSE_RIGHTS, WOUNDED_RATIO, sanitizeAutoPause } from './pause.js';
 
 const PLAYER_SPEED = 4;          // cases par seconde
@@ -22,12 +22,16 @@ const GAME_SPEED = 60;           // 1 seconde réelle = 1 minute de jeu (une jou
 
 let nextId = 1;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// Zone d'une entité : 'dehors' ou l'identifiant du bâtiment où elle se trouve.
+const areaOf = (e) => buildingAt(e.x, e.y) ?? OUTSIDE;
 
 export class Zone {
   constructor(id, world, opts = {}) {
     const { rng = Math.random, onSave = () => {} } = opts;
     this.id = id;
     this.world = world;
+    // Grille vue par les joueurs : les portes ne s'y traversent pas (on change de zone en cliquant dessus).
+    this.pworld = world.playerWalkable ? { ...world, walkable: world.playerWalkable } : world;
     this.rng = rng;
     this.onSave = onSave;
     this.players = new Map();   // id -> joueur
@@ -76,11 +80,11 @@ export class Zone {
   // ---------------------------------------------------------------- joueurs
   addPlayer(char, send) {
     // Position sauvegardée, si elle date de la carte actuelle (sinon retour au temple).
-    const pos = char.pos && (char.pos.v ?? 1) === (this.world.version ?? 1) && this.world.walkable(Math.floor(char.pos.x), Math.floor(char.pos.y))
+    const pos = char.pos && (char.pos.v ?? 1) === (this.world.version ?? 1) && this.pworld.walkable(Math.floor(char.pos.x), Math.floor(char.pos.y))
       ? char.pos : { ...this.world.respawn };
     const p = {
       id: `p${nextId++}`, kind: 'player', char, send,
-      x: pos.x, y: pos.y, path: [], dir: null, target: null, pendingPickup: null, pendingTalk: null, pendingRead: null,
+      x: pos.x, y: pos.y, path: [], dir: null, target: null, pendingPickup: null, pendingTalk: null, pendingRead: null, pendingDoor: null,
       cooldown: 0, inCombatFor: 0, outOfCombat: SHORT_REST_AFTER, repathIn: 0,
       prone: 0, paralyzed: 0, sapped: false, surge: 0, dead: false,
     };
@@ -115,10 +119,10 @@ export class Zone {
       case 'move': {
         const x = Number(msg.x), y = Number(msg.y);
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-        p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = null; p.dir = null;
-        const dest = nearestWalkable(this.world, x, y);
+        p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = null; p.pendingDoor = null; p.dir = null;
+        const dest = nearestWalkable(this.pworld, x, y);
         if (!dest) return;
-        p.path = findPath(this.world, p.x, p.y, dest.x, dest.y) ?? [];
+        p.path = findPath(this.pworld, p.x, p.y, dest.x, dest.y) ?? [];
         break;
       }
       // Déplacement au clavier (ou joystick) : direction dans la grille, appliquée à chaque tick
@@ -129,31 +133,31 @@ export class Zone {
         if (!Number.isFinite(n) || n < 1e-6) { p.dir = null; break; }
         p.dir = { x: x / n, y: y / n };
         // Marcher interrompt l'attaque, la conversation, la lecture ou le ramassage en cours.
-        p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = null; p.path = [];
+        p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = null; p.pendingDoor = null; p.path = [];
         break;
       }
       case 'target': {
         const m = this.monsters.get(msg.id);
         if (!m || m.dead) return;
         if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Les armes restent au fourreau dans l\'enceinte de Cendrefort.', 'warn');
-        p.target = m.id; p.pendingPickup = null; p.path = []; p.dir = null;
+        p.target = m.id; p.pendingPickup = null; p.pendingDoor = null; p.path = []; p.dir = null;
         break;
       }
       case 'talk': {
         const n = [...this.npcs.npcs.values()].find((x) => x.id === msg.id);
-        if (!n || n.hidden) return;
+        if (!n || n.hidden || areaOf(n) !== areaOf(p)) return; // on ne parle pas à travers les murs
         if (msg.topic) return this.npcs.talk(p, n.id, String(msg.topic));
-        p.target = null; p.pendingPickup = null; p.pendingRead = null; p.pendingTalk = n.id; p.dir = null;
-        const dest = nearestWalkable(this.world, n.x, n.y, 2);
-        p.path = dest ? (findPath(this.world, p.x, p.y, dest.x, dest.y) ?? []) : [];
+        p.target = null; p.pendingPickup = null; p.pendingRead = null; p.pendingDoor = null; p.pendingTalk = n.id; p.dir = null;
+        const dest = nearestWalkable(this.pworld, n.x, n.y, 2);
+        p.path = dest ? (findPath(this.pworld, p.x, p.y, dest.x, dest.y) ?? []) : [];
         break;
       }
       case 'read': {
         const o = LORE_OBJECTS.find((x) => x.id === msg.id);
         if (!o) return;
-        p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = o.id; p.dir = null;
-        const dest = nearestWalkable(this.world, o.x, o.y + 1, 2);
-        p.path = dest ? (findPath(this.world, p.x, p.y, dest.x, dest.y) ?? []) : [];
+        p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingDoor = null; p.pendingRead = o.id; p.dir = null;
+        const dest = nearestWalkable(this.pworld, o.x, o.y + 1, 2);
+        p.path = dest ? (findPath(this.pworld, p.x, p.y, dest.x, dest.y) ?? []) : [];
         break;
       }
       case 'readItem': {
@@ -165,8 +169,24 @@ export class Zone {
       case 'pickup': {
         const l = this.loot.get(msg.id);
         if (!l) return;
-        p.target = null; p.pendingPickup = l.id; p.dir = null;
-        p.path = findPath(this.world, p.x, p.y, l.x, l.y) ?? [];
+        p.target = null; p.pendingPickup = l.id; p.pendingDoor = null; p.dir = null;
+        p.path = findPath(this.pworld, p.x, p.y, l.x, l.y) ?? [];
+        break;
+      }
+      // Porte d'un bâtiment ouvert : on va jusqu'à elle (du côté où l'on est), puis on passe de l'autre côté.
+      case 'door': {
+        const b = this.world.doors?.find((d) => d.id === msg.id);
+        if (!b) return;
+        const here = areaOf(p);
+        if (here !== OUTSIDE && here !== b.id) return; // depuis l'intérieur d'un autre bâtiment : pas cette porte
+        const side = here === b.id ? b.inner : b.entry;
+        p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = null; p.dir = null;
+        p.pendingDoor = b.id;
+        p.path = findPath(this.pworld, p.x, p.y, side.x + 0.5, side.y + 0.5) ?? [];
+        if (!p.path.length && dist(p, { x: side.x + 0.5, y: side.y + 0.5 }) > 1.2) {
+          p.pendingDoor = null;
+          this.log(p, "Impossible d'atteindre cette porte.", 'warn');
+        }
         break;
       }
       case 'ability': this.useAbility(p, String(msg.key), msg.target); break;
@@ -212,7 +232,7 @@ export class Zone {
   fits(x, y) {
     const r = PLAYER_RADIUS, e = 1e-6;
     for (let ty = Math.floor(y - r); ty <= Math.floor(y + r - e); ty++) {
-      for (let tx = Math.floor(x - r); tx <= Math.floor(x + r - e); tx++) if (!this.world.walkable(tx, ty)) return false;
+      for (let tx = Math.floor(x - r); tx <= Math.floor(x + r - e); tx++) if (!this.pworld.walkable(tx, ty)) return false;
     }
     return true;
   }
@@ -222,7 +242,7 @@ export class Zone {
   moveDir(p, speed, dt) {
     let budget = speed * dt;
     // Joueur déjà à cheval sur un obstacle (ancienne sauvegarde, réapparition) : test au centre seulement.
-    const fits = this.fits(p.x, p.y) ? (x, y) => this.fits(x, y) : (x, y) => this.world.walkable(Math.floor(x), Math.floor(y));
+    const fits = this.fits(p.x, p.y) ? (x, y) => this.fits(x, y) : (x, y) => this.pworld.walkable(Math.floor(x), Math.floor(y));
     while (budget > 1e-9) {
       const s = Math.min(budget, 0.2); // petits pas : jamais de traversée d'un obstacle, contact précis
       budget -= s;
@@ -244,8 +264,8 @@ export class Zone {
   // (porte, passage d'une case), on recentre doucement sur la rangée pour s'y engager au lieu de bloquer.
   nudge(p, axis, s, fits) {
     const ahead = axis === 'y'
-      ? this.world.walkable(Math.floor(p.x + Math.sign(p.dir.x) * (PLAYER_RADIUS + 0.05)), Math.floor(p.y))
-      : this.world.walkable(Math.floor(p.x), Math.floor(p.y + Math.sign(p.dir.y) * (PLAYER_RADIUS + 0.05)));
+      ? this.pworld.walkable(Math.floor(p.x + Math.sign(p.dir.x) * (PLAYER_RADIUS + 0.05)), Math.floor(p.y))
+      : this.pworld.walkable(Math.floor(p.x), Math.floor(p.y + Math.sign(p.dir.y) * (PLAYER_RADIUS + 0.05)));
     if (!ahead) return false;
     const c = Math.floor(p[axis]) + 0.5, d = c - p[axis];
     if (Math.abs(d) < 1e-6) return false;
@@ -293,8 +313,8 @@ export class Zone {
         p.repathIn -= dt;
         if (p.repathIn <= 0 || !p.path.length) {
           p.repathIn = 0.4;
-          const dest = nearestWalkable(this.world, m.x, m.y, 2);
-          p.path = dest ? (findPath(this.world, p.x, p.y, dest.x, dest.y) ?? []) : [];
+          const dest = nearestWalkable(this.pworld, m.x, m.y, 2);
+          p.path = dest ? (findPath(this.pworld, p.x, p.y, dest.x, dest.y) ?? []) : [];
         }
         this.moveAlong(p, PLAYER_SPEED * slow, dt);
       }
@@ -303,11 +323,11 @@ export class Zone {
     this.moveAlong(p, PLAYER_SPEED * slow, dt);
     if (p.pendingTalk) {
       const n = [...this.npcs.npcs.values()].find((x) => x.id === p.pendingTalk);
-      if (!n || n.hidden) p.pendingTalk = null;
+      if (!n || n.hidden || areaOf(n) !== areaOf(p)) p.pendingTalk = null;
       else if (dist(p, n) <= 2.4) { p.path = []; p.pendingTalk = null; this.npcs.talk(p, n.id); }
       else if (!p.path.length) {
-        const dest = nearestWalkable(this.world, n.x, n.y, 2);
-        p.path = dest ? (findPath(this.world, p.x, p.y, dest.x, dest.y) ?? []) : [];
+        const dest = nearestWalkable(this.pworld, n.x, n.y, 2);
+        p.path = dest ? (findPath(this.pworld, p.x, p.y, dest.x, dest.y) ?? []) : [];
         if (!p.path.length) p.pendingTalk = null;
       }
     }
@@ -321,6 +341,21 @@ export class Zone {
       if (!l) p.pendingPickup = null;
       else if (dist(p, l) <= 1.5) { this.pickup(p, l); p.pendingPickup = null; }
     }
+    if (p.pendingDoor) {
+      const b = this.world.doors.find((d) => d.id === p.pendingDoor);
+      const inside = areaOf(p) === b.id;
+      const side = inside ? b.inner : b.entry;
+      if (dist(p, { x: side.x + 0.5, y: side.y + 0.5 }) <= 1.2) this.passDoor(p, b, inside);
+      else if (!p.path.length) p.pendingDoor = null;
+    }
+  }
+
+  // Passage d'une porte : le joueur réapparaît de l'autre côté, dans l'autre zone (le client fait un fondu au noir).
+  passDoor(p, b, inside) {
+    const to = inside ? b.entry : b.inner;
+    p.x = to.x + 0.5; p.y = to.y + 0.5;
+    p.path = []; p.dir = null; p.pendingDoor = null; p.target = null;
+    p.send({ t: 'area', area: areaOf(p), name: inside ? null : b.name });
   }
 
   tickMonster(m, dt) {
@@ -335,11 +370,12 @@ export class Zone {
 
     // Choix de la cible.
     let target = m.target ? this.players.get(m.target) : null;
-    if (target && (target.dead || this.world.inSafeZone(target.x, target.y))) target = null;
+    // Pas de poursuite ni de coup d'une zone à l'autre (un joueur rentré dans un bâtiment est à l'abri).
+    if (target && (target.dead || this.world.inSafeZone(target.x, target.y) || areaOf(target) !== areaOf(m))) target = null;
     if (!target) {
       let best = null, bestD = Infinity;
       for (const p of this.players.values()) {
-        if (p.dead || this.world.inSafeZone(p.x, p.y)) continue;
+        if (p.dead || this.world.inSafeZone(p.x, p.y) || areaOf(p) !== areaOf(m)) continue;
         const fx = this.weather.effects;
         const aggro = def.aggro - (p.char.species === 'elfe' ? 2 : 0) + (this.isNight() ? 2 : 0) + fx.aggro + (def.undead ? fx.undeadAggro : 0);
         const d = dist(m, p);
@@ -352,7 +388,7 @@ export class Zone {
     // Laisse : trop loin de son repaire, la créature rentre et récupère.
     if (dist(m, m.home) > def.leash) {
       m.target = null; target = null;
-      if (!m.path.length) m.path = findPath(this.world, m.x, m.y, m.home.x, m.home.y) ?? [];
+      if (!m.path.length) m.path = findPath(this.pworld, m.x, m.y, m.home.x, m.home.y) ?? [];
       m.hp = m.hpMax;
     }
 
@@ -365,8 +401,8 @@ export class Zone {
         m.repathIn -= dt;
         if (m.repathIn <= 0 || !m.path.length) {
           m.repathIn = 0.5;
-          const dest = nearestWalkable(this.world, target.x, target.y, 2);
-          m.path = dest ? (findPath(this.world, m.x, m.y, dest.x, dest.y, 1500) ?? []) : [];
+          const dest = nearestWalkable(this.pworld, target.x, target.y, 2);
+          m.path = dest ? (findPath(this.pworld, m.x, m.y, dest.x, dest.y, 1500) ?? []) : [];
         }
         this.moveAlong(m, def.speed, dt);
       }
@@ -378,8 +414,8 @@ export class Zone {
       m.wanderIn = 3 + this.rng() * 6;
       const x = m.home.x + (this.rng() * 2 - 1) * m.spawn.radius;
       const y = m.home.y + (this.rng() * 2 - 1) * m.spawn.radius;
-      const dest = nearestWalkable(this.world, x, y, 1);
-      if (dest) m.path = findPath(this.world, m.x, m.y, dest.x, dest.y, 400) ?? [];
+      const dest = nearestWalkable(this.pworld, x, y, 1);
+      if (dest) m.path = findPath(this.pworld, m.x, m.y, dest.x, dest.y, 400) ?? [];
     }
     this.moveAlong(m, def.speed * 0.5, dt);
   }
@@ -836,7 +872,8 @@ export class Zone {
   // ---------------------------------------------------------------- réseau
   fx(src, dst, kind, amount, label) {
     const msg = { t: 'fx', kind, src: src.id, dst: dst.id, amount, label };
-    for (const p of this.players.values()) if (dist(p, dst) < 25) p.send(msg);
+    const area = areaOf(dst);
+    for (const p of this.players.values()) if (dist(p, dst) < 25 && areaOf(p) === area) p.send(msg);
     const text = kind === 'miss' ? `${label} : raté.` : kind === 'heal' ? `${label} : +${amount} PV.` : `${label} : ${amount} dégâts.`;
     if (src.kind === 'player') this.log(src, text, kind);
     if (dst.kind === 'player' && dst !== src) this.log(dst, text, kind === 'heal' ? 'heal' : 'bad');
@@ -853,16 +890,16 @@ export class Zone {
   }
 
   broadcastState() {
-    const players = [...this.players.values()].map((p) => ({
+    const players = [...this.players.values()].map((p) => ({ area: areaOf(p),
       id: p.id, name: p.char.name, cls: p.char.cls, species: p.char.species, level: p.char.level,
       x: +p.x.toFixed(2), y: +p.y.toFixed(2), hp: p.char.hp, hpMax: p.stats.hpMax, dead: p.dead,
       prone: p.prone > 0, paralyzed: p.paralyzed > 0, target: p.target,
     }));
-    const monsters = [...this.monsters.values()].filter((m) => !m.dead).map((m) => ({
+    const monsters = [...this.monsters.values()].filter((m) => !m.dead).map((m) => ({ area: areaOf(m),
       id: m.id, type: m.type, name: m.def.name, x: +m.x.toFixed(2), y: +m.y.toFixed(2),
       hp: m.hp, hpMax: m.hpMax, prone: m.prone > 0, elite: !!m.def.elite,
     }));
-    const loot = [...this.loot.values()].map((l) => ({
+    const loot = [...this.loot.values()].map((l) => ({ area: areaOf(l),
       id: l.id, x: l.x, y: l.y, label: l.label, corpse: l.corpse, owner: l.owner,
       summary: [l.gold ? `${l.gold} po` : null, ...Object.entries(l.items).map(([id, n]) => `${n > 1 ? `${n} × ` : ''}${ITEMS[id]?.name ?? id}`)].filter(Boolean).join(', '),
     }));
@@ -870,11 +907,17 @@ export class Zone {
     const c = this.calendar();
     const cal = { day: c.day, lune: c.lune, season: c.season, seasonName: c.seasonName, year: c.year, period: c.period, sunrise: c.sunrise, sunset: c.sunset };
     const meteo = { ...this.weather.snapshot(), lightning: this.weather.lightning };
+    // Chaque joueur ne reçoit que ce qui se trouve dans sa zone (dehors, ou l'intérieur où il est).
+    const inArea = (list, area) => list.filter((e) => e.area === area).map(({ area: _a, ...e }) => e);
+    const npcArea = npcs.map((n) => buildingAt(n.x, n.y) ?? OUTSIDE);
     for (const p of this.players.values()) {
+      const area = areaOf(p);
       p.send({
-        t: 'state', time: this.time, hour: +this.hour().toFixed(2), cal, meteo, players, monsters, loot, npcs, paused: this.pause.state,
+        t: 'state', time: this.time, hour: +this.hour().toFixed(2), cal, meteo, paused: this.pause.state,
+        players: inArea(players, area), monsters: inArea(monsters, area), loot: inArea(loot, area),
+        npcs: npcs.filter((n, i) => npcArea[i] === area),
         lore: LORE_OBJECTS.map((o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, title: o.title, read: !!p.char.notes?.includes(o.id) })),
-        me: { cooldown: p.cooldown, inCombat: p.inCombatFor > 0, region: regionName(p.x, p.y), safe: this.world.inSafeZone(p.x, p.y), nearTemple: dist(p, this.world.temple) <= 4, canPause: this.canControlPause(p) },
+        me: { area, cooldown: p.cooldown, inCombat: p.inCombatFor > 0, region: regionName(p.x, p.y), safe: this.world.inSafeZone(p.x, p.y), nearTemple: dist(p, this.world.temple) <= 4, canPause: this.canControlPause(p) },
       });
     }
   }

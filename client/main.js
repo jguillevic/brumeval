@@ -390,6 +390,8 @@ net.handlers.welcome = async () => {
     onClickNpc: (id) => { keyboard.forget(); net.send({ t: 'talk', id }); },
     onThunder: () => audio.sfx('tonnerre'),
     onClickLore: (id) => { keyboard.forget(); net.send({ t: 'read', id }); },
+    // Porte : on y va, puis on passe dans l'autre zone (intérieur ou dehors), comme dans Baldur's Gate.
+    onClickDoor: (id) => { closePanels(); keyboard.forget(); net.send({ t: 'door', id }); },
   });
   if (game.myId) game.scene.setMyId(game.myId, game.self?.name);
   setTimeout(showGame, 20000); // filet de sécurité : un fichier qui ne vient pas ne bloque pas l'entrée en jeu
@@ -439,6 +441,8 @@ net.handlers.bark = (m) => {
   if (!m.ambient) addLog(`${m.name} : « ${m.text} »`, 'npc'); // les causeries entre villageois restent dans les bulles
 };
 net.handlers.dialogue = (m) => openDialogue(m);
+// Porte franchie : fondu au noir, la nouvelle zone apparaît (le serveur n'envoie plus que ce qui s'y trouve).
+net.handlers.area = () => { closePanels(); game.scene?.enterArea(); };
 net.handlers.reading = (m) => { if (m.isNew) audio.sfx('fragment'); openReading(m); };
 net.handlers.log = (m) => {
   addLog(m.text, m.kind);
