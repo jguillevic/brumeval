@@ -129,6 +129,21 @@ Correspondance (planche Flare → élément du jeu, numéros = `tile=` des fichi
 
 Le plancher de bois (`wood_*`) et les colombages des maisons sont dessinés par le code (pas de ressource tierce).
 
+## Remparts et tours de courtine prérendus (`client/assets/prerendu/batiments/_props/rempart_*`, `client/assets/prerendu/batiments/tour_courtine_*`)
+
+Géométrie et rendu : scripts Blender de Brumeval (`tools/blender/rempart.py`, `bourg_decor.py`, `bourg.py`).
+La maçonnerie est plaquée à partir de photos de **Poly Haven** (https://polyhaven.com), sous licence **CC0 1.0**
+(domaine public, aucune obligation), copiées dans `tools/blender/textures/` en 1k depuis le miroir GitHub
+`zuujis-cc0/polyhaven-textures-stone` (commit `23c97006b0473a12d97188c5d9b05d098819091c`) et
+`zuujis-cc0/polyhaven-textures-stone-4` (commit `76baa16421e3102fbd8a4c0009d9a569205a81f9`) :
+
+| Fichier | Texture Poly Haven | Usage | Licence |
+|---|---|---|---|
+| `tools/blender/textures/castle_wall_varriation_{diff,disp}_1k.jpg` | « Castle Wall Varriation » (https://polyhaven.com/a/castle_wall_varriation) | parement des courtines et des tours | CC0 1.0 |
+| `tools/blender/textures/stone_block_wall_diff_1k.jpg` | « Stone Block Wall » (https://polyhaven.com/a/stone_block_wall) | dalles du chemin de ronde, cordons, chaperons | CC0 1.0 |
+
+Les images rendues (teinte assombrie et réchauffée, salissures procédurales ajoutées) suivent la licence du code de Brumeval.
+
 ---
 
 # Licences des sons (`client/assets/audio/`)

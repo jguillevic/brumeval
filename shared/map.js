@@ -74,6 +74,7 @@ export const TEMPLATES = {
   grange: { w: 8, h: 5, door: 3, name: 'Grange', height: 40, roofColor: '#5e5030', colors: PLANCHES, timber: true, closed: true },
   ecurie: { w: 7, h: 4, door: 3, name: 'Écurie', height: 30, roofColor: '#4a2a1c', colors: PLANCHES, timber: true, closed: true },
   tour_garde: { w: 3, h: 3, door: 1, name: 'Tour de guet', height: 96, roof: 'tour', roofColor: '#2a2f36', colors: PIERRE, stone: true, closed: true },
+  tour_courtine: { w: 3, h: 3, door: 1, name: 'Tour de courtine', height: 70, roof: 'tour', roofColor: '#2a2f36', colors: PIERRE, stone: true, closed: true },
   // Intérieurs : mobilier relatif au coin en orientation _a (échangé en _b). Les murs occupent le pourtour.
   boulangerie: { w: 6, h: 5, door: 2, name: 'Boulangerie', height: 40, roofColor: '#4a2a1c', colors: COLOMBAGE, timber: true, closed: false,
     furniture: [ // aligné sur meta.meubles du rendu Blender (boulangerie_a)
@@ -133,6 +134,19 @@ tour('tour_n1', 'a', 60, 37); tour('tour_n2', 'a', 66, 37);
 tour('tour_s1', 'a', 60, 93); tour('tour_s2', 'a', 66, 93);
 tour('tour_e1', 'b', 95, 61); tour('tour_e2', 'b', 95, 67);
 tour('tour_o1', 'b', 33, 61); tour('tour_o2', 'b', 33, 67);
+// Tours rondes de courtine, à cheval sur l'enceinte (même emprise que les tours de porte), un rendu par côté
+// (tools/blender/rempart.py) : coin de coordonnée paire le long du mur (phase de la maçonnerie rendue).
+const tourC = (id, side, at) => {
+  const V = WALLS, ns = side === 'n' || side === 's';
+  const b = placeTemplate(id, 'tour_courtine', ns ? 'a' : 'b', ns ? at : side === 'o' ? V.x0 - 1 : V.x1 - 1,
+    ns ? (side === 'n' ? V.y0 - 1 : V.y1 - 1) : at);
+  b.render = `tour_courtine_${side}_a`;
+  BUILDINGS.push(b);
+};
+tourC('tour_c_n1', 'n', 74); tourC('tour_c_n2', 'n', 86);
+tourC('tour_c_s1', 's', 42); tourC('tour_c_s2', 's', 52);
+tourC('tour_c_o1', 'o', 48); tourC('tour_c_o2', 'o', 74);
+tourC('tour_c_e1', 'e', 46); tourC('tour_c_e2', 'e', 82);
 
 // Commerces.
 BUILDINGS.push(placeTemplate('boulangerie', 'boulangerie', 'b', 49, 77, { name: 'Boulangerie' }));

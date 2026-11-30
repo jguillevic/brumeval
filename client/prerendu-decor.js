@@ -36,11 +36,14 @@ export function preloadPrerenduDecor(scene) {
 }
 
 // Enceinte du bourg (deux cases d'épaisseur) : morceau rendu selon le côté et la case (0 extérieure, 1 intérieure).
-// Dans les angles, deux morceaux réunis : 'rempart_n0o1'…
+// Dans les angles, deux morceaux réunis : 'rempart_n0o1_<phases>'…
 function rempartKey(x, y) {
   const V = WALLS;
   const part = (v, v0, v1, a, b) => (v === v0 ? a + '0' : v === v0 + 1 ? a + '1' : v === v1 ? b + '0' : v === v1 - 1 ? b + '1' : '');
-  return 'rempart_' + (part(y, V.y0, V.y1, 'n', 's') + part(x, V.x0, V.x1, 'o', 'e') || 'n0');
+  const ns = part(y, V.y0, V.y1, 'n', 's'), oe = part(x, V.x0, V.x1, 'o', 'e');
+  // Phase : la photo de maçonnerie a une période de deux cases le long du mur (tools/blender/rempart.py).
+  const phase = ns && oe ? `${x % 2}${y % 2}` : ns ? `${x % 2}` : `${y % 2}`;
+  return `rempart_${ns + oe || 'n0'}_${phase}`;
 }
 
 export class PrerenduDecor {

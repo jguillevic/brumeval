@@ -1,0 +1,29 @@
+{
+ "id": "tour_courtine_o_a",
+ "modele": "tour_courtine_o",
+ "orientation": "a",
+ "taille": [
+  3,
+  3
+ ],
+ "porte": [
+  1,
+  2
+ ],
+ "origine": {
+  "x0": 0,
+  "y0": 0
+ },
+ "exterieur": {
+  "left": -110.0,
+  "top": -250.0,
+  "width": 444,
+  "height": 356
+ },
+ "ombre": {
+  "left": -110.0,
+  "top": -250.0,
+  "width": 444,
+  "height": 356
+ }
+}
