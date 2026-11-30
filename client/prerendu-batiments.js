@@ -116,6 +116,8 @@ export function exteriorStrips(scene, b, render) {
     const k = t.x - t.y; // centre de la case : x écran = (x - y) · 32
     depthOf.set(k, Math.max(depthOf.get(k) ?? -Infinity, (t.x + t.y + 1) * 10 + 5));
   }
+  const ks = [...depthOf.keys()];
+  const nearest = (k) => ks.reduce((a, b) => (Math.abs(b - k) < Math.abs(a - k) ? b : a));
   const out = [];
   // En Canvas avec roundPixels (caméra du mode prérendu), Phaser élargit chaque image d'un demi-pixel :
   // les bandes se chevaucheraient et l'ombre semi-transparente ferait des traits sombres. On compense.
@@ -129,8 +131,9 @@ export function exteriorStrips(scene, b, render) {
     if (y1 < y0) continue;
     const name = `c${sx0}`; // cadre partagé par tous les exemplaires (le décalage est un multiple de 32 px)
     if (!tex.has(name)) tex.add(name, 0, sx0, y0, sx1 - sx0, y1 - y0 + 1);
-    // Bande sans case du bâtiment : seulement de l'ombre portée au sol, sous les personnages.
-    const depth = depthOf.get(k) ?? -400;
+    // Bande hors de l'empreinte (débord du toit, avant-toit) : même profondeur que la colonne la plus proche
+    // du bâtiment, sinon le bord du toit passerait derrière le voisin alors que le reste passe devant.
+    const depth = depthOf.get(depthOf.has(k) ? k : nearest(k));
     const img = scene.add.image(m.left + sx0, m.top + y0, key, name).setOrigin(0).setDepth(depth);
     if (fix) img.setScale((sx1 - sx0) / (sx1 - sx0 + 0.5), (y1 - y0 + 1) / (y1 - y0 + 1.5));
     out.push(img);
