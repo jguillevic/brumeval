@@ -19,15 +19,21 @@ function save(char) {
   current = char;
   try { localStorage.setItem(KEY, JSON.stringify(char)); } catch { /* ignoré */ }
 }
+// Aussi utilisé par l'invité d'une partie en ligne : son personnage est celui du jeu solo.
+export const storeChar = save;
 
 // Conserve la partie si la page est rechargée par l'hôte de l'artefact.
 window.claude?.hot?.snapshot?.(() => ({ char: current ?? loadSave() }));
 
-export function createLocalNet(dispatch) {
+// opts.onSaveGuest(char) : en partie hébergée, sauvegarde d'un personnage qui n'est pas celui de l'hôte.
+export function createLocalNet(dispatch, opts = {}) {
   let monde = null;
   try { monde = JSON.parse(localStorage.getItem(KEY + '-monde')); } catch { /* indisponible */ }
   const zone = new Zone('solo', buildWorld(), {
-    onSave: save, world: monde, isGM: () => true, solo: true, // en solo, on est son propre MJ (et seul maître de la pause)
+    // Seul le personnage de cette page est enregistré ici ; ceux des invités repartent chez eux.
+    onSave: (c) => (player && c !== player.char ? opts.onSaveGuest?.(c) : save(c)),
+    world: monde, isGM: (p) => !player || p === player, // en solo comme en hébergeant, on est son propre MJ
+    solo: !opts.host, // en solo : pause libre et messages au journal ; en hébergeant : pause de partie, annoncée dans le chat
     onSaveWorld: (w) => { try { localStorage.setItem(KEY + '-monde', JSON.stringify(w)); } catch { /* ignoré */ } },
   });
   if (new URLSearchParams(location.search).has('debug')) window.__zone = zone;
@@ -46,6 +52,8 @@ export function createLocalNet(dispatch) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) zone.saveAll(); });
 
   return {
+    zone,
+    localPlayer: () => player,
     send(msg) {
       if (player) return zone.handle(player, msg);
       let char;

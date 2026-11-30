@@ -1,11 +1,29 @@
 # Brumeval
 
-Mini-MMO navigateur en **fantasy sombre**, vue isométrique, combat en temps réel, règles **D&D 2024 (SRD 5.2.1)**.
+RPG navigateur en **fantasy sombre**, vue isométrique, combat en temps réel, règles **D&D 2024 (SRD 5.2.1)**.
+**Jeu solo, jouable en ligne jusqu'à 16** comme une partie multijoueur de *Baldur's Gate* : un joueur héberge la partie dans son navigateur, les autres la rejoignent avec un code.
 Inspirations : l'esprit de *The 4th Coming* (monde ouvert, mort punitive, social) et de *Baldur's Gate* (règles D&D, groupes, choix).
+
+## Jouer
+
+Ouvrir **https://jguillevic.github.io/brumeval/** (ou `dist-web/` servi localement, voir « Démo en ligne »). L'écran d'accueil propose :
+
+- **Jouer seul** (par défaut) : le monde tourne dans la page, hors ligne ; personnage et monde sont enregistrés dans le navigateur.
+- **Héberger une partie en ligne** : votre page fait tourner la partie (votre sauvegarde sert de monde). Une fois en jeu, le panneau **Partie** affiche le **code à partager** (6 caractères, par exemple `ACD-EFH`), la liste des joueurs et un bouton **Exclure**. 16 joueurs au maximum, vous compris : le suivant reçoit un refus poli. L'hôte est MJ (`/meteo`, `/saison`, `/heure`), les invités non. Gardez l'onglet ouvert : la partie s'arrête quand vous le fermez.
+- **Rejoindre une partie** : saisir le code (majuscules, minuscules, espace ou tiret : peu importe), puis créer un personnage ou présenter le sien. Comme l'import de personnage de BG1, **votre personnage reste chez vous** (même sauvegarde que le solo) : l'hôte le vérifie sommairement (création légale, XP, or et objets plausibles), puis il vous est renvoyé à chaque progrès ; à la déconnexion, l'XP, l'or et les objets gagnés sont dans votre navigateur. Si l'hôte part : « L'hôte a quitté la partie », retour à l'accueil, personnage enregistré.
+
+### Comment ça marche, et limites
+
+- **Liaison directe entre navigateurs** (WebRTC, DataChannel fiable et ordonné, bibliothèque [PeerJS](https://peerjs.com) 1.5.5 empaquetée par Vite). Aucun serveur de jeu à payer ; le site reste statique (GitHub Pages).
+- **Mise en relation** : le serveur public gratuit de PeerJS (`0.peerjs.com`) échange seulement les offres de connexion ; le code de partie devient l'identifiant de l'hôte (`brumeval-v1-<code>`). On peut utiliser son propre PeerServer avec `?signal=hote:port` dans l'adresse.
+- **Traversée des box** : serveurs STUN publics (Google, Cloudflare), **pas de relais TURN**. Certains réseaux bloquent la liaison directe (entreprise, école, partage de connexion 4G/5G, NAT symétrique) : le jeu l'indique clairement ; essayer depuis un autre réseau (une box domestique fonctionne en général).
+- **Débit** : l'hôte n'envoie à chaque invité que ce qui change (compression des états à 10 Hz) et seulement les créatures, PNJ et butins proches de lui. Mesuré : environ **4 ko/s par invité au calme, 9 ko/s quand les 16 joueurs courent sans arrêt**, soit au pire ~135 ko/s (~1,1 Mbit/s) en envoi pour l'hôte avec 15 invités.
+- Le serveur Node (comptes, mots de passe, SQLite, ci-dessous) reste disponible pour un monde permanent, mais ce n'est plus la voie principale.
+- Tests sans Internet : `node scripts/signal-test.mjs 9000` (relais de mise en relation compatible PeerJS, pour les tests uniquement) puis `?signal=localhost:9000` ; scénario complet à plusieurs navigateurs : `scripts/e2e-en-ligne.mjs`.
 
 > Les cendres du Glas tombent depuis sept hivers. Les morts ne restent plus couchés.
 
-## Lancer le jeu (Ubuntu)
+## Lancer le serveur Node (option : monde permanent avec comptes)
 
 Prérequis : Node.js ≥ 22.13 (`node -v`). Sinon : `curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs`.
 
@@ -89,10 +107,12 @@ Tests : `npm test`.
 ## Architecture
 
 ```
-shared/   règles SRD, créatures, carte (communs serveur et client)
+shared/   règles SRD, créatures, carte (communs serveur et client) ; online.js : code de partie, import de personnage, compression des états
 server/   serveur faisant autorité : WebSocket, zones, IA des monstres, pathfinding A*, base SQLite
 client/   Phaser 3 (rendu isométrique) + interface HTML
+client/online/   partie en ligne : accueil (lobby.js), hôte (host.js), invité (guest.js), WebRTC/PeerJS (peer.js)
 ```
+Trois transports parlent le même protocole de messages avec la même `Zone` : local (solo, `client/local-net.js`), WebSocket (serveur Node), WebRTC (hôte dans le navigateur ; les messages `state` y voyagent compressés en `sd`).
 Une `Zone` simule un espace de jeu ; les **donjons instanciés** seront de nouvelles zones créées à la demande pour un groupe.
 
 ## Feuille de route
