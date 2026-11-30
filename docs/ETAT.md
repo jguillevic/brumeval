@@ -2,40 +2,37 @@
 
 RPG navigateur isométrique, fantasy sombre, règles D&D SRD 5.2.1, univers original (Cendrefort, le Glas).
 
+**Conseil : ouvrir une nouvelle session pour chaque grand chantier** (halle, intérieurs, quêtes...). Le contexte reste léger et les fusions plus simples.
+
 ## Direction (novembre 2026)
-**Jeu solo, avec coopération en ligne jusqu'à 16 joueurs, hôte dans le navigateur** (comme une partie multijoueur de BG1) :
+**Jeu solo, et jeu en ligne jusqu'à 16 joueurs avec l'hôte dans le navigateur** (comme une partie multijoueur de BG1) :
 - « Jouer seul » reste le défaut et marche hors ligne ;
 - « Héberger » : la page de l'hôte fait tourner la `Zone` (sa sauvegarde = le monde), l'hôte est MJ, voit le code et la liste des joueurs, peut exclure ; 16 au maximum, hôte compris ;
-- « Rejoindre » avec un code de 6 caractères sans ambiguïté ; le personnage de l'invité est stocké chez lui (`localStorage`, même sauvegarde que le solo), validé sommairement par l'hôte (`validateImport`), renvoyé à chaque progrès ;
-- WebRTC (DataChannel fiable et ordonné) via PeerJS, mise en relation par `0.peerjs.com`, STUN publics, pas de TURN (certains réseaux bloquent : message clair) ;
-- le serveur Node (WebSocket, comptes, SQLite) reste une option pour un monde permanent, plus la voie principale.
-Code : `client/online/` (lobby, host, guest, peer), `shared/online.js`, branchements dans `client/local-net.js` et `client/main.js`. Tests : `test/online.test.js` ; bout en bout : `scripts/signal-test.mjs` + `scripts/e2e-en-ligne.mjs`.
-Reste à vérifier sur le vrai Internet (testé seulement avec un relais local et WebRTC entre contextes Chromium d'une même machine).
-Démo : page claude.ai privée (artefact) + GitHub Pages (`.github/workflows/pages.yml`, à activer : Settings → Pages → Source « GitHub Actions »).
+- « Rejoindre » avec un code de 6 caractères ; le personnage de l'invité reste chez lui (`localStorage`), validé sommairement par l'hôte ;
+- WebRTC (DataChannel) via PeerJS, mise en relation par `0.peerjs.com`, STUN publics, pas de TURN (certains réseaux bloquent) ;
+- le serveur Node (WebSocket, comptes, SQLite) reste une option pour un monde permanent.
+Code : `client/online/`, `shared/online.js`, `client/local-net.js`. Tests : `test/online.test.js`. Reste à vérifier sur le vrai Internet.
 
 ## Fait
-- Serveur Node faisant autorité (zones, combat temps réel SRD, mort lourde, PNJ, villageois, météo, calendrier, commandes MJ), client Phaser 3.
-- Style graphique par défaut « prérendu » : personnages Flare (CC-BY-SA), loup/bâtiments/flammes/accessoires rendus dans Blender (`tools/blender/`, caméra calibrée `iso_common.py`), ombres séparées, silhouettes derrière les murs.
-- Grand bourg 128×128 (enceinte, portes et tours, marché, 32 maisons-modèles, boulangerie, échoppe, grange, écurie, 24 villageois avec routines) — spec : `docs/village-spec.md`.
-- 19 planches de villageois (Flare), 7 PNJ de l'histoire (Flare recolorés).
-- Interface refaite (pierre/laiton/parchemin, Cinzel/EB Garamond/IM Fell).
-- Son : musiques Flare (CC-BY/CC-BY-SA), ambiance positionnelle du bourg (cloche, forge, feu, puits, auberge, marché, vent, animaux), bruitages. Pas de 8 bits.
-- Calendrier (4 saisons de 7 jours), météo (neige désactivée), cendres sombres.
-- Démo en fichiers séparés + WebP : `npm run build:web` → `dist-web/` (`artifact.html` pour la page claude.ai).
+- **Pause tactique façon BG1**, manuelle par défaut (Espace ou bouton) ; **déplacement au clavier** (ZQSD/WASD/flèches) et joystick tactile.
+- **Portraits Wesnoth (GPL)**, choix à la création, **fiche de personnage façon BG**, portraits des PNJ.
+- **Personnages refaits en 3D** à partir des sources de Flare (10 planches : Garin, Bertil, Mélis, Fennec, Aldegonde, gardes...), villageois (19 planches) et PNJ prérendus.
+- **Enceinte et remparts** : remparts sur textures photo Poly Haven (CC0), courtine de 2 cases d'épaisseur rendue par morceaux, chemin de ronde, tours de courtine et tours de garde aux portes.
+- **Faubourgs** du Relais (nord, route de la forêt) et des Tanneurs (sud), hors les murs.
+- Grand bourg 128×128 : marché, 30 logis, boulangerie, échoppe, ferme, écuries (ferme, relais, auberge), gibet hors les murs (chemin de l'ouest), croix de carrefour (3), 24 villageois avec routines. Spec : `docs/village-spec.md`.
+- **Analyse historique** du village : `docs/village-historique.md`.
+- Interface refaite (pierre/laiton/parchemin, Cinzel/EB Garamond/IM Fell) ; textes Phaser (noms, lieux, bulles) alignés dessus ; bulles de dialogue décalées ou différées quand elles se chevauchent.
+- Son : musiques Flare, ambiance positionnelle, bruitages. Calendrier, saisons, météo.
+- **Démo publiée sur GitHub Pages : https://jguillevic.github.io/brumeval/** (`.github/workflows/pages.yml`, `npm run build:web` → `dist-web/`). L'artefact claude.ai a été supprimé.
 
-## En cours (agents, branches worktree non encore fusionnées)
-- Rendus Blender des modèles de maisons et des objets du bourg (spec §1–2) — à fusionner puis aligner les meubles de `boulangerie`/`echoppe` (`TEMPLATES` dans `shared/map.js`) sur `meta.meubles`, et les cases des objets (`PROP_CASES`).
-- Personnages modélisés depuis les sources 3D de Flare (`art_src/*.blend`) : Garin (tablier), Bertil (pelle), Mélis (vraie enfant), Fennec (chapeau, hotte), Aldegonde (lanterne), gardes (lance).
-- Portraits « peints » (Blender + filtre peinture) + choix du portrait à la création + fiche de personnage façon Baldur's Gate + portraits des PNJ dans les dialogues.
-
-## Décidé, à faire ensuite
-- Intérieurs « à la Baldur's Gate » : clic sur la porte → zone séparée (option 1 : église, auberge, forge, boulangerie, échoppe, maison de Garin ; autres maisons fermées). Même mécanisme que les futurs donjons instanciés.
-- Chargement à la demande par zone.
-- Portraits : préférer des peintures anciennes en domaine public (Met / Art Institute, CC0) si les domaines réseau sont ouverts ; éviter les packs qui compilent des œuvres sans licence.
-- Étape 2 du plan : groupes sans limite, donjons instanciés, quêtes discrètes, marchand (Fennec), équipement.
+## À faire ensuite
+- Halle du marché ; moulin et ruisseau ; tanneries au bord de l'eau.
+- Intérieurs façon BG : clic sur la porte, zone séparée (église, auberge, forge, boulangerie, échoppe, maison de Garin), même mécanisme que les futurs donjons.
+- Attitudes hors combat (assis, au travail...) : abandonnées pour l'instant, trop chères.
+- Quêtes discrètes, marchand (Fennec), équipement, chargement à la demande par zone.
 
 ## Repères
-- Tests : `npm test` · build serveur : `npm run build` · démo un fichier : `npm run build:solo` · démo fichiers séparés : `npm run build:web`.
-- Débogage navigateur : `?canvas&debug` → `window.__zone` (serveur dans la page), `window.__scene`, `window.__audio`.
-- Commandes MJ dans le chat : `/meteo`, `/saison`, `/heure`, `/date`, `/aide` (MJ : soi-même en solo, l'hôte en ligne, `MJ=Nom1,Nom2 npm start` sur le serveur Node).
-- Partie en ligne : `?debug` → `window.__online` (hôte : `host.roster()`, `host.takeBytes()` ; invité : dernier état reçu) ; `?signal=hote:port` pour un autre serveur de mise en relation.
+- Tests : `npm test` · build serveur : `npm run build` · démo un fichier : `npm run build:solo` · démo en fichiers : `npm run build:web`.
+- Rendus Blender : `/home/user/blender-venv/bin/python tools/blender/bourg_decor.py <objet> --samples 32` (objets de décor, ex. `croix`), `bourg.py`, `rempart.py`.
+- Débogage navigateur : `?canvas&debug` → `window.__zone`, `window.__scene`, `window.__audio`, `window.__online`.
+- Commandes MJ dans le chat : `/meteo`, `/saison`, `/heure`, `/date`, `/aide`.

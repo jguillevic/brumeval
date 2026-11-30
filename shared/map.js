@@ -154,6 +154,8 @@ BUILDINGS.push(placeTemplate('echoppe', 'echoppe', 'a', 67, 59, { name: 'Échopp
 // Ferme, côté champs (sud-ouest).
 BUILDINGS.push(placeTemplate('grange', 'grange', 'a', 36, 79));
 BUILDINGS.push(placeTemplate('ecurie', 'ecurie', 'a', 36, 87));
+// Écurie de l'auberge, derrière elle (à l'ouest, côté rue des Granges) : porte au sud sur une petite cour.
+BUILDINGS.push(placeTemplate('ecurie_auberge', 'ecurie', 'a', 38, 69, { name: "Écurie de l'auberge", closed: true }));
 
 // Logis. Nord-est, rangée 1 (portes sur la rue des Tonneliers, y 47..48).
 logis('maison_petite', 'a', 67, 43); logis('maison_petite', 'b', 73, 43); logis('masure', 'a', 79, 44);
@@ -173,7 +175,7 @@ logis('maison', 'b', 59, 81); logis('masure', 'b', 54, 85);
 logis('masure', 'b', 36, 41);
 logis('maison_petite', 'b', 40, 55); logis('masure', 'a', 38, 61);
 // Sud-ouest, devant la ferme (rue des Granges, y 75..76).
-logis('maison_pierre', 'a', 39, 70);
+// (la maison de pierre qui était ici a cédé la place à l'écurie de l'auberge, derrière celle-ci)
 // Hameau des champs, hors les murs (portes au sud).
 logis('masure', 'a', 22, 93); logis('maison_petite', 'a', 28, 92);
 
@@ -209,6 +211,12 @@ for (const [x, y] of [[57, 69], [60, 69], [67, 69], [70, 69], [57, 76], [60, 76]
 prop('banc', 60, 73); prop('banc', 67, 73); prop('pilori', 70, 73);
 prop('charrette', 56, 78); prop('tonneaux', 72, 77); prop('caisses', 72, 78);
 prop('arbre_village', 57, 73);
+// Cour de l'écurie de l'auberge : abreuvoir, foin, charrette (la case devant la porte reste libre).
+prop('abreuvoir', 38, 73); prop('botte_foin', 43, 73); prop('botte_foin', 44, 74); prop('charrette', 39, 67); prop('tonneaux', 43, 67);
+// Fourches patibulaires hors les murs, sur le bord nord du chemin de l'ouest, bien en vue des voyageurs.
+prop('gibet', 26, 63);
+// Croix de carrefour : bord de chaussée aux grands croisements et à la sortie est.
+prop('croix', 66, 63); prop('croix', 82, 67); prop('croix', 99, 66);
 // Lanternes : marché, parvis, rues.
 const LANTERNES = [[56, 67], [71, 67], [62, 79], [71, 79], [56, 58], [62, 61], [66, 50], [66, 42], [79, 49], [92, 49], [79, 67],
   [93, 62], [66, 86], [79, 77], [93, 86], [45, 67], [43, 45], [36, 77], [56, 91], [66, 91]];

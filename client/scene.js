@@ -8,6 +8,10 @@ import { buildPixelArt, buildFurniture, block as pixelBlock, gfxMode } from './p
 import { buildingAt } from '../shared/map.js';
 import { SEASONS, skyDarkness } from '../shared/calendar.js';
 import { WeatherFx } from './weather-fx.js';
+
+// Polices de l'interface (chargées par la page) : noms en EB Garamond, lieux en Cinzel.
+const FONT_NOM = '"EB Garamond", Garamond, Georgia, serif';
+const FONT_LIEU = 'Cinzel, "Times New Roman", Georgia, serif';
 import { preloadFeu, hasFeu, makeFeu } from './prerendu-feu.js';
 import { preloadPrerendu, createPrerenduAnims, prerenduKey, prerenduMeta, flareDir } from './prerendu.js';
 import { preloadPrerenduDecor, PrerenduDecor } from './prerendu-decor.js';
@@ -60,6 +64,10 @@ class WorldScene extends Phaser.Scene {
   }
 
   create() {
+    try {
+      Promise.all(['600 13px "EB Garamond"', 'italic 14px "EB Garamond"', '600 11px "Cinzel"'].map((f) => document.fonts.load(f)))
+        .then(() => document.fonts.ready).then(() => this.refreshFonts()).catch(() => {});
+    } catch { /* pas de document.fonts */ }
     this.makeTextures();
     // Mode « prérendu » : personnages et décor rendus en 3D (Flare) ; le pixel art sert de repli.
     this.prerendu = gfxMode() === 'prerendu';
@@ -304,7 +312,7 @@ class WorldScene extends Phaser.Scene {
         this.tweens.add({ targets: f, scaleY: { from: 0.85, to: 1.15 }, scaleX: { from: 1.05, to: 0.9 }, duration: 220, yoyo: true, repeat: -1 });
       }
       const objs = [f, ...extra];
-      if (label) objs.push(this.add.text(p.x, p.y - 44 - z, label, { fontFamily: 'Georgia', fontSize: '11px', color: '#c9a45c' }).setOrigin(0.5).setDepth(99999).setAlpha(0.75));
+      if (label) objs.push(this.add.text(p.x, p.y - 44 - z, label, { fontFamily: FONT_LIEU, fontSize: '11px', fontStyle: '600', color: '#d6b46a', stroke: '#0a0806', strokeThickness: 3 }).setOrigin(0.5).setDepth(99999).setAlpha(0.75));
       this.fires.push({ x: p.x, y: p.y - 12 - z, r, space, objs });
     };
     for (const f of this.world.fires) fire(f.x, f.y, f.r, f.label ?? null, f.z ?? 0, f.s ?? 1, f);
@@ -648,14 +656,14 @@ class WorldScene extends Phaser.Scene {
       if (kind !== 'loot') {
         const color = kind === 'player' ? (id === this.myId ? '#e8d9a8' : '#a8c4e8') : (data.elite ? '#e07a5f' : '#c8b8a8');
         const sh = pr ? prerenduMeta(pr).height : sprite.height;
-        const label = this.add.text(0, -sh - 14, '', { fontFamily: 'Georgia', fontSize: '11px', color, stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+        const label = this.add.text(0, -sh - 14, '', { fontFamily: FONT_NOM, fontSize: '13px', fontStyle: '600', color, stroke: '#0a0806', strokeThickness: 3 }).setOrigin(0.5);
         const bar = this.add.graphics();
         c.add([label, bar]);
         v = { container: c, sprite, label, bar, kind, x: data.x, y: data.y, h: sh, pr, dir: 6, anim: 'idle', moveT: 0 };
       } else {
         const text = data.corpse ? data.label : (data.summary || data.label);
         const label = this.add.text(0, -40, text, {
-          fontFamily: 'Georgia', fontSize: '12px', color: data.corpse ? '#ff9a8a' : '#ffe08a',
+          fontFamily: FONT_NOM, fontSize: '13px', color: data.corpse ? '#ff9a8a' : '#ffe08a',
           backgroundColor: 'rgba(10,10,12,0.75)', padding: { x: 5, y: 2 },
         }).setOrigin(0.5);
         c.add(label);
@@ -704,7 +712,7 @@ class WorldScene extends Phaser.Scene {
       // Les sprites Flare ont déjà leur ombre : l'ellipse ne sert qu'aux silhouettes pixel art.
       const shadow = pr ? null : this.add.ellipse(0, 0, 24, 9, 0x000000, 0.35);
       // Les villageois anonymes portent un nom plus discret que les PNJ de l'histoire.
-      const label = this.add.text(0, -h - 10, data.name, { fontFamily: 'Georgia', fontSize: data.villager ? '10px' : '11px', color: data.villager ? '#a89c84' : '#d8c8a0', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setAlpha(data.villager ? 0.75 : 1);
+      const label = this.add.text(0, -h - 10, data.name, { fontFamily: FONT_NOM, fontSize: data.villager ? '12px' : '13px', fontStyle: '600', color: data.villager ? '#b4a88e' : '#e0d0a8', stroke: '#0a0806', strokeThickness: 3 }).setOrigin(0.5).setAlpha(data.villager ? 0.75 : 1);
       let torch;
       if (this.prerendu && hasFeu(this)) torch = makeFeu(this, 10, -30, 0.45).setVisible(!!data.torch);
       else {
@@ -734,12 +742,35 @@ class WorldScene extends Phaser.Scene {
     const v = this.views.get(id);
     if (!v) return;
     v.bubble?.destroy();
+    // Au plus 2 bulles dans un rayon (en pixels écran) : l'excédent attend quelques secondes.
+    const near = (w) => w !== v && w.bubble && Math.hypot(w.container.x - v.container.x, w.container.y - v.container.y) < 150;
+    if ([...this.views.values()].filter(near).length >= 2) {
+      if (!v.pendingBark) { v.pendingBark = true; this.time.delayedCall(2500, () => { v.pendingBark = false; if (this.views.get(id) === v) this.showBark(id, text); }); }
+      return;
+    }
     const b = this.add.text(v.container.x, v.container.y - v.h - 30, text, {
-      fontFamily: 'Georgia', fontSize: '12px', fontStyle: 'italic', color: '#ece4d0', align: 'center',
+      fontFamily: FONT_NOM, fontSize: '14px', fontStyle: 'italic', color: '#ece4d0', align: 'center',
       backgroundColor: 'rgba(12,12,14,0.85)', padding: { x: 7, y: 4 }, wordWrap: { width: 170 },
     }).setOrigin(0.5, 1).setDepth(99998);
     v.bubble = b;
     this.time.delayedCall(Math.min(7000, 2500 + text.length * 45), () => { if (v.bubble === b) { b.destroy(); v.bubble = null; } });
+  }
+
+  // Décalage vertical d'une bulle qui en recouvre une autre, visible, plus proche du fond (affichée sous elle).
+  bubbleLift(v) {
+    let lift = 0;
+    for (const w of this.views.values()) {
+      if (w === v || !w.bubble?.visible || !v.bubble) continue;
+      if (Math.abs(w.container.x - v.container.x) < 150 && Math.abs(w.container.y - v.container.y) < 40 && (w.container.y < v.container.y || (w.container.y === v.container.y && w.container.x < v.container.x))) lift = Math.max(lift, w.bubble.height + 4);
+    }
+    return lift;
+  }
+
+  // Polices de l'interface : si elles ne sont pas encore chargées au moment de la création des textes, on les rafraîchit.
+  refreshFonts() {
+    const redo = (t) => { if (t?.type === 'Text') t.setFontFamily(t.style.fontFamily); };
+    for (const v of this.views.values()) { redo(v.label); redo(v.bubble); }
+    for (const f of this.fires) f.objs.forEach(redo);
   }
 
   update(time, delta) {
@@ -775,7 +806,7 @@ class WorldScene extends Phaser.Scene {
       if (v.pr && !this.frozen) this.animatePrerendu(v, time);
       if (v.pr && v.torch?.visible) v.torch.setPosition(...(TORCH_HAND[v.dir] ?? TORCH_HAND[6]));
       v.container.setDepth((v.x + v.y) * 10 + (v.kind === 'loot' ? 6 : v.kind === 'lore' ? 4 : 1));
-      if (v.bubble) v.bubble.setPosition(v.container.x, v.container.y - v.h - 30).setVisible(v.container.visible);
+      if (v.bubble) v.bubble.setPosition(v.container.x, v.container.y - v.h - 30 - this.bubbleLift(v)).setVisible(v.container.visible);
     }
     this.updateGhosts();
     const t = this.targetId && this.views.get(this.targetId);
@@ -792,7 +823,7 @@ class WorldScene extends Phaser.Scene {
       const occluded = v.container.visible && !this.space && this.isOccluded(v);
       if (occluded && !v.ghost) {
         v.ghost = this.add.sprite(0, 0, v.sprite.texture.key, v.sprite.frame.name).setDepth(150000);
-        v.ghostLabel = this.add.text(0, 0, '', { fontFamily: 'Georgia', fontSize: '11px', color: '#e8d9a8', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(150001);
+        v.ghostLabel = this.add.text(0, 0, '', { fontFamily: FONT_NOM, fontSize: '13px', fontStyle: '600', color: '#e8d9a8', stroke: '#0a0806', strokeThickness: 3 }).setOrigin(0.5).setDepth(150001);
       }
       if (!v.ghost) continue;
       v.ghost.setVisible(occluded);

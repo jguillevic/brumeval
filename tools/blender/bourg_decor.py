@@ -391,6 +391,22 @@ def pilori(M):
     poly('tache', [(0.3, 0.7, 0.222), (0.55, 0.65, 0.222), (0.62, 0.85, 0.222), (0.35, 0.9, 0.222)], [(0, 1, 2, 3)], stain)
 
 
+def croix(M):
+    # croix de carrefour : socle à trois degrés, fût et bras de pierre un peu usés, mousse au pied
+    cx, cy = 0.5, 0.5
+    st = L.mat_stone('croix_pierre', (0.30, 0.29, 0.27), 3.0, 0.5)
+    box('marche1', 0.14, 0.14, 0, 0.86, 0.86, 0.14, st, 0.03)
+    box('marche2', 0.22, 0.22, 0.14, 0.78, 0.78, 0.28, st, 0.03)
+    box('marche3', 0.30, 0.30, 0.28, 0.70, 0.70, 0.42, st, 0.025)
+    box('fut', cx - 0.07, cy - 0.07, 0.42, cx + 0.07, cy + 0.07, 1.55, st, 0.02)
+    box('bras', cx - 0.30, cy - 0.06, 1.12, cx + 0.27, cy + 0.06, 1.26, st, 0.02)
+    box('tete', cx - 0.06, cy - 0.06, 1.55, cx + 0.06, cy + 0.06, 1.68, st, 0.02)
+    # éclat manquant au bras gauche et mousse au pied
+    moss = L.mat_flat('mousse_croix', (0.10, 0.17, 0.07), 0.9)
+    blob('mousse', 0.34, 0.74, 0.02, 0.1, moss, seed=7, rough=0.1, sz=0.4, sx=1.3)
+    blob('mousse2', 0.68, 0.30, 0.14, 0.06, moss, seed=8, rough=0.1, sz=0.4)
+
+
 def gibet(M):
     px_, py_ = 0.25, 0.5
     st = L.mat_stone('socle_gibet', (0.24, 0.23, 0.22), 3.0, 0.4)
@@ -448,6 +464,7 @@ ALL = {
     'fontaine': (fontaine, [[0, 0], [1, 0], [0, 1], [1, 1]], True),
     'pilori': (pilori, None, True),
     'gibet': (gibet, None, True),
+    'croix': (croix, None, True),
 }
 for _k, (_p, _kind, _w) in RK.items():
     ALL['rempart_' + _k] = ((lambda p, kd, key: (lambda M: R.rempart(M, p, kd, key)))(_p, _kind, _k), None, True)
