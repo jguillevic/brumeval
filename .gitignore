@@ -5,3 +5,4 @@ data/*.sqlite*
 dist-solo/
 .claude/
 __pycache__/
+*.bundle
