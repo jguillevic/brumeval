@@ -35,7 +35,7 @@ for (const [path, meta] of Object.entries(METAS)) {
   }
   const id = meta.id ?? dir;
   recaler(id, meta);
-  RENDERS[id] = { meta, exterieur: meta.exterieur ? url('exterieur') : null, interieur: meta.interieur ? url('interieur') : null };
+  RENDERS[id] = { meta, exterieur: meta.exterieur ? url('exterieur') : null, interieur: meta.interieur ? url('interieur') : null, ombre: meta.ombre ? url('ombre') : null };
 }
 
 // Un bâtiment déplacé sur la carte garde son rendu : on translate simplement l'image.
@@ -60,6 +60,7 @@ export function preloadBatiments(scene) {
   for (const [id, r] of Object.entries(RENDERS)) {
     if (r.exterieur) scene.load.image(`bat_${id}_ext`, r.exterieur);
     if (r.interieur) scene.load.image(`bat_${id}_int`, r.interieur);
+    if (r.ombre) scene.load.image(`bat_${id}_ombre`, r.ombre);
   }
   for (const [k, p] of Object.entries(PROPS)) scene.load.image(`prop_${k}`, p.url);
 }
@@ -70,7 +71,8 @@ export function buildingRender(scene, id) {
   if (!r) return null;
   const ext = r.exterieur && scene.textures.exists(`bat_${id}_ext`) ? `bat_${id}_ext` : null;
   const int = r.interieur && scene.textures.exists(`bat_${id}_int`) ? `bat_${id}_int` : null;
-  return ext || int ? { meta: r.meta, ext, int } : null;
+  const ombre = r.ombre && scene.textures.exists(`bat_${id}_ombre`) ? `bat_${id}_ombre` : null;
+  return ext || int ? { meta: r.meta, ext, int, ombre } : null;
 }
 
 // Lignes non transparentes de chaque colonne (pour rogner les bandes verticales).
@@ -149,4 +151,11 @@ export function propTexture(scene, key) {
   const list = VARIANTS[key];
   if (!list || !scene.textures.exists(`prop_${list[0]}`)) return null;
   return { key: `prop_${list[0]}`, ox: PROPS[list[0]].ox, oy: PROPS[list[0]].oy };
+}
+
+// Ombre portée au sol : une image à part, posée sous tout le reste (personnages, objets, autres bâtiments).
+export function shadowImage(scene, render) {
+  if (!render.ombre) return null;
+  const m = render.meta.ombre;
+  return scene.add.image(m.left, m.top, render.ombre).setOrigin(0).setDepth(-900);
 }

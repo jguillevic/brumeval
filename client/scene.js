@@ -8,7 +8,7 @@ import { buildPixelArt, buildFurniture, block as pixelBlock, gfxMode } from './p
 import { buildingAt } from '../shared/map.js';
 import { preloadPrerendu, createPrerenduAnims, prerenduKey, prerenduMeta, flareDir } from './prerendu.js';
 import { preloadPrerenduDecor, PrerenduDecor } from './prerendu-decor.js';
-import { preloadBatiments, buildingRender, exteriorStrips, interiorImage, interiorMask, propTexture } from './prerendu-batiments.js';
+import { preloadBatiments, buildingRender, exteriorStrips, interiorImage, interiorMask, propTexture, shadowImage } from './prerendu-batiments.js';
 
 const TW = 64, TH = 32;
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
@@ -314,6 +314,7 @@ class WorldScene extends Phaser.Scene {
       // Mode prérendu : vues rendues dans Blender (extérieur en bandes, intérieur d'un seul tenant) si elles existent.
       const render = this.prerendu ? buildingRender(this, b.id) : null;
       if (render?.ext) outside.push(...exteriorStrips(this, b, render));
+      if (render?.ombre) { const sh = shadowImage(this, render); if (sh) outside.push(sh); }
       if (render?.int && !b.closed) inside.push(interiorImage(this, render));
       for (const t of b.tiles.values()) {
         const base = iso(t.x + 1, t.y + 1), depth = (t.x + t.y + 1) * 10;
