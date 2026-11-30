@@ -93,7 +93,7 @@ def brasero(M):
              0.04, 0.04, (math.cos(a + 1.57), math.sin(a + 1.57), 0), M['iron'])
     cylinder('vasque', cx, cy, 0.55, 0.75, 0.14, M['iron'], 16, r1=0.28)
     cylinder('braises', cx, cy, 0.7, 0.74, 0.24, M['embers'], 16)
-    L._fire(cx, cy, 0.72, M, light=35.0, size=0.9)
+    # Pas de flamme ici : le jeu pose dessus la flamme animée (tools/blender/feu.py), à 0.75 de hauteur.
 
 
 def _mound_obj(name, cx, cy, rx, ry, h, mat, n=14):
