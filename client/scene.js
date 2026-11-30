@@ -739,7 +739,8 @@ class WorldScene extends Phaser.Scene {
   }
 
   update(time, delta) {
-    this.weatherFx?.update(delta / 1000, this.cal, this.meteo, !!this.space);
+    if (!!this.wantFrozen !== !!this.frozen) this.applyFrozen(!!this.wantFrozen);
+    if (!this.frozen) this.weatherFx?.update(delta / 1000, this.cal, this.meteo, !!this.space);
     if (this.ash) this.ash.frequency = this.meteo?.type === 'cendres' && !this.space ? Math.max(60, 420 - 360 * this.meteo.intensity) : 420;
     const meV = this.views.get(this.myId);
     if (meV && this.buildings) this.refreshSpace(buildingAt(meV.x, meV.y));
@@ -762,7 +763,7 @@ class WorldScene extends Phaser.Scene {
       v.x += (v.tx - v.x) * k; v.y += (v.ty - v.y) * k;
       const p = iso(v.x, v.y);
       v.container.setPosition(p.x, p.y);
-      if (v.pr) this.animatePrerendu(v, time);
+      if (v.pr && !this.frozen) this.animatePrerendu(v, time);
       if (v.pr && v.torch?.visible) v.torch.setPosition(...(TORCH_HAND[v.dir] ?? TORCH_HAND[6]));
       v.container.setDepth((v.x + v.y) * 10 + (v.kind === 'loot' ? 6 : v.kind === 'lore' ? 4 : 1));
       if (v.bubble) v.bubble.setPosition(v.container.x, v.container.y - v.h - 30).setVisible(v.container.visible);
@@ -873,6 +874,17 @@ class WorldScene extends Phaser.Scene {
   }
 
   clearTarget() { this.targetId = null; }
+
+  // Pause tactique : sprites, flammes, lueurs (tweens) et particules (pluie, cendres) se figent ;
+  // les nouveaux effets créés pendant la pause (repère de clic) restent figés jusqu'à la reprise.
+  setFrozen(on) { this.wantFrozen = on; }
+  applyFrozen(on) {
+    this.frozen = on;
+    const k = on ? 0 : 1;
+    this.anims.globalTimeScale = k;
+    this.tweens.timeScale = k;
+    for (const o of this.children.list) if (o.type === 'ParticleEmitter') o.timeScale = k;
+  }
 
   pulse(x, y) {
     const e = this.add.ellipse(x, y, 30, 15).setStrokeStyle(1.5, 0xc9a45c).setDepth(5);

@@ -11,6 +11,7 @@ import { icon, uiIcon } from './icons.js';
 import { drawPortrait } from './ui-portrait.js';
 import { audio, themeFor } from './audio.js';
 import { gfxMode, setGfxMode } from './pixelart.js';
+import { createPauseUi } from './pause-ui.js';
 
 const $ = (s) => document.querySelector(s);
 // Typographie française : espaces insécables avant « ; : ! ? » et à l'intérieur des guillemets.
@@ -597,3 +598,11 @@ gfxBtn.addEventListener('click', () => {
   addLog('Changement de style graphique…', 'system');
   setTimeout(() => location.reload(), 300);
 });
+
+// ------------------------------------------------------------------ pause tactique (voir pause-ui.js)
+const pauseUi = createPauseUi({ send: (m) => net.send(m), scene: () => game.scene, log: addLog, touch: TOUCH });
+for (const [t, extra] of [['welcome', (m) => pauseUi.start(m.solo)], ['state', (m) => pauseUi.onState(m)]]) {
+  const base = net.handlers[t];
+  net.handlers[t] = (m) => { base(m); extra(m); };
+}
+net.handlers.pause = (m) => pauseUi.onPause(m);

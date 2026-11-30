@@ -13,7 +13,7 @@ import { Zone } from './zone.js';
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const PORT = Number(process.env.PORT ?? 2567);
 const TICK = 0.1; // 10 mises à jour par seconde
-const MAX_PLAYERS = Number(process.env.MAX_PLAYERS ?? 100);
+const MAX_PLAYERS = Math.min(16, Number(process.env.MAX_PLAYERS ?? 16)); // une partie : 1 à 16 joueurs, comme BG1 en ligne
 
 const db = openDb(process.env.DB_FILE ?? join(ROOT, 'data', 'brumeval.sqlite'));
 const world = buildWorld();
@@ -25,6 +25,8 @@ const zone = new Zone('monde', world, {
   world: savedWorld,
   // MJ : noms de personnages séparés par des virgules, ex. MJ=Aldric,Ysolde npm start
   isGM: (p) => (process.env.MJ ?? '').split(',').map((n) => n.trim().toLowerCase()).filter(Boolean).includes(p.char.name.toLowerCase()),
+  // Pause tactique : PAUSE_DROITS=hote la réserve à l'hôte et aux MJ (par défaut : tous les joueurs).
+  pauseRights: process.env.PAUSE_DROITS ?? 'tous',
   onSaveWorld: (w) => { try { writeFileSync(WORLD_FILE, JSON.stringify(w)); } catch { /* ignoré */ } },
 });
 const online = new Set(); // noms connectés (un seul client par personnage)
@@ -67,7 +69,7 @@ wss.on('connection', (ws) => {
       const password = String(msg.password ?? '');
       if (msg.t !== 'login' && msg.t !== 'create') return;
       if (password.length < 4 || password.length > 100) return fail('Mot de passe : 4 caractères minimum.');
-      if (zone.players.size >= MAX_PLAYERS) return fail('Le serveur est plein.');
+      if (zone.players.size >= MAX_PLAYERS) return fail(`La partie est complète (${MAX_PLAYERS} joueurs au maximum).`);
       let char;
       if (msg.t === 'create') {
         const v = validateCreation(msg.character ?? {});
