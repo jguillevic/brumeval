@@ -327,10 +327,12 @@ class WorldScene extends Phaser.Scene {
       img.setDepth(depth);
       this.mapObjects.push(img);
       if (d.key === 'lanterne') {
-        const p = iso(d.x + 0.5, d.y + 0.5);
-        const glow = this.add.image(p.x, p.y - 56, 'glow_or').setScale(0.55).setAlpha(0.8).setDepth(depth + 1).setVisible(false);
+        // Position de la flamme dans le rendu Blender (« lumiere » du méta : x, y depuis le coin de la case, hauteur).
+        const [lx, ly, lz] = this.prerendu ? [0.88, 0.5, 1.97] : [0.5, 0.5, 56 / 39.19];
+        const p = iso(d.x + lx, d.y + ly), hy = p.y - lz * 39.19;
+        const glow = this.add.image(p.x, hy, 'glow_or').setScale(0.55).setAlpha(0.8).setDepth(depth + 1).setVisible(false);
         this.mapObjects.push(glow);
-        this.lamps.push({ x: p.x, y: p.y - 56, glow });
+        this.lamps.push({ x: p.x, y: hy, glow });
       }
     }
   }

@@ -59,6 +59,14 @@ export function buildingRender(scene, b) {
   let id = b.render ?? b.id;
   // La tour de guet a le même rendu dans les deux orientations : _b peut manquer.
   if (!RENDERS[id] && b.template === 'tour_garde') id = 'tour_garde_a';
+  // Variantes d'un modèle (« maison_a », « maison_a.1 »…) : choix stable selon l'identifiant du bâtiment.
+  const n = RENDERS[id]?.meta?.variantes ?? 1;
+  if (n > 1) {
+    let h = 0;
+    for (const c of String(b.id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const v = h % n;
+    if (v > 0 && RENDERS[`${id}.${v}`]) id = `${id}.${v}`;
+  }
   const r = RENDERS[id];
   if (!r) return null;
   const ext = r.exterieur && scene.textures.exists(`bat_${id}_ext`) ? `bat_${id}_ext` : null;

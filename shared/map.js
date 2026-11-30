@@ -76,14 +76,14 @@ export const TEMPLATES = {
   tour_garde: { w: 3, h: 3, door: 1, name: 'Tour de guet', height: 96, roof: 'tour', roofColor: '#2a2f36', colors: PIERRE, stone: true, closed: true },
   // Intérieurs : mobilier relatif au coin en orientation _a (échangé en _b). Les murs occupent le pourtour.
   boulangerie: { w: 6, h: 5, door: 2, name: 'Boulangerie', height: 40, roofColor: '#4a2a1c', colors: COLOMBAGE, timber: true, closed: false,
-    furniture: [ // à aligner sur meta.meubles du rendu
-      { type: 'four', x: 1, y: 1 }, { type: 'four', x: 1, y: 2 }, { type: 'etagere', x: 3, y: 1 }, { type: 'etagere', x: 4, y: 1 },
-      { type: 'comptoir', x: 3, y: 3 }, { type: 'petrin', x: 4, y: 3 },
+    furniture: [ // aligné sur meta.meubles du rendu Blender (boulangerie_a)
+      { type: 'four', x: 4, y: 1 }, { type: 'petrin', x: 2, y: 1 }, { type: 'petrin', x: 3, y: 1 }, { type: 'etagere', x: 1, y: 1 },
+      { type: 'comptoir', x: 3, y: 3 }, { type: 'comptoir', x: 4, y: 3 }, { type: 'sacs', x: 1, y: 3 },
     ] },
   echoppe: { w: 5, h: 5, door: 2, name: 'Échoppe', height: 38, roofColor: '#3e2418', colors: COLOMBAGE, timber: true, closed: false,
-    furniture: [ // à aligner sur meta.meubles du rendu
+    furniture: [ // aligné sur meta.meubles du rendu Blender (echoppe_a)
       { type: 'etagere', x: 1, y: 1 }, { type: 'etagere', x: 2, y: 1 }, { type: 'coffre', x: 3, y: 1 },
-      { type: 'comptoir', x: 1, y: 3 }, { type: 'tonneau', x: 3, y: 3 },
+      { type: 'comptoir', x: 1, y: 2 }, { type: 'comptoir', x: 2, y: 2 }, { type: 'tonneau', x: 1, y: 3 },
     ] },
 };
 
@@ -198,7 +198,7 @@ const PLACES = {
   taverne: { x: 49.6, y: 70.3 }, taverne_table: { x: 51.5, y: 72.4 }, taverne_coin: { x: 50.5, y: 73.4 },
   forge: { x: 77.5, y: 61.5 }, maison_garin: { x: 40.4, y: 50.5 },
   puits: { x: 46.6, y: 61.6 }, cimetiere: { x: 58.5, y: 47.5 }, cimetiere_porte: { x: 63.5, y: 47.5 },
-  marche: { x: 62.5, y: 70.5 }, place: { x: 65.5, y: 70.8 }, echoppe: { x: 69.5, y: 61.5 },
+  marche: { x: 62.5, y: 70.5 }, place: { x: 65.5, y: 70.8 }, echoppe: { x: 70.5, y: 61.5 },
   porte_nord: { x: 64.5, y: 39.6 }, porte_sud: { x: 64.5, y: 92.5 }, porte_est: { x: 95.5, y: 65.5 }, porte_ouest: { x: 34.6, y: 65.5 },
   fontaine: { x: 65.8, y: 72.5 }, parvis: { x: 55.5, y: 60.5 },
 };
