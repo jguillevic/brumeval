@@ -163,6 +163,32 @@ logis('maison_pierre', 'a', 39, 70);
 // Hameau des champs, hors les murs (portes au sud).
 logis('masure', 'a', 22, 93); logis('maison_petite', 'a', 28, 92);
 
+// --- Faubourgs hors les murs ---------------------------------------------------------------
+// Relais au nord, sur la route de la forêt ; tanneurs au sud, à l'écart des ruines (eaux sales, odeurs).
+export const FAUBOURGS = [
+  { name: 'Faubourg du Relais', x0: 46, y0: 21, x1: 78, y1: 36 },
+  { name: 'Faubourg des Tanneurs', x0: 52, y0: 96, x1: 96, y1: 113 },
+];
+// Relais : grande maison (auberge de relais, fermée), écurie, maréchal, quelques logis.
+BUILDINGS.push(placeTemplate('relais', 'maison_haute', 'b', 53, 26, { name: 'Relais du Gué-aux-Loups', closed: true }));
+BUILDINGS.push(placeTemplate('relais_ecurie', 'ecurie', 'a', 65, 28, { name: 'Écurie du relais', closed: true }));
+logis('masure', 'a', 53, 34); logis('maison_petite', 'a', 66, 22); logis('masure', 'a', 72, 23); logis('maison', 'b', 47, 28);
+prop('lanterne', 59, 30); prop('lanterne', 63, 34); prop('abreuvoir', 65, 32); prop('botte_foin', 72, 28); prop('botte_foin', 73, 29);
+prop('charrette', 57, 22); prop('tonneaux', 59, 27); prop('tas_bois', 51, 36); prop('linge', 67, 35);
+for (const [x, y] of [[47, 34], [48, 34], [49, 34], [47, 35], [48, 35], [49, 35]]) prop('potager', x, y);
+palX(69, 76, 33); palY(76, 26, 32);
+// Tanneurs : tannerie (fermée), séchoirs, grange, logis le long de la route du sud.
+BUILDINGS.push(placeTemplate('tannerie', 'echoppe', 'a', 86, 106, { name: 'Tannerie', closed: true }));
+BUILDINGS.push(placeTemplate('grange_sud', 'grange', 'a', 73, 98, { name: 'Grange aux peaux', closed: true }));
+logis('maison_pierre', 'a', 66, 98); logis('masure', 'a', 84, 98); logis('masure', 'b', 57, 98);
+logis('maison', 'a', 66, 106); logis('masure', 'b', 73, 106); logis('maison_haute', 'a', 78, 106);
+prop('lanterne', 61, 100); prop('lanterne', 64, 104); prop('lanterne', 84, 104);
+for (const x of [86, 88, 90]) prop('linge', x, 101);   // peaux tendues à sécher
+prop('tonneaux', 92, 107); prop('tonneaux', 92, 109); prop('caisses', 91, 111); prop('charrette', 70, 104);
+prop('tas_bois', 81, 102); prop('arbre_village', 94, 99); prop('arbre_village', 55, 108);
+palX(86, 92, 112); palY(93, 103, 111);
+for (const [x, y] of [[58, 104], [59, 104], [60, 104], [58, 105], [59, 105], [60, 105]]) prop('potager', x, y);
+
 // Place du marché : fontaine, étals, bancs, lanternes, pilori.
 prop('fontaine', 63, 72);
 for (const [x, y] of [[57, 69], [60, 69], [67, 69], [70, 69], [57, 76], [60, 76], [67, 76], [70, 76]]) prop('etal', x, y);
@@ -292,6 +318,9 @@ export function buildWorld(seed = 1337) {
   rect(102, 50, 122, 77, T.DIRT);
   for (let i = 0; i < 24; i++) set(103 + Math.floor(rng() * 19), 51 + Math.floor(rng() * 26), T.WALL);
 
+  // Faubourgs hors les murs : terrain dégagé (les bâtiments et objets sont dans BUILDINGS et DECOR).
+  for (const f of FAUBOURGS) rect(f.x0, f.y0, f.x1, f.y1, T.GRASS);
+  rect(52, 97, 96, 113, T.GRASS);
   // Chemins (deux cases de large, sinueux).
   const path = (x0, y0, x1, y1) => {
     let x = x0, y = y0;
@@ -329,6 +358,9 @@ export function buildWorld(seed = 1337) {
   rect(44, 56, 62, 63, T.FLOOR);
   rect(54, 67, 72, 79, T.FLOOR);
   set(45, 60, T.WELL);
+  // Enceinte épaisse de deux cases : face extérieure et créneaux, puis chemin de ronde côté bourg (portes ouvertes).
+  for (let x = V.x0; x <= V.x1; x++) if (x < 63 || x > 65) { set(x, V.y0 + 1, T.WALL); set(x, V.y1 - 1, T.WALL); }
+  for (let y = V.y0; y <= V.y1; y++) if (y < 64 || y > 66) { set(V.x0 + 1, y, T.WALL); set(V.x1 - 1, y, T.WALL); }
   // Cimetière contre l'église.
   for (let y = 42; y <= 52; y += 2) for (let x = 55; x <= 61; x += 2) if (!(x === 59 && y === 46)) set(x, y, T.GRAVE);
 
@@ -417,6 +449,7 @@ export const REGIONS = [
   { name: 'Cimetière de Cendrefort', test: (x, y) => x >= 55 && x <= 62 && y >= 40 && y <= 54 },
   { name: 'Place du marché', test: (x, y) => x >= 54 && x <= 72 && y >= 67 && y <= 79 },
   { name: 'Cendrefort', test: (x, y) => x >= WALLS.x0 && x <= WALLS.x1 + 1 && y >= WALLS.y0 && y <= WALLS.y1 + 1 },
+  ...FAUBOURGS.map((f) => ({ name: f.name, test: (x, y) => x >= f.x0 && x <= f.x1 && y >= f.y0 && y <= f.y1 })),
   { name: 'Forêt des Loups', test: (x, y) => y < 34 },
   { name: 'Camp des pillards', test: (x, y) => x >= 100 && y >= 47 && y <= 80 },
   { name: 'Ruines du Glas', test: (x, y) => x <= 46 && y >= 97 },

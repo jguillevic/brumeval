@@ -419,6 +419,149 @@ def gibet(M):
     blob('terre', 0.75, 0.55, 0.0, 0.2, M['soil'], seed=5, rough=0.2, sz=0.2, sx=1.4)
 
 
+# ---------------------------------------------------------------------------
+# Remparts : un morceau par case, qui se raccorde exactement à ses voisins.
+# Tout est périodique de période 1 case le long du mur (créneaux, texture), pour éviter les coutures.
+RH = 2.0          # hauteur du chemin de ronde
+PAR = 0.32        # hauteur du parapet plein
+MER = 0.36        # hauteur des merlons au-dessus du parapet
+
+
+def mat_rempart(across='y'):
+    """Moellons (Voronoï) sur des coordonnées enroulées : motif de période 1 le long de x + y.
+    Sur les faces horizontales (chemin de ronde), la coordonnée en travers du mur (`across`) remplace la hauteur."""
+    t = L._NT('rempart_' + across)
+    s = t.sep()
+    u = t.math('MULTIPLY', t.math('ADD', s.outputs[0], s.outputs[1]), 2 * math.pi)
+    R = 1.0 / (2 * math.pi)
+    nz = t.n('ShaderNodeSeparateXYZ')
+    t.link(t.geo.outputs['Normal'], nz.inputs[0])
+    flat = t.math('ABSOLUTE', nz.outputs[2])
+    third = t.math('ADD', s.outputs[2], t.math('MULTIPLY', flat, s.outputs[1 if across == 'y' else 0]))
+    vec = t.comb(t.math('MULTIPLY', t.math('COSINE', u), R), t.math('MULTIPLY', t.math('SINE', u), R),
+                 t.math('MULTIPLY', third, 1.25))
+    vor = t.n('ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE')
+    t.link(vec, vor.inputs['Vector'])
+    vor.inputs['Scale'].default_value = 4.2
+    vor.inputs['Randomness'].default_value = 0.8
+    vc = t.n('ShaderNodeTexVoronoi', feature='F1')
+    t.link(vec, vc.inputs['Vector'])
+    vc.inputs['Scale'].default_value = 4.2
+    vc.inputs['Randomness'].default_value = 0.8
+    joint = t.math('GREATER_THAN', vor.outputs['Distance'], 0.06)
+    sepc = t.n('ShaderNodeSeparateColor')
+    t.link(vc.outputs['Color'], sepc.inputs[0])
+    base = (0.27, 0.26, 0.245)
+    tone = t.ramp(sepc.outputs[0], [(0.0, tuple(c * 0.72 for c in base)), (0.5, base), (1.0, tuple(c * 1.22 for c in base))])
+    nz = t.noise(vec, 9.0, 5.0).outputs[0]
+    tone = t.mix(t.math('MULTIPLY', nz, 0.3), tone, (0.16, 0.155, 0.145))
+    col = t.mix(joint, (0.12, 0.115, 0.105), tone)
+    # mousse et salissures au pied, coulures sombres sous les créneaux
+    mz = t.math('SUBTRACT', 1.0, t.math('MULTIPLY', s.outputs[2], 1.3), clamp=True)
+    mn = t.noise(vec, 3.0, 4.0).outputs[0]
+    col = t.mix(t.math('MULTIPLY', t.math('MULTIPLY', mz, t.math('GREATER_THAN', mn, 0.48)), 0.45), col, (0.10, 0.13, 0.06))
+    st = t.n('ShaderNodeTexNoise')
+    t.link(t.comb(t.math('MULTIPLY', t.math('COSINE', u), 0.8), t.math('MULTIPLY', t.math('SINE', u), 0.8),
+                  t.math('MULTIPLY', s.outputs[2], 0.15)), st.inputs['Vector'])
+    st.inputs['Scale'].default_value = 3.0
+    col = t.mix(t.math('MULTIPLY', t.math('GREATER_THAN', st.outputs[0], 0.64), 0.12), col, (0.09, 0.09, 0.085))
+    col = t.grime(col, s, 0.55)
+    h = t.math('ADD', t.math('MULTIPLY', joint, 0.6), t.math('MULTIPLY', nz, 0.4))
+    t.bump(h, 0.6, 0.04)
+    return t.out(col, 0.93)
+
+
+# Profil en travers, d mesuré depuis la campagne (0) vers le bourg (2) : l'enceinte occupe deux cases.
+# (nom, d0, d1, z0, z1, biseau, rôle) ; rôle 'int' : éléments du côté bourg, retirés dans les angles.
+PROFIL = [
+    ('glacis', 0.06, 1.86, 0.0, 0.4, 0.0, ''),
+    ('courtine', 0.12, 1.8, 0.4, RH - 0.1, 0.0, ''),
+    ('cordon', 0.09, 0.3, RH - 0.12, RH, 0.0, ''),
+    ('cordon', 1.7, 1.83, RH - 0.12, RH, 0.0, 'int'),
+    ('dalles', 0.3, 1.7, RH - 0.1, RH, 0.0, ''),
+    ('parapet', 0.12, 0.32, RH, RH + PAR, 0.0, ''),
+    ('garde_corps', 1.62, 1.8, RH, RH + 0.24, 0.006, 'int'),
+]
+
+
+def _rempart_part(M, mat, side, half, other=None, dz=0.0):
+    """Morceau d'une case : côté `side` ('n','s','o','e'), moitié `half` (0 : case extérieure, 1 : case intérieure).
+    other : (côté, moitié) de l'autre mur dans une case d'angle."""
+    along, outer = SIDES[side]
+    lo = float(half)
+
+    def c_of(d):  # position en travers dans la case, à partir de d (profil)
+        dl = d - lo
+        return dl if outer < 0 else 1.0 - dl
+
+    # bornes le long du mur
+    def a_range(kind, role):
+        if other is None:
+            return 0.0, 1.0
+        oside, ohalf = other
+        oalong, oouter = SIDES[oside]
+        if ohalf == 0:            # l'autre mur est extérieur dans cette case : on s'arrête à sa face
+            if role == 'int':
+                return None
+            dd = (0.06 if kind == 'glacis' else 0.12) + 0.015  # bout noyé dans l'autre mur (pas de faces confondues)
+            return (dd, 1.0) if oouter < 0 else (0.0, 1.0 - dd)
+        if half == 1 and role == 'int':   # angle intérieur : le garde-corps part de celui de l'autre mur
+            return (0.62, 1.0) if oouter < 0 else (0.0, 0.38)
+        return 0.0, 1.0
+
+    def put(name, a0, a1, d0, d1, z0, z1, bevel, m=None):
+        d0, d1 = max(d0, lo), min(d1, lo + 1.0)
+        if d1 - d0 < 1e-4 or a1 - a0 < 1e-4:
+            return
+        c0, c1 = sorted((c_of(d0), c_of(d1)))
+        if along == 'x':
+            box(name, a0, c0, z0, a1, c1, z1, m or mat, bevel)
+        else:
+            box(name, c0, a0, z0, c1, a1, z1, m or mat, bevel)
+
+    for name, d0, d1, z0, z1, bev, role in PROFIL:
+        r = a_range(name, role)
+        if r:  # dans un angle, les dalles du second mur un peu plus bas : pas de faces confondues
+            put(name, r[0], r[1], d0, d1, z0, z1 + (dz if name == 'dalles' else 0.0), bev)
+    r = a_range('merlon', '')
+    if r:
+        for a in (0.0, 0.5):  # merlons : 0,25 plein / 0,25 vide (période 1 case)
+            a0, a1 = max(a + 0.01, r[0]), min(a + 0.24, r[1])
+            put('merlon', a0, a1, 0.12, 0.32, RH + PAR, RH + PAR + MER, 0.01)
+            put('couvre', a0, a1, 0.11, 0.33, RH + PAR + MER - 0.04, RH + PAR + MER, 0.004)
+    return put
+
+
+SIDES = {'n': ('x', -1), 's': ('x', 1), 'o': ('y', -1), 'e': ('y', 1)}
+
+
+def rempart(M, parts, slit=False):
+    """parts : 'n0', 'o1'… ou deux parties pour une case d'angle ('n0o1'). Le chiffre : 0 case extérieure, 1 intérieure."""
+    ps = [(parts[i], int(parts[i + 1])) for i in range(0, len(parts), 2)]
+    for i, (side, half) in enumerate(ps):
+        other = ps[1 - i] if len(ps) == 2 else None
+        across = 'y' if SIDES[side][0] == 'x' else 'x'
+        if 'rempart_' + across not in M:
+            M['rempart_' + across] = mat_rempart(across)
+        put = _rempart_part(M, M['rempart_' + across], side, half, other, dz=-0.006 * i)
+        if slit and half == 0 and other is None:  # meurtrière sur la face extérieure
+            put('meurtriere', 0.47, 0.53, 0.105, 0.125, 0.75, 1.5, 0.0, M['dark'])
+
+
+def rempart_keys():
+    keys = {}
+    for side in 'nsoe':
+        for h in '01':
+            keys[side + h] = False
+        if side in 'se':
+            keys[side + '0.1'] = True
+    for a, b in (('n', 'o'), ('n', 'e'), ('s', 'o'), ('s', 'e')):
+        for ha in '01':
+            for hb in '01':
+                keys[a + ha + b + hb] = False
+    return keys
+
+
 # Clé -> (fonction, cases occupées, bloquant)
 ALL = {
     'etal': (etal_legumes, [[0, 0], [1, 0]], True),
@@ -443,6 +586,8 @@ ALL = {
     'pilori': (pilori, None, True),
     'gibet': (gibet, None, True),
 }
+for _k, _slit in rempart_keys().items():
+    ALL['rempart_' + _k] = ((lambda p, sl: (lambda M: rempart(M, p, sl)))(_k.split('.')[0], _slit), None, True)
 LIGHTS = {'lanterne': [0.88, 0.5, 1.97]}
 
 

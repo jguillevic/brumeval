@@ -3,7 +3,7 @@
 // et assombris par scripts hors dépôt. Module autonome : scene.js n'appelle que
 // preloadPrerenduDecor() et les méthodes de PrerenduDecor (chacune peut répondre null
 // pour garder le rendu par défaut).
-import { T } from '../shared/map.js';
+import { T, WALLS } from '../shared/map.js';
 import solUrl from './assets/prerendu/decor/sol.png';
 import objUrl from './assets/prerendu/decor/objets.png';
 import ATLAS from './assets/prerendu/decor/decor.json';
@@ -33,6 +33,14 @@ const FURN = { autel: 'f_autel', banc: 'f_banc', comptoir: 'f_comptoir', table: 
 export function preloadPrerenduDecor(scene) {
   scene.load.image('pr_sol', solUrl);
   scene.load.image('pr_obj', objUrl);
+}
+
+// Enceinte du bourg (deux cases d'épaisseur) : morceau rendu selon le côté et la case (0 extérieure, 1 intérieure).
+// Dans les angles, deux morceaux réunis : 'rempart_n0o1'…
+function rempartKey(x, y) {
+  const V = WALLS;
+  const part = (v, v0, v1, a, b) => (v === v0 ? a + '0' : v === v0 + 1 ? a + '1' : v === v1 ? b + '0' : v === v1 - 1 ? b + '1' : '');
+  return 'rempart_' + (part(y, V.y0, V.y1, 'n', 's') + part(x, V.x0, V.x1, 'o', 'e') || 'n0');
 }
 
 export class PrerenduDecor {
@@ -68,7 +76,7 @@ export class PrerenduDecor {
     const base = iso(x + 1, y + 1);
     const w = this.world;
     // Objet rendu dans Blender (assets/prerendu/batiments/_props) prioritaire sur l'atlas Flare.
-    const propKey = { [T.TREE]: 'tree', [T.GRAVE]: 'grave', [T.WELL]: 'puits' }[t] ?? (t === T.WALL && w.inSafeZone(x, y) ? 'wall' : null);
+    const propKey = { [T.TREE]: 'tree', [T.GRAVE]: 'grave', [T.WELL]: 'puits' }[t] ?? (t === T.WALL && w.inSafeZone(x, y) ? rempartKey(x, y) : null);
     if (propKey && propImage(this.scene, propKey, x, y, depth)) return true;
     if (t === T.TREE) {
       const ruins = x <= 24 && y >= 45;

@@ -186,5 +186,109 @@
  "gibet": {
   "ox": 36.0,
   "oy": 135.0
+ },
+ "rempart_n0": {
+  "ox": 36.0,
+  "oy": 124.0
+ },
+ "rempart_n1": {
+  "ox": 36.0,
+  "oy": 99.0
+ },
+ "rempart_s0": {
+  "ox": 36.0,
+  "oy": 115.0
+ },
+ "rempart_s1": {
+  "ox": 36.0,
+  "oy": 105.0
+ },
+ "rempart_s0.1": {
+  "ox": 36.0,
+  "oy": 115.0
+ },
+ "rempart_o0": {
+  "ox": 36.0,
+  "oy": 124.0
+ },
+ "rempart_o1": {
+  "ox": 36.0,
+  "oy": 99.0
+ },
+ "rempart_e0": {
+  "ox": 36.0,
+  "oy": 115.0
+ },
+ "rempart_e1": {
+  "ox": 36.0,
+  "oy": 105.0
+ },
+ "rempart_e0.1": {
+  "ox": 36.0,
+  "oy": 115.0
+ },
+ "rempart_n0o0": {
+  "ox": 36.0,
+  "oy": 122.0
+ },
+ "rempart_n0o1": {
+  "ox": 36.0,
+  "oy": 124.0
+ },
+ "rempart_n1o0": {
+  "ox": 36.0,
+  "oy": 124.0
+ },
+ "rempart_n1o1": {
+  "ox": 36.0,
+  "oy": 99.0
+ },
+ "rempart_n0e0": {
+  "ox": 36.0,
+  "oy": 124.0
+ },
+ "rempart_n0e1": {
+  "ox": 36.0,
+  "oy": 124.0
+ },
+ "rempart_n1e0": {
+  "ox": 36.0,
+  "oy": 115.0
+ },
+ "rempart_n1e1": {
+  "ox": 36.0,
+  "oy": 99.0
+ },
+ "rempart_s0o0": {
+  "ox": 36.0,
+  "oy": 124.0
+ },
+ "rempart_s0o1": {
+  "ox": 36.0,
+  "oy": 115.0
+ },
+ "rempart_s1o0": {
+  "ox": 36.0,
+  "oy": 124.0
+ },
+ "rempart_s1o1": {
+  "ox": 36.0,
+  "oy": 99.0
+ },
+ "rempart_s0e0": {
+  "ox": 36.0,
+  "oy": 115.0
+ },
+ "rempart_s0e1": {
+  "ox": 36.0,
+  "oy": 115.0
+ },
+ "rempart_s1e0": {
+  "ox": 36.0,
+  "oy": 115.0
+ },
+ "rempart_s1e1": {
+  "ox": 36.0,
+  "oy": 105.0
  }
 }
