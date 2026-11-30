@@ -250,19 +250,20 @@ function watchUpdates(reg) {
     if (!navigator.serviceWorker.controller || document.getElementById('maj-sw')) return;
     const bar = document.createElement('div');
     bar.id = 'maj-sw';
-    bar.setAttribute('role', 'status');
-    bar.style.cssText = 'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:99999;background:#1a1612;color:#e8d9a8;border:1px solid #c9a45c;border-radius:6px;padding:8px 12px;font:14px "EB Garamond",serif;display:flex;gap:10px;align-items:center;box-shadow:0 2px 10px #000a';
+    bar.setAttribute('role', 'status'); // place et style : style.css (#maj-sw), à l'écart des menus et des boutons
     const text = document.createElement('span');
     text.textContent = 'Nouvelle version disponible';
     const go = document.createElement('button');
     go.type = 'button'; go.textContent = 'Recharger';
-    go.style.cssText = 'font:inherit;color:inherit;background:#3a2e1c;border:1px solid #c9a45c;border-radius:4px;padding:2px 8px;cursor:pointer';
     go.onclick = () => {
       navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
       worker.postMessage('skipWaiting');
     };
     bar.append(text, go);
     document.body.append(bar);
+    // Sur téléphone, notifications et journal se placent sous le bandeau (--maj-h, voir style.css).
+    const fit = () => document.documentElement.style.setProperty('--maj-h', `${bar.offsetHeight + 8}px`);
+    fit(); new ResizeObserver(fit).observe(bar);
   };
   if (reg.waiting) offer(reg.waiting);
   reg.addEventListener('updatefound', () => {

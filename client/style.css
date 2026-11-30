@@ -338,6 +338,27 @@ body:not(.touch) #hotbar { padding: 12px 24px 36px; gap: 26px; border-radius: 6p
   border-top: 1px solid; border-bottom: 1px solid; border-image: linear-gradient(90deg, transparent, rgba(212, 174, 98, 0.55), transparent) 1;
 }
 
+/* --- Bandeau « Nouvelle version disponible » (service worker) ---
+   Jamais sur un menu ou un bouton : sur l'écran titre, tout en haut ; en jeu sur ordinateur, en haut entre le portrait
+   et les boutons Pause/Menu ; en jeu sur téléphone, sous le portrait (notifications et journal se décalent dessous).
+   Les panneaux ouverts (menu, fiche, partie…) passent par-dessus lui, jamais l'inverse. */
+#maj-sw {
+  position: fixed; z-index: 50; top: calc(8px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 10px; width: max-content; max-width: calc(100% - 24px);
+  padding: 6px 8px 6px 12px; border: 1px solid var(--gold); border-radius: 4px; background: rgba(26, 22, 18, 0.94); color: #e8d9a8;
+  font: 14px/1.2 var(--f-text); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+#maj-sw button { font: inherit; color: inherit; background: #3a2e1c; border: 1px solid var(--gold); border-radius: 3px; padding: 3px 10px; min-height: 32px; cursor: pointer; }
+#maj-sw button:hover { border-color: var(--gold-hi); color: #fff0c8; }
+#hud:not(.hidden) ~ #maj-sw {
+  z-index: 4; top: calc(18px + env(safe-area-inset-top, 0px)); transform: none;
+  left: calc(354px + env(safe-area-inset-left, 0px)); right: calc(280px + env(safe-area-inset-right, 0px)); margin-inline: auto; max-width: none;
+}
+body.touch #hud:not(.hidden) ~ #maj-sw {
+  top: var(--hud-top, 130px); left: calc(12px + env(safe-area-inset-left, 0px)); right: auto; margin: 0;
+  max-width: min(250px, calc(100% - 112px)); justify-content: flex-start; font-size: 13.5px;
+}
+
 /* --- Mort --- */
 #death {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 40; text-align: center;
@@ -578,11 +599,11 @@ body.touch .bar.hp { height: 17px; }
 body.touch .bar span { font-size: 11.5px; line-height: 16px; }
 body.touch .region { font-size: 13px; }
 body.touch #h-res { display: none; }
-body.touch #toasts { display: flex; top: var(--hud-top, 130px); }
+body.touch #toasts { display: flex; top: calc(var(--hud-top, 130px) + var(--maj-h, 0px)); }
 body.touch #log, body.touch #chat { display: none; }
 body.touch #log.open {
-  display: block; top: var(--hud-top, 130px); bottom: auto; left: calc(12px + env(safe-area-inset-left, 0px)); right: calc(12px + env(safe-area-inset-right, 0px));
-  width: auto; max-height: min(40vh, calc(100% - var(--hud-top, 130px) - var(--hud-bottom, 260px))); font-size: 14.5px; z-index: 3;
+  display: block; top: calc(var(--hud-top, 130px) + var(--maj-h, 0px)); bottom: auto; left: calc(12px + env(safe-area-inset-left, 0px)); right: calc(12px + env(safe-area-inset-right, 0px));
+  width: auto; max-height: min(40vh, calc(100% - var(--hud-top, 130px) - var(--maj-h, 0px) - var(--hud-bottom, 260px))); font-size: 14.5px; z-index: 3;
 }
 body.touch #chat.open { display: block; left: calc(12px + env(safe-area-inset-left, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(112px + env(safe-area-inset-bottom, 0px)); width: auto; }
 body.touch #chat.open #chat-lines { max-height: 30vh; font-size: 14.5px; }
