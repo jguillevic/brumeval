@@ -27,6 +27,7 @@ Code : `client/online/`, `shared/online.js`, `client/local-net.js`. Tests : `tes
 - **Démo publiée sur GitHub Pages : https://jguillevic.github.io/brumeval/** (`.github/workflows/pages.yml`, `npm run build:web` → `dist-web/`). L'artefact claude.ai a été supprimé.
 
 ## À faire ensuite
+- **Optimisation (prioritaire, chantier prêt à relancer)** : écran noir et chargement long au démarrage, ralentissements en sortant des bâtiments. Plan validé : précharger dès l'écran titre, écran de chargement avec barre de progression, service worker (cache, solo hors ligne), découpage de la carte en zones (objets créés seulement près de la caméra, textures des intérieurs/faubourgs/monstres à la demande, atlas), allègements par image (obscurité en demi-résolution, silhouettes testées moins souvent, rien hors champ). Mesurer avant/après.
 - Halle du marché ; moulin et ruisseau ; tanneries au bord de l'eau.
 - Intérieurs façon BG : clic sur la porte, zone séparée (église, auberge, forge, boulangerie, échoppe, maison de Garin), même mécanisme que les futurs donjons.
 - Attitudes hors combat (assis, au travail...) : abandonnées pour l'instant, trop chères.
