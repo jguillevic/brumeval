@@ -372,7 +372,10 @@ def mat_roof(name='tuiles', axis='x', base=(0.32, 0.16, 0.09), alt=(0.40, 0.22, 
     """Couverture : tuiles plates (ou ardoises) en rangs décalés, mousse et salissures."""
     t = _NT(name)
     s = t.sep()
-    along = s.outputs[0] if axis == 'x' else s.outputs[1]
+    if axis == 'd':  # toit conique : coordonnée « horizontale à l'écran »
+        along = t.math('MULTIPLY', t.math('SUBTRACT', s.outputs[0], s.outputs[1]), 0.75)
+    else:
+        along = s.outputs[0] if axis == 'x' else s.outputs[1]
     br = t.n('ShaderNodeTexBrick')
     t.link(t.comb(along, t.math('MULTIPLY', s.outputs[2], 1.35), 0.0), br.inputs['Vector'])
     br.inputs['Scale'].default_value = scale
@@ -994,3 +997,161 @@ class Scene:
             vis = g == 'both' or g == mode
             for o in obs:
                 o.hide_render = not vis
+
+
+# ---------------------------------------------------------------------------
+# Matériaux et éléments ajoutés pour les modèles du grand bourg (tools/blender/bourg.py)
+# ---------------------------------------------------------------------------
+def mat_thatch(name='chaume', axis='x', base=(0.15, 0.115, 0.07), light=(0.30, 0.23, 0.12), moss=0.5):
+    """Chaume : brins dans le sens de la pente (bruit étiré le long du faîtage), vieilli, gris, moussu."""
+    t = _NT(name)
+    s = t.sep()
+    along = s.outputs[0] if axis == 'x' else s.outputs[1]
+    # brins : variation rapide le long du faîtage, lente dans la pente
+    st = t.noise(t.comb(t.math('MULTIPLY', along, 9.0), t.math('MULTIPLY', s.outputs[2], 0.9), 0.0), 1.0, 3.0, 0.6).outputs[0]
+    big = t.noise(None, 1.3, 3.0).outputs[0]
+    col = t.ramp(st, [(0.32, tuple(c * 0.45 for c in base)), (0.5, base), (0.68, light)])
+    col = t.mix(t.math('MULTIPLY', big, 0.4), col, (0.16, 0.15, 0.13))  # chaume grisé par endroits
+    # rangs de bottes (bandes horizontales légèrement plus sombres)
+    rows = t.math('FRACT', t.math('MULTIPLY', s.outputs[2], 3.2))
+    col = t.mix(t.math('MULTIPLY', t.math('LESS_THAN', rows, 0.12), 0.2), col, tuple(c * 0.5 for c in base))
+    mn = t.noise(None, 4.0, 5.0, 0.65).outputs[0]
+    col = t.mix(t.math('MULTIPLY', t.math('GREATER_THAN', mn, 0.6), moss * 0.6), col, (0.09, 0.11, 0.05))
+    t.bump(t.math('ADD', st, t.math('MULTIPLY', rows, 0.3)), 1.0, 0.06)
+    return t.out(col, 0.97)
+
+
+def mat_daub(name='torchis', base=(0.36, 0.29, 0.20), pale=(0.46, 0.39, 0.28)):
+    """Torchis brut : terre et paille, enduit écaillé laissant voir le clayonnage par endroits."""
+    t = _NT(name)
+    s = t.sep()
+    n1 = t.noise(None, 2.2, 4.0).outputs[0]
+    n2 = t.noise(None, 18.0, 6.0, 0.65).outputs[0]
+    col = t.ramp(n1, [(0.3, base), (0.7, pale)])
+    col = t.mix(t.math('MULTIPLY', t.math('GREATER_THAN', n2, 0.6), 0.3), col, tuple(c * 0.6 for c in base))
+    # clayonnage apparent (baguettes tressées horizontales) là où l'enduit est tombé
+    hole = t.math('GREATER_THAN', t.noise(None, 1.4, 3.0).outputs[0], 0.6)
+    wv = t.n('ShaderNodeTexWave', wave_type='BANDS', bands_direction='Z')
+    t.link(t.comb(t.math('ADD', s.outputs[0], s.outputs[1]), 0.0, s.outputs[2]), wv.inputs['Vector'])
+    wv.inputs['Scale'].default_value = 7.0
+    wv.inputs['Distortion'].default_value = 2.0
+    wattle = t.ramp(wv.outputs['Fac'], [(0.2, (0.06, 0.04, 0.025)), (0.7, (0.22, 0.15, 0.08))])
+    col = t.mix(hole, col, wattle)
+    col = t.grime(col, s, 0.75)
+    t.bump(t.math('ADD', n2, t.math('MULTIPLY', hole, 0.8)), 0.45, 0.04)
+    return t.out(col, 0.97)
+
+
+def mat_boards(name='bardage', base=(0.16, 0.13, 0.10), light=(0.27, 0.23, 0.18), width=0.24):
+    """Bardage de planches verticales (grange, écurie) : bois grisé, joints sombres, bas sali."""
+    t = _NT(name)
+    s = t.sep()
+    h = t.math('ADD', s.outputs[0], s.outputs[1])
+    br = t.n('ShaderNodeTexBrick')
+    t.link(t.comb(s.outputs[2], h, 0.0), br.inputs['Vector'])
+    br.inputs['Scale'].default_value = 1.0
+    br.inputs['Brick Width'].default_value = 2.6
+    br.inputs['Row Height'].default_value = width
+    br.inputs['Mortar Size'].default_value = 0.018
+    br.inputs['Color1'].default_value = (*base, 1)
+    br.inputs['Color2'].default_value = (*light, 1)
+    br.inputs['Mortar'].default_value = (0.03, 0.025, 0.02, 1)
+    br.offset = 0.31
+    n = t.noise(t.comb(t.math('MULTIPLY', h, 2.0), t.math('MULTIPLY', s.outputs[2], 26.0), 0.0), 2.0, 4.0).outputs[0]
+    col = t.mix(t.math('MULTIPLY', n, 0.45), br.outputs['Color'], tuple(c * 0.45 for c in base))
+    col = t.grime(col, s, 0.7)
+    t.bump(t.math('ADD', t.math('MULTIPLY', br.outputs['Fac'], 0.7), t.math('MULTIPLY', n, 0.3)), 0.5, 0.02)
+    return t.out(col, 0.9)
+
+
+def mat_cloth(name='toile_rayee', c1=(0.36, 0.12, 0.08), c2=(0.55, 0.48, 0.36), stripe=0.18, axis='x', stripes=True):
+    """Toile d'auvent passée : rayures (ou uni), décolorée et tachée."""
+    t = _NT(name)
+    s = t.sep()
+    a = s.outputs[0] if axis == 'x' else s.outputs[1]
+    if stripes:
+        band = t.math('LESS_THAN', t.math('FRACT', t.math('DIVIDE', a, stripe * 2)), 0.5)
+        col = t.mix(band, c2, c1)
+    else:
+        col = t.mix(0.0, c1, c1)
+    n = t.noise(None, 3.0, 4.0).outputs[0]
+    col = t.mix(t.math('MULTIPLY', n, 0.5), col, (0.22, 0.2, 0.17))
+    n2 = t.noise(None, 20.0, 3.0).outputs[0]
+    col = t.mix(t.math('MULTIPLY', t.math('GREATER_THAN', n2, 0.62), 0.4), col, (0.1, 0.09, 0.07))
+    t.bump(n2, 0.15, 0.02)
+    return t.out(col, 0.95)
+
+
+def mat_leaves(name='feuillage', c1=(0.07, 0.10, 0.04), c2=(0.17, 0.18, 0.07), autumn=(0.30, 0.17, 0.05), amount=0.25):
+    """Feuillage sombre : touffes (Voronoï), quelques taches d'automne, relief fort."""
+    t = _NT(name)
+    vor = t.n('ShaderNodeTexVoronoi', feature='F1')
+    t.link(t.geo.outputs['Position'], vor.inputs['Vector'])
+    vor.inputs['Scale'].default_value = 9.0
+    n = t.noise(None, 2.0, 3.0).outputs[0]
+    sepc = t.n('ShaderNodeSeparateColor')
+    t.link(vor.outputs['Color'], sepc.inputs[0])
+    col = t.ramp(sepc.outputs[0], [(0.0, tuple(c * 0.6 for c in c1)), (0.5, c1), (1.0, c2)])
+    col = t.mix(t.math('MULTIPLY', t.math('GREATER_THAN', n, 0.62), min(1.0, amount * 3)), col, autumn)
+    t.bump(vor.outputs['Distance'], 1.0, 0.08)
+    return t.out(col, 0.9)
+
+
+def mat_bark(name='ecorce', base=(0.09, 0.075, 0.06)):
+    t = _NT(name)
+    s = t.sep()
+    n = t.noise(t.comb(t.math('MULTIPLY', s.outputs[0], 14.0), t.math('MULTIPLY', s.outputs[1], 14.0),
+                       t.math('MULTIPLY', s.outputs[2], 2.0)), 2.0, 5.0).outputs[0]
+    col = t.ramp(n, [(0.3, tuple(c * 0.5 for c in base)), (0.7, tuple(c * 1.6 for c in base))])
+    t.bump(n, 0.8, 0.04)
+    return t.out(col, 0.95)
+
+
+def thatch_roof(name, x0, y0, x1, y1, zb, pitch, mat, axis='x', over=0.4, over_gable=0.25, thick=0.3, gable_mat=None):
+    """Toit de chaume : pans épais aux bords arrondis, faîtage bourré (boudin de chaume)."""
+    obs, zr = gable_roof(name, x0, y0, x1, y1, zb, pitch, mat, axis=axis, over=over, over_gable=over_gable, thick=thick,
+                         gable_mat=gable_mat)
+    for ob in obs:
+        if '_pan_' in ob.name:
+            m = ob.modifiers.new('arrondi', 'BEVEL')
+            m.width = thick * 0.45
+            m.segments = 3
+    if axis == 'x':
+        obs.append(cylinder(f'{name}_boudin', (y0 + y1) / 2, zr + 0.02, x0 - over_gable - 0.04, x1 + over_gable + 0.04,
+                            0.17, mat, 12, axis='x'))
+    else:
+        obs.append(cylinder(f'{name}_boudin', (x0 + x1) / 2, zr + 0.02, y0 - over_gable - 0.04, y1 + over_gable + 0.04,
+                            0.17, mat, 12, axis='y'))
+    return obs, zr
+
+
+def dome(name, cx, cy, z0, rx, ry, h, mat, n=20, rings=7):
+    """Dôme (demi-ellipsoïde) posé en z0 : voûte d'un four à pain."""
+    verts, faces = [], []
+    for r in range(rings):
+        phi = (math.pi / 2) * r / rings
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            verts.append((cx + math.cos(a) * math.cos(phi) * rx, cy + math.sin(a) * math.cos(phi) * ry, z0 + math.sin(phi) * h))
+    verts.append((cx, cy, z0 + h))
+    top = len(verts) - 1
+    for r in range(rings - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            faces.append((r * n + i, r * n + j, (r + 1) * n + j, (r + 1) * n + i))
+    for i in range(n):
+        faces.append(((rings - 1) * n + i, (rings - 1) * n + (i + 1) % n, top))
+    faces.append(tuple(range(n)))
+    return poly(name, verts, faces, mat, smooth=True)
+
+
+def blob(name, cx, cy, cz, r, mat, seed=0, sub=2, rough=0.25, sz=1.0, sx=1.0, sy=1.0):
+    """Masse irrégulière (icosphère bosselée) : feuillage, foin, tas."""
+    import random
+    rnd = random.Random(seed)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1.0)
+    for v in bm.verts:
+        k = 1.0 + rough * (rnd.random() * 2 - 1)
+        v.co = Vector((cx + v.co.x * r * k * sx, -(cy + v.co.y * r * k * sy), cz + v.co.z * r * k * sz))
+    return _link(name, bm, mat, smooth=True)

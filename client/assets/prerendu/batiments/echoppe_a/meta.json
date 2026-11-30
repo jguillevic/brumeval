@@ -1,0 +1,67 @@
+{
+ "id": "echoppe_a",
+ "modele": "echoppe",
+ "orientation": "a",
+ "taille": [
+  5,
+  5
+ ],
+ "porte": [
+  2,
+  4
+ ],
+ "origine": {
+  "x0": 0,
+  "y0": 0
+ },
+ "exterieur": {
+  "left": -199.0,
+  "top": -332.0,
+  "width": 694,
+  "height": 498
+ },
+ "ombre": {
+  "left": -199.0,
+  "top": -332.0,
+  "width": 694,
+  "height": 498
+ },
+ "interieur": {
+  "left": -199.0,
+  "top": -332.0,
+  "width": 694,
+  "height": 498
+ },
+ "meubles": [
+  {
+   "type": "etagere",
+   "x": 1,
+   "y": 1
+  },
+  {
+   "type": "etagere",
+   "x": 2,
+   "y": 1
+  },
+  {
+   "type": "coffre",
+   "x": 3,
+   "y": 1
+  },
+  {
+   "type": "comptoir",
+   "x": 1,
+   "y": 2
+  },
+  {
+   "type": "comptoir",
+   "x": 2,
+   "y": 2
+  },
+  {
+   "type": "tonneau",
+   "x": 1,
+   "y": 3
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "id": "maison_haute_a",
+ "modele": "maison_haute",
+ "orientation": "a",
+ "taille": [
+  6,
+  5
+ ],
+ "porte": [
+  2,
+  4
+ ],
+ "origine": {
+  "x0": 0,
+  "y0": 0
+ },
+ "exterieur": {
+  "left": -201.0,
+  "top": -351.0,
+  "width": 748,
+  "height": 536
+ },
+ "ombre": {
+  "left": -201.0,
+  "top": -351.0,
+  "width": 748,
+  "height": 536
+ }
+}

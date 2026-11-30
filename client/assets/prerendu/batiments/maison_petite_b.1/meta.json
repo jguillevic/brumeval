@@ -1,0 +1,30 @@
+{
+ "id": "maison_petite_b.1",
+ "modele": "maison_petite",
+ "orientation": "b",
+ "taille": [
+  4,
+  4
+ ],
+ "porte": [
+  3,
+  1
+ ],
+ "origine": {
+  "x0": 0,
+  "y0": 0
+ },
+ "exterieur": {
+  "left": -155.0,
+  "top": -204.0,
+  "width": 490,
+  "height": 338
+ },
+ "ombre": {
+  "left": -155.0,
+  "top": -204.0,
+  "width": 490,
+  "height": 338
+ },
+ "variante": 1
+}

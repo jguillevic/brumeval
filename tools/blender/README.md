@@ -34,6 +34,15 @@ Chargé automatiquement par `client/prerendu-batiments.js` (aucun code à ajoute
 - `maisons_lib.py` : géométrie (murs, colombages, toits, fenêtres, portes), matériaux procéduraux (pierre, torchis, bois, tuiles, ardoise), mobilier, cadrage automatique et export.
 - `maisons.py [id ...] [--sans-interieur]` : auberge, forge, maison_garin (extérieur + intérieur), maison_1..4 (extérieur seul). Emprises, portes et meubles lus dans `shared/map.js`.
 - `accessoires.py [clé ...]` : puits, tombes (grave, grave.1, grave.2), brasero.
+- `bourg.py [modele|modele_a ...] [--rapide] [--sortie dossier]` : modèles réutilisables du grand bourg
+  (`docs/village-spec.md` §1) : masure, maison_petite, maison, maison_haute, maison_pierre, grange, ecurie, tour_garde,
+  boulangerie, echoppe ; dossiers `<id>_a`, `<id>_b` (géométrie transposée), coin à (0, 0), `meta.json` avec
+  `modele`, `orientation`, `taille`, `porte`, `meubles` (entrées), `variantes` (maison, maison_petite : `<id>_<o>.1`).
+  Une graine par modèle / orientation / variante fait varier fenêtres, volets, enduit, cheminée, mousse. ≈ 1 h 30 sur 2 fils.
+- `bourg_decor.py [clé ...]` : objets de décor (§2) dans `_props` : etal(.1, .2), charrette, tonneaux, caisses,
+  botte_foin, tas_bois, banc, abreuvoir, lanterne, arbre_village(.1, .2), palissade_x/_y, linge, potager, fontaine,
+  pilori, gibet ; `cases` pour les objets de plusieurs cases, `bloquant: false` (potager), `lumiere` (réverbère).
+- `verifier_bourg.py <dossier>` : surcouches (emprise, porte, meubles) et planches contact des modèles et du décor.
 - `verifier_batiments.py <dossier>` : planche contact + losanges de l'emprise superposés (contrôle de position).
 - Sorties : `client/assets/prerendu/batiments/<id>/{exterieur,ombre,interieur}.png` + `meta.json` (left/top = coin haut-gauche de l'image en pixels monde) ; `_props/<clé>.png` + `_props/meta.json` (ox/oy = point des pieds, au centre de la case).
 - Rendus sur 2 fils (CPU) : église ≈ 6 min (`eglise.py exterieur`), maisons ≈ 18 min.

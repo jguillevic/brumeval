@@ -1,0 +1,30 @@
+{
+ "id": "maison_b.1",
+ "modele": "maison",
+ "orientation": "b",
+ "taille": [
+  4,
+  5
+ ],
+ "porte": [
+  3,
+  2
+ ],
+ "origine": {
+  "x0": 0,
+  "y0": 0
+ },
+ "exterieur": {
+  "left": -199.0,
+  "top": -291.0,
+  "width": 624,
+  "height": 444
+ },
+ "ombre": {
+  "left": -199.0,
+  "top": -291.0,
+  "width": 624,
+  "height": 444
+ },
+ "variante": 1
+}

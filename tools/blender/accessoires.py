@@ -167,5 +167,6 @@ if __name__ == '__main__':
         print('OK', k, meta[k], flush=True)
     os.makedirs(PROPS, exist_ok=True)
     with open(mp, 'w') as f:
-        json.dump({k: meta[k] for k in ALL if k in meta}, f, indent=1)
+        # les clés des autres scripts (décor du bourg : bourg_decor.py) sont gardées
+        json.dump({**{k: meta[k] for k in ALL if k in meta}, **{k: v for k, v in meta.items() if k not in ALL}}, f, indent=1)
         f.write('\n')
