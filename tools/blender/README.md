@@ -46,6 +46,14 @@ Chargé automatiquement par `client/prerendu-batiments.js` (aucun code à ajoute
 - `verifier_batiments.py <dossier>` : planche contact + losanges de l'emprise superposés (contrôle de position).
 - Sorties : `client/assets/prerendu/batiments/<id>/{exterieur,ombre,interieur}.png` + `meta.json` (left/top = coin haut-gauche de l'image en pixels monde) ; `_props/<clé>.png` + `_props/meta.json` (ox/oy = point des pieds, au centre de la case).
 - Rendus sur 2 fils (CPU) : église ≈ 6 min (`eglise.py exterieur`), maisons ≈ 18 min.
+- `personnages_flare.py [clé ...] [--test] [--sortie DOSSIER]` (+ `personnages_lib.py`) : PNJ et habitants en 3D
+  à partir des modèles de Flare (`art_src/` : corps HumanMale/HumanFemale, armatures, action de 32 images dont
+  attente 1-4, course 5-12, frappe 13-16). Vêtements (coques gonflées du corps, jupes/tabliers à poids mêlés
+  hanche/cuisses), objets rigides attachés aux os, lanternes suspendues, retouches de pose (dos voûté, échelle des os
+  pour l'enfant). Clés : `npc_garin`, `npc_bertil`, `npc_melis`, `npc_fennec`, `npc_aldegonde`, `villageois_garde`
+  (+ `.1`, `.2`), `villageois_boulanger`, `villageois_lavandiere` ; planches et entrées de `meta.json` aux conventions
+  de `scripts/prerendu-atlas.py` (≈ 7 min par planche sur 2 fils). Les `.blend` de Flare sont récupérés par un clone
+  partiel dans `~/.cache/brumeval-flare/fg` (variable `FLARE_ART_CACHE`), hors du dépôt. Licence : CC-BY-SA 3.0.
 - `loup.py` : loup affamé (monstre `loup`) du mode prérendu : modèle, animations (attente, galop, morsure), planche `client/assets/prerendu/loup.png` + entrée `loup` de `meta.json` (≈ 8 min, `--test` pour un aperçu rapide).
 
 ## Portraits
