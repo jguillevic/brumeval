@@ -1,0 +1,39 @@
+# Intégration continue : tests et constructions à chaque envoi (toutes branches) et sur chaque PR vers main.
+# Le déploiement de la démo reste dans pages.yml (envoi sur main seulement).
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un seul passage par branche ou PR : un nouvel envoi annule le précédent.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow
+      - run: npm ci
+      - name: Tests
+        run: npm test
+      - name: Construction serveur
+        run: npm run build
+      - name: Construction de la démo web
+        run: npm run build:web
