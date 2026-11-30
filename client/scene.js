@@ -14,6 +14,8 @@ import { preloadBatiments, buildingRender, exteriorStrips, interiorImage, interi
 const TW = 64, TH = 32;
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
 const unIso = (sx, sy) => ({ x: (sx / (TW / 2) + sy / (TH / 2)) / 2, y: (sy / (TH / 2) - sx / (TW / 2)) / 2 });
+// Prérendu : main libre de Hugues (pied de la flamme de sa torche) selon la direction Flare 0..7.
+const TORCH_HAND = [[11, -33], [-13, -35], [-9, -31], [1, -31], [-12, -31], [13, -32], [9, -33], [1, -31]];
 
 // Palette « fantasy sombre » : couleurs éteintes, presque monochromes, la lumière vient des flammes.
 const GROUND = {
@@ -598,17 +600,30 @@ class WorldScene extends Phaser.Scene {
     const c = this.add.container(0, 0);
     let v;
     if (kind === 'npc') {
-      const sprite = this.add.image(0, 0, `npc_${data.key}`).setOrigin(0.5, 1);
-      const shadow = this.add.ellipse(0, 0, 24, 9, 0x000000, 0.35);
-      const label = this.add.text(0, -sprite.height - 10, data.name, { fontFamily: 'Georgia', fontSize: '11px', color: '#d8c8a0', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+      // Prérendu : sprite animé comme les joueurs (attente / marche / direction via animatePrerendu).
+      const pr = this.prerendu ? prerenduKey(this, kind, data) : null;
+      let sprite, h;
+      if (pr) {
+        const m = prerenduMeta(pr);
+        sprite = this.add.sprite(0, 0, `pr_${pr}`, 6 * 16).setOrigin(m.ox, m.oy);
+        sprite.play({ key: `pr_${pr}_idle_6`, startFrame: Math.floor(Math.random() * 4) });
+        if (data.key === 'melis') sprite.setAlpha(0.82); // l'enfant n'est pas tout à fait là
+        h = m.height;
+      } else {
+        sprite = this.add.image(0, 0, `npc_${data.key}`).setOrigin(0.5, 1);
+        h = sprite.height;
+      }
+      // Les sprites Flare ont déjà leur ombre : l'ellipse ne sert qu'aux silhouettes pixel art.
+      const shadow = pr ? null : this.add.ellipse(0, 0, 24, 9, 0x000000, 0.35);
+      const label = this.add.text(0, -h - 10, data.name, { fontFamily: 'Georgia', fontSize: '11px', color: '#d8c8a0', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
       let torch;
       if (this.prerendu && hasFeu(this)) torch = makeFeu(this, 10, -30, 0.45).setVisible(!!data.torch);
       else {
         torch = this.add.image(10, -30, 'flamme').setScale(0.55).setOrigin(0.5, 1).setVisible(!!data.torch);
         this.tweens.add({ targets: torch, scaleY: { from: 0.45, to: 0.65 }, duration: 200, yoyo: true, repeat: -1 });
       }
-      c.add([shadow, sprite, torch, label]);
-      v = { container: c, sprite, label, torch, kind, x: data.x, y: data.y, h: sprite.height };
+      c.add([shadow, sprite, torch, label].filter(Boolean));
+      v = { container: c, sprite, label, torch, kind, x: data.x, y: data.y, h, pr, dir: 6, anim: 'idle', moveT: 0 };
     } else {
       const pt = this.prerendu ? propTexture(this, `lore_${data.kind}`) : null;
       const sprite = pt ? this.add.image(0, 0, pt.key).setDisplayOrigin(pt.ox, pt.oy) : this.add.image(0, 0, `lore_${data.kind}`).setOrigin(0.5, 0.85);
@@ -649,6 +664,7 @@ class WorldScene extends Phaser.Scene {
       const p = iso(v.x, v.y);
       v.container.setPosition(p.x, p.y);
       if (v.pr) this.animatePrerendu(v, time);
+      if (v.pr && v.torch?.visible) v.torch.setPosition(...(TORCH_HAND[v.dir] ?? TORCH_HAND[6]));
       v.container.setDepth((v.x + v.y) * 10 + (v.kind === 'loot' ? 6 : v.kind === 'lore' ? 4 : 1));
       if (v.bubble) v.bubble.setPosition(v.container.x, v.container.y - v.h - 30).setVisible(v.container.visible);
     }

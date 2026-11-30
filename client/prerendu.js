@@ -11,8 +11,19 @@ import squelette from './assets/prerendu/squelette.png';
 import zombie from './assets/prerendu/zombie.png';
 import goule from './assets/prerendu/goule.png';
 import loup from './assets/prerendu/loup.png';
+// PNJ du village : calques Flare recolorés (scripts/prerendu-atlas.py, table NPCS).
+import npc_aldegonde from './assets/prerendu/npc_aldegonde.png';
+import npc_garin from './assets/prerendu/npc_garin.png';
+import npc_ysabeau from './assets/prerendu/npc_ysabeau.png';
+import npc_hugues from './assets/prerendu/npc_hugues.png';
+import npc_melis from './assets/prerendu/npc_melis.png';
+import npc_bertil from './assets/prerendu/npc_bertil.png';
+import npc_fennec from './assets/prerendu/npc_fennec.png';
 
-const URLS = { guerrier, magicien, clerc, gobelin, squelette, zombie, goule, loup };
+const URLS = {
+  guerrier, magicien, clerc, gobelin, squelette, zombie, goule, loup,
+  npc_aldegonde, npc_garin, npc_ysabeau, npc_hugues, npc_melis, npc_bertil, npc_fennec,
+};
 const COLS = 16;
 const ANIMS = { idle: [0, 4, 5, -1, true], run: [4, 8, 12, -1, false], swing: [12, 4, 12, 0, false] };
 
@@ -34,9 +45,9 @@ export function createPrerenduAnims(scene) {
   }
 }
 
-// Clé de planche pour une entité (classe de joueur ou type de monstre), ou null (pas de planche : pixel art).
+// Clé de planche pour une entité (classe de joueur, type de monstre ou PNJ), ou null (pas de planche : pixel art).
 export function prerenduKey(scene, kind, data) {
-  const k = kind === 'player' ? data.cls : kind === 'monster' ? data.type : null;
+  const k = kind === 'player' ? data.cls : kind === 'monster' ? data.type : kind === 'npc' ? `npc_${data.key}` : null;
   return k && META[k] && scene.textures.exists(`pr_${k}`) ? k : null;
 }
 
