@@ -1,0 +1,94 @@
+// Fiche de personnage façon Baldur's Gate : grand portrait peint, caractéristiques, sauvegardes, combat,
+// ressources, équipement porté (« poupée ») et or. Une colonne sur téléphone, deux sur grand écran.
+import {
+  ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, MASTERIES, SPECIES, XP_TABLE, cantripDice, fmtMod, mod, portraitOf,
+} from '../shared/rules.js';
+import { icon } from './icons.js';
+import { charPortraitUrl, focusPosition } from './ui-portraits.js';
+
+const ABBR = { for: 'FOR', dex: 'DEX', con: 'CON', int: 'INT', sag: 'SAG', cha: 'CHA' };
+// Maîtrise des jets de sauvegarde par classe (SRD 5.2.1).
+export const SAVE_PROFS = { guerrier: ['for', 'con'], magicien: ['int', 'sag'], clerc: ['sag', 'cha'] };
+const SHIELD = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l10 4v8c0 7-4 12-10 14C10 27 6 22 6 15V7z" fill="#7a4a24" stroke="#2a1608" stroke-width="1.2"/><path d="M16 5.5l8 3.2V15c0 5.6-3.2 9.6-8 11.4z" fill="#9a6a34"/><path d="M16 3v26M6 13h20" stroke="#c9a45c" stroke-width="1.6"/><circle cx="16" cy="13" r="2.4" fill="#e0c070" stroke="#5a3a10" stroke-width=".8"/></svg>';
+const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+
+export function sheetHtml(c, s, calHtml = '') {
+  const cls = CLASSES[c.cls];
+  const prof = s.prof;
+  const saves = SAVE_PROFS[c.cls] ?? [];
+  const lo = XP_TABLE[c.level - 1], hi = XP_TABLE[c.level] ?? lo;
+  const xpPct = hi > lo ? Math.max(0, Math.min(100, ((c.xp - lo) / (hi - lo)) * 100)) : 100;
+  const url = charPortraitUrl(c);
+  const r = c.resources ?? {}, mr = s.maxResources;
+
+  const stats = ABILITIES.map((a) => `<div class="stat" title="${ABILITY_LABELS[a]}"><span class="ab">${ABBR[a]}</span><span class="full">${ABILITY_LABELS[a]}</span><b class="mod">${fmtMod(mod(c.scores[a]))}</b><span class="sc">${c.scores[a]}</span></div>`).join('');
+  const saveRows = ABILITIES.map((a) => {
+    const p = saves.includes(a);
+    return `<li class="${p ? 'prof' : ''}"><i class="pip" aria-hidden="true"></i><span>${ABILITY_LABELS[a]}</span><b>${fmtMod(mod(c.scores[a]) + (p ? prof : 0))}</b></li>`;
+  }).join('');
+
+  const w = s.weapon;
+  const combat = [`<tr><th>${esc(w.name)}</th><td>${fmtMod(s.weaponAttack)} au toucher<br><small>${w.dice[0]}d${w.dice[1]}${s.weaponDmgMod ? fmtMod(s.weaponDmgMod) : ''} ${w.dmgType}</small></td></tr>`];
+  const autoDef = ABILITY_DEFS[cls.auto];
+  if (autoDef && autoDef.kind !== 'weapon') {
+    const n = autoDef.cantrip ? cantripDice(c.level) : autoDef.dice[0];
+    const how = autoDef.kind === 'spell_save' ? `JS ${ABILITY_LABELS[autoDef.save]} DD ${s.spellDC}` : `${fmtMod(s.spellAttack)} au toucher`;
+    combat.push(`<tr><th>${autoDef.name}</th><td>${how}<br><small>${n}d${autoDef.dice[1]} ${autoDef.dmgType}</small></td></tr>`);
+  }
+  for (const id of Object.values(cls.abilities)) {
+    const d = ABILITY_DEFS[id];
+    if (!d?.dice || d.kind === 'self_heal' || id === cls.auto) continue;
+    const n = d.cantrip ? cantripDice(c.level) : d.dice[0];
+    const how = d.kind === 'spell_save' ? `JS ${ABILITY_LABELS[d.save]} DD ${s.spellDC}` : d.kind === 'auto_hit' ? `${d.darts} projectiles, touche toujours` : d.kind === 'heal' ? 'soigne un allié' : `${fmtMod(s.spellAttack)} au toucher`;
+    combat.push(`<tr><th>${d.name}</th><td>${how}<br><small>${d.darts ? `${d.darts} × ` : ''}${n}d${d.dice[1]}${d.bonus ? `+${d.bonus}` : ''}${d.kind === 'heal' ? ` ${fmtMod(mod(c.scores[cls.primary]))} PV` : ` ${d.dmgType ?? ''}`}</small></td></tr>`);
+  }
+  if (mr.slots) combat.push(`<tr><th>Sorts (${ABILITY_LABELS[cls.primary]})</th><td>attaque ${fmtMod(s.spellAttack)} · DD ${s.spellDC}</td></tr>`);
+
+  const res = [];
+  const pips = (have, max) => `<span class="pips">${Array.from({ length: max }, (_, i) => `<i class="${i < have ? 'on' : ''}"></i>`).join('')}</span>`;
+  if (mr.slots) res.push(['Emplacements de sorts', r.slots ?? 0, mr.slots]);
+  if (mr.freeSpell) res.push([`Sort du don (${ABILITY_DEFS[BACKGROUNDS[c.background].feat === 'initie_clerc' ? 'soins' : 'projectile_magique'].name})`, r.freeSpell ?? 0, mr.freeSpell]);
+  if (mr.secondWind) res.push(['Second souffle', r.secondWind ?? 0, mr.secondWind]);
+  if (mr.actionSurge) res.push(['Fougue', r.actionSurge ?? 0, mr.actionSurge]);
+  if (mr.inspiration) res.push(['Inspiration héroïque', r.inspiration ?? 0, mr.inspiration]);
+  if (mr.relentless) res.push(['Endurance implacable', r.relentless ?? 0, mr.relentless]);
+  const resHtml = res.map(([n, h, m]) => `<li><span>${n}</span>${m <= 12 ? pips(h, m) : `<b>${h} / ${m}</b>`}</li>`).join('');
+
+  const armorIcon = cls.armor.base >= 13 ? 'armure' : 'robe';
+  const armorName = cls.armor.name.split(' + ')[0];
+  const slot = (label, ico, name, note = '') => `<div class="doll-slot${name ? '' : ' empty'}"><span class="doll-ico">${ico}</span><span class="doll-txt"><small>${label}</small>${name ? esc(name) : '—'}${note ? `<em>${note}</em>` : ''}</span></div>`;
+  const doll = slot('Arme', icon(cls.weapon), w.name, MASTERIES[w.mastery].split(' : ')[0])
+    + slot('Armure', icon(armorIcon), armorName, `CA ${cls.armor.base}${cls.armor.dexMax > 0 ? ` + Dex${cls.armor.dexMax < 99 ? ` (max ${cls.armor.dexMax})` : ''}` : ''}`)
+    + slot('Bouclier', cls.armor.shield ? SHIELD : '', cls.armor.shield ? 'Bouclier' : '', cls.armor.shield ? `+${cls.armor.shield} CA` : '');
+
+  return `<div class="sheet-page"><button type="button" class="close" aria-label="Fermer">Fermer</button>
+  <div class="sh-cols">
+    <div class="sh-left">
+      <figure class="sh-portrait">${url ? `<img src="${url}" alt="Portrait de ${esc(c.name)}" style="object-position:${focusPosition(portraitOf(c))}">` : `<div class="pf-fallback" aria-hidden="true">${esc(c.name.charAt(0).toUpperCase())}</div>`}<span class="sh-lvl" title="Niveau">${c.level}</span></figure>
+      <div class="vitals">
+        <div class="vital ac"><b>${s.ac}</b><span>Armure</span></div>
+        <div class="vital hp"><b>${Math.max(0, c.hp)}<small>/${s.hpMax}</small></b><span>Points de vie</span></div>
+        <div class="vital"><b>${fmtMod(prof)}</b><span>Maîtrise</span></div>
+      </div>
+      <h4 class="eq-h">Équipement</h4>
+      <div class="doll">${doll}
+        <div class="doll-slot gold"><span class="doll-ico">${icon('or')}</span><span class="doll-txt"><small>Bourse</small>${c.gold} pièces d'or</span></div>
+      </div>
+    </div>
+    <div class="sh-right">
+      <header class="sh-head"><div class="sh-name">${esc(c.name)}</div>
+        <div class="sh-sub">${SPECIES[c.species].name} · ${cls.name} de niveau ${c.level} · ${BACKGROUNDS[c.background].name}</div></header>
+      <div class="sh-xp" title="Expérience"><div class="sh-xp-bar"><i style="width:${xpPct.toFixed(1)}%"></i></div><small>Expérience ${c.xp}${s.nextXp ? ` / ${s.nextXp}` : ''}</small></div>
+      <div class="orn-rule" aria-hidden="true"></div>
+      <div class="stat-block">${stats}</div>
+      <h4>Jets de sauvegarde</h4>
+      <ul class="saves">${saveRows}</ul>
+      <h4>Combat</h4>
+      <table class="combat">${combat.join('')}</table>
+      ${resHtml ? `<h4>Ressources</h4><ul class="sh-res">${resHtml}</ul>` : ''}
+      <h4>Don d'origine</h4><p><b>${s.feat.name}</b> — ${s.feat.desc}</p>
+      <h4>${SPECIES[c.species].name}</h4><p>${SPECIES[c.species].trait}</p>
+      ${calHtml}
+    </div>
+  </div></div>`;
+}

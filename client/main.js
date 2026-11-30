@@ -1,6 +1,6 @@
 import {
-  ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, FEATS, ITEMS, MASTERIES, POINT_BUY_BUDGET,
-  SPECIES, WEAPONS, XP_TABLE, acFor, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, validateCreation,
+  ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, FEATS, ITEMS, MASTERIES, POINT_BUY_BUDGET, PORTRAITS,
+  SPECIES, WEAPONS, XP_TABLE, acFor, defaultPortrait, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, validateCreation,
 } from '../shared/rules.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
 import { ordinal } from '../shared/calendar.js';
@@ -9,6 +9,8 @@ import { buildingAt } from '../shared/map.js';
 import { startGame } from './scene.js';
 import { icon, uiIcon } from './icons.js';
 import { drawPortrait } from './ui-portrait.js';
+import { focusPosition, npcPortraitId, portraitChoices, portraitEntry, portraitFallback, portraitImg, portraitUrl } from './ui-portraits.js';
+import { sheetHtml } from './ui-sheet.js';
 import { audio, themeFor } from './audio.js';
 import { gfxMode, setGfxMode } from './pixelart.js';
 import { installJoystick, installKeyboardMove } from './clavier.js';
@@ -77,7 +79,9 @@ const creation = {
   cls: 'guerrier', species: 'humain', background: 'soldat',
   scores: { for: 15, dex: 13, con: 14, int: 10, sag: 12, cha: 8 },
   bonus: { mode: 'deux', plus2: 'for', plus1: 'con' },
+  portrait: 'humain_guerrier',
 };
+let portraitPicked = false; // tant que le joueur n'a pas choisi, le portrait suit l'espèce et la classe
 const RECOMMENDED = {
   guerrier: { scores: { for: 15, dex: 13, con: 14, int: 10, sag: 12, cha: 8 }, background: 'soldat', bonus: { mode: 'deux', plus2: 'for', plus1: 'con' } },
   magicien: { scores: { for: 8, dex: 14, con: 13, int: 15, sag: 12, cha: 10 }, background: 'sage', bonus: { mode: 'deux', plus2: 'int', plus1: 'con' } },
@@ -99,6 +103,8 @@ function renderCreation() {
     creation.scores = { ...r.scores }; creation.background = r.background; creation.bonus = { ...r.bonus };
   });
   choiceButtons($('#species-choices'), Object.entries(SPECIES).map(([id, s]) => [id, s.name, s.trait]), 'species');
+  if (!portraitPicked || !PORTRAITS[creation.portrait]) creation.portrait = defaultPortrait(creation);
+  renderPortraitPicker();
   choiceButtons($('#background-choices'), Object.entries(BACKGROUNDS).map(([id, b]) => [id, b.name,
     `${b.abilities.map((a) => ABILITY_LABELS[a]).join(', ')} · Don : ${FEATS[b.feat].name}`]), 'background', (id) => {
     const ab = BACKGROUNDS[id].abilities;
@@ -151,6 +157,50 @@ function renderCreation() {
       Capacités : ${[cls.auto, ...Object.values(cls.abilities)].map((id) => ABILITY_DEFS[id].name).join(', ')}`;
   }
 }
+// Choix du portrait : grand aperçu avec flèches (téléphone) + vignettes, l'espèce choisie d'abord.
+function pickPortrait(id) {
+  creation.portrait = id; portraitPicked = true;
+  renderPortraitPicker();
+}
+function renderPortraitPicker() {
+  const box = $('#portrait-picker');
+  const ids = portraitChoices(creation.species, creation.cls);
+  if (!ids.length) { box.replaceChildren(); return; }
+  const i = Math.max(0, ids.indexOf(creation.portrait));
+  const cur = PORTRAITS[ids[i]];
+  const arrow = (dir, label) => {
+    const b = el('button', { type: 'button', className: `pp-arrow ${dir < 0 ? 'prev' : 'next'}`, ariaLabel: label, textContent: dir < 0 ? '‹' : '›' });
+    b.addEventListener('click', () => pickPortrait(ids[(i + dir + ids.length) % ids.length]));
+    return b;
+  };
+  const fits = (p) => (p.species ?? []).includes(creation.species);
+  const same = ids.filter((id) => fits(PORTRAITS[id]));
+  const thumbs = el('div', { className: 'pp-thumbs', role: 'listbox', ariaLabel: 'Portraits' });
+  ids.forEach((id, k) => {
+    if (k === same.length && same.length) thumbs.append(el('span', { className: 'pp-sep', textContent: 'Autres' }));
+    const p = PORTRAITS[id];
+    const small = p.small && portraitUrl(id, true) !== portraitUrl(id);
+    const thumb = el('img', { src: portraitUrl(id, true), alt: p.name, loading: 'lazy' });
+    if (!small) thumb.style.objectPosition = focusPosition(id); // grande image : carré recadré sur le visage
+    const t = el('button', { type: 'button', className: `pp-thumb${id === ids[i] ? ' selected' : ''}${fits(p) ? '' : ' other'}`,
+      title: `${p.name}${p.species?.length ? ` (${p.species.map((x) => SPECIES[x]?.name.toLowerCase() ?? x).join(', ')})` : ''}`,
+      role: 'option', ariaSelected: String(id === ids[i]) }, thumb);
+    t.addEventListener('click', () => pickPortrait(id));
+    thumbs.append(t);
+  });
+  box.replaceChildren(
+    el('div', { className: 'pp-main' }, arrow(-1, 'Portrait précédent'),
+      el('figure', { className: 'pp-big' }, portraitImg(ids[i], cur.name),
+        el('figcaption', {}, el('b', { textContent: cur.name ?? '' }), el('small', { textContent: [
+          (cur.species ?? []).map((x) => SPECIES[x]?.name ?? x).join(', '),
+          (cur.classes ?? []).map((x) => CLASSES[x]?.name.toLowerCase() ?? x).join(', '),
+          `${i + 1} / ${ids.length}`].filter(Boolean).join(' · ') }))),
+      arrow(1, 'Portrait suivant')),
+    thumbs);
+  const sel = thumbs.querySelector('.selected');
+  if (sel) requestAnimationFrame(() => { thumbs.scrollLeft = sel.offsetLeft - (thumbs.clientWidth - sel.clientWidth) / 2; });
+}
+
 renderCreation();
 
 if (SOLO) setupSoloLobby();
@@ -202,6 +252,7 @@ $('#create-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const f = new FormData(e.target);
   const character = { ...creation, name: f.get('name') };
+  if (!PORTRAITS[character.portrait]) delete character.portrait;
   const v = validateCreation(character);
   if (!v.ok) return showError(v.errors.join(' '));
   enter({ t: 'create', password: f.get('password') || 'solo', character });
@@ -226,7 +277,7 @@ net.handlers.welcome = () => {
   if (!TOUCH) addLog('Déplacement : clic, ou ZQSD (WASD en QWERTY) et les flèches. Deux touches pour les diagonales.', 'system');
   // Médaillon : recadrage du sprite du joueur (léger : ne redessine que si l'image change).
   setInterval(() => {
-    const ok = drawPortrait(game.scene, $('#h-face'));
+    const ok = drawPortrait(game.scene, $('#h-face'), game.self);
     $('#h-medal').classList.toggle('has-face', ok);
   }, 1000);
 };
@@ -313,6 +364,7 @@ function renderHud() {
   $('#h-name').textContent = c.name;
   $('#h-level').textContent = `${CLASSES[c.cls].name} niv. ${c.level}`;
   $('#h-lvl').textContent = c.level;
+  $('#h-medal').classList.toggle('has-face', drawPortrait(game.scene, $('#h-face'), c));
   if ($('#h-face-ico').dataset.cls !== c.cls) { $('#h-face-ico').innerHTML = icon(CLASSES[c.cls].weapon); $('#h-face-ico').dataset.cls = c.cls; }
   $('#h-hp').textContent = `${Math.max(0, c.hp)} / ${s.hpMax} PV · CA ${s.ac}`;
   const hpRatio = Math.max(0, c.hp / s.hpMax);
@@ -357,29 +409,13 @@ function renderHotbar() {
   }));
 }
 
-const ABBR = { for: 'FOR', dex: 'DEX', con: 'CON', int: 'INT', sag: 'SAG', cha: 'CHA' };
 function renderSheet() {
   const c = game.self, s = game.stats;
-  const stats = ABILITIES.map((a) => `<div class="stat" title="${ABILITY_LABELS[a]}"><span class="ab">${ABBR[a] ?? a.toUpperCase()}</span><span class="full">${ABILITY_LABELS[a]}</span><b class="mod">${fmtMod(mod(c.scores[a]))}</b><span class="sc">${c.scores[a]}</span></div>`).join('');
+  if (!c) return;
   const cal = game.cal ? `<h4>Calendrier</h4><p>${ordinal(game.cal.day)} jour de la ${game.cal.lune} (${game.cal.seasonName}), an ${game.cal.year} après le Glas<br><small>Soleil : ${Math.floor(game.cal.sunrise)}h – ${Math.floor(game.cal.sunset)}h${game.meteo ? ` · ${game.meteo.name}` : ''}</small></p>` : '';
-  $('#sheet').innerHTML = `<div class="sheet-page"><button type="button" class="close" aria-label="Fermer">Fermer</button>
-    <header class="sh-head"><div class="sh-name">${c.name}</div>
-      <div class="sh-sub">${CLASSES[c.cls].name} de niveau ${c.level} · ${SPECIES[c.species].name} · ${BACKGROUNDS[c.background].name}</div></header>
-    <div class="orn-rule" aria-hidden="true"></div>
-    <div class="stat-block">${stats}</div>
-    <div class="vitals">
-      <div class="vital ac"><b>${s.ac}</b><span>Armure</span></div>
-      <div class="vital hp"><b>${Math.max(0, c.hp)}<small>/${s.hpMax}</small></b><span>Points de vie</span></div>
-      <div class="vital"><b>${fmtMod(s.prof)}</b><span>Maîtrise</span></div>
-    </div>
-    <h4>Combat</h4><table>
-      <tr><td>${s.weapon.name}</td><td>${fmtMod(s.weaponAttack)}, ${s.weapon.dice[0]}d${s.weapon.dice[1]}${fmtMod(s.weaponDmgMod)}</td></tr>
-      ${s.maxResources.slots ? `<tr><td>Attaque de sort / DD</td><td>${fmtMod(s.spellAttack)} / ${s.spellDC}</td></tr>` : ''}
-      <tr><td>Expérience</td><td>${c.xp}${s.nextXp ? ` / ${s.nextXp}` : ''}</td></tr>
-      <tr><td>Or</td><td>${c.gold} po</td></tr>
-    </table>
-    <h4>Don d'origine</h4><p><b>${s.feat.name}</b> — ${s.feat.desc}</p>
-    ${cal}</div>`;
+  const scroll = $('#sheet').scrollTop;
+  $('#sheet').innerHTML = sheetHtml(c, s, cal);
+  $('#sheet').scrollTop = scroll;
 }
 
 // ------------------------------------------------------------------ sac
@@ -536,7 +572,11 @@ function openDialogue(m) {
   };
   m.topics.forEach((t, i) => choice(i + 1, t.label, t.heard ? 'heard' : '', () => net.send({ t: 'talk', id: m.id, topic: t.id })));
   choice(m.topics.length + 1, 'Partir', 'bye', () => box.classList.add('hidden'));
+  const npc = game.state?.npcs?.find((n) => n.id === m.id) ?? (String(m.id).startsWith('n_') ? { key: String(m.id).slice(2) } : null);
+  const pid = npcPortraitId(npc);
+  box.classList.add('has-portrait'); // portrait du PNJ, ou repli à son initiale
   box.replaceChildren(
+    el('figure', { className: `dlg-portrait${pid ? '' : ' none'}` }, pid ? portraitImg(pid, portraitEntry(pid)?.name ?? '') : portraitFallback(m.name)),
     el('div', { className: 'dlg-head' }, el('b', { textContent: m.name }), el('span', { textContent: m.title ? m.title : '' })),
     el('div', { className: 'dlg-body' },
       el('p', { className: 'dlg-text', textContent: fr(`« ${m.text} »`) }),

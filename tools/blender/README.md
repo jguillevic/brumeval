@@ -47,3 +47,8 @@ Chargé automatiquement par `client/prerendu-batiments.js` (aucun code à ajoute
 - Sorties : `client/assets/prerendu/batiments/<id>/{exterieur,ombre,interieur}.png` + `meta.json` (left/top = coin haut-gauche de l'image en pixels monde) ; `_props/<clé>.png` + `_props/meta.json` (ox/oy = point des pieds, au centre de la case).
 - Rendus sur 2 fils (CPU) : église ≈ 6 min (`eglise.py exterieur`), maisons ≈ 18 min.
 - `loup.py` : loup affamé (monstre `loup`) du mode prérendu : modèle, animations (attente, galop, morsure), planche `client/assets/prerendu/loup.png` + entrée `loup` de `meta.json` (≈ 8 min, `--test` pour un aperçu rapide).
+
+## Portraits
+
+Les essais de portraits rendus dans Blender (bustes procéduraux sur les modèles de Flare) ont été abandonnés : le script et les images
+provisoires ont été retirés. Les portraits viennent de Battle for Wesnoth, voir `tools/portraits/wesnoth.py`.
