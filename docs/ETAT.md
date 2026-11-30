@@ -14,6 +14,7 @@ RPG navigateur isométrique, fantasy sombre, règles D&D SRD 5.2.1, univers orig
 Code : `client/online/`, `shared/online.js`, `client/local-net.js`. Tests : `test/online.test.js`. Reste à vérifier sur le vrai Internet.
 
 ## Fait
+- **Retours GitHub (novembre 2026)** : menu vertical fermé par défaut, ouvert par Échap ou le bouton « Menu » (Échap ferme d'abord les panneaux ouverts), raccourcis affichés, entrée « Écran titre » (recharge la page après sauvegarde ; confirmation en ligne) ; bouton Pause à gauche du Menu sur ordinateur ; bouton « Repos » qui ne saute plus au clic ; terre (et non dallage) sous les tentes du camp gobelin et les ruines (#1, #2, #3).
 - **Optimisation (novembre 2026)** :
   - textures déclarées dans un catalogue (`client/textures.js`) et chargées hors de Phaser ; celles du démarrage (décor de base, planches jouables, bâtiments visibles depuis l'arrivée : `client/preload.js`, `startupKeys` de `client/zones.js`) se chargent dès l'écran titre ;
   - écran de chargement (`#loading`) avec barre de progression : plus d'écran noir ;

@@ -45,7 +45,9 @@ export function createPauseUi({ send, scene, log, touch }) {
   const optsBtn = el('button', { id: 'pause-opts-toggle', type: 'button', title: 'Pauses automatiques' });
   optsBtn.innerHTML = `<i>${ICON_HOURGLASS}</i><span class="lbl">Pauses</span>`;
   optsBtn.addEventListener('click', () => togglePanel());
-  document.querySelector('#toggles')?.append(optsBtn);
+  // Dans le menu, avec les réglages (avant le son et le retour à l'écran titre).
+  const toggles = document.querySelector('#toggles');
+  toggles?.insertBefore(optsBtn, toggles.querySelector('.menu-sep + *'));
   hud.append(frame, btn, badge, panel);
 
   function loadPrefs() {
