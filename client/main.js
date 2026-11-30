@@ -7,11 +7,14 @@ import { ordinal } from '../shared/calendar.js';
 import { buildingAt } from '../shared/map.js';
 
 import { startGame } from './scene.js';
-import { icon } from './icons.js';
+import { icon, uiIcon } from './icons.js';
+import { drawPortrait } from './ui-portrait.js';
 import { audio, themeFor } from './audio.js';
 import { gfxMode, setGfxMode } from './pixelart.js';
 
 const $ = (s) => document.querySelector(s);
+// Typographie française : espaces insécables avant « ; : ! ? » et à l'intérieur des guillemets.
+const fr = (t) => String(t).replace(/« /g, '«\u00a0').replace(/ ([»;:!?])/g, '\u00a0$1');
 const el = (tag, props = {}, ...children) => {
   const e = Object.assign(document.createElement(tag), props);
   for (const c of children) e.append(c);
@@ -50,6 +53,9 @@ const net = {
 };
 
 const game = { started: false, self: null, stats: null, scene: null, state: null };
+
+// Icônes de l'interface (boutons du menu).
+document.querySelectorAll('[data-ico]').forEach((i) => { i.innerHTML = uiIcon(i.dataset.ico); });
 
 function showError(text, inGame = false) {
   if (inGame) addLog(text, 'bad');
@@ -113,7 +119,7 @@ function renderCreation() {
 
   // Achat de points.
   const left = POINT_BUY_BUDGET - pointBuyCost(creation.scores);
-  $('#points-left').textContent = `— achat de points : ${left} / ${POINT_BUY_BUDGET} restants`;
+  $('#points-left').textContent = `Achat de points : ${left} / ${POINT_BUY_BUDGET} restants`;
   const valid = validateCreation({ ...creation, name: 'Test' }).ok;
   const fin = valid ? finalScores(creation) : creation.scores;
   $('#scores').replaceChildren(...ABILITIES.map((a) => {
@@ -203,6 +209,11 @@ net.handlers.welcome = () => {
     onThunder: () => audio.sfx('tonnerre'),
     onClickLore: (id) => net.send({ t: 'read', id }),
   });
+  // Médaillon : recadrage du sprite du joueur (léger : ne redessine que si l'image change).
+  setInterval(() => {
+    const ok = drawPortrait(game.scene, $('#h-face'));
+    $('#h-medal').classList.toggle('has-face', ok);
+  }, 1000);
 };
 net.handlers.self = (m) => {
   if (m.dead && !game.wasDead) audio.sfx('mort');
@@ -227,8 +238,8 @@ net.handlers.state = (m) => {
   const temps = m.meteo && m.meteo.intensity > 0.2 ? `, ${m.meteo.name}` : '';
   $('#h-region').textContent = `${m.me.region} · ${h}h, ${periodName}${temps}${m.me.inCombat ? ' · en combat' : ''}`;
   $('#rest-btn').classList.toggle('hidden', !m.me.nearTemple);
-  const auto = document.querySelector('.slot.auto .cd');
-  if (auto) auto.style.height = `${Math.min(100, (m.me.cooldown / 2) * 100)}%`;
+  const cd = Math.min(1, Math.max(0, (m.me.cooldown ?? 0) / 2));
+  for (const s of document.querySelectorAll('#hotbar .slot.timed')) s.style.setProperty('--cd', cd.toFixed(3));
 };
 net.handlers.fx = (m) => {
   game.scene?.showFx(m);
@@ -286,10 +297,15 @@ function renderHud() {
   if (!c) return;
   $('#h-name').textContent = c.name;
   $('#h-level').textContent = `${CLASSES[c.cls].name} niv. ${c.level}`;
+  $('#h-lvl').textContent = c.level;
+  if ($('#h-face-ico').dataset.cls !== c.cls) { $('#h-face-ico').innerHTML = icon(CLASSES[c.cls].weapon); $('#h-face-ico').dataset.cls = c.cls; }
   $('#h-hp').textContent = `${Math.max(0, c.hp)} / ${s.hpMax} PV · CA ${s.ac}`;
-  $('#h-hp-fill').style.width = `${Math.max(0, (c.hp / s.hpMax) * 100)}%`;
+  const hpRatio = Math.max(0, c.hp / s.hpMax);
+  $('#h-hp-fill').style.width = `${hpRatio * 100}%`;
+  $('#portrait').classList.toggle('low', hpRatio > 0 && hpRatio <= 0.3);
   const lo = XP_TABLE[c.level - 1], hi = XP_TABLE[c.level] ?? lo;
   $('#h-xp-fill').style.width = `${hi > lo ? ((c.xp - lo) / (hi - lo)) * 100 : 100}%`;
+  $('#portrait .bar.xp').title = `Expérience : ${c.xp}${s.nextXp ? ` / ${s.nextXp}` : ''}`;
   const r = c.resources, mr = s.maxResources;
   const parts = [`XP ${c.xp}${s.nextXp ? ` / ${s.nextXp}` : ''}`, `${c.gold} po`];
   if (mr.slots) parts.push(`Sorts <b>${r.slots}/${mr.slots}</b>`);
@@ -314,28 +330,41 @@ function renderHotbar() {
     if (id === 'potion') count = c.inventory.potion_soins ?? 0;
     else if (def.cost === 'slot') count = c.resources.slots + (c.resources.freeSpell ?? 0);
     else if (def.cost) count = c.resources[def.cost];
-    const b = el('div', { className: `slot${auto ? ' auto' : ''}`, title: auto ? 'Attaque automatique : cliquez sur un ennemi' : `Touche ${key}` },
-      el('span', { className: 'key', textContent: auto ? 'auto' : key }), el('span', { textContent: def.name }),
-      el('span', { className: 'count', textContent: String(count) }));
-    if (auto) b.append(el('div', { className: 'cd' }));
-    else b.addEventListener('click', () => useKey(key));
+    const timed = !def.instant;
+    const b = el('div', {
+      className: `slot${auto ? ' auto' : ''}${timed ? ' timed' : ''}${count !== '' && !count ? ' spent' : ''}`,
+      title: auto ? `${def.name} (automatique : touchez un ennemi)` : `${def.name} (touche ${key})`,
+    });
+    b.innerHTML = `<span class="face">${icon(id)}</span><span class="cd"></span><span class="key">${auto ? 'A' : key}</span>`
+      + `<span class="name">${def.name}</span>${count !== '' ? `<span class="count">${count ?? 0}</span>` : ''}`;
+    if (!auto) { b.setAttribute('role', 'button'); b.addEventListener('click', () => useKey(key)); }
     return b;
   }));
 }
 
+const ABBR = { for: 'FOR', dex: 'DEX', con: 'CON', int: 'INT', sag: 'SAG', cha: 'CHA' };
 function renderSheet() {
   const c = game.self, s = game.stats;
-  const rows = ABILITIES.map((a) => `<tr><td>${ABILITY_LABELS[a]}</td><td>${c.scores[a]} (${fmtMod(mod(c.scores[a]))})</td></tr>`).join('');
-  $('#sheet').innerHTML = `<button type="button" class="close">Fermer</button><b>${c.name}</b> — ${SPECIES[c.species].name}, ${BACKGROUNDS[c.background].name}<br>
-    ${CLASSES[c.cls].name} niveau ${c.level} · Maîtrise ${fmtMod(s.prof)}
-    ${game.cal ? `<h4>Calendrier</h4>${ordinal(game.cal.day)} jour de la ${game.cal.lune} (${game.cal.seasonName}), an ${game.cal.year} après le Glas<br><small>Soleil : ${Math.floor(game.cal.sunrise)}h – ${Math.floor(game.cal.sunset)}h${game.meteo ? ` · ${game.meteo.name}` : ''}</small>` : ''}
-    <h4>Caractéristiques</h4><table>${rows}</table>
+  const stats = ABILITIES.map((a) => `<div class="stat" title="${ABILITY_LABELS[a]}"><span class="ab">${ABBR[a] ?? a.toUpperCase()}</span><span class="full">${ABILITY_LABELS[a]}</span><b class="mod">${fmtMod(mod(c.scores[a]))}</b><span class="sc">${c.scores[a]}</span></div>`).join('');
+  const cal = game.cal ? `<h4>Calendrier</h4><p>${ordinal(game.cal.day)} jour de la ${game.cal.lune} (${game.cal.seasonName}), an ${game.cal.year} après le Glas<br><small>Soleil : ${Math.floor(game.cal.sunrise)}h – ${Math.floor(game.cal.sunset)}h${game.meteo ? ` · ${game.meteo.name}` : ''}</small></p>` : '';
+  $('#sheet').innerHTML = `<div class="sheet-page"><button type="button" class="close" aria-label="Fermer">Fermer</button>
+    <header class="sh-head"><div class="sh-name">${c.name}</div>
+      <div class="sh-sub">${CLASSES[c.cls].name} de niveau ${c.level} · ${SPECIES[c.species].name} · ${BACKGROUNDS[c.background].name}</div></header>
+    <div class="orn-rule" aria-hidden="true"></div>
+    <div class="stat-block">${stats}</div>
+    <div class="vitals">
+      <div class="vital ac"><b>${s.ac}</b><span>Armure</span></div>
+      <div class="vital hp"><b>${Math.max(0, c.hp)}<small>/${s.hpMax}</small></b><span>Points de vie</span></div>
+      <div class="vital"><b>${fmtMod(s.prof)}</b><span>Maîtrise</span></div>
+    </div>
     <h4>Combat</h4><table>
-      <tr><td>Classe d'armure</td><td>${s.ac}</td></tr>
       <tr><td>${s.weapon.name}</td><td>${fmtMod(s.weaponAttack)}, ${s.weapon.dice[0]}d${s.weapon.dice[1]}${fmtMod(s.weaponDmgMod)}</td></tr>
       ${s.maxResources.slots ? `<tr><td>Attaque de sort / DD</td><td>${fmtMod(s.spellAttack)} / ${s.spellDC}</td></tr>` : ''}
+      <tr><td>Expérience</td><td>${c.xp}${s.nextXp ? ` / ${s.nextXp}` : ''}</td></tr>
+      <tr><td>Or</td><td>${c.gold} po</td></tr>
     </table>
-    <h4>Don</h4>${s.feat.name} — <small>${s.feat.desc}</small>`;
+    <h4>Don d'origine</h4><p><b>${s.feat.name}</b> — ${s.feat.desc}</p>
+    ${cal}</div>`;
 }
 
 // ------------------------------------------------------------------ sac
@@ -358,10 +387,10 @@ function renderBag() {
     ? `<div class="detail">${icon(game.bagSel)}<div><b>${sel.name}</b><small>${sel.desc}</small></div>${game.bagSel === 'potion_soins' ? '<button type="button" class="use" data-use="9">Boire</button>' : ''}${LORE_ITEMS[game.bagSel] ? `<button type="button" class="use" data-read="${game.bagSel}">Lire</button>` : ''}</div>`
     : '<div class="detail hint">Touchez un objet pour le détail.</div>';
   const armorIcon = cls.armor.base >= 13 ? 'armure' : 'robe';
-  $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold">${icon('or')}${c.gold} po</span><button type="button" class="close">Fermer</button></div>
+  $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or">${icon('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="close">Fermer</button></div>
     <div class="equip">
-      <div class="eq">${icon(cls.weapon)}<span>${WEAPONS[cls.weapon].name}</span></div>
-      <div class="eq">${icon(armorIcon)}<span>${cls.armor.name}</span></div>
+      <div class="eq"><span class="eq-slot">${icon(cls.weapon)}</span><span><small>Arme</small>${WEAPONS[cls.weapon].name}</span></div>
+      <div class="eq"><span class="eq-slot">${icon(armorIcon)}</span><span><small>Armure</small>${cls.armor.name}</span></div>
     </div>
     <div class="grid">${cells.join('')}</div>${detail}
     <p class="warn-death">À votre mort, l'or et le contenu du sac tombent dans votre dépouille. L'équipement porté reste sur vous.</p>`;
@@ -398,6 +427,7 @@ function toggleSheet() {
   renderSheet();
 }
 $('#sheet-toggle').addEventListener('click', toggleSheet);
+$('#h-medal').addEventListener('click', toggleSheet);
 $('#sheet').addEventListener('click', (e) => { if (e.target.closest('.close')) toggleSheet(); });
 $('#log-toggle').addEventListener('click', () => {
   const open = $('#log').classList.toggle('open');
@@ -438,6 +468,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Enter') { chatInput.focus(); e.preventDefault(); return; }
+  if (dialogueKey(e)) return;
   if (['1', '2', '9'].includes(e.key)) useKey(e.key);
   if (e.key === 'c' || e.key === 'C') toggleSheet();
   if (e.key === 'i' || e.key === 'I') toggleBag();
@@ -472,20 +503,32 @@ function closePanels() {
 function openDialogue(m) {
   game.dialogueNpc = m.id;
   const box = $('#dialogue');
+  const choices = [];
+  const choice = (n, label, cls, onPick) => {
+    const b = el('button', { type: 'button', className: cls }, el('span', { className: 'num', textContent: `${n}.` }), el('span', { textContent: label }));
+    b.addEventListener('click', onPick);
+    choices.push(b);
+    return b;
+  };
+  m.topics.forEach((t, i) => choice(i + 1, t.label, t.heard ? 'heard' : '', () => net.send({ t: 'talk', id: m.id, topic: t.id })));
+  choice(m.topics.length + 1, 'Partir', 'bye', () => box.classList.add('hidden'));
   box.replaceChildren(
-    el('div', { className: 'dlg-head' }, el('b', { textContent: m.name }), el('span', { textContent: m.title ? `, ${m.title}` : '' })),
-    el('p', { className: 'dlg-text', textContent: `« ${m.text} »` }),
-    ...(m.after ? [el('p', { className: 'dlg-after', textContent: m.after })] : []),
-    el('div', { className: 'dlg-topics' },
-      ...m.topics.map((t) => {
-        const b = el('button', { type: 'button', className: t.heard ? 'heard' : '', textContent: t.label });
-        b.addEventListener('click', () => net.send({ t: 'talk', id: m.id, topic: t.id }));
-        return b;
-      }),
-      (() => { const b = el('button', { type: 'button', className: 'bye', textContent: 'Partir' }); b.addEventListener('click', () => box.classList.add('hidden')); return b; })(),
-    ),
+    el('div', { className: 'dlg-head' }, el('b', { textContent: m.name }), el('span', { textContent: m.title ? m.title : '' })),
+    el('div', { className: 'dlg-body' },
+      el('p', { className: 'dlg-text', textContent: fr(`« ${m.text} »`) }),
+      ...(m.after ? [el('p', { className: 'dlg-after', textContent: fr(m.after) })] : [])),
+    el('div', { className: 'dlg-topics' }, ...choices),
   );
   box.classList.remove('hidden');
+}
+// Choix au clavier (1, 2, 3…) tant que le dialogue est ouvert.
+function dialogueKey(e) {
+  const box = $('#dialogue');
+  if (box.classList.contains('hidden') || !/^[1-9]$/.test(e.key)) return false;
+  const b = box.querySelectorAll('.dlg-topics button')[Number(e.key) - 1];
+  if (!b) return false;
+  b.click();
+  return true;
 }
 
 // ------------------------------------------------------------------ écrits et fragments
@@ -493,7 +536,10 @@ function openReading(m) {
   const box = $('#reading');
   const close = el('button', { type: 'button', className: 'close', textContent: 'Fermer' });
   close.addEventListener('click', () => box.classList.add('hidden'));
-  box.replaceChildren(el('div', { className: 'parchment' }, el('h4', { textContent: m.title }), el('p', { textContent: m.text }), close));
+  box.replaceChildren(el('div', { className: 'scroll' },
+    el('div', { className: 'rod', ariaHidden: 'true' }),
+    el('div', { className: 'parchment' }, el('h4', { textContent: m.title }), el('div', { className: 'orn-rule', ariaHidden: 'true' }), el('p', { textContent: fr(m.text) }), close),
+    el('div', { className: 'rod', ariaHidden: 'true' })));
   box.classList.remove('hidden');
 }
 
@@ -510,12 +556,14 @@ function renderNotes() {
   const notes = (c.notes ?? []).map(fragmentText).filter(Boolean);
   const close = el('button', { type: 'button', className: 'close', textContent: 'Fermer' });
   close.addEventListener('click', toggleNotes);
-  $('#notes').replaceChildren(
+  const opened = new Set([...$('#notes').querySelectorAll('details[open] summary')].map((x) => x.textContent));
+  $('#notes').replaceChildren(el('div', { className: 'notes-page' },
     el('div', { className: 'bag-head' }, el('b', { textContent: 'Fragments' }), el('span', { className: 'count', textContent: `${notes.length} trouvé${notes.length > 1 ? 's' : ''}` }), close),
+    el('div', { className: 'orn-rule', ariaHidden: 'true' }),
     notes.length
-      ? el('div', { className: 'frag-list' }, ...notes.map((n) => el('details', {}, el('summary', { textContent: n.title }), el('p', { textContent: n.text }))))
+      ? el('div', { className: 'frag-list' }, ...notes.map((n) => el('details', { open: opened.has(n.title) }, el('summary', { textContent: n.title }), el('p', { textContent: fr(n.text) }))))
       : el('p', { className: 'frag-empty', textContent: 'Rien encore. Les murs, les tombes et les morts ont pourtant beaucoup à dire, à qui sait regarder.' }),
-  );
+  ));
 }
 function toggleNotes() {
   const open = $('#notes').classList.toggle('hidden') === false;
@@ -527,14 +575,23 @@ $('#notes-toggle').addEventListener('click', toggleNotes);
 
 // ------------------------------------------------------------------ son
 const soundBtn = $('#sound-toggle');
-soundBtn.textContent = audio.label();
-soundBtn.addEventListener('click', () => { audio.unlock(); audio.cycleMode(); soundBtn.textContent = audio.label(); addLog(audio.label(), 'system'); });
+// Libellé « Son : musique et effets » → titre « Son » + état en petit.
+function setToggleLabel(btn, text) {
+  const [main, ...rest] = text.split(' : ');
+  btn.querySelector('.lbl').textContent = main;
+  let sub = btn.querySelector('.sub');
+  if (!sub) { sub = el('span', { className: 'sub' }); btn.querySelector('.lbl').after(sub); }
+  sub.textContent = rest.join(' : ');
+  btn.title = text;
+}
+setToggleLabel(soundBtn, audio.label());
+soundBtn.addEventListener('click', () => { audio.unlock(); audio.cycleMode(); setToggleLabel(soundBtn, audio.label()); addLog(audio.label(), 'system'); });
 
 // ------------------------------------------------------------------ graphismes
 const gfxBtn = $('#gfx-toggle');
 const GFX_MODES = { prerendu: 'prérendu', pixel: 'pixel art', ancien: 'ancien' };
 const GFX_ORDER = Object.keys(GFX_MODES);
-gfxBtn.textContent = `Graphismes : ${GFX_MODES[gfxMode()] ?? GFX_MODES.prerendu}`;
+setToggleLabel(gfxBtn, `Graphismes : ${GFX_MODES[gfxMode()] ?? GFX_MODES.prerendu}`);
 gfxBtn.addEventListener('click', () => {
   setGfxMode(GFX_ORDER[(GFX_ORDER.indexOf(gfxMode()) + 1) % GFX_ORDER.length]);
   addLog('Changement de style graphique…', 'system');

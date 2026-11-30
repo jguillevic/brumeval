@@ -6,12 +6,39 @@ export const ICONS = {
   potion_soins: svg('<rect x="13" y="3" width="6" height="5" rx="1" fill="#8a6a4a"/><path d="M12 8h8v4l5 7a7 7 0 0 1-6 10h-6a7 7 0 0 1-6-10l5-7z" fill="#3a2a2a" stroke="#d9d2c3" stroke-width="1.2"/><path d="M8.5 19h15a6 6 0 0 1-5 8.5h-5a6 6 0 0 1-5-8.5z" fill="#c0392b"/><circle cx="13" cy="21" r="1.4" fill="#f5b7a8"/>'),
   dent_loup: svg('<path d="M10 5c6 0 11 2 12 6-2 8-5 13-9 17-1-7-3-14-3-23z" fill="#e8e0c8" stroke="#8b8476" stroke-width="1.2"/><path d="M13 9c2 0 5 1 6 3" stroke="#b5ad98" stroke-width="1" fill="none"/>'),
   os_grave: svg('<g transform="rotate(-35 16 16)"><rect x="7" y="13.5" width="18" height="5" rx="2" fill="#d8d0b8"/><circle cx="7" cy="13" r="3" fill="#d8d0b8"/><circle cx="7" cy="19" r="3" fill="#d8d0b8"/><circle cx="25" cy="13" r="3" fill="#d8d0b8"/><circle cx="25" cy="19" r="3" fill="#d8d0b8"/><path d="M11 16h2M15 15v2M18 16h2" stroke="#7a3a5a" stroke-width="1.4"/></g>'),
+  eclat_cloche: svg('<path d="M9 7l11-3 6 9-5 14-12-4-3-8z" fill="#8a6a34" stroke="#4a3416" stroke-width="1.2"/><path d="M11 9l8-2 4 6" fill="none" stroke="#d9b56a" stroke-width="1.2"/><path d="M12 15l7 2-2 6" fill="none" stroke="#5e4520" stroke-width="1"/>'),
+  carnet_anselme: svg('<path d="M7 5h15a3 3 0 0 1 3 3v19H10a3 3 0 0 1-3-3z" fill="#5a3a22" stroke="#2a1a0e" stroke-width="1.2"/><path d="M10 24h15v3H10a1.5 1.5 0 0 1 0-3z" fill="#d8c8a0"/><path d="M12 9h9M12 12h7" stroke="#c9a45c" stroke-width="1.2"/><rect x="18" y="4" width="3" height="9" fill="#8a2a22"/>'),
   epee_longue: svg('<path d="M24 4l4 0 0 4-14 14-4-4z" fill="#b8bcc4" stroke="#6a6e76"/><path d="M8 18l6 6M7 21l4 4" stroke="#7a5a2e" stroke-width="3" stroke-linecap="round"/><circle cx="6" cy="26" r="2" fill="#c9a45c"/>'),
   masse: svg('<path d="M8 26l10-10" stroke="#6a4a2e" stroke-width="3" stroke-linecap="round"/><circle cx="21" cy="11" r="6" fill="#8a8e96" stroke="#55585e"/><path d="M21 3v3M21 16v3M13 11h3M26 11h3" stroke="#55585e" stroke-width="2"/>'),
   baton: svg('<path d="M7 27L25 5" stroke="#7a5a2e" stroke-width="3" stroke-linecap="round"/><circle cx="25" cy="5" r="3" fill="#7a8fd1"/>'),
   armure: svg('<path d="M9 6l4-2h6l4 2 4 5-3 3v13H8V14l-3-3z" fill="#6a6e76" stroke="#3a3d42"/><path d="M12 10h8M11 15h10M11 20h10" stroke="#8a8e96" stroke-width="1.5"/>'),
   robe: svg('<path d="M12 4h8l3 6-2 18H11L9 10z" fill="#3d4f9a" stroke="#22305f"/><path d="M16 6v20" stroke="#c9a45c" stroke-width="1"/>'),
   inconnu: svg('<rect x="7" y="7" width="18" height="18" rx="3" fill="#2a2a2e" stroke="#5a5a5e"/><text x="16" y="21" text-anchor="middle" font-size="12" fill="#8b8476">?</text>'),
+
+  // --- Capacités (barre d'action) ---
+  arme: svg('<path d="M25 3h4v4L13 23l-4-4z" fill="#d6d9de" stroke="#5a5e66"/><path d="M26 4L12 18" stroke="#fff" stroke-opacity=".5"/><path d="M7 17l8 8" stroke="#c9a45c" stroke-width="2.6" stroke-linecap="round"/><path d="M8 24l-4 4" stroke="#6a4a2e" stroke-width="3" stroke-linecap="round"/><circle cx="4" cy="28" r="1.8" fill="#e3c27a"/>'),
+  trait_de_feu: svg('<path d="M4 28L20 12" stroke="#ff8a3a" stroke-width="2" stroke-linecap="round" opacity=".55"/><path d="M14 18c0-6 6-9 6-14 3 3 9 7 8 14-1 6-6 9-10 9-3 0-4-3-4-9z" fill="#e2541e"/><path d="M18 21c0-4 3-5 4-9 2 2 4 5 3 8-1 3-3 5-5 5s-2-2-2-4z" fill="#ffc35a"/>'),
+  flamme_sacree: svg('<g stroke="#f4e2a0" stroke-width="1.4" stroke-linecap="round" opacity=".8"><path d="M16 2v4M5 8l3 3M27 8l-3 3M3 18h4M25 18h4"/></g><path d="M16 8c3 4 8 7 8 13a8 8 0 0 1-16 0c0-6 5-8 8-13z" fill="#e8c560"/><path d="M16 15c2 3 4 4 4 7a4 4 0 0 1-8 0c0-3 2-4 4-7z" fill="#fff4cc"/>'),
+  projectile_magique: svg('<g fill="#9fb4ff" stroke="#3a4a9a" stroke-width=".8"><path d="M6 8l9 3-9 3 2-3z"/><path d="M11 15l11 3-11 3 2-3z"/><path d="M7 22l9 3-9 3 2-3z"/></g><circle cx="16" cy="11" r="2" fill="#e8eeff"/><circle cx="23" cy="18" r="2.4" fill="#e8eeff"/><circle cx="17" cy="25" r="2" fill="#e8eeff"/>'),
+  soins: svg('<circle cx="16" cy="16" r="12" fill="#e8d48a" opacity=".22"/><path d="M13 5h6v8h8v6h-8v8h-6v-8H5v-6h8z" fill="#f0e2a8" stroke="#8a6a2a" stroke-width="1.2"/>'),
+  second_souffle: svg('<path d="M16 28C7 21 4 16 4 11a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 5-3 10-12 17z" fill="#b8312a" stroke="#5a1410" stroke-width="1.2"/><path d="M8 14c4-2 8 2 13-1M10 19c4-1 6 1 10-1" stroke="#f6dccc" stroke-width="1.6" fill="none" stroke-linecap="round"/>'),
+  fougue: svg('<path d="M18 2L7 18h7l-3 12 14-18h-8z" fill="#f0b24a" stroke="#7a4a10" stroke-width="1.2" stroke-linejoin="round"/><path d="M16 6l-6 10" stroke="#fff3c8" stroke-width="1.2" opacity=".7"/>'),
 };
+ICONS.potion = ICONS.potion_soins;
 
 export const icon = (id) => ICONS[id] ?? ICONS.inconnu;
+
+// --- Icônes de l'interface (trait, couleur héritée) ---
+const ui = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+export const UI_ICONS = {
+  menu: ui('<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="4" cy="6" r=".6" fill="currentColor"/>'),
+  sac: ui('<path d="M8 7c0-3 8-3 8 0"/><path d="M5 9h14l-1.5 11h-11z"/><path d="M9 13h6"/>'),
+  fiche: ui('<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><circle cx="12" cy="11" r="2.2"/><path d="M8.5 18c.6-2.4 6.4-2.4 7 0"/>'),
+  fragments: ui('<path d="M5 4h10l4 4-2 12H7z"/><path d="M9 9h6M9 12h5M9 15h3"/><path d="M19 2l-6 9"/>'),
+  journal: ui('<path d="M3 5c3-1 6-1 9 1v14c-3-2-6-2-9-1z"/><path d="M21 5c-3-1-6-1-9 1v14c3-2 6-2 9-1z"/>'),
+  chat: ui('<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>'),
+  gfx: ui('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  son: ui('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>'),
+  repos: ui('<path d="M12 3c-3 4-5 6-5 9a5 5 0 0 0 10 0c0-3-2-5-5-9z"/><path d="M12 12c-1 1.5-2 2.3-2 3.5a2 2 0 0 0 4 0c0-1.2-1-2-2-3.5z"/>'),
+};
+export const uiIcon = (id) => UI_ICONS[id] ?? '';
