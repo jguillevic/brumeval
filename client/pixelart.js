@@ -328,11 +328,20 @@ export function buildPixelArt(scene) {
   block(scene, 'forge', { top: '#3a3836', left: '#222120', right: '#2c2a28', height: 15 });
 }
 
-export const GFX_KEY = 'brumeval-graphismes';
+// Style graphique : l'adresse (#prerendu, #pixel, #ancien) prime, puis le réglage mémorisé, sinon « prérendu ».
+// L'adresse sert de secours quand le navigateur refuse le stockage local (aperçus, navigation privée).
+export const GFX_KEY = 'brumeval-graphismes-v2';
+const GFX_VALID = ['prerendu', 'pixel', 'ancien'];
 export function gfxMode() {
-  try { return localStorage.getItem(GFX_KEY) ?? 'pixel'; } catch { return 'pixel'; }
+  const h = location.hash.slice(1);
+  if (GFX_VALID.includes(h)) return h;
+  try { const v = localStorage.getItem(GFX_KEY); if (GFX_VALID.includes(v)) return v; } catch { /* stockage indisponible */ }
+  return 'prerendu';
 }
-export function setGfxMode(m) { try { localStorage.setItem(GFX_KEY, m); } catch { /* ignoré */ } }
+export function setGfxMode(m) {
+  try { localStorage.setItem(GFX_KEY, m); } catch { /* ignoré */ }
+  location.hash = m;
+}
 
 // --- Mobilier d'intérieur ---------------------------------------------------------
 const TONNEAU = [

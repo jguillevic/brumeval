@@ -521,9 +521,9 @@ soundBtn.addEventListener('click', () => { audio.unlock(); audio.cycleMode(); so
 
 // ------------------------------------------------------------------ graphismes
 const gfxBtn = $('#gfx-toggle');
-const GFX_MODES = { pixel: 'pixel art', prerendu: 'prérendu', ancien: 'ancien' };
+const GFX_MODES = { prerendu: 'prérendu', pixel: 'pixel art', ancien: 'ancien' };
 const GFX_ORDER = Object.keys(GFX_MODES);
-gfxBtn.textContent = `Graphismes : ${GFX_MODES[gfxMode()] ?? GFX_MODES.pixel}`;
+gfxBtn.textContent = `Graphismes : ${GFX_MODES[gfxMode()] ?? GFX_MODES.prerendu}`;
 gfxBtn.addEventListener('click', () => {
   setGfxMode(GFX_ORDER[(GFX_ORDER.indexOf(gfxMode()) + 1) % GFX_ORDER.length]);
   addLog('Changement de style graphique…', 'system');
