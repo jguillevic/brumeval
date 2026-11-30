@@ -129,6 +129,7 @@ test('zone : combat, mort lourde et dépouille', () => {
   assert.ok(p.dead);
   assert.equal(c.gold, 0);
   const corpse = [...zone.loot.values()].find((l) => l.owner === 'Aldric');
+  assert.equal(corpse.cls, 'guerrier', 'la dépouille garde la classe (planche couchée côté client)');
   assert.ok([...zone.loot.values()].some((l) => l.monster === 'loup'), 'le loup laisse sa dépouille');
   assert.equal(corpse.gold, 42);
   assert.equal(corpse.owner, 'Aldric');
