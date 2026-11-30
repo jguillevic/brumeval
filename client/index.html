@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Brumeval</title>
   <meta name="claude:viewport-fit-sides" content="cover" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&amp;family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&amp;family=IM+Fell+English:ital@0;1&amp;display=swap" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -13,8 +16,13 @@
   <!-- Écran d'accueil : connexion / création -->
   <section id="lobby" class="panel-screen">
     <div class="lobby-card">
-      <h1>Brumeval</h1>
-      <p class="tagline">Les cendres du Glas tombent depuis sept hivers. Les morts ne restent plus couchés.</p>
+      <header class="title-block">
+        <div class="title-crest" aria-hidden="true"></div>
+        <h1>Brumeval</h1>
+        <div class="orn-sep" aria-hidden="true"></div>
+        <p class="tagline">Les cendres du Glas tombent depuis sept hivers. Les morts ne restent plus couchés.</p>
+      </header>
+      <div class="book">
       <div class="tabs">
         <button data-tab="login" class="active">Connexion</button>
         <button data-tab="create">Nouveau personnage</button>
@@ -46,29 +54,36 @@
       <p id="lobby-error" class="error"></p>
       <p id="solo-note" class="hidden"></p>
       <p class="srd">Règles : SRD 5.2.1 (D&amp;D 2024), Wizards of the Coast, licence CC-BY-4.0.</p>
+      </div>
     </div>
   </section>
 
   <!-- Interface en jeu -->
   <section id="hud" class="hidden">
     <div id="portrait">
-      <div class="who"><span id="h-name"></span> <span id="h-level"></span></div>
-      <div class="bar hp"><div id="h-hp-fill"></div><span id="h-hp"></span></div>
-      <div class="bar xp"><div id="h-xp-fill"></div><span id="h-xp"></span></div>
-      <div id="h-res" class="res"></div>
-      <div id="h-region" class="region"></div>
+      <button type="button" id="h-medal" class="medal" title="Fiche (C)" aria-label="Fiche de personnage">
+        <span id="h-face-ico" class="medal-ico"></span><canvas id="h-face" width="112" height="112"></canvas>
+        <span id="h-lvl" class="lvl-gem"></span>
+      </button>
+      <div class="pinfo">
+        <div class="who"><span id="h-name"></span> <span id="h-level"></span></div>
+        <div class="vial"><div class="bar hp"><div id="h-hp-fill"></div><span id="h-hp"></span></div></div>
+        <div class="bar xp"><div id="h-xp-fill"></div><span id="h-xp"></span></div>
+        <div id="h-res" class="res"></div>
+        <div id="h-region" class="region"></div>
+      </div>
     </div>
     <div id="hotbar"></div>
-    <button id="rest-btn" class="hidden">Repos long à l'église</button>
-    <button id="menu-btn" type="button" aria-expanded="false">Menu<span id="menu-badge" class="hidden"></span></button>
+    <button id="rest-btn" type="button" class="hidden">Repos long à l'église</button>
+    <button id="menu-btn" type="button" aria-expanded="false"><i data-ico="menu"></i><span class="lbl">Menu</span><span id="menu-badge" class="hidden"></span></button>
     <nav id="toggles">
-      <button id="bag-toggle" type="button" title="Sac (I)">Sac</button>
-      <button id="notes-toggle" type="button" title="Fragments (N)">Fragments</button>
-      <button id="sheet-toggle" type="button" title="Fiche (C)">Fiche</button>
-      <button id="log-toggle" type="button" title="Journal (J)">Journal</button>
-      <button id="gfx-toggle" type="button">Graphismes</button>
-      <button id="sound-toggle" type="button" title="Son (M)">Son</button>
-      <button id="chat-toggle" type="button" title="Discussion">Chat<span id="chat-badge" class="hidden"></span></button>
+      <button id="bag-toggle" type="button" title="Sac (I)"><i data-ico="sac"></i><span class="lbl">Sac</span></button>
+      <button id="sheet-toggle" type="button" title="Fiche (C)"><i data-ico="fiche"></i><span class="lbl">Fiche</span></button>
+      <button id="notes-toggle" type="button" title="Fragments (N)"><i data-ico="fragments"></i><span class="lbl">Fragments</span></button>
+      <button id="log-toggle" type="button" title="Journal (J)"><i data-ico="journal"></i><span class="lbl">Journal</span></button>
+      <button id="chat-toggle" type="button" title="Discussion"><i data-ico="chat"></i><span class="lbl">Chat</span><span id="chat-badge" class="hidden"></span></button>
+      <button id="gfx-toggle" type="button"><i data-ico="gfx"></i><span class="lbl">Graphismes</span></button>
+      <button id="sound-toggle" type="button" title="Son (M)"><i data-ico="son"></i><span class="lbl">Son</span></button>
     </nav>
     <div id="sheet" class="hidden"></div>
     <div id="bag" class="hidden"></div>
@@ -81,7 +96,7 @@
       <div id="chat-lines"></div>
       <input id="chat-input" maxlength="200" placeholder="Entrée pour parler… (/aide pour les commandes)" />
     </div>
-    <div id="death" class="hidden"><div>Vous êtes mort</div><small>Votre or et votre sac gisent là où vous êtes tombé…</small></div>
+    <div id="death" class="hidden"><div class="death-inner"><div class="orn-sep" aria-hidden="true"></div><div class="death-title">Vous êtes mort</div><div class="orn-sep flip" aria-hidden="true"></div><small>Votre or et votre sac gisent là où vous êtes tombé…</small></div></div>
   </section>
 
   <script type="module" src="./main.js"></script>
