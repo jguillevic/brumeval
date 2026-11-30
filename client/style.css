@@ -579,7 +579,7 @@ body.touch #toggles button {
   background: linear-gradient(180deg, rgba(61, 48, 32, 0.7), rgba(26, 18, 10, 0.8)); box-shadow: inset 0 1px 0 rgba(255, 226, 160, 0.14), inset 0 -2px 4px rgba(0, 0, 0, 0.5);
 }
 body.touch #toggles button.on { border-color: var(--gold); background: linear-gradient(180deg, rgba(122, 42, 28, 0.75), rgba(60, 16, 10, 0.85)); }
-body.touch #toggles #gfx-toggle, body.touch #toggles #sound-toggle, body.touch #toggles #chat-toggle { grid-column: 1 / -1; }
+body.touch #toggles #sound-toggle, body.touch #toggles #chat-toggle { grid-column: 1 / -1; }
 body.touch #toggles button .sub { font-size: 13px; }
 
 /* Panneaux plein écran sur téléphone. */

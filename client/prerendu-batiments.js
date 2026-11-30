@@ -122,7 +122,7 @@ export function exteriorStrips(scene, b, render) {
   const out = [];
   // En Canvas avec roundPixels (caméra du mode prérendu), Phaser élargit chaque image d'un demi-pixel :
   // les bandes se chevaucheraient et l'ombre semi-transparente ferait des traits sombres. On compense.
-  const fix = scene.renderer.type === Phaser.CANVAS && scene.pixel;
+  const fix = scene.renderer.type === Phaser.CANVAS;
   const k0 = Math.floor((m.left + 16) / 32), k1 = Math.ceil((m.left + m.width + 16) / 32);
   for (let k = k0; k <= k1; k++) {
     const sx0 = Math.max(0, Math.round(32 * k - 16 - m.left)), sx1 = Math.min(src.width, Math.round(32 * k + 16 - m.left));

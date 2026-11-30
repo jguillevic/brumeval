@@ -1,4 +1,4 @@
-// Construit la démo solo en un seul fichier HTML autonome (pour un artefact ou un envoi direct).
+// Construit la démo solo en un seul fichier HTML autonome (pour un envoi direct ou un usage hors ligne).
 import { build } from 'vite';
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,9 +20,3 @@ for (const f of readdirSync(assets)) {
 html = html.replace('<title>Brumeval</title>', '<title>Brumeval démo solo</title>');
 writeFileSync(join(out, 'brumeval-solo.html'), html);
 console.log(`${out}/brumeval-solo.html (${(html.length / 1024).toFixed(0)} Ko)`);
-
-// Variante « contenu seul » pour un artefact claude.ai (l'hôte ajoute lui-même doctype/head/body).
-const head = html.match(/<head>([\s\S]*)<\/head>/)[1]
-  .replace(/<meta charset[^>]*>/, '').replace(/<meta name="viewport"[^>]*>/, '');
-const body = html.match(/<body>([\s\S]*)<\/body>/)[1];
-writeFileSync(join(out, 'brumeval-artifact.html'), `${head.trim()}\n${body.trim()}\n`);

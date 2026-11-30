@@ -54,7 +54,7 @@ export function createPrerenduAnims(scene) {
 
 const usable = (scene, k) => !!(k && META[k] && scene.textures.exists(`pr_${k}`));
 
-// Clé de planche pour une entité (classe de joueur, type de monstre ou PNJ), ou null (pas de planche : pixel art).
+// Clé de planche pour une entité (classe de joueur, type de monstre ou PNJ), ou null (pas de planche : silhouette de repli).
 // PNJ : `data.sprite` (ex. 'villageois_garde.1') s'il désigne une planche chargée, sinon `npc_<key>`.
 export function prerenduKey(scene, kind, data) {
   if (kind === 'npc' && usable(scene, data.sprite)) return data.sprite;

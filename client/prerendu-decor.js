@@ -1,8 +1,8 @@
-// Mode graphique « prérendu » pour le DÉCOR (sol, arbres, murs, bâtiments, mobilier) :
+// DÉCOR prérendu (sol, arbres, murs, bâtiments, mobilier) :
 // rendus 3D de Flare (CC-BY-SA 3.0, voir LICENSE-ASSETS.md), réduits à la grille 64×32
 // et assombris par scripts hors dépôt. Module autonome : scene.js n'appelle que
-// preloadPrerenduDecor() et les méthodes de PrerenduDecor (chacune peut répondre null
-// pour garder le rendu par défaut).
+// preloadPrerenduDecor() et les méthodes de PrerenduDecor (buildingTex, innerTex et
+// furniture peuvent répondre null : scene.js prend alors un repli plus simple ou s'en passe).
 import { T, WALLS } from '../shared/map.js';
 import solUrl from './assets/prerendu/decor/sol.png';
 import objUrl from './assets/prerendu/decor/objets.png';

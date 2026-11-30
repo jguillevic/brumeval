@@ -4,15 +4,13 @@ import Phaser from 'phaser';
 import { buildWorld, T } from '../shared/map.js';
 import { MONSTERS } from '../shared/monsters.js';
 import { NPCS } from '../shared/lore.js';
-import { buildPixelArt, buildFurniture, block as pixelBlock, gfxMode } from './pixelart.js';
 import { buildingAt } from '../shared/map.js';
 import { SEASONS, skyDarkness } from '../shared/calendar.js';
 import { WeatherFx } from './weather-fx.js';
-import { preloadFeu, hasFeu, makeFeu } from './prerendu-feu.js';
+import { preloadFeu, makeFeu } from './prerendu-feu.js';
 import { preloadPrerendu, createPrerenduAnims, prerenduKey, prerenduMeta, flareDir } from './prerendu.js';
 import { preloadPrerenduDecor, PrerenduDecor } from './prerendu-decor.js';
 import { preloadBatiments, buildingRender, exteriorStrips, interiorImage, interiorMask, propTexture, shadowImage, viewRect, renderGlows, decorImage } from './prerendu-batiments.js';
-import { fallbackProp } from './props-fallback.js';
 
 const TW = 64, TH = 32;
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
@@ -20,16 +18,8 @@ const unIso = (sx, sy) => ({ x: (sx / (TW / 2) + sy / (TH / 2)) / 2, y: (sy / (T
 // Prérendu : main libre de Hugues (pied de la flamme de sa torche) selon la direction Flare 0..7.
 const TORCH_HAND = [[11, -33], [-13, -35], [-9, -31], [1, -31], [-12, -31], [13, -32], [9, -33], [1, -31]];
 
-// Palette « fantasy sombre » : couleurs éteintes, presque monochromes, la lumière vient des flammes.
-const GROUND = {
-  [T.GRASS]: [0x1e2620, 0x1b231d, 0x212a22],
-  [T.PATH]: [0x3a3328, 0x362f25, 0x3e362a],
-  [T.WATER]: [0x0a1117, 0x0b131a, 0x091015],
-  [T.FLOOR]: [0x32302d, 0x2e2c29, 0x353230],
-  [T.DEAD]: [0x1f1b1a, 0x221d1b, 0x1c1918],
-  [T.DIRT]: [0x30281e, 0x2c251c, 0x332a20],
-  [T.BFLOOR]: [0x3a2a1c, 0x36271a, 0x3e2d1e],
-};
+// Types de case qui ont leur propre sol (les autres prennent celui de leur voisinage, voir drawMap).
+const GROUND = new Set([T.GRASS, T.PATH, T.WATER, T.FLOOR, T.DEAD, T.DIRT, T.BFLOOR]);
 // Obscurité selon l'heure (0 = clair, 1 = noir) : même en plein jour, la cendre voile le ciel.
 const darknessAt = (h) => {
   if (h >= 8 && h < 17) return 0.5;
@@ -38,11 +28,19 @@ const darknessAt = (h) => {
   return 0.9;
 };
 const CLASS_COLORS = { guerrier: 0x9a3b32, magicien: 0x3d4f9a, clerc: 0xc9b46a };
-
-const shadeHex = (hex, f) => {
-  const v = parseInt(hex.slice(1, 7), 16);
-  return `#${[(v >> 16) & 255, (v >> 8) & 255, v & 255].map((c) => Math.min(255, Math.floor(c * f)).toString(16).padStart(2, '0')).join('')}`;
-};
+// Butin : petit coffre dessiné pixel par pixel (une lettre = un pixel, agrandi ×2 sans lissage).
+const COFFRE = [
+  '..kkkkkkkkkkkk..',
+  '.kbbbbbbbbbbbbk.',
+  'kbBbbbbyybbbbBbk',
+  'kbBbbbbyybbbbBbk',
+  'kyyyyyyFFyyyyyyk',
+  'kbBbbbbyybbbbBbk',
+  'kbBbbbbbbbbbbBbk',
+  'kBBBBBBBBBBBBBBk',
+  '.kkkkkkkkkkkkkk.',
+];
+const COFFRE_PAL = { k: '#120e0c', b: '#6a4a2e', B: '#3e2a1a', y: '#c9a45c', F: '#ffd060' };
 
 class WorldScene extends Phaser.Scene {
   constructor(callbacks) {
@@ -54,24 +52,20 @@ class WorldScene extends Phaser.Scene {
     this.targetId = null;
   }
 
-  // Les planches prérendues ne sont chargées que dans ce mode (le reste est généré dans create()).
+  // Planches et décor prérendus (Flare, Blender) ; les petites textures d'appoint sont générées dans create().
   preload() {
-    if (gfxMode() === 'prerendu') { preloadPrerendu(this); preloadPrerenduDecor(this); preloadFeu(this); preloadBatiments(this); }
+    preloadPrerendu(this); preloadPrerenduDecor(this); preloadFeu(this); preloadBatiments(this);
   }
 
   create() {
     this.makeTextures();
-    // Mode « prérendu » : personnages et décor rendus en 3D (Flare) ; le pixel art sert de repli.
-    this.prerendu = gfxMode() === 'prerendu';
-    this.pixel = gfxMode() !== 'ancien';
-    if (this.pixel) buildPixelArt(this);
-    if (this.prerendu) createPrerenduAnims(this);
-    this.decor = this.prerendu ? new PrerenduDecor(this) : null;
+    createPrerenduAnims(this);
+    this.decor = new PrerenduDecor(this);
     this.drawMap();
     this.cameras.main.setBackgroundColor('#0b0d10');
-    // En pixel art, zoom entier pour des pixels nets.
-    this.cameras.main.setZoom(this.pixel || Math.min(this.scale.width, this.scale.height) < 600 ? 1 : 1.25);
-    this.cameras.main.roundPixels = this.pixel;
+    // Zoom 1 et positions entières : les rendus gardent leur netteté d'origine.
+    this.cameras.main.setZoom(1);
+    this.cameras.main.roundPixels = true;
     const dbg = new URLSearchParams(location.search);
     if (this.renderer.type === Phaser.WEBGL && !dbg.has('novfx')) this.cameras.main.postFX.addVignette(0.5, 0.5, 0.85, 0.45);
     if (!dbg.has('noash')) this.makeAsh();
@@ -91,59 +85,9 @@ class WorldScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------ textures générées
+  // Textures d'appoint (écrits, butin, lumières, cendre) : tout le reste vient des rendus.
   makeTextures() {
     const g = this.add.graphics();
-    const diamond = (color, key, edge = 0x000000) => {
-      g.clear();
-      g.fillStyle(color).fillPoints([{ x: 32, y: 0 }, { x: 64, y: 16 }, { x: 32, y: 32 }, { x: 0, y: 16 }], true);
-      g.lineStyle(1, edge, 0.12).strokePoints([{ x: 32, y: 0 }, { x: 64, y: 16 }, { x: 32, y: 32 }, { x: 0, y: 16 }], true);
-      for (let i = 0; i < 6; i++) {
-        g.fillStyle(0x000000, 0.08).fillRect(14 + Math.random() * 36, 8 + Math.random() * 16, 2, 1);
-      }
-      g.generateTexture(key, 64, 32);
-    };
-    for (const [t, colors] of Object.entries(GROUND)) colors.forEach((c, i) => diamond(c, `g${t}_${i}`));
-
-    const block = (key, top, left, right, h) => {
-      g.clear();
-      g.fillStyle(left).fillPoints([{ x: 0, y: 16 }, { x: 32, y: 32 }, { x: 32, y: 32 + h }, { x: 0, y: 16 + h }], true);
-      g.fillStyle(right).fillPoints([{ x: 32, y: 32 }, { x: 64, y: 16 }, { x: 64, y: 16 + h }, { x: 32, y: 32 + h }], true);
-      g.fillStyle(top).fillPoints([{ x: 32, y: 0 }, { x: 64, y: 16 }, { x: 32, y: 32 }, { x: 0, y: 16 }], true);
-      g.generateTexture(key, 64, 32 + h);
-    };
-    block('wall', 0x403d39, 0x26241f, 0x312e2a, 30);
-    block('temple', 0x4a3e2e, 0x2c241a, 0x382e22, 46);
-
-    // Arbre : tronc + houppier sombre.
-    g.clear();
-    g.fillStyle(0x000000, 0.25).fillEllipse(32, 86, 40, 14);
-    g.fillStyle(0x261b12).fillRect(28, 58, 8, 28);
-    g.fillStyle(0x121a14).fillCircle(32, 40, 22);
-    g.fillStyle(0x16201a).fillCircle(24, 32, 15);
-    g.fillStyle(0x1a261d).fillCircle(38, 26, 13);
-    g.generateTexture('tree', 64, 96);
-
-    // Tombe.
-    g.clear();
-    g.fillStyle(0x000000, 0.3).fillEllipse(32, 40, 26, 8);
-    g.fillStyle(0x6a6762).fillRoundedRect(24, 14, 16, 26, { tl: 8, tr: 8, bl: 0, br: 0 });
-    g.fillStyle(0x4a4844).fillRect(30, 20, 4, 12).fillRect(27, 23, 10, 3);
-    g.generateTexture('grave', 64, 48);
-
-    // Bâtiments du village.
-    block('maison', 0x3a2420, 0x221815, 0x2b1e1a, 34);
-    block('auberge', 0x4a2e1e, 0x2a1c13, 0x352418, 40);
-    block('forge', 0x3a3836, 0x222120, 0x2c2a28, 30);
-    g.clear();
-    g.fillStyle(0x000000, 0.3).fillEllipse(32, 34, 34, 12);
-    g.fillStyle(0x3e3c3a).fillEllipse(32, 28, 30, 14).fillStyle(0x0a0c10).fillEllipse(32, 26, 20, 8);
-    g.fillStyle(0x4a3a2a).fillRect(17, 6, 3, 22).fillRect(44, 6, 3, 22).fillRect(17, 6, 30, 3);
-    g.generateTexture('puits', 64, 40);
-    // Flamme (temple, forge, torches).
-    g.clear();
-    g.fillStyle(0xff7a20).fillTriangle(8, 20, 16, 0, 24, 20).fillStyle(0xffd060).fillTriangle(11, 20, 16, 7, 21, 20);
-    g.fillStyle(0xff7a20).fillCircle(16, 20, 8).fillStyle(0xffd060).fillCircle(16, 21, 5);
-    g.generateTexture('flamme', 32, 30);
     // Écrits : pupitre, stèle, note, tombe.
     g.clear();
     g.fillStyle(0x3a2a1c).fillRect(14, 14, 4, 18).fillStyle(0x4a3424).fillRect(6, 10, 20, 6);
@@ -173,35 +117,16 @@ class WorldScene extends Phaser.Scene {
       tex.refresh();
     }
 
-    // Personnages (silhouette générique colorée par classe).
-    const humanoid = (key, body, head = 0xc8a888, h = 44) => {
-      g.clear();
-      g.fillStyle(body).fillRoundedRect(8, h - 30, 16, 26, 5);
-      g.fillStyle(0x000000, 0.35).fillRect(8, h - 10, 16, 6);
-      g.fillStyle(head).fillCircle(16, h - 34, 7);
-      g.generateTexture(key, 32, h);
-    };
-    for (const [cls, color] of Object.entries(CLASS_COLORS)) humanoid(`pc_${cls}`, color);
-    // PNJ : silhouettes distinctes (capuche, casque, chapeau, tablier, enfant, dos voûté).
-    for (const [key, def] of Object.entries(NPCS)) this.lookTexture(`npc_${key}`, def.look, g);
-    for (const [type, def] of Object.entries(MONSTERS)) {
-      if (def.shape === 'beast') {
-        g.clear();
-        g.fillStyle(def.color).fillEllipse(20, 22, 32, 14);
-        g.fillStyle(def.color).fillTriangle(30, 12, 40, 18, 32, 22);
-        g.fillStyle(0xd04030).fillCircle(36, 17, 1.5);
-        g.generateTexture(`mob_${type}`, 44, 32);
-      } else if (def.shape === 'small') humanoid(`mob_${type}`, def.color, 0x6e8a3a, 34);
-      else humanoid(`mob_${type}`, def.color, type === 'squelette' ? 0xe8e0c8 : 0x8a9a7a, def.elite ? 50 : 44);
+    // Butin : coffre. Dépouille : sac et crâne.
+    {
+      const tex = this.textures.createCanvas('loot', COFFRE[0].length * 2, COFFRE.length * 2);
+      const ctx = tex.getContext();
+      COFFRE.forEach((row, y) => [...row].forEach((ch, x) => {
+        if (COFFRE_PAL[ch]) { ctx.fillStyle = COFFRE_PAL[ch]; ctx.fillRect(x * 2, y * 2, 2, 2); }
+      }));
+      tex.refresh();
+      tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
-    // Butin : coffre lumineux. Dépouille : sac et crâne.
-    g.clear();
-    g.fillStyle(0x6b4520).fillRect(4, 14, 32, 18);
-    g.fillStyle(0x8a5a2a).fillRoundedRect(4, 6, 32, 12, { tl: 6, tr: 6, bl: 0, br: 0 });
-    g.fillStyle(0xe3c27a).fillRect(4, 16, 32, 3).fillRect(18, 6, 4, 26);
-    g.fillStyle(0xfff0b0).fillRect(18, 15, 4, 5);
-    g.lineStyle(1.5, 0x2a1a0a).strokeRect(4, 6, 32, 26);
-    g.generateTexture('loot', 40, 34);
     g.clear();
     g.fillStyle(0x4a3a2e).fillEllipse(20, 22, 34, 16);
     g.fillStyle(0x5e4a3a).fillEllipse(20, 18, 26, 12);
@@ -225,10 +150,10 @@ class WorldScene extends Phaser.Scene {
     g.destroy();
   }
 
-  // Silhouette pixel art d'après un « look » (PNJ, ou villageois tant que sa planche prérendue manque).
-  lookTexture(key, L, gfx = null) {
+  // Silhouette simple d'après un « look » : repli pour un personnage dont la planche prérendue manque.
+  lookTexture(key, L) {
     if (this.textures.exists(key)) return key;
-    const g = gfx ?? this.make.graphics({ add: false });
+    const g = this.make.graphics({ add: false });
     const h = L.small ? 34 : 44, w = 32;
     const top = L.bent ? 4 : 0;
     g.clear();
@@ -241,7 +166,7 @@ class WorldScene extends Phaser.Scene {
     if (L.helm) g.fillStyle(0x6a6e76).fillRect(hx - 7, hy - 8, 14, 6);
     if (L.hat) g.fillStyle(0x3a2a1a).fillRect(hx - 10, hy - 6, 20, 3).fillRect(hx - 5, hy - 12, 10, 7);
     g.generateTexture(key, w, h);
-    if (!gfx) g.destroy();
+    g.destroy();
     return key;
   }
 
@@ -263,24 +188,13 @@ class WorldScene extends Phaser.Scene {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       let t = tiles[y * W + x];
       if (t === T.PROP) t = this.world.propGround.get(y * W + x) ?? T.FLOOR; // objet de décor : dessiné à part
-      const groundType = GROUND[t] ? t : (t === T.GRAVE ? T.DEAD : t === T.TREE ? T.GRASS : (t === T.BWALL || t === T.DOOR || t === T.FURN) ? T.BFLOOR : T.FLOOR);
-      const v = (x * 7 + y * 13) % 3;
+      const groundType = GROUND.has(t) ? t : (t === T.GRAVE ? T.DEAD : t === T.TREE ? T.GRASS : (t === T.BWALL || t === T.DOOR || t === T.FURN) ? T.BFLOOR : T.FLOOR);
       const p = iso(x, y);
       const ch = chunkFor(x, y);
-      const [gk, gf] = this.decor?.groundFrame(groundType, x, y) ?? [`g${groundType}_${v}`];
+      const [gk, gf] = this.decor.groundFrame(groundType, x, y);
       ch.rt.drawFrame(gk, gf, p.x - TW / 2 - ch.ox, p.y - ch.oy);
-      // Objets en hauteur : sprites séparés pour le tri de profondeur.
-      const base = iso(x + 1, y + 1);
-      const depth = (x + y + 1) * 10;
-      if (this.decor?.placeObject(t, x, y)) continue;
-      if (t === T.TREE) this.add.image(base.x, base.y - 6, 'tree').setOrigin(0.5, 1).setDepth(depth).setAlpha(0.97);
-      else if (t === T.WALL) this.add.image(base.x, base.y, 'wall').setOrigin(0.5, 1).setDepth(depth);
-      else if (t === T.TEMPLE) this.add.image(base.x, base.y, 'temple').setOrigin(0.5, 1).setDepth(depth);
-      else if (t === T.GRAVE) this.add.image(base.x, base.y - 8, 'grave').setOrigin(0.5, 1).setDepth(depth);
-      else if (t === T.HOUSE) this.add.image(base.x, base.y, 'maison').setOrigin(0.5, 1).setDepth(depth);
-      else if (t === T.TAVERN) this.add.image(base.x, base.y, 'auberge').setOrigin(0.5, 1).setDepth(depth);
-      else if (t === T.FORGE) this.add.image(base.x, base.y, 'forge').setOrigin(0.5, 1).setDepth(depth);
-      else if (t === T.WELL) this.add.image(base.x, base.y - 6, 'puits').setOrigin(0.5, 1).setDepth(depth);
+      // Objets en hauteur (arbres, tombes, murs, puits) : sprites séparés pour le tri de profondeur.
+      this.decor.placeObject(t, x, y);
     }
     // Décor du monde (sol, arbres, murs…) : masqué dans un intérieur rendu, dont l'image couvre ce qui est derrière.
     this.mapObjects = this.children.list.slice(n0);
@@ -290,19 +204,15 @@ class WorldScene extends Phaser.Scene {
       const p = iso(tx, ty);
       const space = buildingAt(tx, ty);
       // Bâtiment rendu dans Blender : la flamme se pose à la hauteur indiquée par le rendu (ex. la coupe de l'autel).
-      const fz = space && this.prerendu ? buildingRender(this, this.world.buildings.find((b) => b.id === space))?.meta.flammes?.[label] : undefined;
+      const fz = space ? buildingRender(this, this.world.buildings.find((b) => b.id === space))?.meta.flammes?.[label] : undefined;
       if (fz !== undefined) z = fz * 39.19;
       let f;
       // Brasero rendu dans Blender : la vasque d'abord, la flamme posée sur les braises.
-      const bras = opts.brasero && this.prerendu ? propTexture(this, 'brasero') : null;
+      const bras = opts.brasero ? propTexture(this, 'brasero') : null;
       const extra = [];
       if (bras) { extra.push(this.add.image(p.x, p.y, bras.key).setDisplayOrigin(bras.ox, bras.oy).setDepth((tx + ty) * 10 + 11)); z += 0.72 * 39.19; }
       if (opts.lumiere) f = this.add.zone(p.x, p.y, 1, 1); // simple source de lumière (la lanterne est dans le rendu)
-      else if (this.prerendu && hasFeu(this)) f = makeFeu(this, p.x, p.y - z, scale).setDepth((tx + ty) * 10 + 12);
-      else {
-        f = this.add.image(p.x, p.y - z, 'flamme').setOrigin(0.5, 1).setDepth((tx + ty) * 10 + 12);
-        this.tweens.add({ targets: f, scaleY: { from: 0.85, to: 1.15 }, scaleX: { from: 1.05, to: 0.9 }, duration: 220, yoyo: true, repeat: -1 });
-      }
+      else f = makeFeu(this, p.x, p.y - z, scale).setDepth((tx + ty) * 10 + 12);
       const objs = [f, ...extra];
       if (label) objs.push(this.add.text(p.x, p.y - 44 - z, label, { fontFamily: 'Georgia', fontSize: '11px', color: '#c9a45c' }).setOrigin(0.5).setDepth(99999).setAlpha(0.75));
       this.fires.push({ x: p.x, y: p.y - 12 - z, r, space, objs });
@@ -312,7 +222,7 @@ class WorldScene extends Phaser.Scene {
     this.buildBuildings();
   }
 
-  // Objets de décor du bourg : rendu Blender s'il existe, sinon l'atlas Flare (prérendu), sinon un dessin simple.
+  // Objets de décor du bourg : rendu Blender s'il existe, sinon l'atlas Flare (des caisses pour un objet inconnu).
   // Profondeur : celle de la case de l'objet la plus proche du spectateur (comme les objets de la carte).
   buildDecor() {
     this.lamps = [];
@@ -320,15 +230,12 @@ class WorldScene extends Phaser.Scene {
     for (const d of this.world.decor) {
       const far = Math.max(...d.cases.map(([cx, cy]) => cx + cy));
       const depth = d.blocks ? (d.x + d.y + 1 + far) * 10 : (d.x + d.y) * 10 - 2; // le potager reste sous les pieds
-      let img = this.prerendu ? decorImage(this, d) : null;
-      if (!img && this.decor && flare[d.key]) img = this.decor.image(flare[d.key](d), d.x, d.y, depth);
-      img ??= fallbackProp(this, d);
-      if (!img) continue;
+      const img = decorImage(this, d) ?? this.decor.image(flare[d.key]?.(d) ?? 'crates', d.x, d.y, depth);
       img.setDepth(depth);
       this.mapObjects.push(img);
       if (d.key === 'lanterne') {
         // Position de la flamme dans le rendu Blender (« lumiere » du méta : x, y depuis le coin de la case, hauteur).
-        const [lx, ly, lz] = this.prerendu ? [0.88, 0.5, 1.97] : [0.5, 0.5, 56 / 39.19];
+        const [lx, ly, lz] = [0.88, 0.5, 1.97];
         const p = iso(d.x + lx, d.y + ly), hy = p.y - lz * 39.19;
         const glow = this.add.image(p.x, hy, 'glow_or').setScale(0.55).setAlpha(0.8).setDepth(depth + 1).setVisible(false);
         this.mapObjects.push(glow);
@@ -337,56 +244,34 @@ class WorldScene extends Phaser.Scene {
     }
   }
 
-  // Bâtiments : vus de dehors comme un bloc fermé coiffé d'un toit ; dedans, toit retiré, murs bas devant, mobilier.
+  // Bâtiments : vues rendues dans Blender (extérieur en bandes, intérieur d'un seul tenant).
+  // Repli pour un bâtiment encore sans rendu : un volume de pierre ou de colombages (toutes ses cases à pleine
+  // hauteur) et, s'il est ouvert, les murs du fond et le mobilier de l'atlas Flare.
   buildBuildings() {
-    buildFurniture(this);
     this.buildings = new Map();
     this.renderedLore ??= new Set();
     this.glows = [];
     this.space = null;
     for (const b of this.world.buildings) {
       const outside = [], inside = [];
-      const style = { ...b.colors, timber: !!b.timber, stone: !!b.stone };
-      const tex = (h, door) => {
-        const k = `bld_${b.id}_${h}${door ? `_${door}` : ''}`;
-        const pr = this.decor?.buildingTex(b, h, door);
-        if (pr) return pr;
-        if (!this.textures.exists(k)) pixelBlock(this, k, { ...style, height: h / 2, windows: !b.closed && b.id !== 'forge', door, shutters: !!b.closed });
-        return k;
-      };
-      const inner = (h) => {
-        const k = `iwall_${b.id}_${h}`;
-        const pr = this.decor?.innerTex(b, h);
-        if (pr) return pr;
-        if (!this.textures.exists(k)) pixelBlock(this, k, { top: '#2a2420', left: shadeHex(b.colors.left, 1.25), right: shadeHex(b.colors.right, 1.25), height: h / 2, stone: !!b.stone, timber: !!b.timber });
-        return k;
-      };
-      const low = `iwall_low_${b.id}`;
-      if (!this.textures.exists(low)) pixelBlock(this, low, { top: '#2a2420', left: b.colors.left, right: b.colors.right, height: 4, bricks: false });
-      // Mode prérendu : vues rendues dans Blender (extérieur en bandes, intérieur d'un seul tenant) si elles existent.
-      const render = this.prerendu ? buildingRender(this, b) : null;
+      const render = buildingRender(this, b);
       if (render?.ext) outside.push(...exteriorStrips(this, b, render));
       if (render?.ombre) { const sh = shadowImage(this, render); if (sh) outside.push(sh); }
       if (render?.int && !b.closed) inside.push(interiorImage(this, render));
       for (const t of b.tiles.values()) {
         const base = iso(t.x + 1, t.y + 1), depth = (t.x + t.y + 1) * 10;
         const isDoor = b.door && t.x === b.door.x && t.y === b.door.y;
-        const doorFace = isDoor ? (b.tiles.has(`${t.x + 1},${t.y}`) ? 'left' : 'right') : null;
-        // Vu de dehors, seules les cases du bord avant (faces visibles) comptent : le toit couvre les autres.
-        if (!render?.ext && t.front) outside.push(this.add.image(base.x, base.y, tex(t.height, doorFace)).setOrigin(0.5, 1).setDepth(depth));
-        if (b.closed || isDoor || !t.wall || render?.int) continue;
-        // Murs hauts seulement au fond du bâtiment (bords nord et ouest) ; partout ailleurs, murs bas pour bien voir.
-        const tall = !t.front && (t.y === b.y0 || t.x === b.x0);
-        inside.push(this.add.image(base.x, base.y, tall ? inner(Math.min(t.height, 52)) : low).setOrigin(0.5, 1).setDepth(depth));
+        if (!render?.ext) {
+          const door = isDoor ? (b.tiles.has(`${t.x + 1},${t.y}`) ? 'left' : 'right') : null;
+          const k = this.decor.buildingTex(b, t.height, door) ?? this.decor.block('wall_a', t.height, { door });
+          outside.push(this.add.image(base.x, base.y, k).setOrigin(0.5, 1).setDepth(depth));
+        }
+        // Repli d'un intérieur : murs hauts au fond (bords nord et ouest) seulement, pour bien voir.
+        if (b.closed || isDoor || !t.wall || render?.int || t.front || (t.y !== b.y0 && t.x !== b.x0)) continue;
+        const k = this.decor.innerTex(b, Math.min(t.height, 52));
+        if (k) inside.push(this.add.image(base.x, base.y, k).setOrigin(0.5, 1).setDepth(depth));
       }
-      if (!render?.ext) for (const r of b.rects) outside.push(r.roof === 'fleche' ? this.drawSpire(r) : r.roof === 'tour' ? this.drawSpire(r, { apex: 58, cross: false, bells: false }) : this.drawRoof(r));
-      for (const f of render?.int ? [] : b.furniture) {
-        const base = iso(f.x + 1, f.y + 1), depth = (f.x + f.y + 1) * 10;
-        const pr = this.decor?.furniture(f);
-        if (pr) { inside.push(pr); continue; }
-        const small = ['tonneau', 'enclume', 'cierges'].includes(f.type);
-        inside.push(this.add.image(small ? iso(f.x + 0.5, f.y + 0.5).x : base.x, small ? iso(f.x + 0.5, f.y + 0.5).y + 6 : base.y, `f_${f.type}`).setOrigin(0.5, 1).setDepth(depth));
-      }
+      if (!render?.int && !b.closed) for (const f of b.furniture) { const img = this.decor.furniture(f); if (img) inside.push(img); }
       for (const o of inside) o.setVisible(false);
       const mask = render?.int ? { img: interiorMask(this, render), m: viewRect(render, 'interieur') } : null;
       for (const id of render?.meta.lore ?? []) this.renderedLore.add(id);
@@ -395,86 +280,6 @@ class WorldScene extends Phaser.Scene {
       this.buildings.set(b.id, { def: b, outside, inside, mask });
     }
     this.refreshSpace(null, true);
-  }
-
-  // Toit à deux pans en ardoise ou en tuiles, faîtage dans le sens de la plus grande longueur.
-  drawRoof(r) {
-    const g = this.add.graphics();
-    const h = r.height, rise = Math.min(46, 14 + Math.min(r.x1 - r.x0, r.y1 - r.y0) * 7);
-    const P = (x, y, up = 0) => { const p = iso(x, y); return { x: p.x, y: p.y - up }; };
-    const x0 = r.x0, y0 = r.y0, x1 = r.x1 + 1, y1 = r.y1 + 1;
-    const col = Phaser.Display.Color.HexStringToColor(r.roofColor ?? '#3a3e44').color;
-    const dark = Phaser.Display.Color.ValueToColor(col).darken(25).color;
-    const light = Phaser.Display.Color.ValueToColor(col).lighten(8).color;
-    const lines = Phaser.Display.Color.ValueToColor(col).darken(40).color;
-    const alongY = (y1 - y0) >= (x1 - x0);
-    let faces;
-    if (alongY) {
-      const mx = (x0 + x1) / 2;
-      const R1 = P(mx, y0, h + rise), R2 = P(mx, y1, h + rise);
-      faces = [
-        { pts: [P(x0, y0, h), R1, R2, P(x0, y1, h)], c: dark },          // pan ouest
-        { pts: [P(x1, y0, h), R1, R2, P(x1, y1, h)], c: light },         // pan est (visible)
-        { pts: [P(x0, y1, h), R2, P(x1, y1, h)], c: 0x000000, gable: true }, // pignon
-      ];
-      g.setDepth((r.x1 + r.y1 + 1) * 10 + 5);
-    } else {
-      const my = (y0 + y1) / 2;
-      const R1 = P(x0, my, h + rise), R2 = P(x1, my, h + rise);
-      faces = [
-        { pts: [P(x0, y0, h), R1, R2, P(x1, y0, h)], c: dark },
-        { pts: [P(x0, y1, h), R1, R2, P(x1, y1, h)], c: light },
-        { pts: [P(x1, y0, h), R2, P(x1, y1, h)], c: 0x000000, gable: true },
-      ];
-      g.setDepth((r.x1 + r.y1 + 1) * 10 + 5);
-    }
-    for (const f of faces) {
-      const c = f.gable ? Phaser.Display.Color.HexStringToColor('#3a3228').color : f.c;
-      g.fillStyle(c, 1).fillPoints(f.pts, true);
-      g.lineStyle(1, 0x0a0806, 0.9).strokePoints(f.pts, true);
-    }
-    const xs = faces.flatMap((f) => f.pts.map((q) => q.x)), ys = faces.flatMap((f) => f.pts.map((q) => q.y));
-    g._bounds = new Phaser.Geom.Rectangle(Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-    // Rangs d'ardoises / de tuiles parallèles au faîtage.
-    g.lineStyle(1, lines, 0.55);
-    for (const f of faces.slice(0, 2)) {
-      const [a, r1, r2, d] = f.pts;
-      for (let i = 1; i < 6; i++) {
-        const t = i / 6;
-        g.lineBetween(a.x + (r1.x - a.x) * t, a.y + (r1.y - a.y) * t, d.x + (r2.x - d.x) * t, d.y + (r2.y - d.y) * t);
-      }
-    }
-    return g;
-  }
-
-  // Flèche de clocher : pyramide d'ardoise surmontée d'une croix.
-  drawSpire(r, { apex: apexH = 150, cross = true, bells = true } = {}) {
-    const g = this.add.graphics().setDepth((r.x1 + r.y1 + 1) * 10 + 6);
-    const h = r.height;
-    const P = (x, y, up = 0) => { const p = iso(x, y); return { x: p.x, y: p.y - up }; };
-    const x0 = r.x0, y0 = r.y0, x1 = r.x1 + 1, y1 = r.y1 + 1;
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    const apex = P(cx, cy, h + apexH);
-    const A = P(x0, y0, h), B = P(x1, y0, h), C = P(x1, y1, h), D = P(x0, y1, h);
-    g.fillStyle(0x1e2228, 1).fillPoints([A, B, apex], true);
-    g.fillStyle(0x23272e, 1).fillPoints([A, D, apex], true);
-    g.fillStyle(0x2a2f36, 1).fillPoints([D, C, apex], true);   // face visible gauche
-    g.fillStyle(0x363c44, 1).fillPoints([C, B, apex], true);   // face visible droite (éclairée)
-    g.lineStyle(1, 0x0a0806, 1).strokePoints([D, C, apex], true).strokePoints([C, B, apex], true);
-    g.lineStyle(1, 0x15181c, 0.6);
-    for (let i = 1; i < 8; i++) {
-      const t = i / 8;
-      g.lineBetween(D.x + (apex.x - D.x) * t, D.y + (apex.y - D.y) * t, C.x + (apex.x - C.x) * t, C.y + (apex.y - C.y) * t);
-      g.lineBetween(C.x + (apex.x - C.x) * t, C.y + (apex.y - C.y) * t, B.x + (apex.x - B.x) * t, B.y + (apex.y - B.y) * t);
-    }
-    // Abat-sons (ouvertures du beffroi) sous la flèche.
-    const bell = (x, y) => g.fillStyle(0x0a0806, 1).fillRect(x - 3, y - 14, 6, 12);
-    const mL = P(cx, y1, h - 14), mR = P(x1, cy, h - 14);
-    if (bells) { bell(mL.x - 18, mL.y + 6); bell(mR.x + 18, mR.y + 6); }
-    // Croix.
-    if (cross) g.fillStyle(0x8a7a5a, 1).fillRect(apex.x - 1, apex.y - 16, 3, 16).fillRect(apex.x - 6, apex.y - 12, 13, 3);
-    g._bounds = new Phaser.Geom.Rectangle(D.x, apex.y - 20, B.x - D.x, C.y - apex.y + 24);
-    return g;
   }
 
   // Change ce qui est visible quand on entre ou sort d'un bâtiment.
@@ -628,14 +433,16 @@ class WorldScene extends Phaser.Scene {
       const c = this.add.container(0, 0);
       let sprite;
       if (kind === 'npc' || kind === 'lore') return this.createStatic(id, kind, data);
-      const pr = this.prerendu ? prerenduKey(this, kind, data) : null;
+      const pr = prerenduKey(this, kind, data);
       if (pr) {
         const m = prerenduMeta(pr);
         sprite = this.add.sprite(0, 0, `pr_${pr}`, 6 * 16).setOrigin(m.ox, m.oy);
         sprite.play({ key: `pr_${pr}_idle_6`, startFrame: Math.floor(Math.random() * 4) });
-      } else if (kind === 'player') sprite = this.add.image(0, 0, `pc_${data.cls}`).setOrigin(0.5, 1);
-      else if (kind === 'monster') sprite = this.add.image(0, 0, `mob_${data.type}`).setOrigin(0.5, 1);
-      else sprite = this.add.image(0, 0, data.corpse ? 'corpse' : 'loot').setOrigin(0.5, 0.8);
+      } else if (kind === 'player') sprite = this.add.image(0, 0, this.lookTexture(`pc_${data.cls}`, { body: CLASS_COLORS[data.cls] ?? 0x6a5a4a, head: 0xc8a888 })).setOrigin(0.5, 1);
+      else if (kind === 'monster') {
+        const def = MONSTERS[data.type] ?? {};
+        sprite = this.add.image(0, 0, this.lookTexture(`mob_${data.type}`, { body: def.color ?? 0x5a5a5a, head: 0x8a9a7a, small: def.shape === 'small' })).setOrigin(0.5, 1);
+      } else sprite = this.add.image(0, 0, data.corpse ? 'corpse' : 'loot').setOrigin(0.5, 0.8);
       const shadow = this.add.ellipse(0, 0, 26, 10, 0x000000, pr ? 0 : 0.35); // les sprites Flare ont déjà leur ombre
       if (kind === 'loot') {
         // Halo pulsant (doré : butin, rouge : dépouille) pour repérer le butin de loin.
@@ -687,8 +494,8 @@ class WorldScene extends Phaser.Scene {
     if (kind === 'npc') {
       // Prérendu : sprite animé comme les joueurs (attente / marche / direction via animatePrerendu).
       // Villageois : planche choisie par le serveur (data.sprite, variante), puis la planche de base, puis la silhouette.
-      let pr = this.prerendu ? prerenduKey(this, kind, data) : null;
-      if (!pr && this.prerendu && data.spriteBase && data.spriteBase !== data.sprite) pr = prerenduKey(this, kind, { ...data, sprite: data.spriteBase });
+      let pr = prerenduKey(this, kind, data);
+      if (!pr && data.spriteBase && data.spriteBase !== data.sprite) pr = prerenduKey(this, kind, { ...data, sprite: data.spriteBase });
       let sprite, h;
       if (pr) {
         const m = prerenduMeta(pr);
@@ -697,24 +504,19 @@ class WorldScene extends Phaser.Scene {
         if (data.key === 'melis') sprite.setAlpha(0.82); // l'enfant n'est pas tout à fait là
         h = m.height;
       } else {
-        const tk = this.textures.exists(`npc_${data.key}`) ? `npc_${data.key}` : this.lookTexture(`vlg_${data.sprite ?? data.key}`, data.look ?? { body: 0x5a4a3a, head: 0xb09078 });
+        const tk = this.lookTexture(`vlg_${data.sprite ?? data.key}`, data.look ?? NPCS[data.key]?.look ?? { body: 0x5a4a3a, head: 0xb09078 });
         sprite = this.add.image(0, 0, tk).setOrigin(0.5, 1);
         h = sprite.height;
       }
-      // Les sprites Flare ont déjà leur ombre : l'ellipse ne sert qu'aux silhouettes pixel art.
+      // Les sprites Flare ont déjà leur ombre : l'ellipse ne sert qu'aux silhouettes de repli.
       const shadow = pr ? null : this.add.ellipse(0, 0, 24, 9, 0x000000, 0.35);
       // Les villageois anonymes portent un nom plus discret que les PNJ de l'histoire.
       const label = this.add.text(0, -h - 10, data.name, { fontFamily: 'Georgia', fontSize: data.villager ? '10px' : '11px', color: data.villager ? '#a89c84' : '#d8c8a0', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setAlpha(data.villager ? 0.75 : 1);
-      let torch;
-      if (this.prerendu && hasFeu(this)) torch = makeFeu(this, 10, -30, 0.45).setVisible(!!data.torch);
-      else {
-        torch = this.add.image(10, -30, 'flamme').setScale(0.55).setOrigin(0.5, 1).setVisible(!!data.torch);
-        this.tweens.add({ targets: torch, scaleY: { from: 0.45, to: 0.65 }, duration: 200, yoyo: true, repeat: -1 });
-      }
+      const torch = makeFeu(this, 10, -30, 0.45).setVisible(!!data.torch);
       c.add([shadow, sprite, torch, label].filter(Boolean));
       v = { container: c, sprite, label, torch, kind, x: data.x, y: data.y, h, pr, dir: 6, anim: 'idle', moveT: 0 };
     } else {
-      const pt = this.prerendu ? propTexture(this, `lore_${data.kind}`) : null;
+      const pt = propTexture(this, `lore_${data.kind}`);
       const sprite = pt ? this.add.image(0, 0, pt.key).setDisplayOrigin(pt.ox, pt.oy) : this.add.image(0, 0, `lore_${data.kind}`).setOrigin(0.5, 0.85);
       // Écrit déjà dessiné dans le rendu d'un bâtiment (ex. le registre sur son lutrin) : on ne garde que la lueur.
       if (this.renderedLore?.has(data.id)) sprite.setVisible(false);

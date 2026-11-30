@@ -3,7 +3,7 @@
 // ne collent pas, des habitudes qu'on ne s'explique plus, des choses qu'on préfère ne pas compter.
 
 // Planches de sprites (chantier C) : la première clé est la planche de base, les suivantes des variantes.
-// Le client essaie la variante, puis la base, puis la silhouette pixel art (look).
+// Le client essaie la variante, puis la base, puis une silhouette simple (look).
 export const SPRITES = {
   paysan: ['villageois_paysan', 'villageois_paysan.1', 'villageois_paysan.2'],
   paysanne: ['villageois_paysanne', 'villageois_paysanne.1', 'villageois_paysanne.2'],

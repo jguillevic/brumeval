@@ -11,17 +11,17 @@ RPG navigateur isométrique, fantasy sombre, règles D&D SRD 5.2.1, univers orig
 - le serveur Node (WebSocket, comptes, SQLite) reste une option pour un monde permanent, plus la voie principale.
 Code : `client/online/` (lobby, host, guest, peer), `shared/online.js`, branchements dans `client/local-net.js` et `client/main.js`. Tests : `test/online.test.js` ; bout en bout : `scripts/signal-test.mjs` + `scripts/e2e-en-ligne.mjs`.
 Reste à vérifier sur le vrai Internet (testé seulement avec un relais local et WebRTC entre contextes Chromium d'une même machine).
-Démo : page claude.ai privée (artefact) + GitHub Pages (`.github/workflows/pages.yml`, à activer : Settings → Pages → Source « GitHub Actions »).
+Démo : GitHub Pages (`.github/workflows/pages.yml`, à activer : Settings → Pages → Source « GitHub Actions »).
 
 ## Fait
 - Serveur Node faisant autorité (zones, combat temps réel SRD, mort lourde, PNJ, villageois, météo, calendrier, commandes MJ), client Phaser 3.
-- Style graphique par défaut « prérendu » : personnages Flare (CC-BY-SA), loup/bâtiments/flammes/accessoires rendus dans Blender (`tools/blender/`, caméra calibrée `iso_common.py`), ombres séparées, silhouettes derrière les murs.
+- Style graphique unique « prérendu » (pixel art et ancien rendu par blocs supprimés) : personnages Flare (CC-BY-SA), loup/bâtiments/flammes/accessoires rendus dans Blender (`tools/blender/`, caméra calibrée `iso_common.py`), ombres séparées, silhouettes derrière les murs.
 - Grand bourg 128×128 (enceinte, portes et tours, marché, 32 maisons-modèles, boulangerie, échoppe, grange, écurie, 24 villageois avec routines) — spec : `docs/village-spec.md`.
 - 19 planches de villageois (Flare), 7 PNJ de l'histoire (Flare recolorés).
 - Interface refaite (pierre/laiton/parchemin, Cinzel/EB Garamond/IM Fell).
 - Son : musiques Flare (CC-BY/CC-BY-SA), ambiance positionnelle du bourg (cloche, forge, feu, puits, auberge, marché, vent, animaux), bruitages. Pas de 8 bits.
 - Calendrier (4 saisons de 7 jours), météo (neige désactivée), cendres sombres.
-- Démo en fichiers séparés + WebP : `npm run build:web` → `dist-web/` (`artifact.html` pour la page claude.ai).
+- Démo en fichiers séparés + WebP : `npm run build:web` → `dist-web/` (publiée sur GitHub Pages).
 
 ## En cours (agents, branches worktree non encore fusionnées)
 - Rendus Blender des modèles de maisons et des objets du bourg (spec §1–2) — à fusionner puis aligner les meubles de `boulangerie`/`echoppe` (`TEMPLATES` dans `shared/map.js`) sur `meta.meubles`, et les cases des objets (`PROP_CASES`).
