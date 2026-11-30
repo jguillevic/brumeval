@@ -46,7 +46,7 @@ export const BUILDINGS = [
 // Valeur = coin (x0, y0) de l'empreinte sur la carte actuelle.
 const PLACE_AT = {
   eglise: [46, 41], auberge: [48, 68], maison_garin: [38, 47], forge: [74, 58],
-  maison_1: [87, 43], maison_2: [67, 81], maison_3: [73, 89], maison_4: [40, 41],
+  maison_1: [85, 43], maison_2: [67, 81], maison_3: [74, 89], maison_4: [41, 41],
 };
 for (const b of BUILDINGS) {
   b.origine = { x0: Math.min(...b.rects.map((r) => r.x0)), y0: Math.min(...b.rects.map((r) => r.y0)) };
@@ -142,26 +142,26 @@ BUILDINGS.push(placeTemplate('grange', 'grange', 'a', 36, 79));
 BUILDINGS.push(placeTemplate('ecurie', 'ecurie', 'a', 36, 87));
 
 // Logis. Nord-est, rangée 1 (portes sur la rue des Tonneliers, y 47..48).
-logis('maison_petite', 'a', 67, 43); logis('maison_petite', 'b', 72, 43); logis('masure', 'b', 77, 43); logis('masure', 'a', 82, 44);
+logis('maison_petite', 'a', 67, 43); logis('maison_petite', 'b', 73, 43); logis('masure', 'a', 79, 44);
 // Nord-est, rangée 2 (rue Basse, y 56..57).
-logis('maison_pierre', 'a', 67, 51); logis('masure', 'b', 73, 52); logis('masure', 'b', 77, 52); logis('maison', 'a', 82, 52); logis('maison_haute', 'b', 88, 50);
+logis('maison_pierre', 'a', 67, 51); logis('masure', 'b', 74, 52); logis('maison', 'a', 79, 52); logis('maison_haute', 'b', 86, 50);
 // Nord-est, rangée 3 (sur la rue des Portes).
-logis('maison', 'a', 82, 60); logis('masure', 'a', 88, 61);
+logis('maison', 'a', 82, 60); logis('masure', 'a', 89, 61);
 // Sud-est, rangée 1 (rue des Puisatiers, y 75..76).
-logis('maison_haute', 'a', 74, 70); logis('maison_pierre', 'b', 82, 70); logis('maison', 'a', 88, 71);
+logis('maison_haute', 'a', 74, 70); logis('maison_pierre', 'b', 82, 70); logis('maison', 'a', 89, 72);
 // Sud-est, rangée 2 (rue du Four, y 84..85).
-logis('masure', 'b', 73, 80); logis('masure', 'b', 77, 80); logis('maison_haute', 'a', 82, 79); logis('maison', 'a', 89, 80);
+logis('masure', 'b', 74, 80); logis('maison_haute', 'a', 79, 79); logis('maison', 'a', 87, 80);
 // Sud-est, rangée 3 (chemin de ronde, y 92..93).
-logis('maison_pierre', 'a', 67, 87); logis('masure', 'a', 82, 89); logis('maison', 'b', 87, 87); logis('masure', 'b', 92, 88);
+logis('maison_pierre', 'a', 67, 86); logis('masure', 'a', 82, 89); logis('maison', 'b', 88, 87);
 // Sous le marché, à l'ouest de la grand-rue (portes vers l'est).
-logis('maison', 'b', 59, 81); logis('maison_petite', 'b', 59, 87); logis('masure', 'b', 54, 84);
+logis('maison', 'b', 59, 81); logis('masure', 'b', 54, 85);
 // Ouest : ruelle de l'église et rue des Portes.
 logis('masure', 'b', 36, 41);
-logis('maison_petite', 'b', 40, 55); logis('masure', 'a', 37, 60);
+logis('maison_petite', 'b', 40, 55); logis('masure', 'a', 38, 61);
 // Sud-ouest, devant la ferme (rue des Granges, y 75..76).
-logis('maison_pierre', 'a', 37, 70); logis('masure', 'b', 43, 71);
+logis('maison_pierre', 'a', 39, 70);
 // Hameau des champs, hors les murs (portes au sud).
-logis('masure', 'a', 22, 93); logis('maison_petite', 'a', 27, 92);
+logis('masure', 'a', 22, 93); logis('maison_petite', 'a', 28, 92);
 
 // Place du marché : fontaine, étals, bancs, lanternes, pilori.
 prop('fontaine', 63, 72);
@@ -171,7 +171,7 @@ prop('charrette', 56, 78); prop('tonneaux', 72, 77); prop('caisses', 72, 78);
 prop('arbre_village', 57, 73);
 // Lanternes : marché, parvis, rues.
 const LANTERNES = [[56, 67], [71, 67], [62, 79], [71, 79], [56, 58], [62, 61], [66, 50], [66, 42], [79, 49], [92, 49], [79, 67],
-  [92, 63], [66, 86], [79, 77], [93, 86], [45, 67], [43, 45], [36, 77], [56, 91], [66, 91]];
+  [93, 62], [66, 86], [79, 77], [93, 86], [45, 67], [43, 45], [36, 77], [56, 91], [66, 91]];
 for (const [x, y] of LANTERNES) prop('lanterne', x, y);
 // Cimetière : clôture côté grand-rue (avec un portillon), le long de la ruelle nord.
 palY(62, 41, 46); palY(62, 48, 53); palX(55, 60, 40);
@@ -182,13 +182,13 @@ for (let y = 85; y <= 90; y++) for (let x = 50; x <= 53; x++) prop('potager', x,
 palX(49, 53, 84); palY(49, 85, 90); palX(49, 53, 91);
 // Arrière-cours : linge, bois, tonneaux, potagers.
 prop('linge', 69, 40); prop('tas_bois', 77, 40); prop('linge', 84, 41); 
-prop('caisses', 86, 50); prop('tas_bois', 72, 50); prop('tonneaux', 82, 58); prop('caisses', 83, 58);
-prop('linge', 76, 78); prop('tas_bois', 87, 77); prop('tonneaux', 93, 77); prop('linge', 84, 86); prop('caisses', 78, 90);
+prop('caisses', 92, 50); prop('tas_bois', 72, 50); prop('tonneaux', 82, 58); prop('caisses', 83, 58);
+prop('linge', 76, 78); prop('tas_bois', 87, 77); prop('tonneaux', 93, 77); prop('linge', 84, 86); prop('caisses', 79, 87);
  prop('tonneaux', 56, 82);
 for (const [x, y] of [[36, 46], [37, 46], [36, 53], [37, 53], [36, 54], [37, 54],
   [89, 40], [90, 40], [91, 40], [89, 41], [90, 41], [91, 41], [83, 67], [84, 67], [85, 67], [86, 67]]) prop('potager', x, y);
 // Arbres du bourg.
-for (const [x, y] of [[94, 44], [36, 57], [60, 62], [94, 52], [78, 68], [94, 80], [37, 48], [72, 86], [92, 58], [41, 62]]) prop('arbre_village', x, y);
+for (const [x, y] of [[94, 44], [36, 57], [60, 62], [94, 52], [78, 68], [94, 80], [37, 48], [72, 86], [92, 58]]) prop('arbre_village', x, y);
 // Bancs, abreuvoir de la porte est.
 prop('banc', 58, 59); prop('banc', 88, 66); prop('abreuvoir', 92, 67);
 
@@ -205,8 +205,8 @@ const PLACES = {
 // Rondes des gardes (points de passage, cases franchissables).
 const PATROLS = [
   [{ x: 64.5, y: 40.5 }, { x: 55.5, y: 59.5 }, { x: 44.5, y: 45.5 }, { x: 44.5, y: 62.5 }, { x: 36.5, y: 65.5 }, { x: 58.5, y: 65.5 }],
-  [{ x: 64.5, y: 41.5 }, { x: 88.5, y: 47.5 }, { x: 81.5, y: 52.5 }, { x: 93.5, y: 56.5 }, { x: 94.5, y: 65.5 }, { x: 72.5, y: 64.5 }],
-  [{ x: 94.5, y: 64.5 }, { x: 91.5, y: 75.5 }, { x: 80.5, y: 84.5 }, { x: 91.5, y: 84.5 }, { x: 88.5, y: 92.5 }, { x: 64.5, y: 91.5 }, { x: 68.5, y: 78.5 }],
+  [{ x: 64.5, y: 41.5 }, { x: 88.5, y: 47.5 }, { x: 84.5, y: 52.5 }, { x: 93.5, y: 56.5 }, { x: 94.5, y: 65.5 }, { x: 72.5, y: 64.5 }],
+  [{ x: 94.5, y: 64.5 }, { x: 90.5, y: 76.5 }, { x: 80.5, y: 84.5 }, { x: 91.5, y: 84.5 }, { x: 88.5, y: 92.5 }, { x: 64.5, y: 91.5 }, { x: 68.5, y: 78.5 }],
   [{ x: 64.5, y: 92.5 }, { x: 45.5, y: 92.5 }, { x: 46.5, y: 86.5 }, { x: 40.5, y: 75.5 }, { x: 35.5, y: 65.5 }, { x: 57.5, y: 74.5 }],
 ];
 // Lieux de travail des villageois (cases franchissables ; « dedans » = dans un bâtiment ouvert).

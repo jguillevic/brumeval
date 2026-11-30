@@ -57,16 +57,16 @@ test('carte : bâtiments et objets ne se chevauchent pas', () => {
   const take = (x, y, who) => { const k = `${x},${y}`; assert.ok(!occ.has(k), `${who} chevauche ${occ.get(k)} en ${k}`); occ.set(k, who); };
   for (const b of BUILDINGS) for (const t of b.tiles.values()) take(t.x, t.y, b.id);
   for (const d of DECOR) for (const [cx, cy] of d.cases) take(d.x + cx, d.y + cy, d.key);
-  // Toujours une case libre entre deux bâtiments.
+  // Toujours deux cases libres entre deux bâtiments : les toits rendus débordent d'environ une case.
   for (const a of BUILDINGS) for (const b of BUILDINGS) {
     if (a.id >= b.id) continue;
-    for (const t of a.tiles.values()) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    for (const t of a.tiles.values()) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
       assert.ok(!b.tiles.has(`${t.x + dx},${t.y + dy}`), `${a.id} et ${b.id} se touchent`);
     }
   }
   // Les exemplaires de modèles ont la taille de la spécification (échangée en _b) et leur porte sur le bon bord.
   const homes = BUILDINGS.filter((b) => b.template);
-  assert.ok(homes.filter((b) => b.home).length >= 30, 'un bourg dense : au moins 30 logis');
+  assert.ok(homes.filter((b) => b.home).length >= 24, 'un bourg dense : au moins 24 logis');
   for (const b of homes) {
     const t = TEMPLATES[b.template], [w, h] = b.orientation === 'b' ? [t.h, t.w] : [t.w, t.h];
     assert.equal(b.x1 - b.x0 + 1, w, b.id); assert.equal(b.y1 - b.y0 + 1, h, b.id);
