@@ -1,13 +1,14 @@
 // DÉCOR prérendu (sol, arbres, murs, bâtiments, mobilier) :
 // rendus 3D de Flare (CC-BY-SA 3.0, voir LICENSE-ASSETS.md), réduits à la grille 64×32
 // et assombris par scripts hors dépôt. Module autonome : scene.js n'appelle que
-// preloadPrerenduDecor() et les méthodes de PrerenduDecor (buildingTex, innerTex et
+// les textures déclarées ici (pr_sol, pr_obj) et les méthodes de PrerenduDecor (buildingTex, innerTex et
 // furniture peuvent répondre null : scene.js prend alors un repli plus simple ou s'en passe).
 import { T, WALLS } from '../shared/map.js';
 import solUrl from './assets/prerendu/decor/sol.png';
 import objUrl from './assets/prerendu/decor/objets.png';
 import ATLAS from './assets/prerendu/decor/decor.json';
 import { propImage } from './prerendu-batiments.js';
+import { declare } from './textures.js';
 
 const TW = 64, TH = 32;
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
@@ -30,10 +31,9 @@ const RUINS = ['wall_a', 'wall_b', 'ruin_broken', 'ruin_pillar', 'ruin_rubble', 
 const CAMP = ['tent_0', 'tent_1', 'crates', 'logs', 'crate_open'];
 const FURN = { autel: 'f_autel', banc: 'f_banc', comptoir: 'f_comptoir', table: 'f_table', tonneau: 'f_tonneau', foyer: 'f_foyer', etagere: 'f_etagere', lit: 'f_lit', enclume: 'f_enclume' };
 
-export function preloadPrerenduDecor(scene) {
-  scene.load.image('pr_sol', solUrl);
-  scene.load.image('pr_obj', objUrl);
-}
+// Atlas Flare : sol (carreaux) et objets ; les cadres sont ajoutés quand la texture entre dans Phaser.
+declare('pr_sol', solUrl, { frames: ATLAS.sol });
+declare('pr_obj', objUrl, { frames: ATLAS.objets });
 
 // Enceinte du bourg (deux cases d'épaisseur) : morceau rendu selon le côté et la case (0 extérieure, 1 intérieure).
 // Dans les angles, deux morceaux réunis : 'rempart_n0o1_<phases>'…
@@ -50,10 +50,6 @@ export class PrerenduDecor {
   constructor(scene) {
     this.scene = scene;
     this.world = scene.world;
-    for (const [key, frames] of [['pr_sol', ATLAS.sol], ['pr_obj', ATLAS.objets]]) {
-      const tex = scene.textures.get(key);
-      for (const [name, f] of Object.entries(frames)) tex.add(name, 0, f.x, f.y, f.w, f.h);
-    }
     // Cases des bâtiments en pierre : dallage au lieu du plancher.
     this.stoneFloor = new Set();
     for (const b of this.world.buildings) if (b.stone) for (const k of b.tiles.keys()) this.stoneFloor.add(k);

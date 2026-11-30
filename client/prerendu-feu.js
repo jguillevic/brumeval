@@ -2,10 +2,9 @@
 import Phaser from 'phaser';
 import feuUrl from './assets/prerendu/feu.png';
 import feuMeta from './assets/prerendu/feu.json';
+import { declare } from './textures.js';
 
-export function preloadFeu(scene) {
-  scene.load.spritesheet('pr_feu', feuUrl, { frameWidth: feuMeta.w, frameHeight: feuMeta.h });
-}
+declare('pr_feu', feuUrl, { sheet: { frameWidth: feuMeta.w, frameHeight: feuMeta.h } });
 
 // Crée une flamme animée dont le pied est en (x, y). `scale` : 1 pour un brasero, ~0.5 pour une torche.
 export function makeFeu(scene, x, y, scale = 1) {

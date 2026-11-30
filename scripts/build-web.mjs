@@ -1,7 +1,9 @@
 // Construit la version web « en fichiers séparés » du jeu solo :
 // dist-web/index.html + dist-web/assets/* (pour GitHub Pages ou n'importe quel hébergement statique).
 // Les images PNG sont converties en WebP quand c'est plus léger (scripts/webp.py, Pillow).
+// Un service worker (dist-web/sw.js, d'après scripts/sw-template.js) met le jeu en cache : solo hors ligne.
 import { build } from 'vite';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,6 +11,7 @@ import { join } from 'node:path';
 const out = 'dist-web';
 await build({
   mode: 'solo', base: './',
+  define: { __BRUMEVAL_SW__: 'true' }, // la page enregistre le service worker (cette version seulement)
   build: { outDir: `../${out}`, emptyOutDir: true, modulePreload: false, assetsInlineLimit: 0, cssCodeSplit: false,
     rollupOptions: { output: { inlineDynamicImports: true } } },
   logLevel: 'warn',
@@ -27,6 +30,14 @@ for (const file of texts) {
 
 const html = readFileSync(join(out, 'index.html'), 'utf8').replace('<title>Brumeval</title>', '<title>Brumeval démo solo</title>');
 writeFileSync(join(out, 'index.html'), html);
+
+// Service worker : liste des fichiers à mettre en cache, version = empreinte de la page et des noms (hachés) des fichiers.
+const list = readdirSync(assets).sort().map((f) => `assets/${f}`);
+const version = createHash('sha1').update(html).update(list.join('\n')).digest('hex').slice(0, 12);
+const sw = readFileSync('scripts/sw-template.js', 'utf8')
+  .replace("'__VERSION__'", JSON.stringify(version))
+  .replace('__ASSETS__', JSON.stringify(list));
+writeFileSync(join(out, 'sw.js'), sw);
 
 const files = readdirSync(assets);
 const total = files.reduce((t, f) => t + statSync(join(assets, f)).size, 0);

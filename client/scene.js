@@ -11,10 +11,11 @@ import { WeatherFx } from './weather-fx.js';
 // Polices de l'interface (chargées par la page) : noms en EB Garamond, lieux en Cinzel.
 const FONT_NOM = '"EB Garamond", Garamond, Georgia, serif';
 const FONT_LIEU = 'Cinzel, "Times New Roman", Georgia, serif';
-import { preloadFeu, makeFeu } from './prerendu-feu.js';
-import { preloadPrerendu, createPrerenduAnims, prerenduKey, prerenduMeta, flareDir } from './prerendu.js';
-import { preloadPrerenduDecor, PrerenduDecor } from './prerendu-decor.js';
-import { preloadBatiments, buildingRender, exteriorStrips, interiorImage, interiorMask, propTexture, shadowImage, viewRect, renderGlows, decorImage } from './prerendu-batiments.js';
+import { makeFeu } from './prerendu-feu.js';
+import { createPrerenduAnims, prerenduKey, prerenduMeta, flareDir } from './prerendu.js';
+import { PrerenduDecor } from './prerendu-decor.js';
+import { catalogKeys, ensureTexture } from './textures.js';
+import { buildingRender, exteriorStrips, interiorImage, interiorMask, propTexture, shadowImage, viewRect, renderGlows, decorImage } from './prerendu-batiments.js';
 
 const TW = 64, TH = 32;
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
@@ -56,18 +57,15 @@ class WorldScene extends Phaser.Scene {
     this.targetId = null;
   }
 
-  // Planches et décor prérendus (Flare, Blender) ; les petites textures d'appoint sont générées dans create().
-  preload() {
-    preloadPrerendu(this); preloadPrerenduDecor(this); preloadFeu(this); preloadBatiments(this);
-  }
-
+  // Planches et décor prérendus (Flare, Blender) : chargés hors de Phaser (textures.js), dès l'écran titre ;
+  // les petites textures d'appoint sont générées dans create().
   create() {
     try {
       Promise.all(['600 13px "EB Garamond"', 'italic 14px "EB Garamond"', '600 11px "Cinzel"'].map((f) => document.fonts.load(f)))
         .then(() => document.fonts.ready).then(() => this.refreshFonts()).catch(() => {});
     } catch { /* pas de document.fonts */ }
     this.makeTextures();
-    createPrerenduAnims(this);
+    for (const k of catalogKeys()) if (ensureTexture(this, k) && k.startsWith('pr_') && k !== 'pr_sol' && k !== 'pr_obj' && k !== 'pr_feu') createPrerenduAnims(this, k.slice(3));
     this.decor = new PrerenduDecor(this);
     this.drawMap();
     this.cameras.main.setBackgroundColor('#0b0d10');
@@ -218,7 +216,7 @@ class WorldScene extends Phaser.Scene {
       // Brasero rendu dans Blender : la vasque d'abord, la flamme posée sur les braises.
       const bras = opts.brasero ? propTexture(this, 'brasero') : null;
       const extra = [];
-      if (bras) { extra.push(this.add.image(p.x, p.y, bras.key).setDisplayOrigin(bras.ox, bras.oy).setDepth((tx + ty) * 10 + 11)); z += 0.72 * 39.19; }
+      if (bras) { extra.push(this.add.image(p.x, p.y, bras.key, bras.frame).setDisplayOrigin(bras.ox, bras.oy).setDepth((tx + ty) * 10 + 11)); z += 0.72 * 39.19; }
       if (opts.lumiere) f = this.add.zone(p.x, p.y, 1, 1); // simple source de lumière (la lanterne est dans le rendu)
       else f = makeFeu(this, p.x, p.y - z, scale).setDepth((tx + ty) * 10 + 12);
       const objs = [f, ...extra];
@@ -502,8 +500,7 @@ class WorldScene extends Phaser.Scene {
     if (kind === 'npc') {
       // Prérendu : sprite animé comme les joueurs (attente / marche / direction via animatePrerendu).
       // Villageois : planche choisie par le serveur (data.sprite, variante), puis la planche de base, puis la silhouette.
-      let pr = prerenduKey(this, kind, data);
-      if (!pr && data.spriteBase && data.spriteBase !== data.sprite) pr = prerenduKey(this, kind, { ...data, sprite: data.spriteBase });
+      const pr = prerenduKey(this, kind, data);
       let sprite, h;
       if (pr) {
         const m = prerenduMeta(pr);
@@ -525,7 +522,7 @@ class WorldScene extends Phaser.Scene {
       v = { container: c, sprite, label, torch, kind, x: data.x, y: data.y, h, pr, dir: 6, anim: 'idle', moveT: 0 };
     } else {
       const pt = propTexture(this, `lore_${data.kind}`);
-      const sprite = pt ? this.add.image(0, 0, pt.key).setDisplayOrigin(pt.ox, pt.oy) : this.add.image(0, 0, `lore_${data.kind}`).setOrigin(0.5, 0.85);
+      const sprite = pt ? this.add.image(0, 0, pt.key, pt.frame).setDisplayOrigin(pt.ox, pt.oy) : this.add.image(0, 0, `lore_${data.kind}`).setOrigin(0.5, 0.85);
       // Écrit déjà dessiné dans le rendu d'un bâtiment (ex. le registre sur son lutrin) : on ne garde que la lueur.
       if (this.renderedLore?.has(data.id)) sprite.setVisible(false);
       const glow = this.add.image(0, -6, 'glow_or').setScale(0.8, 0.45).setAlpha(0.5).setVisible(!data.read);
@@ -611,10 +608,17 @@ class WorldScene extends Phaser.Scene {
       if (v.bubble) v.bubble.setPosition(v.container.x, v.container.y - v.h - 30 - this.bubbleLift(v)).setVisible(v.container.visible);
     }
     this.updateGhosts();
+    // Premier affichage : le personnage est là et le décor autour de lui est construit (fin de l'écran de chargement).
+    if (!this.shown && this.views.has(this.myId) && this.worldReady()) {
+      if ((this.shownFrames = (this.shownFrames ?? 0) + 1) >= 3) { this.shown = true; this.cb.onShown?.(); }
+    }
     const t = this.targetId && this.views.get(this.targetId);
     this.ring.setVisible(!!t);
     if (t) this.ring.setPosition(t.container.x, t.container.y).setDepth(t.container.depth - 1);
   }
+
+  // Décor prêt autour de la caméra (tout est construit d'un coup pour l'instant).
+  worldReady() { return true; }
 
   // Silhouette à travers les bâtiments (comme dans Baldur's Gate) : si un bâtiment situé devant un joueur
   // le recouvre réellement (pixel opaque de son image), on dessine une copie translucide par-dessus.

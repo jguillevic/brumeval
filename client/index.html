@@ -21,6 +21,7 @@
         <h1>Brumeval</h1>
         <div class="orn-sep" aria-hidden="true"></div>
         <p class="tagline">Les cendres du Glas tombent depuis sept hivers. Les morts ne restent plus couchés.</p>
+        <div id="preload" class="preload hidden" aria-live="polite"><div class="preload-bar"><div id="preload-fill"></div></div><span id="preload-text">Le bourg se prépare…</span></div>
       </header>
       <div id="welcome" class="book hidden">
         <h3>Comment voulez-vous jouer ?</h3>
@@ -77,6 +78,18 @@
   </section>
 
   <!-- Interface en jeu -->
+  <!-- Écran de chargement : entre l'accueil et le jeu, tant que le bourg n'est pas prêt -->
+  <section id="loading" class="panel-screen hidden" aria-live="polite" aria-busy="true">
+    <div class="loading-card">
+      <div class="title-crest" aria-hidden="true"></div>
+      <div class="loading-title">Cendrefort</div>
+      <div class="orn-sep" aria-hidden="true"></div>
+      <p id="loading-text" class="loading-text">Le brouillard s'écarte devant vous…</p>
+      <div class="loading-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loading-fill"></div></div>
+      <p id="loading-quote" class="loading-quote"></p>
+    </div>
+  </section>
+
   <section id="hud" class="hidden">
     <div id="portrait">
       <button type="button" id="h-medal" class="medal" title="Fiche (C)" aria-label="Fiche de personnage">

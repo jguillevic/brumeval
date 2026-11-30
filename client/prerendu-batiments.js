@@ -13,10 +13,17 @@
 //   (ox, oy) = pixel du point au sol, posé au centre de la case. Clés reconnues : 'puits', 'grave', 'tree',
 //   'wall', 'f_<meuble>' (f_banc, f_autel…), 'lore_<genre>', et le décor du bourg (DECOR : etal, lanterne, fontaine,
 //   charrette…, voir docs/village-spec.md §2) ; variantes facultatives '<clé>.1', '<clé>.2'…
+//   Le jeu les lit dans un atlas unique (_atlas/props.png, images rognées), refait par scripts/atlas-props.py.
+//
+// Les textures sont déclarées au catalogue (textures.js) et chargées à la demande : les fonctions ci-dessous
+// répondent null tant qu'une texture n'est pas dans Phaser.
 import Phaser from 'phaser';
+import { declare } from './textures.js';
+import PROPS_ATLAS from './assets/prerendu/batiments/_atlas/props.json';
+import propsUrl from './assets/prerendu/batiments/_atlas/props.png';
 
-const METAS = import.meta.glob('./assets/prerendu/batiments/*/meta.json', { eager: true, import: 'default' });
-const PNGS = import.meta.glob('./assets/prerendu/batiments/*/*.png', { eager: true, query: '?url', import: 'default' });
+const METAS = import.meta.glob(['./assets/prerendu/batiments/*/meta.json', '!./assets/prerendu/batiments/_props/**'], { eager: true, import: 'default' });
+const PNGS = import.meta.glob(['./assets/prerendu/batiments/*/*.png', '!./assets/prerendu/batiments/_props/**', '!./assets/prerendu/batiments/_atlas/**'], { eager: true, query: '?url', import: 'default' });
 
 const TW = 64, TH = 32;
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
@@ -27,16 +34,17 @@ const hash = (x, y, s = 0) => {
 };
 
 const RENDERS = {}; // dossier (id de bâtiment unique, ou '<modèle>_<a|b>') -> { meta, exterieur, interieur, ombre } (URL)
-const PROPS = {};   // clé -> { ox, oy, cases?, url }
+const PROPS = PROPS_ATLAS.frames; // clé -> { ox, oy, cases?, poids?, x, y, w, h } (cadre rogné dans l'atlas)
+export const PROPS_KEY = 'props';
+declare(PROPS_KEY, propsUrl, { frames: PROPS });
 for (const [path, meta] of Object.entries(METAS)) {
   const dir = path.split('/').at(-2);
   const url = (name) => PNGS[`./assets/prerendu/batiments/${dir}/${name}.png`];
-  if (dir === '_props') {
-    for (const [k, o] of Object.entries(meta)) if (url(k)) PROPS[k] = { ...o, url: url(k) };
-    continue;
-  }
   // La clé est le nom du dossier : 'eglise', 'auberge'… ou un modèle 'maison_a', 'boulangerie_b'…
-  RENDERS[dir] = { meta, exterieur: meta.exterieur ? url('exterieur') : null, interieur: meta.interieur ? url('interieur') : null, ombre: meta.ombre ? url('ombre') : null };
+  const r = RENDERS[dir] = { meta, exterieur: meta.exterieur ? url('exterieur') : null, interieur: meta.interieur ? url('interieur') : null, ombre: meta.ombre ? url('ombre') : null };
+  declare(`bat_${dir}_ext`, r.exterieur);
+  declare(`bat_${dir}_int`, r.interieur);
+  declare(`bat_${dir}_ombre`, r.ombre);
 }
 // Variantes d'un objet : 'grave', 'grave.1', 'grave.2'…
 const VARIANTS = {};
@@ -44,19 +52,10 @@ const VARIANTS = {};
 for (const k of Object.keys(PROPS)) (VARIANTS[k.split('.')[0]] ??= []).push(...Array(PROPS[k].poids ?? 1).fill(k));
 for (const list of Object.values(VARIANTS)) list.sort();
 
-export function preloadBatiments(scene) {
-  for (const [id, r] of Object.entries(RENDERS)) {
-    if (r.exterieur) scene.load.image(`bat_${id}_ext`, r.exterieur);
-    if (r.interieur) scene.load.image(`bat_${id}_int`, r.interieur);
-    if (r.ombre) scene.load.image(`bat_${id}_ombre`, r.ombre);
-  }
-  for (const [k, p] of Object.entries(PROPS)) scene.load.image(`prop_${k}`, p.url);
-}
+const hasProps = (scene) => scene.textures.exists(PROPS_KEY);
 
-// Rendus disponibles pour un bâtiment (objet de shared/map.js) : { meta, ext, int, ombre, dx, dy, px, py } ou null.
-// Un même rendu (modèle) sert à plusieurs exemplaires : l'image est décalée PAR EXEMPLAIRE, de l'origine du rendu
-// (meta.origine, (0, 0) pour un modèle) au coin du bâtiment ; la meta partagée n'est jamais modifiée.
-export function buildingRender(scene, b) {
+// Dossier de rendu d'un bâtiment (variante comprise), ou null.
+function renderId(b) {
   let id = b.render ?? b.id;
   // Variantes d'un modèle (« maison_a », « maison_a.1 »…) : choix stable selon l'identifiant du bâtiment.
   const n = RENDERS[id]?.meta?.variantes ?? 1;
@@ -66,11 +65,29 @@ export function buildingRender(scene, b) {
     const v = h % n;
     if (v > 0 && RENDERS[`${id}.${v}`]) id = `${id}.${v}`;
   }
+  return RENDERS[id] ? id : null;
+}
+
+// Clés des textures d'un bâtiment, chargées ou non : { ext, int, ombre } (null pour une vue absente), ou null.
+export function buildingKeys(b) {
+  const id = renderId(b);
+  if (!id) return null;
   const r = RENDERS[id];
-  if (!r) return null;
-  const ext = r.exterieur && scene.textures.exists(`bat_${id}_ext`) ? `bat_${id}_ext` : null;
-  const int = r.interieur && scene.textures.exists(`bat_${id}_int`) ? `bat_${id}_int` : null;
-  const ombre = r.ombre && scene.textures.exists(`bat_${id}_ombre`) ? `bat_${id}_ombre` : null;
+  return { ext: r.exterieur ? `bat_${id}_ext` : null, int: r.interieur ? `bat_${id}_int` : null, ombre: r.ombre ? `bat_${id}_ombre` : null };
+}
+
+// Rendus disponibles pour un bâtiment (objet de shared/map.js) : { meta, ext, int, ombre, dx, dy, px, py } ou null.
+// Un même rendu (modèle) sert à plusieurs exemplaires : l'image est décalée PAR EXEMPLAIRE, de l'origine du rendu
+// (meta.origine, (0, 0) pour un modèle) au coin du bâtiment ; la meta partagée n'est jamais modifiée.
+// `all` : clés des vues déclarées, même si leur texture n'est pas encore chargée.
+export function buildingRender(scene, b, all = false) {
+  const id = renderId(b);
+  if (!id) return null;
+  const r = RENDERS[id];
+  const has = (k) => all || scene.textures.exists(k);
+  const ext = r.exterieur && has(`bat_${id}_ext`) ? `bat_${id}_ext` : null;
+  const int = r.interieur && has(`bat_${id}_int`) ? `bat_${id}_int` : null;
+  const ombre = r.ombre && has(`bat_${id}_ombre`) ? `bat_${id}_ombre` : null;
   if (!ext && !int) return null;
   const o = r.meta.origine ?? b.origine ?? { x0: 0, y0: 0 };
   const dx = b.x0 - o.x0, dy = b.y0 - o.y0;
@@ -84,10 +101,11 @@ export const viewRect = (render, k) => {
 // Lueurs (fenêtres, vitraux) de cet exemplaire : [x, y, hauteur] en cases.
 export const renderGlows = (render) => (render.meta.lueurs ?? []).map(([x, y, z]) => [x + render.dx, y + render.dy, z]);
 
-// Lignes non transparentes de chaque colonne (pour rogner les bandes verticales).
-const BOUNDS = new WeakMap(); // une seule analyse par image, partagée par les exemplaires d'un modèle
-function columnBounds(img) {
-  if (BOUNDS.has(img)) return BOUNDS.get(img);
+// Lignes non transparentes de chaque colonne (pour rogner les bandes verticales). Une seule analyse par texture,
+// partagée par les exemplaires d'un modèle et gardée si la texture est déchargée puis rechargée.
+const BOUNDS = new Map(); // clé de texture -> { top, bot }
+function columnBounds(key, img) {
+  if (BOUNDS.has(key)) return BOUNDS.get(key);
   const w = img.width, h = img.height;
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
@@ -98,8 +116,29 @@ function columnBounds(img) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (data[(y * w + x) * 4 + 3] > 2) { if (y < top[x]) top[x] = y; bot[x] = y; }
   }
-  BOUNDS.set(img, { top, bot });
-  return { top, bot };
+  const b = { top, bot };
+  BOUNDS.set(key, b);
+  return b;
+}
+
+// Masque d'opacité réduit d'une texture de bâtiment (1 octet par bloc de 2×2 px : 1 si un pixel y dépasse le seuil),
+// pour tester les silhouettes sans lire la texture à chaque image (voir scene.isOccluded).
+const OPAQUE = new Map(); // clé -> { w, h, bits }
+export function opacityMask(scene, key, threshold = 120) {
+  if (OPAQUE.has(key)) return OPAQUE.get(key);
+  if (!scene.textures.exists(key)) return null;
+  const img = scene.textures.get(key).getSourceImage();
+  const W = img.width, H = img.height, w = Math.ceil(W / 2), h = Math.ceil(H / 2);
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+  const data = ctx.getImageData(0, 0, W, H).data;
+  const bits = new Uint8Array(w * h);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (data[(y * W + x) * 4 + 3] > threshold) bits[(y >> 1) * w + (x >> 1)] = 1;
+  const m = { w, h, bits };
+  OPAQUE.set(key, m);
+  return m;
 }
 
 // Vue extérieure découpée en bandes verticales de 32 px, une par diagonale de cases (même x écran),
@@ -109,7 +148,7 @@ export function exteriorStrips(scene, b, render) {
   const m = viewRect(render, 'exterieur'), key = render.ext;
   const tex = scene.textures.get(key);
   const src = tex.getSourceImage();
-  const { top, bot } = columnBounds(src);
+  const { top, bot } = columnBounds(key, src);
   const depthOf = new Map();
   for (const t of b.tiles.values()) {
     const k = t.x - t.y; // centre de la case : x écran = (x - y) · 32
@@ -154,35 +193,44 @@ export function interiorMask(scene, render) {
 // Objet isolé (puits, tombe, meuble…) posé au centre de la case, ou null s'il n'a pas de rendu.
 export function propImage(scene, key, x, y, depth) {
   const list = VARIANTS[key];
-  if (!list) return null;
+  if (!list || !hasProps(scene)) return null;
   const k = list[Math.floor(hash(Math.floor(x), Math.floor(y), 11) * list.length)];
-  if (!scene.textures.exists(`prop_${k}`)) return null;
   const c = iso(x + 0.5, y + 0.5);
-  return scene.add.image(c.x, c.y, `prop_${k}`).setDisplayOrigin(PROPS[k].ox, PROPS[k].oy).setDepth(depth);
+  return scene.add.image(c.x, c.y, PROPS_KEY, k).setDisplayOrigin(PROPS[k].ox, PROPS[k].oy).setDepth(depth);
 }
 
 // Objet de décor du bourg (DECOR de shared/map.js) : image rendue (variante tirée par case), ou null.
 // Les cases occupées viennent de la carte ; la profondeur est celle de la case la plus proche du spectateur.
 export function decorImage(scene, d) {
   const list = VARIANTS[d.key];
-  if (!list) return null;
+  if (!list || !hasProps(scene)) return null;
   const k = d.variant !== undefined ? (list.find((x) => x === (d.variant ? `${d.key}.${d.variant}` : d.key)) ?? list[0])
     : list[Math.floor(hash(d.x, d.y, 13) * list.length)];
-  if (!scene.textures.exists(`prop_${k}`)) return null;
   const c = iso(d.x + 0.5, d.y + 0.5);
-  return scene.add.image(c.x, c.y, `prop_${k}`).setDisplayOrigin(PROPS[k].ox, PROPS[k].oy);
+  return scene.add.image(c.x, c.y, PROPS_KEY, k).setDisplayOrigin(PROPS[k].ox, PROPS[k].oy);
 }
 
-// Pour les vues mobiles (écrits) : texture et origine d'un objet rendu, ou null.
+// Pour les vues mobiles (écrits) : texture, cadre et origine d'un objet rendu, ou null.
 export function propTexture(scene, key) {
   const list = VARIANTS[key];
-  if (!list || !scene.textures.exists(`prop_${list[0]}`)) return null;
-  return { key: `prop_${list[0]}`, ox: PROPS[list[0]].ox, oy: PROPS[list[0]].oy };
+  if (!list || !hasProps(scene)) return null;
+  return { key: PROPS_KEY, frame: list[0], ox: PROPS[list[0]].ox, oy: PROPS[list[0]].oy };
 }
 
 // Ombre portée au sol : une image à part, posée sous tout le reste (personnages, objets, autres bâtiments).
+// Rognée à sa partie visible (cadre « v ») : la carte graphique ne traite pas les grands bords transparents.
 export function shadowImage(scene, render) {
   if (!render.ombre) return null;
-  const m = viewRect(render, 'ombre');
-  return scene.add.image(m.left, m.top, render.ombre).setOrigin(0).setDepth(-900);
+  const m = viewRect(render, 'ombre'), key = render.ombre;
+  const tex = scene.textures.get(key);
+  if (!tex.has('v')) {
+    const src = tex.getSourceImage();
+    const { top, bot } = columnBounds(key, src);
+    let x0 = src.width, x1 = -1, y0 = src.height, y1 = -1;
+    for (let x = 0; x < src.width; x++) if (bot[x] >= 0) { x0 = Math.min(x0, x); x1 = x; y0 = Math.min(y0, top[x]); y1 = Math.max(y1, bot[x]); }
+    if (x1 < 0) return null;
+    tex.add('v', 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+  }
+  const f = tex.get('v');
+  return scene.add.image(m.left + f.cutX, m.top + f.cutY, key, 'v').setOrigin(0).setDepth(-900);
 }

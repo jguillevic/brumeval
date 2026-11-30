@@ -14,6 +14,8 @@ import { sheetHtml } from './ui-sheet.js';
 import { audio, themeFor } from './audio.js';
 import { installJoystick, installKeyboardMove } from './clavier.js';
 import { createPauseUi } from './pause-ui.js';
+import { startPreload, preloadState } from './preload.js';
+import { loadGroup, catalogKeys } from './textures.js';
 
 const $ = (s) => document.querySelector(s);
 // Typographie française : espaces insécables avant « ; : ! ? » et à l'intérieur des guillemets.
@@ -202,9 +204,66 @@ function renderPortraitPicker() {
 
 renderCreation();
 
+// ------------------------------------------------------------------ préchargement et écran de chargement
+// Dès l'écran titre, les textures du démarrage se chargent en arrière-plan (petite barre sous le titre).
+function preloadOnTitle(save) {
+  const box = $('#preload');
+  box.classList.remove('hidden');
+  const st = startPreload(save, (done, total) => {
+    const k = total ? done / total : 1;
+    $('#preload-fill').style.width = `${Math.round(k * 100)}%`;
+    $('#preload-text').textContent = k < 1 ? `Le bourg se prépare… ${Math.round(k * 100)} %` : 'Le bourg est prêt.';
+    box.classList.toggle('done', k >= 1);
+  });
+  st.promise.then(registerServiceWorker);
+}
+// Cache hors ligne (version web publiée seulement) : enregistré une fois le démarrage chargé, pour ne pas lui
+// disputer la bande passante.
+function registerServiceWorker() {
+  if (typeof __BRUMEVAL_SW__ === 'undefined' || !('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('service worker', e));
+}
+if (!SOLO) preloadOnTitle(null);
+
+const QUOTES = [
+  'Sept hivers que la cendre tombe. On ne balaie plus le parvis : on attend.',
+  'Au Dernier Glas, on boit à ceux qui sont partis. Et l\'on garde un œil sur la porte.',
+  'La cloche de la Veille ne sonne plus que pour les vivants qui reviennent.',
+  'Les lanternes du bourg brûlent toute la nuit. Personne ne demande pourquoi.',
+  'Hors les murs, la brume garde ses morts debout.',
+];
+const loading = {
+  show() {
+    $('#loading-quote').textContent = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+    $('#loading').classList.remove('hidden');
+  },
+  progress(k, text) {
+    const pct = Math.round(Math.max(0, Math.min(1, k)) * 100);
+    $('#loading-fill').style.width = `${pct}%`;
+    $('#loading .loading-bar').setAttribute('aria-valuenow', String(pct));
+    if (text) $('#loading-text').textContent = text;
+  },
+  hide() { $('#loading').classList.add('hidden'); $('#loading').setAttribute('aria-busy', 'false'); },
+};
+
+// Entrée en jeu : textures du démarrage (déjà en partie chargées depuis l'écran titre), puis le monde lui-même.
+// La barre : 80 % pour les fichiers, le reste pour la construction du bourg autour du personnage.
+async function loadWorld() {
+  const st = preloadState() ?? startPreload(null);
+  const onFiles = (done, total) => loading.progress(0.8 * (total ? done / total : 1), `Chargement des images… ${done} / ${total}`);
+  onFiles(st.done, st.total);
+  st.listeners.add(onFiles);
+  await st.promise;
+  st.listeners.delete(onFiles);
+  // Toutes les autres textures (le découpage en zones viendra plus tard).
+  await loadGroup(catalogKeys(), (done, total) => loading.progress(0.8, `Chargement des images… ${done} / ${total}`), 5);
+  loading.progress(0.85, 'Le bourg prend forme…');
+}
+
 if (SOLO) setupSoloLobby();
 async function setupSoloLobby() {
   const { loadSave } = await import('./local-net.js');
+  preloadOnTitle(loadSave());
   document.querySelectorAll('input[name=password]').forEach((i) => { i.required = false; i.closest('label').classList.add('hidden'); });
   $('#create-form .grid2').style.gridTemplateColumns = '1fr';
   const save = loadSave();
@@ -259,11 +318,15 @@ $('#create-form').addEventListener('submit', (e) => {
 
 // ------------------------------------------------------------------ messages serveur
 net.handlers.error = (m) => showError(m.error, game.started);
-net.handlers.welcome = () => {
+net.handlers.welcome = async () => {
   $('#lobby').classList.add('hidden');
-  $('#hud').classList.remove('hidden');
   game.started = true;
+  loading.show();
+  await loadWorld();
   game.scene = startGame($('#game'), {
+    // Le bourg est construit autour du personnage : fin de l'écran de chargement.
+    onShown: () => { loading.progress(1); loading.hide(); $('#hud').classList.remove('hidden'); requestAnimationFrame(layoutHud); },
+    onBuildProgress: (k) => loading.progress(0.85 + 0.15 * k),
     // Un clic reprend la main sur le clavier : le serveur oublie la direction en cours.
     onClickGround: (x, y) => { closePanels(); keyboard.forget(); net.send({ t: 'move', x, y }); },
     onClickMonster: (id) => { keyboard.forget(); net.send({ t: 'target', id }); },
@@ -273,6 +336,8 @@ net.handlers.welcome = () => {
     onThunder: () => audio.sfx('tonnerre'),
     onClickLore: (id) => { keyboard.forget(); net.send({ t: 'read', id }); },
   });
+  if (game.myId) game.scene.setMyId(game.myId, game.self?.name);
+  if (game.state) game.scene.applyState(game.state);
   if (!TOUCH) addLog('Déplacement : clic, ou ZQSD (WASD en QWERTY) et les flèches. Deux touches pour les diagonales.', 'system');
   // Médaillon : recadrage du sprite du joueur (léger : ne redessine que si l'image change).
   setInterval(() => {
