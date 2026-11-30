@@ -54,6 +54,7 @@ Code : `client/online/`, `shared/online.js`, `client/local-net.js`. Tests : `tes
 - Quêtes discrètes, marchand (Fennec), équipement, chargement à la demande par zone.
 
 ## Repères
+- CI (`.github/workflows/ci.yml`) : tests et constructions à chaque envoi et sur chaque PR vers main.
 - Tests : `npm test` · build serveur : `npm run build` · démo un fichier : `npm run build:solo` · démo en fichiers : `npm run build:web`.
 - Rendus Blender : `/home/user/blender-venv/bin/python tools/blender/bourg_decor.py <objet> --samples 32` (objets de décor, ex. `croix`), `bourg.py`, `rempart.py`.
 - Débogage navigateur : `?canvas&debug` → `window.__zone`, `window.__scene`, `window.__audio`, `window.__online`.
