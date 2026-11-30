@@ -116,6 +116,17 @@ Une `Zone` simule un espace de jeu ; les **donjons instanciés** seront de nouve
 Menu → **Graphismes** fait défiler trois styles (rechargement de la page) : *pixel art* (par défaut, généré par le code), *prérendu* (décor en rendus 3D façon Baldur's Gate / Diablo, essai) et *ancien* (formes simples).
 Le décor prérendu reprend des tuiles de **Flare (le loup et les bâtiments du village sont rendus avec Blender, voir tools/blender/)** (https://github.com/flareteam/flare-game) sous licence **CC-BY-SA 3.0** : attribution obligatoire, et les images modifiées (`client/assets/prerendu/`) restent sous la même licence (partage à l'identique). Détail par fichier : [LICENSE-ASSETS.md](LICENSE-ASSETS.md).
 
+### Portraits
+
+Portraits façon Baldur's Gate : choisis à la création (vignettes, l'espèce choisie d'abord ; flèches sur téléphone), en grand sur la fiche (**C**),
+en médaillon dans le HUD, et ceux des PNJ (et de certains habitants) dans les dialogues ; un PNJ sans portrait (Mélis, par exemple) a un médaillon à son initiale.
+Les anciens personnages reçoivent un portrait de leur espèce et de leur classe (`portraitOf` dans `shared/rules.js`).
+- Une seule liste : `client/assets/portraits/index.json` (id, fichier, espèces, genre, classes conseillées, PNJ attribué `npc` — clé de
+  `shared/lore.js`, `villageois:<type>` ou `monstre:<id>` —, cadrage `focus`, auteur, licence, source). Les images peuvent avoir n'importe quelle
+  taille : le code recadre le buste (4:5) et le médaillon (carré autour de `focus`). Changer de portraits = changer les images et l'index.
+- Jeu actuel : **Battle for Wesnoth** (GPL v2 ou ultérieure), recadré et étalonné par `tools/portraits/wesnoth.py`
+  (cadrages dans `tools/portraits/cadrages.json`) ; voir [LICENSE-ASSETS.md](LICENSE-ASSETS.md).
+
 Règles : voir [LICENSE-SRD.md](LICENSE-SRD.md).
 
 Images et sons tiers : voir [LICENSE-ASSETS.md](LICENSE-ASSETS.md). Les musiques et bruitages viennent aussi de Flare (CC-BY-SA 3.0, CC-BY 3.0 ou CC0 selon le fichier). Les personnages du mode **Graphismes : prérendu (essai)** viennent du projet [Flare](https://github.com/flareteam/flare-game) sous **CC-BY-SA 3.0** : toute redistribution doit citer les auteurs (attribution), et les images modifiées (nos planches le sont) doivent rester sous la même licence (partage à l'identique). Les planches se régénèrent avec `scripts/prerendu-atlas.py` à partir d'un clone de flare-game.

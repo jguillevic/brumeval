@@ -1,6 +1,17 @@
-// Médaillon du portrait : recadre la tête et le buste du sprite du joueur (texture Phaser).
+// Médaillon du portrait : le portrait du personnage (index client/assets/portraits/index.json), recadré en carré
+// autour du visage (focus de l'index), quelle que soit la taille de l'image.
+// Repli (image absente ou pas encore chargée) : recadre la tête et le buste du sprite du joueur (texture Phaser).
 // En prérendu, on prend toujours la première image d'attente face caméra (direction 6),
 // pour que le visage ne tourne pas à chaque pas. Sinon, l'image du personnage telle quelle.
+import { medallionCrop, portraitUrl } from './ui-portraits.js';
+import { portraitOf } from '../shared/rules.js';
+
+const painted = new Map(); // url -> HTMLImageElement (chargée ou en cours)
+function paintedImage(url) {
+  let img = painted.get(url);
+  if (!img) { img = new Image(); img.decoding = 'async'; img.src = url; painted.set(url, img); }
+  return img.complete && img.naturalWidth ? img : null;
+}
 
 const ALPHA_MIN = 150; // ignore l'ombre portée semi-transparente des sprites Flare
 
@@ -15,7 +26,21 @@ function frameOf(scene) {
 }
 
 // Rend le médaillon ; renvoie vrai si le canvas contient un portrait.
-export function drawPortrait(scene, canvas) {
+export function drawPortrait(scene, canvas, char) {
+  const id = char && portraitOf(char);
+  const url = id && portraitUrl(id);
+  const img = url && paintedImage(url);
+  if (img) {
+    if (canvas.dataset.sig === url) return true;
+    const { x, y, side } = medallionCrop(id, img.naturalWidth, img.naturalHeight);
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, x, y, side, side, 0, 0, canvas.width, canvas.height);
+    canvas.dataset.sig = url;
+    return true;
+  }
   const got = frameOf(scene);
   if (!got) return false;
   if (canvas.dataset.sig === got.sig) return true;

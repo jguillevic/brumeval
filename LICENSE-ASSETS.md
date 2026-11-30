@@ -72,6 +72,24 @@ Elle suit seulement la même mise en page (8 directions × 16 poses : 4 attente,
 - **Partage à l'identique** : toute image modifiée à partir de ces fichiers doit être diffusée sous CC-BY-SA 3.0 (ou une version ultérieure).
 - Cela ne s'étend pas au code du jeu, qui reste sous sa propre licence.
 
+## Portraits (`client/assets/portraits/`) — Battle for Wesnoth, GPL
+
+Fichiers : `<id>.webp` (buste 320×400), `<id>.s.webp` (visage 96×96) et `index.json` (liste lue par le jeu : pour chaque portrait,
+id, fichier, espèce, genre, classes conseillées, PNJ attribué, auteur, licence et fichier d'origine). Script : `tools/portraits/wesnoth.py`,
+cadrages réglés à la main dans `tools/portraits/cadrages.json`.
+
+- **Source** : **Battle for Wesnoth** — https://github.com/wesnoth/wesnoth, dossier `data/core/images/portraits/`
+  (`humans/`, `elves/`, `dwarves/`, `orcs/`, `undead/`, `goblins/`) ; le fichier d'origine de chaque portrait est donné par `source` dans `index.json`.
+- **Auteurs** : les artistes de Battle for Wesnoth ; ils sont crédités dans le projet Wesnoth (`data/core/about.cfg`, page « Credits » du jeu
+  et https://www.wesnoth.org).
+- **Licence** : **GNU GPL version 2 ou ultérieure** (GPL-2.0-or-later), texte complet dans `data/COPYING.txt` / `COPYING` du dépôt Wesnoth
+  et https://www.gnu.org/licenses/old-licenses/gpl-2.0.html.
+- **Modifications** : recadrage en buste 4:5 (et carré du visage), fond dégradé brun sombre posé derrière la transparence, désaturation (× 0,62),
+  luminosité baissée, contraste + 8 %, teinte chaude (R × 1,04, B × 0,9), vignette, conversion WebP.
+- **Ces images restent sous GPL v2 ou ultérieure** (œuvres dérivées) : toute redistribution doit garder cette licence, citer la source et
+  permettre d'obtenir la « forme préférée pour la modification » (les fichiers d'origine du dépôt Wesnoth et `tools/portraits/`).
+  Cela ne change pas la licence du code de Brumeval, qui ne fait que les afficher.
+
 ---
 
 # Licences des ressources graphiques

@@ -2,6 +2,8 @@
 // adaptées au temps réel. Voir LICENSE-SRD.md pour l'attribution CC-BY-4.0.
 // Ce fichier est partagé entre le serveur (qui fait autorité) et le client (affichage).
 
+import PORTRAIT_DOC from '../client/assets/portraits/index.json' with { type: 'json' };
+
 export const ABILITIES = ['for', 'dex', 'con', 'int', 'sag', 'cha'];
 export const ABILITY_LABELS = {
   for: 'Force', dex: 'Dextérité', con: 'Constitution',
@@ -114,6 +116,22 @@ export const ITEMS = {
   carnet_anselme: { name: 'Carnet de Frère Anselme', desc: 'Un carnet aux pages collées par la cendre. La dernière phrase s\'arrête au milieu.', readable: true },
 };
 
+// --- Portraits (choisis à la création) ---------------------------------------
+// Seule source : client/assets/portraits/index.json (id, fichier, espèces, genre, classes conseillées, PNJ attribué,
+// auteur, licence). Les portraits proposés aux joueurs sont ceux qui ne sont attribués à aucun PNJ.
+export const PORTRAIT_INDEX = PORTRAIT_DOC.portraits ?? [];
+export const PORTRAITS = Object.fromEntries(PORTRAIT_INDEX.filter((p) => !p.npc).map((p) => [p.id, p]));
+
+// Portrait par défaut (personnages créés avant les portraits, ou sans choix) : même espèce et classe conseillée,
+// sinon même espèce, sinon le premier.
+export function defaultPortrait(char) {
+  const list = Object.values(PORTRAITS);
+  const sp = (p) => (p.species ?? []).includes(char?.species);
+  const cl = (p) => (p.classes ?? []).includes(char?.cls);
+  return (list.find((p) => sp(p) && cl(p)) ?? list.find(sp) ?? list[0])?.id ?? null;
+}
+export const portraitOf = (char) => (Object.hasOwn(PORTRAITS, char?.portrait ?? '') ? char.portrait : defaultPortrait(char));
+
 // --- Création et dérivation ----------------------------------------------------
 export function pointBuyCost(scores) {
   return ABILITIES.reduce((sum, a) => sum + (POINT_BUY_COST[scores[a]] ?? Infinity), 0);
@@ -127,6 +145,7 @@ export function validateCreation(input) {
   if (!CLASSES[input.cls]) errors.push('Classe inconnue.');
   const bg = BACKGROUNDS[input.background];
   if (!bg) errors.push('Historique inconnu.');
+  if (input.portrait != null && !Object.hasOwn(PORTRAITS, input.portrait)) errors.push('Portrait inconnu.');
   const base = input.scores ?? {};
   if (ABILITIES.some((a) => !Number.isInteger(base[a]) || base[a] < 8 || base[a] > 15)) errors.push('Scores : entre 8 et 15.');
   else if (pointBuyCost(base) > POINT_BUY_BUDGET) errors.push(`Achat de points : ${POINT_BUY_BUDGET} points maximum.`);
@@ -190,6 +209,7 @@ export function buildCharacter(input) {
     species: input.species,
     cls: input.cls,
     background: input.background,
+    portrait: Object.hasOwn(PORTRAITS, input.portrait ?? '') ? input.portrait : defaultPortrait(input),
     baseScores: { ...input.scores },
     bonus: { ...input.bonus },
     scores: finalScores(input),

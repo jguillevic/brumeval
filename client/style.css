@@ -601,3 +601,122 @@ body.touch .dlg-text { font-size: 16.5px; }
 @media (prefers-reduced-motion: reduce) {
   #portrait.low .bar.hp div, #death { animation: none; }
 }
+
+/* ==========================================================================
+   Portraits peints : choix à la création, fiche, dialogues
+   ========================================================================== */
+/* Cadre de portrait : filet d'or, liseré sombre, ombre portée. */
+.pp-big img, .sh-portrait img, .dlg-portrait img {
+  display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; background: #120d09;
+  border: 2px solid #1a1008; outline: 2px solid #a8843f; outline-offset: -5px;
+  box-shadow: 0 0 0 1px #6b4a24, 0 6px 16px rgba(40, 20, 5, 0.55);
+}
+
+/* --- Création : grand aperçu + vignettes --- */
+.portrait-picker { display: flex; gap: 16px; align-items: flex-start; }
+.pp-main { flex: none; display: flex; align-items: center; gap: 4px; }
+.pp-big { width: 156px; margin: 0; text-align: center; }
+.pp-big figcaption { margin-top: 6px; line-height: 1.2; }
+.pp-big figcaption b { display: block; font: 700 14px/1.2 var(--f-title); letter-spacing: 0.04em; color: var(--ink); }
+.pp-big figcaption small { color: var(--ink-soft); font-size: 13px; }
+.pp-arrow {
+  width: 40px; height: 64px; padding: 0; border-radius: 3px; font: 700 28px/1 var(--f-title); color: #ecd9a6;
+  background: linear-gradient(180deg, #3d3020 0%, #251b10 55%, #1a120a 100%); border: 1px solid #8a6a30;
+  box-shadow: inset 0 1px 0 rgba(255, 226, 160, 0.25), 0 1px 3px rgba(0, 0, 0, 0.6); text-shadow: 0 1px 1px #000;
+}
+.pp-arrow:hover { border-color: var(--gold-hi); color: #fff0c8; }
+.pp-arrow:active { transform: translateY(1px); }
+.pp-thumbs { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 7px; }
+.pp-thumb {
+  position: relative; padding: 0; aspect-ratio: 1; border-radius: 3px; overflow: hidden; background: #1a120a;
+  border: 2px solid #6b4a24; box-shadow: 0 1px 3px rgba(70, 40, 10, 0.35);
+}
+.pp-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pp-thumb.other { opacity: 0.55; filter: saturate(0.6); }
+.pp-thumb:hover { opacity: 1; filter: none; border-color: #a8843f; }
+.pp-thumb.selected { opacity: 1; filter: none; border-color: var(--ink-red); box-shadow: 0 0 0 2px var(--ink-red), 0 2px 6px rgba(122, 30, 20, 0.4); }
+.pp-sep { grid-column: 1 / -1; font: 600 12px/1 var(--f-title); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); margin-top: 4px; }
+
+/* --- Fiche : portrait à gauche (en haut sur téléphone), deux colonnes sur grand écran --- */
+#sheet { width: min(800px, calc(100% - 360px)); max-height: calc(100% - 100px); container-type: inline-size; }
+.sh-cols { display: grid; grid-template-columns: minmax(200px, 250px) 1fr; gap: 6px 24px; align-items: start; }
+.sh-left { position: sticky; top: 0; }
+.sh-portrait { position: relative; margin: 4px 0 0; }
+.sh-lvl {
+  position: absolute; right: -8px; bottom: -10px; min-width: 38px; height: 38px; padding: 0 6px; border-radius: 19px;
+  font: 700 18px/32px var(--f-title); text-align: center; color: #fbe9b8; text-shadow: 0 1px 1px #000;
+  background: radial-gradient(circle at 40% 30%, #b8443a, #6a160e 65%, #3e0d07); border: 3px solid #a8843f; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6);
+}
+.sh-left .vitals { margin-top: 16px; }
+.sh-head { text-align: left; padding-right: 70px; }
+body:not(.touch) .sh-head { padding-right: 0; }
+.sh-xp { margin: 8px 0 0; }
+.sh-xp small { font-size: 13px; color: var(--ink-soft); }
+.sh-xp-bar { height: 7px; border-radius: 4px; background: rgba(91, 67, 41, 0.25); box-shadow: inset 0 1px 2px rgba(60, 30, 5, 0.5); overflow: hidden; }
+.sh-xp-bar i { display: block; height: 100%; background: linear-gradient(180deg, #e8c46a, #a8843f); }
+.saves { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+.saves li, .sh-res li { display: flex; align-items: center; gap: 7px; padding: 3px 0; border-bottom: 1px dotted rgba(91, 67, 41, 0.4); }
+.saves li span, .sh-res li span { flex: 1; }
+.sh-res li .pips { flex: none; }
+.saves li b { font-family: var(--f-title); }
+.saves .pip { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #6b4a24; }
+.saves li.prof .pip { background: radial-gradient(circle at 35% 30%, #d0574a, #8a1c12 70%); border-color: #5a0e08; }
+.saves li.prof b { color: var(--ink-red); }
+.sh-res { list-style: none; margin: 0; padding: 0; color: var(--ink); }
+.pips { display: inline-flex; gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
+.pips i { width: 11px; height: 11px; transform: rotate(45deg); border: 1.5px solid #6b4a24; background: rgba(255, 249, 230, 0.4); }
+.pips i.on { background: linear-gradient(135deg, #f0d690, #a8843f); border-color: #5e4620; }
+.combat th { text-align: left; font-weight: 600; padding: 4px 8px 4px 0; vertical-align: top; border-bottom: 1px dotted rgba(91, 67, 41, 0.4); }
+.combat td small { font-weight: normal; }
+.doll { display: grid; gap: 6px; }
+.doll-slot { display: flex; align-items: center; gap: 10px; padding: 4px; border-radius: 3px; background: rgba(255, 249, 230, 0.3); border: 1px solid rgba(91, 67, 41, 0.5); }
+.doll-ico {
+  flex: none; width: 44px; height: 44px; padding: 5px; border-radius: 3px;
+  background: radial-gradient(circle at 50% 40%, #3a3127, #15100b 75%); border: 2px solid #8a6a30; box-shadow: inset 0 0 8px #000;
+}
+.doll-ico svg { width: 100%; height: 100%; }
+.doll-slot.empty .doll-ico { opacity: 0.45; }
+.doll-txt { line-height: 1.2; }
+.doll-txt small { display: block; font: 600 11px/1.2 var(--f-title); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.doll-txt em { display: block; font-size: 13px; color: var(--ink-soft); }
+@container (max-width: 600px) {
+  /* une colonne : portrait, nom, vitaux, caractéristiques…, équipement à la fin */
+  .sh-cols { grid-template-columns: 1fr; gap: 0; }
+  .sh-left, .sh-right { display: contents; }
+  .sh-portrait { order: 0; }
+  .sh-right > * { order: 4; }
+  .sh-right > .sh-head { order: 1; margin-top: 16px; }
+  .sh-right > .sh-xp { order: 2; }
+  .sh-left > .vitals { order: 3; }
+  .sh-left > .eq-h, .sh-left > .doll { order: 10; }
+  .sh-portrait { width: min(240px, 72%); margin: 0 auto; }
+  .sh-left .vitals { margin-top: 18px; }
+  .sh-head { text-align: center; padding-right: 0; }
+}
+body.touch .sheet-page .close { z-index: 2; }
+
+/* --- Dialogue : portrait du PNJ à côté de la plaque du nom --- */
+#dialogue.has-portrait { display: grid; grid-template-columns: 132px minmax(0, 1fr); column-gap: 14px; align-items: start; }
+#dialogue.has-portrait > * { grid-column: 2; }
+#dialogue.has-portrait .dlg-portrait { grid-column: 1; grid-row: 1 / span 3; margin: 0; }
+.dlg-portrait img { outline-color: #8a6a30; box-shadow: 0 0 0 1px #000, 0 4px 12px rgba(0, 0, 0, 0.8); }
+
+@media (max-width: 720px) {
+  .portrait-picker { flex-direction: column; align-items: stretch; gap: 10px; }
+  .pp-main { justify-content: center; gap: 10px; }
+  .pp-big { width: min(190px, 52vw); }
+  .pp-arrow { width: 48px; height: 72px; }
+  .pp-thumbs { display: flex; overflow-x: auto; gap: 7px; padding: 3px 2px 8px; scroll-snap-type: x proximity; scrollbar-width: thin; }
+  .pp-thumb { flex: none; width: 58px; scroll-snap-align: center; }
+  .pp-sep { flex: none; align-self: center; writing-mode: vertical-rl; transform: rotate(180deg); margin: 0 2px; }
+  #dialogue.has-portrait { grid-template-columns: 78px minmax(0, 1fr); column-gap: 10px; }
+  #dialogue.has-portrait .dlg-portrait { grid-row: 1 / span 2; }
+  #dialogue.has-portrait .dlg-topics { grid-column: 1 / -1; }
+}
+/* Repli : pas de portrait pour ce PNJ (ou image manquante) → médaillon sombre à l'initiale. */
+.pf-fallback {
+  display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 4 / 5;
+  font: 700 clamp(28px, 6vw, 56px)/1 var(--f-title); color: #a8843f; text-shadow: 0 2px 4px #000;
+  background: var(--grain), radial-gradient(circle at 50% 38%, #3a3127 0%, #18130e 70%, #0c0907 100%);
+  border: 2px solid #1a1008; outline: 2px solid #8a6a30; outline-offset: -5px; box-shadow: 0 0 0 1px #000, 0 4px 12px rgba(0, 0, 0, 0.8);
+}

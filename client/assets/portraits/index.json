@@ -1,0 +1,751 @@
+{
+ "about": "Portraits du jeu (seule liste lue par le code). Générés par tools/portraits/wesnoth.py depuis Battle for Wesnoth (GPL v2 ou ultérieure). Images de taille quelconque : le code recadre le buste (4:5, object-fit) et le médaillon (carré autour de focus). Champs : id, file, small (facultatif), name, species/gender/classes (portraits proposés aux joueurs : ceux sans npc), npc (clé de shared/lore.js, villageois:<type>, monstre:<id>), focus {x, y, size} en fractions de l'image, author, license, source.",
+ "portraits": [
+  {
+   "id": "humain_epeiste",
+   "name": "L'homme d'armes",
+   "species": [
+    "humain"
+   ],
+   "gender": "m",
+   "classes": [
+    "guerrier"
+   ],
+   "file": "humain_epeiste.webp",
+   "small": "humain_epeiste.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.219,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/swordsman-2.webp"
+  },
+  {
+   "id": "humain_fantassin",
+   "name": "Le fantassin",
+   "species": [
+    "humain"
+   ],
+   "gender": "m",
+   "classes": [
+    "guerrier"
+   ],
+   "file": "humain_fantassin.webp",
+   "small": "humain_fantassin.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/swordsman.webp"
+  },
+  {
+   "id": "humaine_coupe_jarret",
+   "name": "La coupe-jarret",
+   "species": [
+    "humain"
+   ],
+   "gender": "f",
+   "classes": [
+    "guerrier"
+   ],
+   "file": "humaine_coupe_jarret.webp",
+   "small": "humaine_coupe_jarret.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/thief+female.webp"
+  },
+  {
+   "id": "humain_mage",
+   "name": "L'apprenti mage",
+   "species": [
+    "humain"
+   ],
+   "gender": "m",
+   "classes": [
+    "magicien"
+   ],
+   "file": "humain_mage.webp",
+   "small": "humain_mage.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/mage.webp"
+  },
+  {
+   "id": "humaine_mage",
+   "name": "La liseuse",
+   "species": [
+    "humain"
+   ],
+   "gender": "f",
+   "classes": [
+    "magicien"
+   ],
+   "file": "humaine_mage.webp",
+   "small": "humaine_mage.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/mage+female.webp"
+  },
+  {
+   "id": "humaine_pretresse",
+   "name": "La sœur de lumière",
+   "species": [
+    "humain"
+   ],
+   "gender": "f",
+   "classes": [
+    "clerc"
+   ],
+   "file": "humaine_pretresse.webp",
+   "small": "humaine_pretresse.s.webp",
+   "focus": {
+    "x": 0.48,
+    "y": 0.342,
+    "size": 0.381
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/mage-light+female.webp"
+  },
+  {
+   "id": "humain_pretre",
+   "name": "Le frère blanc",
+   "species": [
+    "humain"
+   ],
+   "gender": "m",
+   "classes": [
+    "clerc"
+   ],
+   "file": "humain_pretre.webp",
+   "small": "humain_pretre.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/mage-white.webp"
+  },
+  {
+   "id": "elfe_combattant",
+   "name": "Le combattant sylvain",
+   "species": [
+    "elfe"
+   ],
+   "gender": "m",
+   "classes": [
+    "guerrier"
+   ],
+   "file": "elfe_combattant.webp",
+   "small": "elfe_combattant.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/elves/fighter.webp"
+  },
+  {
+   "id": "elfe_tireuse",
+   "name": "La tireuse d'élite",
+   "species": [
+    "elfe"
+   ],
+   "gender": "f",
+   "classes": [
+    "guerrier"
+   ],
+   "file": "elfe_tireuse.webp",
+   "small": "elfe_tireuse.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/elves/marksman+female.webp"
+  },
+  {
+   "id": "elfe_seigneur",
+   "name": "Le seigneur elfe",
+   "species": [
+    "elfe"
+   ],
+   "gender": "m",
+   "classes": [
+    "magicien"
+   ],
+   "file": "elfe_seigneur.webp",
+   "small": "elfe_seigneur.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/elves/lord.webp"
+  },
+  {
+   "id": "elfe_ensorceleuse",
+   "name": "L'ensorceleuse",
+   "species": [
+    "elfe"
+   ],
+   "gender": "f",
+   "classes": [
+    "magicien"
+   ],
+   "file": "elfe_ensorceleuse.webp",
+   "small": "elfe_ensorceleuse.s.webp",
+   "focus": {
+    "x": 0.487,
+    "y": 0.323,
+    "size": 0.354
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/elves/sorceress.webp"
+  },
+  {
+   "id": "elfe_druidesse",
+   "name": "La druidesse",
+   "species": [
+    "elfe"
+   ],
+   "gender": "f",
+   "classes": [
+    "clerc"
+   ],
+   "file": "elfe_druidesse.webp",
+   "small": "elfe_druidesse.s.webp",
+   "focus": {
+    "x": 0.478,
+    "y": 0.296,
+    "size": 0.325
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/elves/druid.webp"
+  },
+  {
+   "id": "elfe_haut_seigneur",
+   "name": "Le haut seigneur",
+   "species": [
+    "elfe"
+   ],
+   "gender": "m",
+   "classes": [
+    "clerc"
+   ],
+   "file": "elfe_haut_seigneur.webp",
+   "small": "elfe_haut_seigneur.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.187,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/elves/high-lord.webp"
+  },
+  {
+   "id": "nain_combattant",
+   "name": "Le combattant nain",
+   "species": [
+    "nain"
+   ],
+   "gender": "m",
+   "classes": [
+    "guerrier"
+   ],
+   "file": "nain_combattant.webp",
+   "small": "nain_combattant.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/dwarves/fighter.webp"
+  },
+  {
+   "id": "nain_garde",
+   "name": "Le garde des portes",
+   "species": [
+    "nain"
+   ],
+   "gender": "m",
+   "classes": [
+    "guerrier"
+   ],
+   "file": "nain_garde.webp",
+   "small": "nain_garde.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/dwarves/guard.webp"
+  },
+  {
+   "id": "nain_ulfserker",
+   "name": "L'enragé",
+   "species": [
+    "nain"
+   ],
+   "gender": "m",
+   "classes": [
+    "guerrier"
+   ],
+   "file": "nain_ulfserker.webp",
+   "small": "nain_ulfserker.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/dwarves/ulfserker.webp"
+  },
+  {
+   "id": "nain_runiste",
+   "name": "Le maître des runes",
+   "species": [
+    "nain"
+   ],
+   "gender": "m",
+   "classes": [
+    "magicien"
+   ],
+   "file": "nain_runiste.webp",
+   "small": "nain_runiste.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/dwarves/runemaster.webp"
+  },
+  {
+   "id": "nain_seigneur",
+   "name": "Le seigneur nain",
+   "species": [
+    "nain"
+   ],
+   "gender": "m",
+   "classes": [
+    "clerc"
+   ],
+   "file": "nain_seigneur.webp",
+   "small": "nain_seigneur.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/dwarves/lord.webp"
+  },
+  {
+   "id": "nain_ancien",
+   "name": "Le vieux briseur",
+   "species": [
+    "nain"
+   ],
+   "gender": "m",
+   "classes": [
+    "clerc",
+    "guerrier"
+   ],
+   "file": "nain_ancien.webp",
+   "small": "nain_ancien.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/dwarves/fighter-2.webp"
+  },
+  {
+   "id": "orc_grognard",
+   "name": "Le grognard",
+   "species": [
+    "orc"
+   ],
+   "gender": "m",
+   "classes": [
+    "guerrier"
+   ],
+   "file": "orc_grognard.webp",
+   "small": "orc_grognard.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/orcs/grunt.webp"
+  },
+  {
+   "id": "orc_balafre",
+   "name": "Le balafré",
+   "species": [
+    "orc"
+   ],
+   "gender": "m",
+   "classes": [
+    "guerrier"
+   ],
+   "file": "orc_balafre.webp",
+   "small": "orc_balafre.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.326,
+    "size": 0.435
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/orcs/grunt-2.webp"
+  },
+  {
+   "id": "orc_cogneur",
+   "name": "Le cogneur",
+   "species": [
+    "orc"
+   ],
+   "gender": "m",
+   "classes": [
+    "guerrier"
+   ],
+   "file": "orc_cogneur.webp",
+   "small": "orc_cogneur.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/orcs/grunt-5.webp"
+  },
+  {
+   "id": "orc_guerrier",
+   "name": "Le guerrier orc",
+   "species": [
+    "orc"
+   ],
+   "gender": "m",
+   "classes": [
+    "guerrier"
+   ],
+   "file": "orc_guerrier.webp",
+   "small": "orc_guerrier.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.262,
+    "size": 0.392
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/orcs/warrior.webp"
+  },
+  {
+   "id": "orc_chef_de_guerre",
+   "name": "Le chef encapuchonné",
+   "species": [
+    "orc"
+   ],
+   "gender": "m",
+   "classes": [
+    "magicien"
+   ],
+   "file": "orc_chef_de_guerre.webp",
+   "small": "orc_chef_de_guerre.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.166,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/orcs/warlord.webp"
+  },
+  {
+   "id": "orc_porte_cranes",
+   "name": "Le porte-crânes",
+   "species": [
+    "orc"
+   ],
+   "gender": "m",
+   "classes": [
+    "clerc"
+   ],
+   "file": "orc_porte_cranes.webp",
+   "small": "orc_porte_cranes.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.338,
+    "size": 0.392
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/orcs/ruler.webp"
+  },
+  {
+   "id": "npc_garin",
+   "name": "Garin",
+   "gender": "m",
+   "npc": "garin",
+   "file": "npc_garin.webp",
+   "small": "npc_garin.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/thug.webp"
+  },
+  {
+   "id": "npc_aldegonde",
+   "name": "Mère Aldegonde",
+   "gender": "f",
+   "npc": "aldegonde",
+   "file": "npc_aldegonde.webp",
+   "small": "npc_aldegonde.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/mage-white+female.webp"
+  },
+  {
+   "id": "npc_hugues",
+   "name": "Hugues",
+   "gender": "m",
+   "npc": "hugues",
+   "file": "npc_hugues.webp",
+   "small": "npc_hugues.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/bowman.webp"
+  },
+  {
+   "id": "npc_bertil",
+   "name": "Vieux Bertil",
+   "gender": "m",
+   "npc": "bertil",
+   "file": "npc_bertil.webp",
+   "small": "npc_bertil.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.271,
+    "size": 0.384
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/ranger.webp"
+  },
+  {
+   "id": "npc_fennec",
+   "name": "Fennec",
+   "gender": "m",
+   "npc": "fennec",
+   "file": "npc_fennec.webp",
+   "small": "npc_fennec.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/duelist.webp"
+  },
+  {
+   "id": "npc_ysabeau",
+   "name": "Ysabeau",
+   "gender": "f",
+   "npc": "ysabeau",
+   "file": "npc_ysabeau.webp",
+   "small": "npc_ysabeau.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/footpad+female.webp"
+  },
+  {
+   "id": "vil_paysan",
+   "name": "Paysan",
+   "gender": "m",
+   "npc": "villageois:paysan",
+   "file": "vil_paysan.webp",
+   "small": "vil_paysan.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/peasant.webp"
+  },
+  {
+   "id": "vil_garde",
+   "name": "Garde",
+   "gender": "m",
+   "npc": "villageois:garde",
+   "file": "vil_garde.webp",
+   "small": "vil_garde.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/spearman.webp"
+  },
+  {
+   "id": "vil_mendiant",
+   "name": "Mendiant",
+   "gender": "m",
+   "npc": "villageois:mendiant",
+   "file": "vil_mendiant.webp",
+   "small": "vil_mendiant.s.webp",
+   "focus": {
+    "x": 0.508,
+    "y": 0.307,
+    "size": 0.354
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/outlaw.webp"
+  },
+  {
+   "id": "vil_apprenti",
+   "name": "Apprenti",
+   "gender": "m",
+   "npc": "villageois:apprenti",
+   "file": "vil_apprenti.webp",
+   "small": "vil_apprenti.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/woodsman.webp"
+  },
+  {
+   "id": "mon_squelette",
+   "name": "Squelette",
+   "npc": "monstre:squelette",
+   "file": "mon_squelette.webp",
+   "small": "mon_squelette.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.262,
+    "size": 0.408
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/undead/skeleton.webp"
+  },
+  {
+   "id": "mon_zombie",
+   "name": "Mort qui marche",
+   "npc": "monstre:zombie",
+   "file": "mon_zombie.webp",
+   "small": "mon_zombie.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/undead/walking-corpse.webp"
+  },
+  {
+   "id": "mon_goule",
+   "name": "Goule",
+   "npc": "monstre:goule",
+   "file": "mon_goule.webp",
+   "small": "mon_goule.s.webp",
+   "focus": {
+    "x": 0.5,
+    "y": 0.188,
+    "size": 0.398
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/undead/ghoul.webp"
+  },
+  {
+   "id": "mon_gobelin",
+   "name": "Gobelin",
+   "npc": "monstre:gobelin",
+   "file": "mon_gobelin.webp",
+   "small": "mon_gobelin.s.webp",
+   "focus": {
+    "x": 0.521,
+    "y": 0.283,
+    "size": 0.425
+   },
+   "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
+   "license": "GPL-2.0-or-later",
+   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/goblins/spearman.webp"
+  }
+ ]
+}
