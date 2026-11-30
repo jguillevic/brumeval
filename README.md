@@ -43,7 +43,7 @@ Tests : `npm test`.
 ## Contenu du prototype (v0.1)
 
 - Création de personnage SRD 5.2.1 : 3 classes (guerrier, magicien, clerc), 4 espèces, 4 historiques avec don d'origine, achat de points (27), bonus +2/+1 ou +1/+1/+1.
-- Monde ouvert 64×64 : village sûr de Cendrefort, forêt des Loups, camp des pillards, ruines du Glas (morts-vivants, goule élite).
+- Monde ouvert 128×128 : bourg fortifié de Cendrefort, forêt des Loups, lac Noir, champs, camp des pillards, ruines du Glas (morts-vivants, goule élite).
 - Combat temps réel : d20 contre CA, critiques, avantage/désavantage, maîtrise d'armes (Sape, Renversement), vulnérabilités, Ténacité des morts-vivants, paralysie de la goule.
 - Sorts : Trait de feu, Projectile magique, Flamme sacrée, Soins ; emplacements de sorts rechargés au repos long.
 - **Mort lourde** : or et sac tombent dans une dépouille (le défunt seul peut la fouiller 60 s, puis tout le monde), −10 % de l'XP du niveau, retour au temple à mi-PV. Réglages dans `shared/rules.js` (`DEATH`).
@@ -58,6 +58,13 @@ Tests : `npm test`.
 - **Cycle jour/nuit** (une journée = 24 min) : obscurité, lumières des flammes et des torches, monstres plus agressifs la nuit.
 - **Fragments** : écrits à trouver dans le monde, objets lisibles, menu « Fragments ».
 - **Musique et ambiance sonore** : voir « Son » plus bas. Menu → Son (ou touche M).
+
+## Le grand bourg (v0.12)
+
+- **Cendrefort** (`shared/map.js`) : enceinte de 63 × 57 cases, quatre portes flanquées de tours de guet, grand-rue, rue des Portes, place du marché (étals, fontaine, pilori, lanternes), église et cimetière, auberge, forge, boulangerie et échoppe (on y entre), ferme (grange, écurie, potagers), plus de trente logis dans les rues et ruelles, un hameau aux champs. Plan et formats communs : [docs/village-spec.md](docs/village-spec.md).
+- **Modèles de bâtiments** : `placeTemplate(id, modèle, 'a'|'b', x0, y0)` pose un exemplaire d'un modèle (masure, maison, maison haute, maison de pierre, grange, écurie, tour de guet, boulangerie, échoppe) ; un rendu Blender `<modèle>_<a|b>` sert à tous ses exemplaires (recalés par translation). Sans rendu : blocs et toits dessinés par le code.
+- **Décor** (`DECOR`) : étals, charrettes, tonneaux, bancs, lanternes (allumées du soir à l'aube), arbres, palissades, linge, potagers… rendus Blender s'ils existent (`_props`), sinon dessins simples (`client/props-fallback.js`).
+- **Villageois** (`server/villageois.js`, textes dans `shared/villageois.js`) : 24 habitants avec un logis, un métier et une journée (étal, four, champ, linge, ronde…), certains à l'auberge le soir, tous rentrés la nuit sauf les gardes à la torche. Ils se saluent, causent entre eux, saluent le joueur, et laissent parfois filer une rumeur.
 
 ## Calendrier, météo et saisons (v0.11)
 

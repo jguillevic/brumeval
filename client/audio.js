@@ -31,7 +31,7 @@ export const VOLUMES = {
   effets: 0.85, // bruitages de jeu (coups, soins…)
   ambiance: 0.9, // tout l'environnement sonore
   vent: 0.22, pluie: 0.06, feu: 0.5, forge: 0.5, cloche: 0.55, puits: 0.55,
-  auberge: 0.32, luth: 0.22, corbeaux: 0.22, chouette: 0.16, loups: 0.13, pas: 0.16, porte: 0.45,
+  auberge: 0.32, marche: 0.26, fontaine: 0.07, luth: 0.22, corbeaux: 0.22, chouette: 0.16, loups: 0.13, pas: 0.16, porte: 0.45,
   reverb: 0.22, // part de réverbération (cloche, forge, bêtes au loin)
 };
 const FADE = 3.5; // fondu enchaîné entre deux musiques (s)
@@ -47,11 +47,21 @@ const MUSIC = {
 const SAMPLES = { vent: urlVent, feu: urlFeu, corbeaux: urlCorbeaux, treuil: urlTreuil, porte: urlPorte, or: urlOr, niveau: urlNiveau, soin: urlSoin, pas1: urlPas1, pas2: urlPas2, pas3: urlPas3, pas4: urlPas4 };
 const LOOPS = { vent: 30, feu: 4 }; // échantillons en boucle : durée exacte
 
-// Sources fixes du village (coordonnées de la carte).
-const ANVIL = { x: 60.5, y: 51.5, space: 'forge', leak: { gain: 0.6, cutoff: 3500 } }; // forge ouverte : le son passe
-const BELL = { x: 47.5, y: 46, space: 'clocher' }; // haut du clocher-porche
-const WELL = { x: 53.5, y: 53.5, space: null };
-const INN = { x: 33.5, y: 51.5, space: 'auberge', leak: { gain: 0.4, cutoff: 900 } };
+// Sources fixes du village : lues dans la carte (world.sounds, shared/map.js) dès qu'elle est connue.
+let ANVIL = { x: 76.5, y: 61.5, space: 'forge', leak: { gain: 0.6, cutoff: 3500 } }; // forge ouverte : le son passe
+let BELL = { x: 49.5, y: 53, space: 'clocher' }; // haut du clocher-porche
+let WELL = { x: 45.5, y: 60.5, space: null };
+let INN = { x: 51.5, y: 71.5, space: 'auberge', leak: { gain: 0.4, cutoff: 900 } };
+let GRAVES = { x: 58, y: 47 };
+let MARKET = { x: 64, y: 72.5, space: null };
+let FOUNTAIN = { x: 64, y: 73, space: null };
+let FORGE_PLACE = { x: 77.5, y: 61.5 };
+function useWorldSounds(world) {
+  const s = world.sounds ?? {};
+  ANVIL = s.anvil ?? ANVIL; BELL = s.bell ?? BELL; WELL = s.well ?? WELL; INN = s.inn ?? INN;
+  GRAVES = s.graves ?? GRAVES; MARKET = s.market ?? MARKET; FOUNTAIN = s.fountain ?? FOUNTAIN;
+  FORGE_PLACE = world.places?.forge ?? FORGE_PLACE;
+}
 
 const SETTINGS_KEY = 'brumeval-son';
 const MODES = ['tout', 'effets', 'muet'];
@@ -411,6 +421,21 @@ class SoundEngine {
       const s = c.createBufferSource(); s.buffer = this.babble; s.loop = true; s.start();
       this.innBed = this.emitter(s, INN, { ref: 3, max: 18, gain: VOLUMES.auberge });
     }
+    // Place du marché : rumeur de la foule le jour (selon le monde présent) ; fontaine : eau qui ruisselle.
+    if (!this.marketBed && this.ctx && this.world) {
+      this.crowd = babbleBuffer(c, 11, 8);
+      const s = c.createBufferSource(); s.buffer = this.crowd; s.loop = true; s.playbackRate.value = 0.94; s.start();
+      this.marketBed = this.emitter(s, MARKET, { ref: 5, max: 26, gain: VOLUMES.marche });
+      const w = c.createBufferSource(); w.buffer = this.noise; w.loop = true;
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.5;
+      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700;
+      // Clapotis : le volume ondule lentement.
+      const lfo = c.createOscillator(), lg = c.createGain(), wg = c.createGain();
+      lfo.frequency.value = 0.7; lg.gain.value = 0.3; wg.gain.value = 0.7;
+      lfo.connect(lg).connect(wg.gain); lfo.start();
+      w.connect(bp).connect(hp).connect(wg); w.start();
+      this.fountainBed = this.emitter(wg, FOUNTAIN, { ref: 2, max: 14, gain: VOLUMES.fontaine });
+    }
     if (!this.fireBeds && this.buf.feu && this.world) {
       this.fireBeds = this.world.fires.filter((f) => !f.lumiere).map((f) => {
         const pos = { x: f.x, y: f.y, space: buildingAt(f.x, f.y) };
@@ -484,7 +509,7 @@ class SoundEngine {
     const moved = Math.hypot(x - L.x, y - L.y);
     if (moved > 0.03 && moved < 3) L.movingUntil = performance.now() + 260;
     Object.assign(L, { x, y, space: space ?? null });
-    if (world && !this.world) { this.world = world; this.startBeds(); }
+    if (world && !this.world) { this.world = world; useWorldSounds(world); this.startBeds(); }
     if (npcs) this.npcs = npcs;
     if (period) this.period = period;
     if (this.ctx && L.init && prevSpace !== L.space && moved < 3) this.door(prevSpace ?? L.space);
@@ -507,7 +532,13 @@ class SoundEngine {
       const evening = this.period === 'soir' || this.period === 'nuit';
       this.innBed.mul = clamp(patrons / 3, 0.25, 1) * (evening ? 1 : 0.45);
     }
-    for (const e of [this.innBed, ...(this.fireBeds ?? [])]) if (e) this.updateEmitter(e, immediate);
+    // Marché : la foule du jour (villageois autour de la place), presque rien la nuit.
+    if (this.marketBed) {
+      const crowd = this.npcs.filter((n) => Math.hypot(n.x - MARKET.x, n.y - MARKET.y) < 10).length;
+      const day = this.period === 'jour' ? 1 : this.period === 'aube' || this.period === 'soir' ? 0.4 : 0.05;
+      this.marketBed.mul = clamp(crowd / 6, 0.15, 1) * day;
+    }
+    for (const e of [this.innBed, this.marketBed, this.fountainBed, ...(this.fireBeds ?? [])]) if (e) this.updateEmitter(e, immediate);
     this.applyWeather();
   }
 
@@ -577,7 +608,7 @@ class SoundEngine {
 
     // Forge : Garin frappe par séries de sept, puis souffle ; parfois la trempe.
     const garin = this.npcs.find((n) => n.key === 'garin' || n.id === 'n_garin');
-    this.hammerActive = !!garin && Math.hypot(garin.x - 61.5, garin.y - 51.5) < 3.5;
+    this.hammerActive = !!garin && Math.hypot(garin.x - FORGE_PLACE.x, garin.y - FORGE_PLACE.y) < 3.5;
     const H = this.hammer ??= { t: 0, n: 0, series: 0 };
     if (this.hammerActive && Math.hypot(L.x - ANVIL.x, L.y - ANVIL.y) < 34) {
       if (H.t < now) H.t = now + 0.2;
@@ -600,7 +631,7 @@ class SoundEngine {
 
     // Corbeaux le jour, dehors ; plus nombreux près du cimetière et en forêt.
     if (day && due('corbeaux', 14, 40)) {
-      const nearGraves = Math.hypot(L.x - 59, L.y - 39) < 16 || L.y < 30;
+      const nearGraves = Math.hypot(L.x - GRAVES.x, L.y - GRAVES.y) < 16 || L.y < 34;
       if (nearGraves || Math.random() < 0.6) {
         const pos = { x: L.x + rand(-14, 14), y: L.y + rand(-14, 6), space: null };
         this.oneShot(pos, { ref: 8, max: 40, gain: VOLUMES.corbeaux, reverb: 0.2 },
