@@ -243,3 +243,15 @@ test('zone : déplacement au clavier, glissement contre un mur et arrêt net', (
   assert.equal(p.pendingTalk, null);
   assert.equal(p.path.length, 0);
 });
+
+test('dialogue d’un villageois : la réplique ne répète pas son nom (déjà dans l’en-tête)', () => {
+  const zone = new Zone('t', buildWorld(), { onSave: () => {}, startHour: 12 });
+  const msgs = [];
+  const p = zone.addPlayer(buildCharacter(input), (m) => msgs.push(m));
+  for (const v of zone.npcs.village.list.slice(0, 5)) {
+    zone.npcs.village.talk(p, v);
+    const d = msgs.filter((m) => m.t === 'dialogue').at(-1);
+    assert.equal(d.name, v.def.name);
+    assert.ok(!d.text.includes(`(${v.def.name}`), d.text);
+  }
+});

@@ -227,7 +227,7 @@ export class Villageois {
     v.path = [];
     const pick = (arr) => arr[Math.floor(this.zone.rng() * arr.length)];
     let text;
-    if (!topicId) text = `${this.line(v, { rumor: 0 })} (${v.def.name}, ${v.def.title}.)`;
+    if (!topicId) text = this.line(v, { rumor: 0 }); // nom et métier sont déjà dans l'en-tête du dialogue
     else if (topicId === 'nouvelles') text = this.zone.rng() < 0.5 ? pick(RUMEURS) : pick(SUJETS.nouvelles);
     else if (topicId === 'glas') text = pick(SUJETS.glas);
     else return;
