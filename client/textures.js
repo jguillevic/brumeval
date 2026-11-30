@@ -25,6 +25,7 @@ if (typeof window !== 'undefined') {
   setInterval(forgetFailures, 30000);
 }
 let running = 0;
+let uploadFrame = -1; // dernière image où une texture a été créée dans Phaser (voir ensureTexture)
 
 function pump() {
   while (running < MAX_PARALLEL && queue.length) {
@@ -87,6 +88,13 @@ export function ensureTexture(scene, key, priority = 10) {
   if (scene.textures.exists(key)) return true;
   const img = images.get(key);
   if (!img) { request(key, priority).catch(() => {}); return false; }
+  // Une seule nouvelle texture par image une fois en jeu : le téléversement GPU d'une grande planche coûte une
+  // vingtaine de ms ; groupées, plusieurs d'entre elles donnent une saccade. L'appelant réessaie à l'image suivante.
+  if (scene.shown) {
+    const f = scene.game.getFrame();
+    if (f === uploadFrame) return false;
+    uploadFrame = f;
+  }
   const c = CATALOG.get(key);
   if (c.sheet) scene.textures.addSpriteSheet(key, img, c.sheet);
   else {
