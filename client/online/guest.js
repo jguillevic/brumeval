@@ -1,0 +1,67 @@
+// Transport de l'invité : mêmes messages que le transport local et le WebSocket, relayés vers l'hôte.
+// Le personnage de l'invité vit CHEZ LUI (même sauvegarde que le jeu solo, comme l'import de BG1) :
+// il est présenté à l'hôte à l'arrivée, puis réenregistré à chaque changement reçu de l'hôte.
+import { buildCharacter, validateCreation } from '../../shared/rules.js';
+import { PROTOCOL_VERSION, StateDecoder } from '../../shared/online.js';
+import { loadSave, storeChar } from '../local-net.js';
+
+const PING_EVERY = 2000;
+const SILENCE = 12000;
+
+export function createGuestNet(dispatch, conn, { onEnd = () => {} } = {}) {
+  const decoder = new StateDecoder();
+  let pending = null, joined = false, ended = false, heard = Date.now();
+  const fail = (error) => dispatch({ t: 'error', error });
+  const out = (msg) => conn.send(JSON.stringify(msg));
+
+  const end = (text) => {
+    if (ended) return;
+    ended = true;
+    clearInterval(ping);
+    try { conn.close(); } catch { /* ignoré */ }
+    onEnd(text);
+  };
+
+  conn.on('message', (text) => {
+    heard = Date.now();
+    let m;
+    try { m = JSON.parse(text); } catch { return; }
+    switch (m.t) {
+      case 'sd': { const s = decoder.decode(m); if (s) dispatch(s); return; }
+      case 'self': storeChar(m.char); break;
+      case 'save': storeChar(m.char); return;
+      case 'welcome': joined = true; if (pending) storeChar(pending); break;
+      case 'hello': return;
+      case 'refused': case 'kicked': case 'bye': return end(m.error);
+    }
+    dispatch(m);
+  });
+  conn.on('close', () => end('L\'hôte a quitté la partie.'));
+
+  const ping = setInterval(() => {
+    if (ended) return;
+    out({ t: 'ping' });
+    if (joined && Date.now() - heard > SILENCE) end('La liaison avec l\'hôte est perdue.');
+  }, PING_EVERY);
+  addEventListener('pagehide', () => { if (!ended) out({ t: 'leave' }); });
+
+  return {
+    online: true,
+    send(msg) {
+      if (ended) return;
+      if (joined) return out(msg);
+      let char;
+      if (msg.t === 'create') {
+        const v = validateCreation(msg.character ?? {});
+        if (!v.ok) return fail(v.errors.join(' '));
+        char = buildCharacter({ ...msg.character, name: v.name });
+      } else if (msg.t === 'login') {
+        char = loadSave();
+        if (!char) return fail('Aucun personnage enregistré dans ce navigateur : créez-en un.');
+      } else return;
+      pending = char;
+      out({ t: 'join', v: PROTOCOL_VERSION, char });
+    },
+    leave() { if (!ended) { out({ t: 'leave' }); end('Vous avez quitté la partie. Votre personnage est enregistré dans ce navigateur.'); } },
+  };
+}

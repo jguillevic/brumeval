@@ -22,7 +22,23 @@
         <div class="orn-sep" aria-hidden="true"></div>
         <p class="tagline">Les cendres du Glas tombent depuis sept hivers. Les morts ne restent plus couchés.</p>
       </header>
+      <div id="welcome" class="book hidden">
+        <h3>Comment voulez-vous jouer ?</h3>
+        <div class="modes">
+          <button type="button" id="mode-solo" class="primary mode-main"><span>Jouer seul</span><small>Hors ligne, la partie est enregistrée dans ce navigateur.</small></button>
+          <button type="button" id="mode-host" class="mode"><b>Héberger une partie en ligne</b><small>Votre navigateur fait tourner le monde ; jusqu'à 15 compagnons vous rejoignent avec un code.</small></button>
+          <div class="mode join">
+            <b>Rejoindre une partie</b><small>Saisissez le code donné par l'hôte.</small>
+            <form id="join-form"><input id="join-code" name="code" placeholder="ACD-EFH" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code de la partie" /><button type="submit" class="btn">Rejoindre</button></form>
+          </div>
+        </div>
+        <p id="welcome-status" class="status"></p>
+        <p id="welcome-error" class="error"></p>
+        <p id="welcome-char" class="note"></p>
+        <p class="srd">Règles : SRD 5.2.1 (D&amp;D 2024), Wizards of the Coast, licence CC-BY-4.0.</p>
+      </div>
       <div class="book">
+      <div id="mode-banner" class="mode-banner hidden"><span id="mode-banner-text"></span><button type="button" id="mode-back" class="btn">Retour</button></div>
       <div class="tabs">
         <button data-tab="login" class="active">Connexion</button>
         <button data-tab="create">Nouveau personnage</button>
@@ -84,7 +100,9 @@
       <button id="chat-toggle" type="button" title="Discussion"><i data-ico="chat"></i><span class="lbl">Chat</span><span id="chat-badge" class="hidden"></span></button>
       <button id="gfx-toggle" type="button"><i data-ico="gfx"></i><span class="lbl">Graphismes</span></button>
       <button id="sound-toggle" type="button" title="Son (M)"><i data-ico="son"></i><span class="lbl">Son</span></button>
+      <button id="party-toggle" type="button" class="hidden" title="Partie en ligne"><i data-ico="partie"></i><span class="lbl">Partie</span></button>
     </nav>
+    <div id="party" class="frame hidden"></div>
     <div id="sheet" class="hidden"></div>
     <div id="bag" class="hidden"></div>
     <div id="notes" class="hidden"></div>

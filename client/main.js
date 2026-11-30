@@ -32,8 +32,9 @@ const net = {
   ready() { return this.local || this.ws?.readyState === 1; },
   async connect() {
     if (SOLO) {
-      const { createLocalNet } = await import('./local-net.js');
-      this.local = createLocalNet((m) => this.handlers[m.t]?.(m));
+      // Solo, hôte d'une partie en ligne ou invité (WebRTC) : choisi sur l'écran d'accueil.
+      const { createNet } = await import('./online/lobby.js');
+      this.local = await createNet((m) => this.handlers[m.t]?.(m));
       return;
     }
     return new Promise((resolve, reject) => {
@@ -169,6 +170,16 @@ async function setupSoloLobby() {
     $('.tabs button[data-tab=create]').click();
     note.textContent = 'Démo solo : pas de compte, la partie est enregistrée dans ce navigateur.';
   }
+  // Accueil : jouer seul (par défaut), héberger une partie en ligne, ou en rejoindre une.
+  const { setupWelcome, setupPartyToggle } = await import('./online/lobby.js');
+  setupPartyToggle();
+  setupWelcome({
+    onChosen: (mode) => {
+      if (save) $('#login-form button[type=submit]').textContent = mode === 'guest'
+        ? `Présenter ${save.name} (niv. ${save.level}) à l'hôte` : `Reprendre avec ${save.name} (niv. ${save.level})`;
+      if (mode === 'guest') note.textContent = 'Votre personnage reste enregistré dans ce navigateur ; l\'hôte vérifie seulement qu\'il est plausible.';
+    },
+  });
 }
 
 async function enter(msg) {
