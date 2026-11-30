@@ -14,7 +14,8 @@ RPG navigateur isométrique, fantasy sombre, règles D&D SRD 5.2.1, univers orig
 Code : `client/online/`, `shared/online.js`, `client/local-net.js`. Tests : `test/online.test.js`. Reste à vérifier sur le vrai Internet.
 
 ## Fait
-- **Contours des éléments interactifs (novembre 2026)** : lueur serrée (preFX `addGlow`, WebGL) sur PNJ, monstres, butin, écrits et joueurs, au survol de la souris (curseur main) ; Tab maintenue détoure tout ce qui est à l'écran ; bouton « Révéler » (œil) sur téléphone pendant 5 s. Écrits intégrés au rendu d'un bâtiment : anneau au sol. Couleurs dans `HIGHLIGHT` (`client/scene.js`). Prochaine étape : portes cliquables et intérieurs en zones séparées façon BG1.
+- **Contours des éléments interactifs (novembre 2026)** : lueur serrée (preFX `addGlow`, WebGL) sur PNJ, monstres, butin, écrits et joueurs, au survol de la souris (curseur main) ; Tab maintenue détoure tout ce qui est à l'écran ; bouton « Révéler » (œil) sur téléphone pendant 5 s. Écrits intégrés au rendu d'un bâtiment : anneau au sol. Couleurs dans `HIGHLIGHT` (`client/scene.js`)..
+- **Portes et intérieurs en zones séparées, façon BG1 (novembre 2026)** : zones = `dehors` + l'intérieur de chaque bâtiment ouvert (`areaAt`, `DOORS` dans `shared/map.js`). Les intérieurs restent à leurs coordonnées sur la grille, mais un joueur ne franchit plus une porte à pied (`playerWalkable`, `Zone.pworld`) : clic sur la porte (contour sur l'ouverture, formes dans `DOOR_SHAPE` de `client/scene.js`) → il y va, passe de l'autre côté (`passDoor`, message `area`) → fondu au noir. Le serveur n'envoie à chacun que sa zone (joueurs, monstres, butin, PNJ, effets) ; pas de conversation, poursuite ni coup d'une zone à l'autre ; les monstres ne passent pas les portes, les PNJ si. La zone se déduit de la position sauvegardée. Tests : `test/portes.test.js`. Pour un donjon : une vraie autre grille, avec le même message `area`.
 - **Retours GitHub (novembre 2026)** : menu vertical fermé par défaut, ouvert par Échap ou le bouton « Menu » (Échap ferme d'abord les panneaux ouverts), raccourcis affichés, entrée « Écran titre » (recharge la page après sauvegarde ; confirmation en ligne) ; bouton Pause à gauche du Menu sur ordinateur ; bouton « Repos » qui ne saute plus au clic ; terre (et non dallage) sous les tentes du camp gobelin et les ruines (#1, #2, #3).
 - **Optimisation (novembre 2026)** :
   - textures déclarées dans un catalogue (`client/textures.js`) et chargées hors de Phaser ; celles du démarrage (décor de base, planches jouables, bâtiments visibles depuis l'arrivée : `client/preload.js`, `startupKeys` de `client/zones.js`) se chargent dès l'écran titre ;
@@ -50,7 +51,7 @@ Code : `client/online/`, `shared/online.js`, `client/local-net.js`. Tests : `tes
   - PNG restants : essayer WebP sans perte ; musique : précache des seuls effets, thèmes à la demande ;
   - mineur : arrondir la profondeur des personnages, pause des animations hors champ, `resize` avec délai et `viewport-fit=cover`, envoyer les écrits (`lore`) seulement à la connexion, repeindre la teinte de saison zone par zone.
 - Halle du marché ; moulin et ruisseau ; tanneries au bord de l'eau.
-- Intérieurs façon BG : clic sur la porte, zone séparée (église, auberge, forge, boulangerie, échoppe, maison de Garin), même mécanisme que les futurs donjons.
+- Donjons : une zone sur une autre grille (même passage `area` que les portes), maisons fermées « verrouillées » cliquables.
 - Attitudes hors combat (assis, au travail...) : abandonnées pour l'instant, trop chères.
 - Quêtes discrètes, marchand (Fennec), équipement, chargement à la demande par zone.
 

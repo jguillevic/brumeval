@@ -20,7 +20,9 @@ import { BASE_KEYS as BASE_TEXTURES } from './preload.js';
 import { buildingKeys, buildingRender, opacityMask, forgetMask, exteriorStrips, interiorImage, interiorMask, propTexture, shadowImage, viewRect, renderGlows, decorImage } from './prerendu-batiments.js';
 
 // Couleur du contour des éléments interactifs, par type de vue.
-const HIGHLIGHT = { monster: 0xe0503c, npc: 0xf0dca0, loot: 0xffd060, lore: 0xa8d4ff, player: 0x8fbce8 };
+const HIGHLIGHT = { monster: 0xe0503c, npc: 0xf0dca0, loot: 0xffd060, lore: 0xa8d4ff, player: 0x8fbce8, door: 0xf0c060 };
+// Ouverture des portes dans les rendus (voir doorQuad) ; l'église a un grand portail.
+const DOOR_SHAPE = { defaut: { w0: 0.08, w1: 0.92, h: 66, lift: 0 }, eglise: { w0: 0.05, w1: 1.5, h: 98, lift: 6 } };
 const TW = 64, TH = 32;
 const FAR = 26; // au-delà (en cases), une entité n'a pas de vue : elle est hors de l'écran
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
@@ -958,7 +960,8 @@ class WorldScene extends Phaser.Scene {
   retarget(v, x, y) {
     if (v.tx === x && v.ty === y) return;
     v.tx = x; v.ty = y;
-    if (Math.hypot(x - v.x, y - v.y) > 4) { v.x = x; v.y = y; } // téléportation (réapparition) : pas de glissade
+    // Téléportation (réapparition) ou changement de zone (porte) : pas de glissade à travers les murs.
+    if (Math.hypot(x - v.x, y - v.y) > 4 || buildingAt(x, y) !== buildingAt(v.x, v.y)) { v.x = x; v.y = y; }
     v.fromX = v.x; v.fromY = v.y; v.t0 = this.time.now;
   }
 
@@ -996,7 +999,39 @@ class WorldScene extends Phaser.Scene {
       const prio = v.kind === 'monster' ? 0 : v.kind === 'npc' ? 1 : v.kind === 'loot' ? 2 : v.kind === 'lore' ? 3 : 8;
       if (d + prio < bestD) { best = [id, v]; bestD = d + prio; }
     }
+    // Portes des bâtiments ouverts (zone voisine), visées au milieu de leur ouverture.
+    for (const b of this.world.doors ?? []) {
+      if (!this.doorVisible(b)) continue;
+      const c = this.doorCenter(b);
+      const d = Math.hypot(wx - c.x, wy - c.y);
+      if (d + 4 < bestD) { best = [`porte:${b.id}`, { kind: 'door', door: b }]; bestD = d + 4; }
+    }
     return best;
+  }
+
+  // Porte cliquable : celle du bâtiment où l'on est, ou, dehors, celles qui sont près du champ de la caméra.
+  doorVisible(b) {
+    if (this.space) return this.space === b.id;
+    const v = this.cameras.main.worldView, c = this.doorCenter(b);
+    return c.x > v.x - 64 && c.x < v.right + 64 && c.y > v.y - 64 && c.y < v.bottom + 64;
+  }
+
+  // Ouverture de la porte, dessinée sur la face du mur (bord bas : face gauche ; bord droit : face droite).
+  // Vue de dedans, le mur de devant est rendu bas : l'ouverture aussi.
+  // Forme mesurée sur les rendus : début et fin le long du bord (en cases), hauteur et décalage vertical (pixels).
+  doorQuad(b) {
+    const { door, entry } = b, low = this.space === b.id;
+    const f = DOOR_SHAPE[b.id] ?? DOOR_SHAPE.defaut;
+    const h = low ? 16 : f.h, lift = low ? 0 : f.lift;
+    const [a, c] = entry.y > door.y
+      ? [iso(door.x + f.w0, door.y + 1), iso(door.x + f.w1, door.y + 1)]
+      : [iso(door.x + 1, door.y + f.w0), iso(door.x + 1, door.y + f.w1)];
+    return [{ x: a.x, y: a.y - lift }, { x: c.x, y: c.y - lift }, { x: c.x, y: c.y - lift - h }, { x: a.x, y: a.y - lift - h }];
+  }
+
+  doorCenter(b) {
+    const q = this.doorQuad(b);
+    return { x: (q[0].x + q[2].x) / 2, y: (q[0].y + q[2].y) / 2 };
   }
 
   onClick(pointer) {
@@ -1005,6 +1040,7 @@ class WorldScene extends Phaser.Scene {
     const best = this.pickView(wx, wy);
     if (best) {
       const [id, v] = best;
+      if (v.kind === 'door') return this.cb.onClickDoor?.(v.door.id);
       if (v.kind === 'monster') { this.targetId = id; return this.cb.onClickMonster(id); }
       if (v.kind === 'loot') return this.cb.onClickLoot(id);
       if (v.kind === 'npc') return this.cb.onClickNpc(id);
@@ -1036,7 +1072,37 @@ class WorldScene extends Phaser.Scene {
       const want = id !== this.myId && !v.data?.dead && v.container.visible && (this.revealAll || this.hoverId === id);
       if (!!v.lit !== want) this.setHighlight(v, want);
     }
-    if (this.hoverId && !this.views.has(this.hoverId)) { this.hoverId = null; this.game.canvas.style.cursor = ''; }
+    if (this.hoverId && !this.views.has(this.hoverId) && !String(this.hoverId).startsWith('porte:')) { this.hoverId = null; this.game.canvas.style.cursor = ''; }
+    for (const b of this.world.doors ?? []) {
+      const want = this.doorVisible(b) && (this.revealAll || this.hoverId === `porte:${b.id}`);
+      const g = this.doorMarks?.get(b.id);
+      if (!want) { g?.setVisible(false); continue; }
+      this.doorMarks ??= new Map();
+      const key = `${this.space === b.id ? 1 : 0}`;
+      if (!g || g.key !== key) { g?.destroy(); this.doorMarks.set(b.id, this.drawDoorMark(b, key)); }
+      else g.setVisible(true);
+    }
+  }
+
+  // Contour d'une porte : son ouverture cernée de lumière (le bâtiment est une image : pas de sprite à détourer).
+  drawDoorMark(b, key) {
+    const q = this.doorQuad(b), color = HIGHLIGHT.door;
+    // Juste au-dessus de la bande du bâtiment qui porte la porte : un bâtiment situé devant la cache.
+    // (une porte plus large qu'une case, comme le portail de l'église, prend la profondeur de la case la plus avancée).
+    const f = DOOR_SHAPE[b.id] ?? DOOR_SHAPE.defaut;
+    const g = this.add.graphics().setDepth((b.door.x + b.door.y + Math.max(1, Math.ceil(f.w1))) * 10 + 6);
+    g.fillStyle(color, 0.18).fillPoints(q, true);
+    g.lineStyle(4, color, 0.25).strokePoints(q, true);
+    g.lineStyle(1.5, color, 0.95).strokePoints(q, true);
+    g.key = key;
+    return g;
+  }
+
+  // Changement de zone (porte franchie) : fondu depuis le noir, comme le chargement d'une zone dans Baldur's Gate.
+  enterArea() {
+    this.cameras.main.fadeIn(450, 0, 0, 0);
+    for (const g of this.doorMarks?.values() ?? []) g.destroy();
+    this.doorMarks = null;
   }
 
   setHighlight(v, on) {
