@@ -797,11 +797,12 @@ class SoundEngine {
 export const audio = new SoundEngine();
 
 // Choix du thème selon la situation du joueur.
-export function themeFor({ inCombat, region, night }) {
+// `safe` : le joueur est dans l'enceinte du bourg (quel que soit le nom du quartier ou du bâtiment).
+export function themeFor({ inCombat, region, night, safe }) {
   if (inCombat) return 'combat';
   if (region === 'Ruines du Glas') return 'ruines';
   if (night) return 'nuit';
-  if (region === 'Cendrefort' || region.startsWith('Église') || region.startsWith('Cimetière') || region.startsWith('Auberge') || region.includes('Garin')) return 'village';
+  if (safe || region === 'Cendrefort' || region.startsWith('Église') || region.startsWith('Cimetière') || region.startsWith('Auberge') || region.includes('Garin')) return 'village';
   return 'exploration';
 }
 

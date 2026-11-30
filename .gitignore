@@ -7,3 +7,4 @@ dist-solo/
 __pycache__/
 *.bundle
 data/monde.json
+dist-web/

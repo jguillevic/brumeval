@@ -228,7 +228,7 @@ net.handlers.state = (m) => {
   game.scene?.applyState(m);
   const period = m.cal?.period ?? 'jour';
   game.cal = m.cal; game.meteo = m.meteo;
-  audio.play(themeFor({ inCombat: m.me.inCombat, region: m.me.region, night: period === 'nuit' }));
+  audio.play(themeFor({ inCombat: m.me.inCombat, region: m.me.region, night: period === 'nuit', safe: m.me.safe }));
   // Ambiance spatialisée : le joueur est l'auditeur (position, bâtiment où il se trouve).
   const me = m.players.find((p) => p.id === game.myId);
   if (me) audio.setListener(me.x, me.y, buildingAt(me.x, me.y), { hour: m.hour, period, npcs: m.npcs, world: game.scene?.world });

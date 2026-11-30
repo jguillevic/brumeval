@@ -9,7 +9,8 @@
     "build": "vite build",
     "start": "node --no-warnings=ExperimentalWarning server/index.js",
     "test": "node --no-warnings=ExperimentalWarning --test test/*.test.js",
-    "build:solo": "node scripts/build-solo.mjs"
+    "build:solo": "node scripts/build-solo.mjs",
+    "build:web": "node scripts/build-web.mjs"
   },
   "engines": {
     "node": ">=22.13"

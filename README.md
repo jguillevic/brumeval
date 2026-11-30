@@ -74,6 +74,15 @@ Tests : `npm test`.
 - **Commandes de MJ** dans le chat : `/meteo pluie 80`, `/saison hiver`, `/heure 22`, `/date`, `/aide`. En solo on est son propre MJ ; sur un serveur, les MJ sont désignés au lancement : `MJ=Aldric,Ysolde npm start`.
 - Le monde (heure et météo) est sauvegardé (`data/monde.json` côté serveur, navigateur en solo).
 
+## Démo en ligne
+
+- **GitHub Pages** : `.github/workflows/pages.yml` construit la démo solo (`npm run build:web`) et la publie à chaque envoi sur `main`.
+  À activer une fois dans le dépôt : *Settings → Pages → Build and deployment → Source : GitHub Actions*.
+  Adresse : `https://<compte>.github.io/brumeval/`.
+- **Version en fichiers séparés** : `npm run build:web` → `dist-web/` (page + `assets/`, images converties en WebP quand c'est plus léger,
+  via `scripts/webp.py` et Pillow). `dist-web/artifact.html` est la même page pour une page claude.ai.
+- L'ancienne version en un seul fichier reste disponible : `npm run build:solo`.
+
 ## Architecture
 
 ```
