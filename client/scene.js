@@ -286,7 +286,8 @@ class WorldScene extends Phaser.Scene {
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       let t = tiles[y * W + x];
       if (t === T.PROP) t = this.world.propGround.get(y * W + x) ?? T.FLOOR; // objet de décor : dessiné à part
-      const groundType = GROUND.has(t) ? t : (t === T.GRAVE ? T.DEAD : t === T.TREE ? T.GRASS : (t === T.BWALL || t === T.DOOR || t === T.FURN) ? T.BFLOOR : T.FLOOR);
+      const groundType = GROUND.has(t) ? t : (t === T.GRAVE ? T.DEAD : t === T.TREE ? T.GRASS : (t === T.BWALL || t === T.DOOR || t === T.FURN) ? T.BFLOOR
+        : t === T.WALL && !this.world.inSafeZone(x, y) ? this.decor.wallGround(x) : T.FLOOR);
       const p = iso(x, y);
       const [gk, gf] = this.decor.groundFrame(groundType, x, y);
       rt.batchDrawFrame(gk, gf, p.x - TW / 2 - ox, p.y - oy);

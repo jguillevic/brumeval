@@ -58,7 +58,7 @@ const net = {
   },
 };
 
-const game = { started: false, self: null, stats: null, scene: null, state: null };
+const game = { started: false, self: null, stats: null, scene: null, state: null, mode: 'solo' };
 
 // Icônes de l'interface (boutons du menu).
 document.querySelectorAll('[data-ico]').forEach((i) => { i.innerHTML = uiIcon(i.dataset.ico); });
@@ -331,6 +331,7 @@ async function setupSoloLobby() {
   setupPartyToggle();
   setupWelcome({
     onChosen: (mode) => {
+      game.mode = mode;
       if (save) $('#login-form button[type=submit]').textContent = mode === 'guest'
         ? `Présenter ${save.name} (niv. ${save.level}) à l'hôte` : `Reprendre avec ${save.name} (niv. ${save.level})`;
       if (mode === 'guest') note.textContent = 'Votre personnage reste enregistré dans ce navigateur ; l\'hôte vérifie seulement qu\'il est plausible.';
@@ -644,7 +645,12 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'n' || e.key === 'N') toggleNotes();
   if (e.key === 'm' || e.key === 'M') $('#sound-toggle').click();
   if (e.key === 'j' || e.key === 'J') $('#log-toggle').click();
-  if (e.key === 'Escape') { game.allyTarget = null; game.scene?.clearTarget(); }
+  if (e.key === 'Escape') {
+    // Échap : ferme d'abord ce qui est ouvert (menu, panneaux, dialogue), sinon ouvre le menu.
+    game.allyTarget = null; game.scene?.clearTarget();
+    if (menuOpen()) setMenu(false);
+    else if (!closeAllPanels()) setMenu(true);
+  }
 });
 
 // Déplacement au clavier (ZQSD / WASD / flèches), sauf pendant une saisie ou sous un panneau modal
@@ -656,14 +662,42 @@ const keyboard = installKeyboardMove({
 });
 installJoystick($('#joystick'), (dirs) => keyboard.setStick(dirs));
 
-// ------------------------------------------------------------------ menu (téléphone)
+// ------------------------------------------------------------------ menu (bouton « Menu » ou Échap)
 const menuBtn = $('#menu-btn');
-menuBtn.addEventListener('click', () => {
-  const open = $('#toggles').classList.toggle('open');
+const menuOpen = () => $('#toggles').classList.contains('open');
+function setMenu(open) {
+  $('#toggles').classList.toggle('open', open);
   menuBtn.setAttribute('aria-expanded', String(open));
-});
+}
+menuBtn.addEventListener('click', () => setMenu(!menuOpen()));
+// Un choix du menu le referme, sauf les réglages qu'on fait défiler (son).
 $('#toggles').addEventListener('click', (e) => {
-  if (e.target.closest('button') && TOUCH) { $('#toggles').classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false'); }
+  const b = e.target.closest('button');
+  if (b && b.id !== 'sound-toggle') setMenu(false);
+});
+// Ferme les panneaux, dialogues et écrits ouverts ; renvoie true s'il y en avait un.
+function closeAllPanels() {
+  let closed = false;
+  for (const [panel, btn] of [['#sheet', '#sheet-toggle'], ['#bag', '#bag-toggle'], ['#notes', '#notes-toggle'], ['#dialogue'], ['#reading'], ['#pause-opts', '#pause-opts-toggle']]) {
+    const p = $(panel);
+    if (!p || p.classList.contains('hidden')) continue;
+    p.classList.add('hidden'); if (btn) $(btn)?.classList.remove('on');
+    closed = true;
+  }
+  for (const [panel, btn] of [['#log', '#log-toggle'], ['#chat', '#chat-toggle']]) {
+    if (!TOUCH || !$(panel).classList.contains('open')) continue;
+    $(panel).classList.remove('open'); $(btn).classList.remove('on');
+    closed = true;
+  }
+  return closed;
+}
+// Retour à l'écran titre : la partie est enregistrée au déchargement de la page (local-net.js), puis la page repart à zéro.
+$('#title-btn').addEventListener('click', () => {
+  const ask = game.mode === 'host' ? "Revenir à l'écran titre ? La partie en ligne s'arrêtera pour tous les joueurs."
+    : game.mode === 'guest' ? "Revenir à l'écran titre ? Vous quitterez la partie en ligne."
+      : !SOLO ? "Revenir à l'écran titre ? Vous serez déconnecté." : null;
+  if (ask && !confirm(ask)) return;
+  location.reload();
 });
 // Le badge du menu reprend celui du chat.
 new MutationObserver(() => {
@@ -674,7 +708,7 @@ new MutationObserver(() => {
 function closePanels() {
   $('#dialogue').classList.add('hidden');
   $('#reading').classList.add('hidden');
-  $('#toggles').classList.remove('open');
+  setMenu(false);
 }
 
 // ------------------------------------------------------------------ dialogues

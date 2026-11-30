@@ -63,7 +63,7 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 svg { display: block; }
 
 /* --- Briques communes ---------------------------------------------------- */
-.frame, #portrait, #toggles, #log, #chat, #dialogue, body:not(.touch) #hotbar, body.touch #toggles.open, #menu-btn {
+.frame, #portrait, #toggles, #log, #chat, #dialogue, body:not(.touch) #hotbar, #menu-btn {
   background: var(--corners), var(--grain), var(--stone);
   border: 1px solid #000;
   box-shadow: var(--frame-shadow);
@@ -307,6 +307,8 @@ body:not(.touch) #hotbar { padding: 12px 24px 36px; gap: 26px; border-radius: 6p
   position: absolute; bottom: calc(134px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
   color: #d9ecc0; border-color: #7aa060; background: linear-gradient(180deg, #2e4022, #18240f);
 }
+/* Le centrage passe par transform : l'enfoncement au clic doit le garder, sinon le bouton saute de côté. */
+#rest-btn:active { transform: translate(-50%, 1px); }
 
 /* --- Journal, discussion, notifications --- */
 #log {
@@ -351,26 +353,41 @@ body:not(.touch) #hotbar { padding: 12px 24px 36px; gap: 26px; border-radius: 6p
 #death .orn-sep { width: min(320px, 80vw); background-size: 100% 16px; filter: sepia(1) hue-rotate(-30deg) saturate(2.5) brightness(0.8); }
 #death small { display: block; margin-top: 10px; font-family: var(--f-hand); font-style: italic; font-size: 1.15rem; color: #d6b3a6; letter-spacing: 0; }
 
-/* --- Boutons du menu --- */
+/* --- Menu : panneau vertical, fermé par défaut, ouvert par Échap ou le bouton « Menu » --- */
 #toggles {
-  position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: calc(342px + env(safe-area-inset-left, 0px));
-  display: flex; gap: 4px; padding: 6px; border-radius: 3px;
+  display: none; position: absolute; top: calc(86px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px));
+  width: min(250px, calc(100% - 24px)); max-height: calc(100% - 100px); overflow-y: auto;
+  flex-direction: column; gap: 4px; padding: 12px 12px 14px; border-radius: 3px; z-index: 6;
 }
+#toggles.open { display: flex; }
+#toggles::before {
+  content: 'Menu'; text-align: center; padding: 0 0 22px; margin-bottom: 2px;
+  font: 700 14px/1 var(--f-title); letter-spacing: 0.3em; text-transform: uppercase; color: var(--gold);
+  background: var(--sep-gold) center bottom 2px / 180px 14px no-repeat;
+}
+#toggles .menu-sep { height: 1px; margin: 6px 4px; background: linear-gradient(90deg, transparent, rgba(212, 174, 98, 0.5), transparent); }
 #toggles button {
-  position: relative; display: flex; align-items: center; gap: 7px; min-width: 44px; min-height: 44px; padding: 4px 12px 4px 10px;
+  position: relative; display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; padding: 4px 10px;
   background: transparent; border: 1px solid transparent; border-radius: 3px; color: #d8c49a; text-align: left;
-  font: 600 13px/1.1 var(--f-title); letter-spacing: 0.05em;
+  font: 600 13.5px/1.1 var(--f-title); letter-spacing: 0.05em;
 }
+#toggles button.hidden { display: none; }
 #toggles button i { flex: none; width: 22px; height: 22px; color: var(--gold); }
 #toggles button i svg { width: 100%; height: 100%; }
 #toggles button .lbl { display: block; }
 #toggles button .sub { display: block; font: italic 12px/1.1 var(--f-text); letter-spacing: 0; color: var(--muted); margin-top: 2px; }
+#toggles button kbd {
+  margin-left: auto; min-width: 22px; padding: 1px 5px; border: 1px solid rgba(212, 174, 98, 0.4); border-radius: 3px;
+  font: 600 11px/16px var(--f-title); text-align: center; color: var(--muted); background: rgba(0, 0, 0, 0.3);
+}
 #toggles button:hover { background: rgba(212, 174, 98, 0.08); border-color: rgba(212, 174, 98, 0.35); color: #fff0c8; }
 #toggles button.on { background: linear-gradient(180deg, rgba(122, 42, 28, 0.6), rgba(60, 16, 10, 0.6)); border-color: var(--gold); color: var(--gold-hi); }
-#toggles button { flex-wrap: wrap; }
+#title-btn { color: #e6b8a8 !important; }
 #toggles button .lbl, #toggles button .sub { flex: 0 0 auto; }
-#toggles button:has(.sub) { display: grid; grid-template-columns: 22px auto; column-gap: 7px; row-gap: 0; }
-#toggles button:has(.sub) i { grid-row: span 2; }
+#toggles button:has(.sub) { display: grid; grid-template-columns: 22px 1fr auto; column-gap: 9px; row-gap: 0; }
+#toggles button:has(.sub) .lbl, #toggles button:has(.sub) .sub { grid-column: 2; }
+#toggles button:has(.sub) kbd { grid-row: 1 / span 2; grid-column: 3; }
+#toggles button:has(.sub) i { grid-row: 1 / span 2; grid-column: 1; }
 #chat-badge, #menu-badge {
   position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; border-radius: 10px; padding: 0 5px; z-index: 2;
   font: 700 11px/16px var(--f-title); color: #fff; text-align: center;
@@ -378,9 +395,9 @@ body:not(.touch) #hotbar { padding: 12px 24px 36px; gap: 26px; border-radius: 6p
 }
 body:not(.touch) #log-toggle, body:not(.touch) #chat-toggle { display: none; }
 
-/* --- Bouton « Menu » (téléphone) --- */
+/* --- Bouton « Menu » --- */
 #menu-btn {
-  display: none; position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px));
+  display: flex; position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px));
   min-width: 64px; height: 64px; padding: 6px 8px 4px; border-radius: 4px; color: #ecd9a6;
   flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   font: 700 11.5px/1 var(--f-title); letter-spacing: 0.1em; text-transform: uppercase;
@@ -579,6 +596,7 @@ body.touch .slot { background: radial-gradient(circle at 50% 35%, rgba(59, 49, 4
 body.touch .slot.auto, body.touch .slot .key { display: none; }
 body.touch .slot .name { width: 74px; font-size: 12px; }
 body.touch #rest-btn { left: auto; right: calc(14px + env(safe-area-inset-right, 0px)); transform: none; bottom: calc(126px + env(safe-area-inset-bottom, 0px)); font-size: 12.5px; padding: 0 12px; }
+body.touch #rest-btn:active { transform: translateY(1px); }
 
 /* Joystick virtuel (déplacement en 8 directions), en bas à gauche : libre sur téléphone, le chat s'ouvre par-dessus. */
 #joystick { display: none; }
@@ -596,24 +614,13 @@ body.touch #chat.open ~ #joystick { display: none; }
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
 }
 
-/* Menu : un seul bouton, panneau orné en grille. */
-body.touch #menu-btn { display: flex; }
-body.touch #toggles {
-  display: none; top: calc(86px + env(safe-area-inset-top, 0px)); left: auto; right: calc(12px + env(safe-area-inset-right, 0px));
-  width: min(300px, calc(100% - 24px)); padding: 12px 12px 14px; z-index: 6; grid-template-columns: 1fr 1fr; gap: 8px;
-}
-body.touch #toggles::before {
-  content: 'Menu'; grid-column: 1 / -1; text-align: center; padding: 0 0 22px; margin-bottom: -6px;
-  font: 700 14px/1 var(--f-title); letter-spacing: 0.3em; text-transform: uppercase; color: var(--gold);
-  background: var(--sep-gold) center bottom 2px / 180px 14px no-repeat;
-}
-body.touch #toggles.open { display: grid; }
+/* Menu sur téléphone : même panneau vertical, boutons plus grands, pas de raccourcis clavier. */
+body.touch #toggles kbd { display: none; }
 body.touch #toggles button {
   min-height: 54px; padding: 6px 8px; font-size: 13.5px; color: #ecd9a6; border-color: rgba(138, 106, 48, 0.55);
   background: linear-gradient(180deg, rgba(61, 48, 32, 0.7), rgba(26, 18, 10, 0.8)); box-shadow: inset 0 1px 0 rgba(255, 226, 160, 0.14), inset 0 -2px 4px rgba(0, 0, 0, 0.5);
 }
 body.touch #toggles button.on { border-color: var(--gold); background: linear-gradient(180deg, rgba(122, 42, 28, 0.75), rgba(60, 16, 10, 0.85)); }
-body.touch #toggles #sound-toggle, body.touch #toggles #chat-toggle { grid-column: 1 / -1; }
 body.touch #toggles button .sub { font-size: 13px; }
 
 /* Panneaux plein écran sur téléphone. */
@@ -659,10 +666,10 @@ body.touch .dlg-text { font-size: 16.5px; }
 #game canvas { transition: filter 0.25s ease-out; }
 body.paused #game canvas { filter: saturate(0.72) brightness(0.94); }
 
-/* Bouton rond cerclé de laiton : en haut à droite sur ordinateur ; sur téléphone, à droite au-dessus de la barre
+/* Bouton rond cerclé de laiton : en haut à droite sur ordinateur, à gauche du bouton « Menu » ; sur téléphone, à droite au-dessus de la barre
    d'action et du bouton de repos (le joystick occupe le bas gauche, le menu le haut droit). */
 #pause-btn {
-  position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); right: calc(14px + env(safe-area-inset-right, 0px));
+  position: absolute; top: calc(11px + env(safe-area-inset-top, 0px)); right: calc(88px + env(safe-area-inset-right, 0px));
   width: 66px; height: 66px; padding: 0; border-radius: 50%; border: 4px solid transparent;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   background: radial-gradient(circle at 50% 35%, #3b3128 0%, #1a140f 62%, #0c0907 100%) padding-box, var(--brass-ring) border-box;
@@ -684,7 +691,7 @@ body.touch #pause-btn svg { width: 22px; height: 22px; }
 
 /* Indicateur discret : petit badge à côté du bouton, et liseré doré au bord de l'écran. Aucun des deux ne capte de clic. */
 #pause-badge {
-  position: absolute; top: calc(35px + env(safe-area-inset-top, 0px)); right: calc(88px + env(safe-area-inset-right, 0px));
+  position: absolute; top: calc(35px + env(safe-area-inset-top, 0px)); right: calc(164px + env(safe-area-inset-right, 0px));
   pointer-events: none !important; display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 12px;
   font: 700 12px/18px var(--f-title); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold-hi);
   background: rgba(14, 10, 7, 0.78); box-shadow: 0 0 0 1px rgba(212, 174, 98, 0.55), 0 2px 6px rgba(0, 0, 0, 0.6);
@@ -713,7 +720,6 @@ body.touch #pause-badge { top: auto; right: calc(76px + env(safe-area-inset-righ
 .po-row input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: #7a1e14; }
 .po-row b { display: block; font: 600 14.5px/1.2 var(--f-title); letter-spacing: 0.03em; color: var(--ink); }
 .po-row small { display: block; color: var(--ink-soft); font-size: 13.5px; }
-body.touch #toggles #pause-opts-toggle { grid-column: 1 / -1; }
 body.touch #pause-opts {
   position: fixed; left: calc(8px + env(safe-area-inset-left, 0px)); right: calc(8px + env(safe-area-inset-right, 0px));
   top: calc(84px + env(safe-area-inset-top, 0px)); width: auto; max-width: 420px; margin: 0 auto; z-index: 20;

@@ -29,6 +29,7 @@ const PINES = range('tree_pine', 4), LEAVES = range('tree_leaf', 4), DEAD_TREES 
 const GRAVES = range('grave', 4);
 const RUINS = ['wall_a', 'wall_b', 'ruin_broken', 'ruin_pillar', 'ruin_rubble', 'ruin_broken'];
 const CAMP = ['tent_0', 'tent_1', 'crates', 'logs', 'crate_open'];
+const CAMP_X0 = 47; // hors les murs : camp gobelin à l'est de cette colonne, ruines à l'ouest
 const FURN = { autel: 'f_autel', banc: 'f_banc', comptoir: 'f_comptoir', table: 'f_table', tonneau: 'f_tonneau', foyer: 'f_foyer', etagere: 'f_etagere', lit: 'f_lit', enclume: 'f_enclume' };
 
 // Atlas Flare : sol (carreaux) et objets ; les cadres sont ajoutés quand la texture entre dans Phaser.
@@ -69,6 +70,10 @@ export class PrerenduDecor {
     return this.scene.add.image(c.x, c.y + dy, 'pr_obj', name).setOrigin(f.ax / f.w, f.ay / f.h).setDepth(depth);
   }
 
+  // Sol sous un « mur » hors de l'enceinte : terre battue du camp gobelin ou terre morte des ruines
+  // (et non le dallage gris des remparts, qui dessinait un losange sous chaque tente).
+  wallGround(x) { return x >= CAMP_X0 ? T.DIRT : T.DEAD; }
+
   // Objets posés sur la carte. Renvoie true si la case est prise en charge.
   placeObject(t, x, y) {
     const depth = (x + y + 1) * 10;
@@ -90,7 +95,7 @@ export class PrerenduDecor {
     if (t === T.WALL) {
       if (w.inSafeZone(x, y)) {
         this.scene.add.image(base.x, base.y, this.block(hash(x, y, 8) < 0.5 ? 'wall_a' : 'wall_b', 34)).setOrigin(0.5, 1).setDepth(depth);
-      } else if (x >= 47) this.image(pick(CAMP, x, y, 9), x, y, depth);
+      } else if (x >= CAMP_X0) this.image(pick(CAMP, x, y, 9), x, y, depth);
       else this.image(pick(RUINS, x, y, 10), x, y, depth);
       return true;
     }
