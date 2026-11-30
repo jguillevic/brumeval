@@ -12,23 +12,29 @@ Comme Baldur's Gate ou Diablo : des modèles 3D, une caméra isométrique fixe, 
 
 Chargé automatiquement par `client/prerendu-batiments.js` (aucun code à ajouter) :
 
-- `client/assets/prerendu/batiments/<id>/exterieur.png` (+ `interieur.png` facultatif) et `meta.json` :
-  `{"id": "<id de shared/map.js>", "exterieur": {"left", "top", "width", "height"}, "interieur": {...}}`
-  où `left`/`top` = coin haut-gauche de l'image dans le repère du monde (pixels), donné par `iso_common.placement()`.
+- `client/assets/prerendu/batiments/<id>/exterieur.png` + `ombre.png` (+ `interieur.png` facultatif) et `meta.json` :
+  `{"id": "<id de shared/map.js>", "exterieur": {"left", "top", "width", "height"}, "ombre": {...}, "interieur": {...},
+  "origine": {"x0", "y0"}}`
+  où `left`/`top` = coin haut-gauche de l'image dans le repère du monde (pixels), donné par `iso_common.placement()`,
+  et `origine` = coin (x0, y0) de l'emprise dans `shared/map.js` au moment du rendu (pour déplacer le rendu si le bâtiment bouge).
   Champs facultatifs : `"lore": ["<id d'écrit>"]` (icône remplacée par le rendu), `"flammes": {"<étiquette du feu>": hauteur}`.
 - L'extérieur est découpé en bandes de 32 px pour le tri avec les personnages : rien ne doit dépasser l'empreinte au sol
-  (sauf l'ombre portée, dessinée sous les personnages). L'intérieur : murs du fond (bords nord et ouest) en pleine hauteur,
+  et l'extérieur n'a PAS d'ombre portée au sol (seulement l'ombrage du bâtiment sur lui-même). L'ombre portée est à part
+  dans `ombre.png` (même cadrage, noir + alpha ≈ 0,45–0,48), calque de sol posé sous les personnages et les objets
+  (`iso_common.shadow_layer`, `maisons_lib.render_shadow` : bâtiment invisible à la caméra, capteur d'ombre). L'intérieur : murs du fond (bords nord et ouest) en pleine hauteur,
   les autres arasés, transparent hors de l'empreinte : son alpha sert aussi de masque d'obscurité.
 - Objets isolés : `client/assets/prerendu/batiments/_props/<clé>.png` + `_props/meta.json` `{"<clé>": {"ox", "oy"}}`,
   (ox, oy) = pixel du point au sol, posé au centre de la case. Clés : `puits`, `grave`, `tree`, `wall`, `f_<meuble>`,
-  `lore_<genre>` ; variantes `<clé>.1`, `<clé>.2`… tirées au hasard (stable) par case.
+  `lore_<genre>` ; variantes `<clé>.1`, `<clé>.2`… tirées au hasard (stable) par case. Pas d'ombre portée au sol,
+  seulement une légère ombre de contact sous l'objet.
 
 
 ## Bâtiments et accessoires du bourg
 
 - `maisons_lib.py` : géométrie (murs, colombages, toits, fenêtres, portes), matériaux procéduraux (pierre, torchis, bois, tuiles, ardoise), mobilier, cadrage automatique et export.
-- `maisons.py [id ...]` : auberge, forge, maison_garin (extérieur + intérieur), maison_1..4 (extérieur seul). Emprises, portes et meubles lus dans `shared/map.js`.
-- `accessoires.py [clé ...]` : puits, tombes (grave, grave_2, grave_3), brasero.
+- `maisons.py [id ...] [--sans-interieur]` : auberge, forge, maison_garin (extérieur + intérieur), maison_1..4 (extérieur seul). Emprises, portes et meubles lus dans `shared/map.js`.
+- `accessoires.py [clé ...]` : puits, tombes (grave, grave.1, grave.2), brasero.
 - `verifier_batiments.py <dossier>` : planche contact + losanges de l'emprise superposés (contrôle de position).
-- Sorties : `client/assets/prerendu/batiments/<id>/{exterieur,interieur}.png` + `meta.json` (left/top = coin haut-gauche de l'image en pixels monde) ; `_props/<clé>.png` + `_props/meta.json` (ox/oy = point des pieds, coin bas du losange de la case).
+- Sorties : `client/assets/prerendu/batiments/<id>/{exterieur,ombre,interieur}.png` + `meta.json` (left/top = coin haut-gauche de l'image en pixels monde) ; `_props/<clé>.png` + `_props/meta.json` (ox/oy = point des pieds, au centre de la case).
+- Rendus sur 2 fils (CPU) : église ≈ 6 min (`eglise.py exterieur`), maisons ≈ 18 min.
 - `loup.py` : loup affamé (monstre `loup`) du mode prérendu : modèle, animations (attente, galop, morsure), planche `client/assets/prerendu/loup.png` + entrée `loup` de `meta.json` (≈ 8 min, `--test` pour un aperçu rapide).

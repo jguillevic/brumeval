@@ -11,5 +11,15 @@
   "top": 446.0,
   "width": 670,
   "height": 456
+ },
+ "ombre": {
+  "left": -411.0,
+  "top": 446.0,
+  "width": 670,
+  "height": 456
+ },
+ "origine": {
+  "x0": 19,
+  "y0": 25
  }
 }

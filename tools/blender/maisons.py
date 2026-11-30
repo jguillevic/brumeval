@@ -1,7 +1,8 @@
 """Rendus pré-rendus des maisons du bourg de Cendrefort (auberge, forge, maisons).
 
-Usage :  /home/user/blender-venv/bin/python tools/blender/maisons.py [id ...] [--samples N] [--fast]
-Sans id : tous les bâtiments. Sorties : client/assets/prerendu/batiments/<id>/{exterieur,interieur}.png + meta.json
+Usage :  /home/user/blender-venv/bin/python tools/blender/maisons.py [id ...] [--samples N] [--sans-interieur]
+Sans id : tous les bâtiments. Sorties : client/assets/prerendu/batiments/<id>/{exterieur,ombre,interieur}.png + meta.json
+(exterieur.png : bâtiment seul, sans ombre au sol ; ombre.png : ombre portée seule, même cadrage).
 
 Les emprises, portes et meubles viennent de shared/map.js (lu via node) : la géométrie est posée
 exactement sur ces cases. Murs : face extérieure sur le bord de l'emprise, épaisseur T.
@@ -400,7 +401,7 @@ def _sconce(x, y, z, side, M):
 
 
 # ---------------------------------------------------------------------------
-def render_building(bid, B, samples, outdir=L.OUT):
+def render_building(bid, B, samples, outdir=L.OUT, interior=True):
     b = B[bid]
     spec = SPECS[bid]
     L.reset()
@@ -422,15 +423,18 @@ def render_building(bid, B, samples, outdir=L.OUT):
     S.tag('ext')
     d = os.path.join(outdir, bid)
     S.show('ext')
+    # Bâtiment seul (sol invisible, pas d'ombre au sol), puis son ombre portée seule au même cadrage.
     L.do_render(os.path.join(d, 'exterieur.png'), W, H, samples)
+    L.render_shadow(os.path.join(d, 'ombre.png'), W, H, catcher, ext, L.SHADOW_ALPHA)
     int_pl = None
-    if has_int:
+    if has_int and interior:
         S.show('int')
         catcher.hide_render = True
         sun.data.energy = 2.0
         L.do_render(os.path.join(d, 'interieur.png'), W, H, samples)
+    if has_int:
         int_pl = dict(pl)
-    L.write_meta(bid, pl, int_pl)
+    L.write_meta(bid, pl, int_pl, origin={'x0': b['x0'], 'y0': b['y0']}, outdir=outdir)
     print('OK', bid, pl, flush=True)
 
 
@@ -441,7 +445,9 @@ if __name__ == '__main__':
         i = args.index('--samples')
         samples = int(args[i + 1])
         del args[i:i + 2]
+    interior = '--sans-interieur' not in args
+    args = [a for a in args if a != '--sans-interieur']
     B = load_buildings()
     ids = args or list(SPECS)
     for bid in ids:
-        render_building(bid, B, samples)
+        render_building(bid, B, samples, interior=interior)

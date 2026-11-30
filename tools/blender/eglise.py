@@ -1,7 +1,8 @@
 """Église de la Veille : église rurale française (nef + clocher-porche à flèche d'ardoise).
 
 Produit deux rendus au même cadrage (extérieur et intérieur coupé) et leur placement dans le repère de jeu :
-  client/assets/prerendu/batiments/eglise/exterieur.png, interieur.png, meta.json
+  client/assets/prerendu/batiments/eglise/exterieur.png (sans ombre au sol), ombre.png (ombre portée seule),
+  interieur.png, meta.json
 
 Empreinte (shared/map.js) : nef (28,22)-(35,32), clocher-porche (30,32)-(33,36), porte (31,36) sur la face +y.
 Repère : case de jeu (x, y) = Blender (x, -y), 1 unité = 1 case ; un personnage mesure ~1,2 unité.
@@ -18,7 +19,7 @@ sys.path.insert(0, HERE)
 import bpy  # noqa: E402
 import bmesh  # noqa: E402
 from mathutils import Vector  # noqa: E402
-from iso_common import reset, add_moonlight, setup_camera, placement, add_shadow_catcher, render  # noqa: E402
+from iso_common import reset, add_moonlight, setup_camera, placement, add_shadow_catcher, render, shadow_layer  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 OUT = os.path.join(ROOT, 'client', 'assets', 'prerendu', 'batiments', 'eglise')
@@ -878,22 +879,18 @@ def do_render(kind):
     path = os.path.join(OUT, f'{kind}.png')
     render(path, W, H, ss=SS)
     if kind == 'exterieur':
-        # Ombre portée rendue à part (bâtiment invisible à la caméra), adoucie puis glissée sous le bâtiment :
-        # le jeu assombrit déjà le sol, une ombre opaque ferait un trou noir.
+        # Ombre portée rendue à part (bâtiment invisible à la caméra mais projetant son ombre) dans ombre.png,
+        # au même cadrage : le jeu la pose au sol, sous les personnages ; exterieur.png n'a pas d'ombre au sol.
+        # Adoucie : le jeu assombrit déjà le sol, une ombre opaque ferait un trou noir.
         for ob in sc.objects:
             if ob.type == 'MESH':
                 ob.visible_camera = False
         bpy.data.objects['sol_rebond'].hide_render = True
         add_shadow_catcher(28, 22, 36, 37, margin=12)
         sc.cycles.samples = 16
-        shadow = path + '.ombre.png'
+        shadow = os.path.join(OUT, 'ombre.png')
         render(shadow, W, H, ss=1)
-        from PIL import Image
-        sh = Image.open(shadow).convert('RGBA')
-        sh.putalpha(sh.split()[3].point(lambda a: int(a * SHADOW)))
-        sh.alpha_composite(Image.open(path).convert('RGBA'))
-        sh.save(path)
-        os.remove(shadow)
+        shadow_layer(shadow, SHADOW)
     if RAW:
         os.makedirs(RAW, exist_ok=True)
         import shutil
@@ -909,7 +906,10 @@ def main():
         meta.update(json.load(open(meta_path)))
     for kind in [] if 'meta' in sys.argv else (ONLY or ['exterieur', 'interieur']):
         meta[kind] = do_render(kind)
+        if kind == 'exterieur':
+            meta['ombre'] = dict(meta[kind])  # même cadrage
         print(kind, meta[kind])
+    meta['origine'] = {'x0': 28, 'y0': 22}  # coin de l'emprise (shared/map.js) au moment du rendu
     meta['lore'] = ['registre']  # le lutrin du rendu remplace l'icône du registre
     meta['flammes'] = {'La Veille': 0.92}  # hauteur (unités) de la coupe sur l'autel
     # Vitraux qui luisent la nuit (vus de dehors) : centre de chaque fenêtre [x, y, z].

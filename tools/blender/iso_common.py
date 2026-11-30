@@ -122,3 +122,14 @@ def render(path, width_px, height_px, ss=2):
     Image.open(tmp).resize((width_px, height_px), Image.LANCZOS).save(path)
     import os
     os.remove(tmp)
+
+
+def shadow_layer(path, strength):
+    """Calque d'ombre portée (rendu du capteur d'ombre, bâtiment invisible à la caméra) : noir, alpha × strength.
+
+    Le jeu le pose au sol, sous les personnages et les objets ; le bâtiment (exterieur.png) est rendu sans ombre au sol.
+    Enregistré en niveaux de gris + alpha (PNG léger)."""
+    from PIL import Image
+    a = Image.open(path).convert('RGBA').split()[3].point(lambda v: 0 if v < 6 else int(v * strength + 0.5))  # bruit du sol éclairé ôté
+    out = Image.merge('LA', (Image.new('L', a.size, 0), a))
+    out.save(path, optimize=True)
