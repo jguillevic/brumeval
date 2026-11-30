@@ -1,7 +1,7 @@
-# Licences des images
+# Licences des images et des sons
 
-Le code de Brumeval et les graphismes générés par le code (pixel art, mode « ancien ») ne sont pas concernés ici.
-Ce fichier liste les **images tierces** incluses dans le jeu.
+Le code de Brumeval et les graphismes générés par le code (pixel art, mode « ancien ») ne sont pas concernés ici, ni les sons synthétisés par le code.
+Ce fichier liste les **images et sons tiers** inclus dans le jeu (sons : voir la dernière partie).
 
 ## Personnages prérendus (mode Graphismes : « prérendu »)
 
@@ -91,3 +91,49 @@ Correspondance (planche Flare → élément du jeu, numéros = `tile=` des fichi
 | Autel, banc, brasero, lit | `tileset_dungeon.png` | 134, 137, 151, 203 |
 
 Le plancher de bois (`wood_*`) et les colombages des maisons sont dessinés par le code (pas de ressource tierce).
+
+---
+
+# Licences des sons (`client/assets/audio/`)
+
+Tous les fichiers audio viennent du projet **Flare** — https://github.com/flareteam/flare-game, commit `c641d2ac2801617f6be3e327454de39250d489b9`
+(URL d'un fichier : `https://github.com/flareteam/flare-game/blob/c641d2ac2801617f6be3e327454de39250d489b9/<chemin>`).
+Auteurs et licences : page de crédits par fichier https://github.com/flareteam/flare-game/wiki/Credits (sections « Background Music » et « Sound Effects »),
+complétée, pour les fichiers qui n'y figurent pas, par les métadonnées intégrées aux fichiers `.ogg` (auteur, licence, source).
+Les sons de Flare dont la licence n'est pas établie (`anvil_loop`, `forest_owl_loop`, `wind_loop`) ou non libre (`cave_wind_loop`, CC-BY-NC-SA) **ne sont pas utilisés** :
+l'enclume, la chouette et les loups sont synthétisés.
+
+**Modifications communes** : passage en mono, rééchantillonnage, égalisation de sonie ou normalisation de crête, encodage MP3 (32 kHz 48 kb/s pour les musiques).
+Les musiques et les boucles sont en plus **découpées et bouclées** : extrait choisi automatiquement (la fin ressemble au début), couture fondue,
+puis 0,1 s de la fin recopiée avant le début et 0,1 s du début après la fin (contexte pour le décodeur). Script : `scripts/audio-flare.py`.
+Les fichiers modifiés issus d'œuvres **CC-BY-SA 3.0** restent sous **CC-BY-SA 3.0** (partage à l'identique).
+
+## Musiques
+
+| Fichier Brumeval | Fichier Flare (`mods/fantasycore/…`) | Extrait | Auteur | Licence | Original |
+|---|---|---|---|---|---|
+| `musique-village.mp3` (village de jour) | `music/town_theme.ogg` | 23,57 s → 148,22 s (boucle de 124,66 s) | remaxim | CC-BY-SA 3.0 | https://opengameart.org/content/town-theme |
+| `musique-nuit.mp3` (nuit) | `music/safe_room_theme.ogg` | 3,14 s → 93,49 s (90,35 s) | remaxim | CC-BY-SA 3.0 | https://opengameart.org/content/safe-room-theme |
+| `musique-exploration.mp3` (landes, forêt) | `music/forest_theme.ogg` (« Creepy Forest ») | 30,98 s → 138,98 s (108 s) | Brandon Morris (Augmentality) | CC-BY 3.0 | https://opengameart.org/content/creepy-forest-f |
+| `musique-ruines.mp3` (ruines du Glas) | `music/dungeon_theme.ogg` | 15,98 s → 102,79 s (86,82 s) | remaxim | CC-BY-SA 3.0 | https://opengameart.org/content/dungeon-theme |
+| `musique-combat.mp3` (combat) | `music/battle_theme.ogg` | 29,95 s → 89,95 s (60 s) | remaxim | CC-BY-SA 3.0 | https://opengameart.org/content/battle-theme |
+
+## Ambiance et bruitages
+
+| Fichier Brumeval | Fichier Flare (`mods/fantasycore/…`) | Usage | Auteur | Licence | Original |
+|---|---|---|---|---|---|
+| `amb-vent.mp3` | `music/wind_ambient.ogg` (boucle de 30 s tirée de 5 s → 38 s, fondu 3 s) | vent permanent | Luke.RUSTLTD | CC0 (métadonnées du fichier) | https://opengameart.org/content/wind1 |
+| `amb-feu.mp3` | `soundfx/environment/open_fire.ogg` (boucle de 4 s, fondu 0,7 s) | crépitement des feux et braseros | Ezwa | domaine public (pdsounds.org, métadonnées du fichier) | pdsounds.org |
+| `amb-corbeaux.mp3` | `soundfx/environment/raven_loop.ogg` | corbeaux, le jour | Bidone | CC0 (métadonnées du fichier) | https://freesound.org/people/Bidone/sounds/67356/ |
+| `amb-treuil.mp3` | `soundfx/wood_open.ogg` (joué ralenti) | treuil du puits | Stephan | domaine public / CC0 | http://www.pdsounds.org/sounds/creaky_wooden_casket |
+| `sfx-porte.mp3` | `soundfx/door_open.ogg` | portes des bâtiments | Iwan « qubodup » Gabovitch | CC0 | https://opengameart.org/content/door-open-door-close |
+| `sfx-or.mp3` | `soundfx/inventory/inventory_coins.ogg` | butin | artisticdude | CC-BY 3.0 | https://opengameart.org/content/inventory-sound-effects |
+| `sfx-niveau.mp3` | `soundfx/level_up.ogg` | niveau gagné | Brandon Morris (Augmentality) | CC-BY 3.0 | page de crédits de Flare |
+| `sfx-soin.mp3` | `soundfx/powers/heal.ogg` | soin reçu | remaxim | CC-BY-SA 3.0 | page de crédits de Flare |
+| `pas-1.mp3` … `pas-4.mp3` | `soundfx/steps/step_leather1.ogg` … `step_leather4.ogg` | pas du joueur | Brandon Morris (Augmentality) | CC-BY 3.0 | https://opengameart.org/content/footsteps-leather-cloth-armor |
+
+## Sons synthétisés (code de Brumeval, `client/audio.js`)
+
+Cloche de l'église (partiels inharmoniques désaccordés), marteau sur l'enclume et trempe, chouette, loups, luth (corde pincée Karplus-Strong),
+rumeur de conversations de l'auberge (voix de synthèse à formants), verres, eau du puits, pluie, coups d'arme, chocs, éclats de cloche, tonnerre,
+réverbération : aucune ressource tierce, même licence que le code.

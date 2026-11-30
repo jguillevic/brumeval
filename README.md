@@ -57,7 +57,7 @@ Tests : `npm test`.
 - **7 PNJ vivants** (IA de comportement, sans IA générative) : emplois du temps jour/nuit, déplacements, mémoire des joueurs, réactions au contexte (blessures, morts, objets portés, nuit), sujets débloqués par les découvertes, échanges entre PNJ.
 - **Cycle jour/nuit** (une journée = 24 min) : obscurité, lumières des flammes et des torches, monstres plus agressifs la nuit.
 - **Fragments** : écrits à trouver dans le monde, objets lisibles, menu « Fragments ».
-- **Musique 8 bits** synthétisée en direct (`client/audio.js`) : 5 thèmes originaux (village, nuit, exploration, ruines, combat) et bruitages. Menu → Son (ou touche M).
+- **Musique et ambiance sonore** : voir « Son » plus bas. Menu → Son (ou touche M).
 
 ## Calendrier, météo et saisons (v0.11)
 
@@ -84,6 +84,17 @@ Une `Zone` simule un espace de jeu ; les **donjons instanciés** seront de nouve
 4. Mise en ligne (HTTPS), PostgreSQL, cartes dessinées dans Tiled, graphismes
 5. Option : PNJ conversationnels via IA locale
 
+## Son
+
+`client/audio.js` (Web Audio). Menu → **Son** (ou **M**) : musique et effets / effets seuls / muet. Le son se coupe quand l'onglet est caché.
+
+- **Musiques** tirées de la bande originale de [Flare](https://github.com/flareteam/flare-game) (remaxim, Brandon Morris) : village de jour, nuit, exploration (landes et forêt), ruines du Glas, combat. Extraits bouclés sans couture, fondus enchaînés de 3,5 s ; à l'intérieur d'un bâtiment, la musique est étouffée.
+- **Ambiance spatialisée** autour du joueur (volume et stéréo selon la distance, son assourdi à travers les murs) : marteau de Garin à la forge le jour (par séries de sept, puis la trempe), crépitement des feux et braseros, cloche fêlée de l'église à chaque heure (l'angélus à 6 h, midi et 18 h ; sept coups à minuit), treuil du puits, rumeur, verres et luth à l'auberge (surtout le soir), vent, pluie, corbeaux le jour, chouettes et loups la nuit, portes, pas.
+- **Bruitages** : chocs métalliques, coups reçus, soins, butin, niveau, mort (tambour et glas), éclats de cloche, tonnerre, murmures des PNJ.
+- Les sons qui ne sont pas des échantillons de Flare (cloche, enclume, bêtes, luth, voix…) sont synthétisés. Volumes : objet `VOLUMES` en tête de `client/audio.js`.
+- Fichiers : `client/assets/audio/` (≈ 3 Mo, MP3 mono), régénérés par `scripts/audio-flare.py` depuis un clone de flare-game. Licences (CC-BY-SA 3.0, CC-BY 3.0, CC0) : [LICENSE-ASSETS.md](LICENSE-ASSETS.md).
+- Débogage : avec `?debug`, `window.__audio.state()` donne l'état du moteur et `window.__audio.renderDemo()` rend une démo hors ligne.
+
 ## Graphismes
 
 Menu → **Graphismes** fait défiler trois styles (rechargement de la page) : *pixel art* (par défaut, généré par le code), *prérendu* (décor en rendus 3D façon Baldur's Gate / Diablo, essai) et *ancien* (formes simples).
@@ -91,4 +102,4 @@ Le décor prérendu reprend des tuiles de **Flare (le loup et les bâtiments du 
 
 Règles : voir [LICENSE-SRD.md](LICENSE-SRD.md).
 
-Images tierces : voir [LICENSE-ASSETS.md](LICENSE-ASSETS.md). Les personnages du mode **Graphismes : prérendu (essai)** viennent du projet [Flare](https://github.com/flareteam/flare-game) sous **CC-BY-SA 3.0** : toute redistribution doit citer les auteurs (attribution), et les images modifiées (nos planches le sont) doivent rester sous la même licence (partage à l'identique). Les planches se régénèrent avec `scripts/prerendu-atlas.py` à partir d'un clone de flare-game.
+Images et sons tiers : voir [LICENSE-ASSETS.md](LICENSE-ASSETS.md). Les musiques et bruitages viennent aussi de Flare (CC-BY-SA 3.0, CC-BY 3.0 ou CC0 selon le fichier). Les personnages du mode **Graphismes : prérendu (essai)** viennent du projet [Flare](https://github.com/flareteam/flare-game) sous **CC-BY-SA 3.0** : toute redistribution doit citer les auteurs (attribution), et les images modifiées (nos planches le sont) doivent rester sous la même licence (partage à l'identique). Les planches se régénèrent avec `scripts/prerendu-atlas.py` à partir d'un clone de flare-game.

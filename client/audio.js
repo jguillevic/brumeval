@@ -1,80 +1,273 @@
-// Musique et bruitages 8 bits, synthétisés en direct (Web Audio), comme une console d'époque :
-// deux voix « carrées » (impulsions), une basse triangle et une voix de bruit pour les percussions.
-// Toutes les mélodies sont originales.
+// Son de Brumeval (Web Audio) :
+// - musiques : pistes du projet Flare (voir LICENSE-ASSETS.md), extraits bouclés, fondus enchaînés selon l'humeur ;
+// - ambiance du village spatialisée autour du joueur (volume et stéréo selon la distance, étouffée à travers les murs) :
+//   marteau de Garin, feux, cloche de l'église, treuil du puits, rumeur de l'auberge, vent, corbeaux, chouettes, loups, pas, portes ;
+// - bruitages de jeu (coups, soins, butin…).
+// Ce qui n'est pas un échantillon est synthétisé ici (cloche, enclume, chouette, loup, luth, conversations, chocs).
+import { buildingAt, T } from '../shared/map.js';
+import urlVillage from './assets/audio/musique-village.mp3';
+import urlNuit from './assets/audio/musique-nuit.mp3';
+import urlExploration from './assets/audio/musique-exploration.mp3';
+import urlRuines from './assets/audio/musique-ruines.mp3';
+import urlCombat from './assets/audio/musique-combat.mp3';
+import urlVent from './assets/audio/amb-vent.mp3';
+import urlFeu from './assets/audio/amb-feu.mp3';
+import urlCorbeaux from './assets/audio/amb-corbeaux.mp3';
+import urlTreuil from './assets/audio/amb-treuil.mp3';
+import urlPorte from './assets/audio/sfx-porte.mp3';
+import urlOr from './assets/audio/sfx-or.mp3';
+import urlNiveau from './assets/audio/sfx-niveau.mp3';
+import urlSoin from './assets/audio/sfx-soin.mp3';
+import urlPas1 from './assets/audio/pas-1.mp3';
+import urlPas2 from './assets/audio/pas-2.mp3';
+import urlPas3 from './assets/audio/pas-3.mp3';
+import urlPas4 from './assets/audio/pas-4.mp3';
 
-const NOTE = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
-const freq = (name) => {
-  const m = /^([A-G][#b]?)(\d)$/.exec(name);
-  return 440 * 2 ** ((NOTE[m[1]] + (Number(m[2]) + 1) * 12 - 69) / 12);
+// ------------------------------------------------------------------ réglages
+// Volumes (0 à 1, multiplicatifs). C'est ici qu'on dose le mélange.
+export const VOLUMES = {
+  general: 0.8,
+  musique: 0.38, // toutes les musiques
+  effets: 0.85, // bruitages de jeu (coups, soins…)
+  ambiance: 0.9, // tout l'environnement sonore
+  vent: 0.22, pluie: 0.06, feu: 0.5, forge: 0.5, cloche: 0.55, puits: 0.55,
+  auberge: 0.32, luth: 0.22, corbeaux: 0.22, chouette: 0.16, loups: 0.13, pas: 0.16, porte: 0.45,
+  reverb: 0.22, // part de réverbération (cloche, forge, bêtes au loin)
 };
+const FADE = 3.5; // fondu enchaîné entre deux musiques (s)
 
-// Notation : une case = une croche ; « . » silence ; « - » prolonge la note précédente ; « | » ignoré.
-function parse(str) {
-  const toks = str.split(/\s+/).filter((t) => t && t !== '|');
-  const events = [];
-  toks.forEach((t, i) => {
-    if (t === '.' || t === '-') return;
-    let len = 1;
-    while (toks[i + len] === '-') len++;
-    events.push({ step: i, note: t, len });
-  });
-  return { length: toks.length, events };
-}
-
-// ------------------------------------------------------------------ thèmes
-const THEMES = {
-  // Cendrefort : berceuse mélancolique (la comptine de la petite y est cachée).
-  village: {
-    bpm: 76,
-    lead: { wave: 'pulse25', vol: 0.09, notes: `E5 - D5 C5 B4 - A4 - | C5 - B4 A4 G#4 - E4 - | A4 - B4 C5 D5 - E5 - | F5 - E5 D5 C5 B4 A4 -
-      E5 - - - D5 - C5 - | B4 - - - A4 - G#4 - | A4 - C5 - B4 - G#4 - | A4 - - - - - - -` },
-    bass: { wave: 'triangle', vol: 0.16, notes: 'A2 - E3 - A3 - E3 - | F2 - C3 - F3 - C3 - | D2 - A2 - D3 - A2 - | E2 - B2 - E3 - G#2 -' },
-  },
-  // La nuit : presque rien, des notes longues, l'impression d'être seul.
-  nuit: {
-    bpm: 58,
-    lead: { wave: 'pulse12', vol: 0.07, notes: `D5 - - - - - A4 - | F4 - - - E4 - - - | . . . . . . . . | D4 - - - - - - - |
-      F4 - G4 - A4 - - - | Bb4 - A4 - G4 - - - | E4 - - - - - - - | . . . . . . . .` },
-    bass: { wave: 'triangle', vol: 0.15, notes: 'D2 - - - - - - - | Bb1 - - - - - - - | G1 - - - - - - - | A1 - - - - - - -' },
-  },
-  // Landes et forêt : une marche inquiète.
-  exploration: {
-    bpm: 100,
-    lead: { wave: 'pulse25', vol: 0.08, notes: `E4 - G4 - B4 - A4 G4 | F#4 - - - D4 - - - | E4 - G4 - B4 - D5 C5 | B4 - - - - - - - |
-      C5 - B4 A4 G4 - A4 - | B4 - G4 - E4 - - - | F#4 - G4 A4 B4 - A4 G4 | F#4 - D#4 - E4 - - -` },
-    bass: { wave: 'triangle', vol: 0.16, notes: 'E2 . E3 . E2 . E3 . | C2 . C3 . C2 . C3 . | A1 . A2 . A1 . A2 . | B1 . B2 . B1 . D#3 .' },
-    drums: { vol: 0.05, notes: 'k . h . s . h . k . h k s . h .' },
-  },
-  // Ruines du Glas : intervalles faux et une cloche fêlée.
-  ruines: {
-    bpm: 64,
-    lead: { wave: 'pulse12', vol: 0.07, notes: `C5 - - Db5 C5 - - - | . . . . G4 - - - | Ab4 - G4 - F4 - Eb4 - | Db4 - - - - - - - |
-      C5 - - - Bb4 - Ab4 - | G4 - - - - - - - | F4 - Gb4 - F4 - Eb4 - | C4 - - - - - - -` },
-    bass: { wave: 'triangle', vol: 0.15, notes: 'C2 - - - - - - - | Db2 - - - - - - -' },
-    bell: { wave: 'pulse50', vol: 0.05, notes: 'C6 . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | Gb5 . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . .' },
-  },
-  // Combat : rapide, mode phrygien.
-  combat: {
-    bpm: 150,
-    lead: { wave: 'pulse25', vol: 0.08, notes: 'A4 A4 . A4 Bb4 - A4 . | G4 - F4 - E4 - . . | A4 A4 . A4 C5 - Bb4 . | A4 - G4 - A4 - - -' },
-    bass: { wave: 'triangle', vol: 0.18, notes: 'A2 A2 A3 A2 A2 A3 A2 Bb2 | A2 A2 A3 A2 G2 G3 F2 E2' },
-    drums: { vol: 0.07, notes: 'k h s h k k s h k h s h k s s s' },
-  },
+// Musiques : durée exacte de la boucle (s), gain propre (pistes déjà égalisées en sonie).
+const MUSIC = {
+  village: { url: urlVillage, loop: 124.6552, gain: 1 },
+  nuit: { url: urlNuit, loop: 90.3532, gain: 1 },
+  exploration: { url: urlExploration, loop: 108.0000, gain: 0.95 },
+  ruines: { url: urlRuines, loop: 86.8172, gain: 1 },
+  combat: { url: urlCombat, loop: 60.0004, gain: 0.9 },
 };
-for (const t of Object.values(THEMES)) for (const ch of Object.values(t)) if (ch.notes) Object.assign(ch, parse(ch.notes));
+const SAMPLES = { vent: urlVent, feu: urlFeu, corbeaux: urlCorbeaux, treuil: urlTreuil, porte: urlPorte, or: urlOr, niveau: urlNiveau, soin: urlSoin, pas1: urlPas1, pas2: urlPas2, pas3: urlPas3, pas4: urlPas4 };
+const LOOPS = { vent: 30, feu: 4 }; // échantillons en boucle : durée exacte
 
-// ------------------------------------------------------------------ moteur
+// Sources fixes du village (coordonnées de la carte).
+const ANVIL = { x: 60.5, y: 51.5, space: 'forge', leak: { gain: 0.6, cutoff: 3500 } }; // forge ouverte : le son passe
+const BELL = { x: 47.5, y: 46, space: 'clocher' }; // haut du clocher-porche
+const WELL = { x: 53.5, y: 53.5, space: null };
+const INN = { x: 33.5, y: 51.5, space: 'auberge', leak: { gain: 0.4, cutoff: 900 } };
+
 const SETTINGS_KEY = 'brumeval-son';
 const MODES = ['tout', 'effets', 'muet'];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-class Chip {
+// ------------------------------------------------------------------ outils Web Audio
+function decode(ctx, ab) {
+  return new Promise((ok, ko) => {
+    const p = ctx.decodeAudioData(ab, ok, ko); // forme à rappels : vieux Safari
+    if (p?.then) p.then(ok, ko);
+  });
+}
+async function loadBuffer(ctx, url) {
+  const res = await fetch(url);
+  return decode(ctx, await res.arrayBuffer());
+}
+// Fichiers en boucle : la boucle exacte (loopLen secondes) est précédée de PRE s de sa fin et suivie de PRE s de son début,
+// pour que le décodeur MP3 ait du contexte aux points de bouclage (pas de clic). Chromium et Firefox retirent le délai
+// de l'encodeur ; sinon (durée trop longue), on saute le court silence de tête.
+const PRE = 0.1;
+function loopPoints(buf, loopLen) {
+  let lead = 0;
+  if (buf.duration - (loopLen + 2 * PRE) > 0.01) {
+    const d = buf.getChannelData(0), max = Math.min(d.length, Math.floor(buf.sampleRate * 0.08));
+    for (let i = 0; i < max; i++) if (Math.abs(d[i]) > 1e-3) { lead = i / buf.sampleRate; break; }
+  }
+  const start = lead + PRE;
+  return { start, end: Math.min(buf.duration, start + loopLen), loop: Math.min(loopLen, buf.duration - start) };
+}
+function noiseBuffer(ctx, seconds = 4) {
+  const b = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return b;
+}
+// Réponse impulsionnelle synthétique (salle de pierre) pour la réverbération.
+function impulse(ctx, seconds = 2.8, decay = 3) {
+  const n = Math.floor(ctx.sampleRate * seconds), b = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < n; i++) { lp += 0.35 * ((Math.random() * 2 - 1) - lp); d[i] = lp * (1 - i / n) ** decay; }
+  }
+  return b;
+}
+// Enveloppe percussive : 0 -> peak en `att`, puis décroissance exponentielle jusqu'à t + dur.
+function env(g, t, peak, att, dur) {
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + att);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+}
+function partial(ctx, out, t, f, peak, dur, type = 'sine', att = 0.004) {
+  const o = ctx.createOscillator(); o.type = type; o.frequency.value = f;
+  const g = ctx.createGain(); env(g, t, peak, att, dur);
+  o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.05);
+  return o;
+}
+function noiseBurst(ctx, noise, out, t, { type = 'bandpass', freq = 2000, q = 1, peak = 0.3, att = 0.002, dur = 0.1, freqTo } = {}) {
+  const s = ctx.createBufferSource(); s.buffer = noise;
+  const f = ctx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
+  if (freqTo) f.frequency.exponentialRampToValueAtTime(freqTo, t + dur);
+  const g = ctx.createGain(); env(g, t, peak, att, dur);
+  s.connect(f).connect(g).connect(out);
+  s.start(t, Math.max(0, Math.random() * (noise.duration - dur - 0.1))); s.stop(t + dur + 0.05);
+}
+function playBuffer(ctx, out, t, buf, { gain = 1, rate = 1, offset = 0, dur } = {}) {
+  if (!buf) return;
+  const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate;
+  const g = ctx.createGain(); g.gain.value = gain;
+  s.connect(g).connect(out);
+  if (dur) { g.gain.setValueAtTime(gain, t + dur - 0.05); g.gain.linearRampToValueAtTime(0, t + dur); s.start(t, offset, dur); } else s.start(t, offset);
+}
+
+// ------------------------------------------------------------------ synthèses
+// Cloche d'église fêlée : partiels inharmoniques (bourdon, fondamentale, tierce mineure, quinte, nominale…),
+// chacun doublé d'un jumeau désaccordé (battements), tierce un peu fausse : grave, longue, inquiétante.
+const BELL_PARTIALS = [
+  [0.5, 0.55, 11], [1, 0.6, 8], [1.183, 0.42, 6], [1.5, 0.2, 4.5], [2, 0.36, 4],
+  [2.52, 0.14, 2.8], [2.68, 0.12, 2.4], [3.01, 0.09, 2], [4.17, 0.06, 1.4], [5.43, 0.04, 0.8],
+];
+export function synthBell(ctx, out, t, { f = 110, gain = 1, cracked = 1, length = 1, noise } = {}) {
+  for (const [ratio, a, dur] of BELL_PARTIALS) {
+    const fr = f * ratio * (1 + (Math.random() - 0.5) * 0.004);
+    const d = dur * length;
+    partial(ctx, out, t, fr, a * gain * 0.5, d, 'sine', 0.003);
+    if (cracked) partial(ctx, out, t, fr + rand(0.7, 2.6) * cracked * (ratio > 1 ? 1 : 0.5), a * gain * 0.35, d * 0.8, 'sine', 0.003);
+  }
+  if (noise) noiseBurst(ctx, noise, out, t, { freq: f * 9, q: 1.5, peak: 0.25 * gain, dur: 0.06 }); // le battant
+}
+// Marteau sur l'enclume : tintement métallique inharmonique, claquement, masse sourde.
+export function synthAnvil(ctx, out, t, { gain = 1, noise, f = 1040 } = {}) {
+  const fr = f * rand(0.98, 1.02);
+  for (const [ratio, a, dur] of [[1, 0.5, 0.9], [2.13, 0.35, 0.6], [3.29, 0.26, 0.45], [4.94, 0.16, 0.3], [6.61, 0.1, 0.2]]) {
+    partial(ctx, out, t, fr * ratio, a * gain * 0.4, dur, 'sine', 0.001);
+  }
+  noiseBurst(ctx, noise, out, t, { type: 'highpass', freq: 2500, q: 0.7, peak: 0.5 * gain, dur: 0.035 });
+  const o = ctx.createOscillator(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.09);
+  const g = ctx.createGain(); env(g, t, 0.35 * gain, 0.002, 0.12);
+  o.connect(g).connect(out); o.start(t); o.stop(t + 0.15);
+}
+// Trempe : le fer rouge plongé dans l'eau.
+export function synthQuench(ctx, out, t, { gain = 1, noise }) {
+  noiseBurst(ctx, noise, out, t, { freq: 4200, q: 0.6, peak: 0.25 * gain, att: 0.04, dur: 2.4, freqTo: 2400 });
+  noiseBurst(ctx, noise, out, t + 0.05, { type: 'lowpass', freq: 500, q: 0.5, peak: 0.12 * gain, att: 0.05, dur: 1.2 });
+}
+// Chouette hulotte : « hou… hou-hou-houuu ».
+export function synthOwl(ctx, out, t, { gain = 1 } = {}) {
+  const hoot = (at, len, f0, f1) => {
+    const o = ctx.createOscillator(); o.frequency.setValueAtTime(f0, at); o.frequency.linearRampToValueAtTime(f1, at + len);
+    const v = ctx.createOscillator(); v.frequency.value = 9; const vg = ctx.createGain(); vg.gain.value = 6; v.connect(vg).connect(o.frequency);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.3 * gain, at + len * 0.25);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+    o.connect(g).connect(out); o.start(at); o.stop(at + len + 0.05); v.start(at); v.stop(at + len + 0.05);
+  };
+  const f = rand(360, 420);
+  hoot(t, 0.5, f, f * 0.96);
+  if (Math.random() < 0.7) { hoot(t + 1.4, 0.16, f * 0.95, f * 0.93); hoot(t + 1.65, 0.16, f * 0.97, f * 0.95); hoot(t + 1.95, 0.9, f, f * 0.9); }
+}
+// Loup au loin : hurlement qui monte, tient en vibrant, puis retombe. Parfois un second répond.
+export function synthWolf(ctx, out, t, { gain = 1 } = {}) {
+  const howl = (at, base, len) => {
+    const o = ctx.createOscillator(); o.type = 'triangle';
+    o.frequency.setValueAtTime(base * 0.62, at);
+    o.frequency.exponentialRampToValueAtTime(base, at + 0.7);
+    o.frequency.setValueAtTime(base, at + len - 1.3);
+    o.frequency.exponentialRampToValueAtTime(base * 0.68, at + len);
+    const v = ctx.createOscillator(); v.frequency.value = 5.2; const vg = ctx.createGain(); vg.gain.value = base * 0.012;
+    v.connect(vg).connect(o.frequency);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.3 * gain, at + 0.5);
+    g.gain.setValueAtTime(0.3 * gain, at + len - 1.1); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+    o.connect(lp).connect(g).connect(out); o.start(at); o.stop(at + len + 0.05); v.start(at); v.stop(at + len + 0.05);
+  };
+  const base = rand(480, 560);
+  howl(t, base, rand(3, 4.2));
+  if (Math.random() < 0.6) howl(t + rand(1.2, 2.5), base * 1.26, rand(2.6, 3.6));
+}
+// Corde pincée (Karplus-Strong), pour le luth de l'auberge. Tampons mis en cache par hauteur.
+function pluckBuffer(ctx, f, cache) {
+  const key = Math.round(f);
+  if (cache.has(key)) return cache.get(key);
+  const sr = ctx.sampleRate, n = Math.floor(sr * 2.2), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
+  const N = Math.max(2, Math.round(sr / f)), ring = new Float32Array(N);
+  for (let i = 0; i < N; i++) ring[i] = Math.random() * 2 - 1;
+  let p = 0;
+  for (let i = 0; i < n; i++) {
+    const nx = (p + 1) % N;
+    const v = ring[p];
+    ring[p] = 0.4985 * (v + ring[nx]);
+    d[i] = v * 0.5;
+    p = nx;
+  }
+  cache.set(key, b);
+  return b;
+}
+const LUTE_NOTES = [146.83, 174.61, 196, 220, 261.63, 293.66, 329.63, 349.23]; // ré mineur (dorien)
+// Rumeur de conversations : voix de synthèse (impulsions glottales filtrées par deux formants), syllabes au hasard.
+// Calculée une fois, bouclée ; derrière un mur on n'entend plus que le grave : un brouhaha.
+function babbleBuffer(ctx, seconds = 9, voices = 5) {
+  const sr = ctx.sampleRate, n = Math.floor(sr * seconds), xf = Math.floor(sr * 0.5);
+  const b = ctx.createBuffer(1, n, sr), out = b.getChannelData(0);
+  const tmp = new Float32Array(n + xf);
+  const VOWELS = [[730, 1090], [530, 1840], [570, 840], [300, 870], [440, 1020], [660, 1700], [390, 2000]];
+  const reso = (f, bw) => { const r = Math.exp(-Math.PI * bw / sr); return { a1: 2 * r * Math.cos(2 * Math.PI * f / sr), a2: -r * r, y1: 0, y2: 0 }; };
+  const step = (s, x) => { const y = x + s.a1 * s.y1 + s.a2 * s.y2; s.y2 = s.y1; s.y1 = y; return y; };
+  for (let v = 0; v < voices; v++) {
+    const f0 = rand(95, 230);
+    let phase = 0, i = Math.floor(rand(0, sr * 0.8));
+    while (i < n + xf) {
+      // Une phrase : quelques syllabes, puis un silence.
+      const syl = 2 + Math.floor(Math.random() * 7);
+      for (let s = 0; s < syl && i < n + xf; s++) {
+        const [F1, F2] = pick(VOWELS), len = Math.floor(sr * rand(0.09, 0.24));
+        const r1 = reso(F1 * rand(0.9, 1.1), 90), r2 = reso(F2 * rand(0.9, 1.1), 120);
+        const pitch = f0 * rand(0.9, 1.15), amp = rand(0.4, 1);
+        for (let k = 0; k < len && i < n + xf; k++, i++) {
+          phase += pitch * (1 + 0.1 * Math.sin(k / len * Math.PI)) / sr;
+          const pulse = phase >= 1 ? (phase -= 1, 1) : 0;
+          const x = pulse + (Math.random() - 0.5) * 0.08;
+          const e = Math.sin(Math.PI * k / len) ** 0.7 * amp;
+          tmp[i] += (step(r1, x) * 0.012 + step(r2, x) * 0.006) * e;
+        }
+        i += Math.floor(sr * rand(0.01, 0.07));
+      }
+      i += Math.floor(sr * rand(0.3, 1.6));
+    }
+  }
+  let peak = 1e-6;
+  for (let i = 0; i < n; i++) {
+    out[i] = i < xf ? tmp[i] * (i / xf) + tmp[n + i] * (1 - i / xf) : tmp[i];
+    peak = Math.max(peak, Math.abs(out[i]));
+  }
+  for (let i = 0; i < n; i++) out[i] *= 0.8 / peak;
+  return b;
+}
+
+// ------------------------------------------------------------------ moteur
+class SoundEngine {
   constructor() {
     this.ctx = null;
     this.mode = 'tout';
     try { this.mode = localStorage.getItem(SETTINGS_KEY) ?? 'tout'; } catch { /* stockage indisponible */ }
     if (!MODES.includes(this.mode)) this.mode = 'tout';
-    this.theme = null;
     this.wanted = null;
+    this.current = null; // musique en cours { name, src, gain, started, loop }
+    this.musicCache = new Map(); // nom -> Promise<AudioBuffer> (3 au plus en mémoire)
+    this.resumeAt = {}; // nom -> position où reprendre une musique quittée récemment
+    this.buf = {};
+    this.L = { x: 47.5, y: 43.4, space: null, moved: 0 }; // auditeur (le joueur)
+    this.world = null;
+    this.npcs = [];
+    this.period = 'jour';
+    this.lastHour = null;
+    this.dbg = { tolls: [], strikes: 0, lastStrikeGain: 0, events: {} };
   }
 
   // À appeler lors d'un geste de l'utilisateur (règle des navigateurs).
@@ -82,32 +275,42 @@ class Chip {
     if (this.ctx) { this.ctx.resume?.(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    this.ctx = new AC();
-    const c = this.ctx;
-    this.master = c.createGain(); this.master.gain.value = 0.6; this.master.connect(c.destination);
-    this.musicBus = c.createGain(); this.musicBus.connect(this.master);
-    this.sfxBus = c.createGain(); this.sfxBus.connect(this.master);
-    this.waves = {};
-    for (const [k, d] of [['pulse12', 0.125], ['pulse25', 0.25], ['pulse50', 0.5]]) {
-      const n = 32, real = new Float32Array(n), imag = new Float32Array(n);
-      for (let i = 1; i < n; i++) real[i] = (2 / (i * Math.PI)) * Math.sin(i * Math.PI * d);
-      this.waves[k] = c.createPeriodicWave(real, imag);
-    }
-    const len = c.sampleRate;
-    this.noise = c.createBuffer(1, len, c.sampleRate);
-    const data = this.noise.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const c = this.ctx = new AC();
+    const gain = (v = 1) => { const g = c.createGain(); g.gain.value = v; return g; };
+    const lowpass = (f = 20000) => { const b = c.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = f; b.Q.value = 0.5; return b; };
+    this.master = gain(VOLUMES.general); this.master.connect(c.destination);
+    // Musique : entrée -> filtre (étouffée à l'intérieur) -> volume -> mode -> général.
+    this.musicBus = gain(); this.musicBus.connect(this.master);
+    this.musicVol = gain(VOLUMES.musique); this.musicVol.connect(this.musicBus);
+    this.musicLP = lowpass(); this.musicLP.connect(this.musicVol);
+    this.sfxBus = gain(VOLUMES.effets); this.sfxBus.connect(this.master);
+    this.ambBus = gain(VOLUMES.ambiance); this.ambBus.connect(this.master);
+    // Dehors (vent, pluie, bêtes) : étouffé quand on est dans un bâtiment.
+    this.outGain = gain(); this.outLP = lowpass(); this.outLP.connect(this.outGain).connect(this.ambBus);
+    this.reverb = c.createConvolver(); this.reverb.buffer = impulse(c);
+    this.reverbIn = gain(VOLUMES.reverb); this.reverbIn.connect(this.reverb);
+    this.reverbOut = gain(); this.reverb.connect(this.reverbOut).connect(this.ambBus);
+    this.noise = noiseBuffer(c);
+    this.plucks = new Map();
     this.applyMode();
-    this.timer = setInterval(() => this.schedule(), 25);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) c.suspend(); else c.resume(); });
-    if (this.wanted) this.play(this.wanted);
+    for (const [k, url] of Object.entries(SAMPLES)) {
+      loadBuffer(c, url).then((b) => { this.buf[k] = b; if (k === 'vent' || k === 'feu') this.startBeds(); })
+        .catch((e) => console.warn('son', k, e));
+    }
+    this.babble = babbleBuffer(c);
+    this.startBeds();
+    this.timer = setInterval(() => this.tick(), 100);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) c.suspend(); else if (this.mode !== 'muet') c.resume(); });
+    this.updateListener(true);
+    if (this.wanted) { const w = this.wanted; this.wanted = null; this.play(w); }
   }
 
   applyMode() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.musicBus.gain.setTargetAtTime(this.mode === 'tout' ? 1 : 0, t, 0.1);
-    this.sfxBus.gain.setTargetAtTime(this.mode === 'muet' ? 0 : 1, t, 0.1);
+    this.sfxBus.gain.setTargetAtTime(this.mode === 'muet' ? 0 : VOLUMES.effets, t, 0.1);
+    this.ambBus.gain.setTargetAtTime(this.mode === 'muet' ? 0 : VOLUMES.ambiance, t, 0.1);
   }
 
   cycleMode() {
@@ -119,126 +322,436 @@ class Chip {
 
   label() { return { tout: 'Son : musique et effets', effets: 'Son : effets seuls', muet: 'Son : muet' }[this.mode]; }
 
-  play(name) {
-    this.wanted = name;
-    if (!this.ctx || this.theme?.name === name) return;
-    const c = this.ctx;
-    // Fondu : l'ancien thème s'éteint, le nouveau démarre sur une nouvelle sortie.
-    if (this.theme) {
-      const old = this.theme.out;
-      old.gain.setTargetAtTime(0, c.currentTime, 0.4);
-      setTimeout(() => old.disconnect(), 2500);
-    }
-    const out = c.createGain();
-    out.gain.value = 0; out.gain.setTargetAtTime(1, c.currentTime + 0.3, 0.5);
-    out.connect(this.musicBus);
-    this.theme = { name, def: THEMES[name], out, step: 0, next: c.currentTime + 0.35 };
-  }
-
-  schedule() {
-    const th = this.theme;
-    if (!th || !this.ctx) return;
-    const stepDur = 60 / th.def.bpm / 2;
-    while (th.next < this.ctx.currentTime + 0.15) {
-      for (const [chName, ch] of Object.entries(th.def)) {
-        if (!ch.events) continue;
-        const local = th.step % ch.length;
-        for (const ev of ch.events) {
-          if (ev.step !== local) continue;
-          if (chName === 'drums') this.drum(ev.note, th.next, ch.vol, th.out);
-          else this.tone(ch.wave, freq(ev.note), th.next, ev.len * stepDur * 0.92, ch.vol, th.out, chName === 'bell');
-        }
+  // ---------------------------------------------------------------- musique
+  musicBuffer(name) {
+    if (!this.musicCache.has(name)) {
+      const p = loadBuffer(this.ctx, MUSIC[name].url);
+      p.catch(() => this.musicCache.delete(name));
+      this.musicCache.set(name, p);
+      // Mémoire : une piste décodée pèse ~20 Mo ; on garde les trois dernières.
+      while (this.musicCache.size > 3) {
+        const old = [...this.musicCache.keys()].find((k) => k !== name && k !== this.current?.name);
+        if (!old) break;
+        this.musicCache.delete(old);
       }
-      th.step++;
-      th.next += stepDur;
-    }
+    } else { const p = this.musicCache.get(name); this.musicCache.delete(name); this.musicCache.set(name, p); }
+    return this.musicCache.get(name);
   }
 
-  tone(wave, f, t, dur, vol, out, bell = false) {
-    const c = this.ctx;
-    const o = c.createOscillator();
-    if (wave === 'triangle') o.type = 'triangle'; else o.setPeriodicWave(this.waves[wave]);
-    o.frequency.value = f;
-    const g = c.createGain();
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(vol, t + 0.01);
-    if (bell) g.gain.exponentialRampToValueAtTime(0.0001, t + 2.5);
-    else { g.gain.setTargetAtTime(vol * 0.7, t + 0.02, 0.08); g.gain.setTargetAtTime(0, t + dur, 0.03); }
-    o.connect(g).connect(out);
-    o.start(t); o.stop(t + (bell ? 2.6 : dur + 0.2));
+  play(name) {
+    if (this.wanted === name) return;
+    this.wanted = name;
+    if (!this.ctx || !MUSIC[name]) return;
+    this.musicBuffer(name).then((buf) => {
+      if (this.wanted !== name || this.current?.name === name) return;
+      this.startMusic(name, buf);
+    }).catch((e) => console.warn('musique', name, e));
   }
 
-  drum(kind, t, vol, out) {
-    const c = this.ctx;
-    if (kind === 'k') {
-      const o = c.createOscillator(); o.type = 'triangle';
-      o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
-      const g = c.createGain(); g.gain.setValueAtTime(vol * 3, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
-      o.connect(g).connect(out); o.start(t); o.stop(t + 0.16);
-      return;
+  startMusic(name, buf) {
+    const c = this.ctx, t = c.currentTime, def = MUSIC[name];
+    if (this.current) {
+      const o = this.current;
+      o.gain.gain.cancelScheduledValues(t);
+      o.gain.gain.setValueAtTime(o.gain.gain.value, t);
+      o.gain.gain.linearRampToValueAtTime(0, t + FADE);
+      o.src.stop(t + FADE + 0.1);
+      this.resumeAt[o.name] = { pos: (t - o.started) % o.loop, at: t };
     }
-    const src = c.createBufferSource(); src.buffer = this.noise;
-    const filt = c.createBiquadFilter();
-    filt.type = kind === 'h' ? 'highpass' : 'bandpass';
-    filt.frequency.value = kind === 'h' ? 7000 : 1800;
+    // Chromium/Firefox retirent le délai de l'encodeur (durée = boucle) ; sinon on saute le silence de tête.
+    const { start, end, loop } = loopPoints(buf, def.loop);
+    const src = c.createBufferSource();
+    src.buffer = buf; src.loop = true; src.loopStart = start; src.loopEnd = end;
     const g = c.createGain();
-    const d = kind === 'h' ? 0.04 : 0.12;
-    g.gain.setValueAtTime(vol * (kind === 'h' ? 0.6 : 1.4), t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    src.connect(filt).connect(g).connect(out); src.start(t, Math.random() * 0.5); src.stop(t + d + 0.02);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(def.gain, t + FADE);
+    src.connect(g).connect(this.musicLP);
+    // Retour vers une musique quittée il y a moins de 3 minutes : on reprend où on en était.
+    const r = this.resumeAt[name];
+    const pos = r && t - r.at < 180 ? r.pos % loop : 0;
+    src.start(t, start + pos);
+    this.current = { name, src, gain: g, started: t - pos, loop };
+  }
+
+  // ---------------------------------------------------------------- nappes continues
+  // Vent (échantillon en boucle), pluie (bruit filtré), feux, rumeur de l'auberge.
+  startBeds() {
+    const c = this.ctx;
+    if (!c) return;
+    const loopSrc = (buf, loopLen, rate = 1) => {
+      const s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate;
+      const lp = loopPoints(buf, loopLen);
+      s.loopStart = lp.start; s.loopEnd = lp.end;
+      s.start(c.currentTime, lp.start + Math.random() * lp.loop * 0.9);
+      return s;
+    };
+    if (!this.rain) {
+      const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true;
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 0.6;
+      this.rain = c.createGain(); this.rain.gain.value = 0;
+      s.connect(f).connect(this.rain).connect(this.outLP); s.start();
+    }
+    if (!this.wind && this.buf.vent) {
+      this.wind = c.createGain(); this.wind.gain.value = 0;
+      loopSrc(this.buf.vent, LOOPS.vent).connect(this.wind).connect(this.outLP);
+      this.applyWeather();
+    }
+    if (!this.innBed && this.babble) {
+      const s = c.createBufferSource(); s.buffer = this.babble; s.loop = true; s.start();
+      this.innBed = this.emitter(s, INN, { ref: 3, max: 18, gain: VOLUMES.auberge });
+    }
+    if (!this.fireBeds && this.buf.feu && this.world) {
+      this.fireBeds = this.world.fires.filter((f) => !f.lumiere).map((f) => {
+        const pos = { x: f.x, y: f.y, space: buildingAt(f.x, f.y) };
+        return this.emitter(loopSrc(this.buf.feu, LOOPS.feu, rand(0.85, 1.12)), pos, { ref: 1.3, max: 10, gain: VOLUMES.feu * clamp(f.s ?? 1, 0.35, 1) });
+      });
+    }
+    this.updateListener(true);
+  }
+
+  // Source continue spatialisée : src -> filtre -> volume -> stéréo -> ambiance (+ réverbération).
+  emitter(src, pos, { ref, max, gain, reverb = 0 }) {
+    const c = this.ctx;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 20000;
+    const g = c.createGain(); g.gain.value = 0;
+    const pan = c.createStereoPanner ? c.createStereoPanner() : null;
+    src.connect(lp).connect(g);
+    if (pan) g.connect(pan).connect(this.ambBus); else g.connect(this.ambBus);
+    if (reverb) { const s = c.createGain(); s.gain.value = reverb; g.connect(s).connect(this.reverbIn); }
+    return { src, lp, g, pan, pos, ref, max, gain, level: 0 };
+  }
+
+  // Effet d'une source placée en (x, y, espace) pour l'auditeur : volume, stéréo, coupure des aigus.
+  spatial(pos, ref, max) {
+    const L = this.L;
+    const dx = pos.x - L.x, dy = pos.y - L.y, d = Math.hypot(dx, dy);
+    let gain = 1 / (1 + (d / ref) ** 2);
+    if (d >= max) gain = 0; else if (d > max * 0.6) gain *= (max - d) / (max * 0.4);
+    let cutoff = Math.max(900, 18000 / (1 + d / 12)); // l'air mange les aigus au loin
+    // Vue isométrique : à l'écran, la gauche/droite correspond à x - y.
+    const pan = clamp((dx - dy) / 14, -1, 1) * 0.8;
+    const here = L.space ?? null, space = pos.space ?? null;
+    // À travers les murs : plus bas et sourd. Le clocher s'entend depuis la nef ; forge et auberge laissent filer le son.
+    let wall = null;
+    if (space === 'clocher') wall = here === null ? null : here === 'eglise' ? { gain: 0.75, cutoff: 2200 } : { gain: 0.25, cutoff: 600 };
+    else if (space !== here) wall = here === null && pos.leak ? pos.leak : { gain: 0.25, cutoff: 600 };
+    if (wall) { gain *= wall.gain; cutoff = Math.min(cutoff, wall.cutoff); }
+    return { gain, pan: here !== null && !wall ? pan * 0.5 : pan, cutoff, d };
+  }
+
+  updateEmitter(e, immediate) {
+    const s = this.spatial(e.pos, e.ref, e.max), t = this.ctx.currentTime, k = immediate ? 0.01 : 0.25;
+    e.level = s.gain * e.gain * (e.mul ?? 1);
+    e.g.gain.setTargetAtTime(e.level, t, k);
+    e.lp.frequency.setTargetAtTime(s.cutoff, t, k);
+    e.pan?.pan.setTargetAtTime(s.pan, t, k);
+  }
+
+  // Bruit ponctuel spatialisé. `make(out, t)` y branche sa synthèse ou son échantillon.
+  oneShot(pos, { ref, max, gain = 1, reverb = 0 }, make, at = 0) {
+    const c = this.ctx;
+    if (!c || this.mode === 'muet') return 0;
+    const s = this.spatial(pos, ref, max), level = s.gain * gain;
+    if (level < 0.002) return 0;
+    const t = Math.max(c.currentTime, at || c.currentTime);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = s.cutoff;
+    const g = c.createGain(); g.gain.value = level;
+    const pan = c.createStereoPanner ? c.createStereoPanner() : null;
+    lp.connect(g);
+    if (pan) { pan.pan.value = s.pan; g.connect(pan).connect(this.ambBus); } else g.connect(this.ambBus);
+    if (reverb) { const r = c.createGain(); r.gain.value = reverb; g.connect(r).connect(this.reverbIn); }
+    make(lp, t);
+    setTimeout(() => { lp.disconnect(); g.disconnect(); pan?.disconnect(); }, (t - c.currentTime + 14) * 1000);
+    return level;
+  }
+
+  // ---------------------------------------------------------------- auditeur
+  // Appelé à chaque état du serveur : position du joueur, bâtiment où il se trouve (ou null), contexte.
+  setListener(x, y, space, { hour, period, npcs, world } = {}) {
+    const L = this.L;
+    const prevSpace = L.space;
+    const moved = Math.hypot(x - L.x, y - L.y);
+    if (moved > 0.03 && moved < 3) L.movingUntil = performance.now() + 260;
+    Object.assign(L, { x, y, space: space ?? null });
+    if (world && !this.world) { this.world = world; this.startBeds(); }
+    if (npcs) this.npcs = npcs;
+    if (period) this.period = period;
+    if (this.ctx && L.init && prevSpace !== L.space && moved < 3) this.door(prevSpace ?? L.space);
+    L.init = true;
+    if (hour !== undefined) this.checkBell(hour);
+    this.updateListener();
+  }
+
+  updateListener(immediate = false) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, k = immediate ? 0.01 : 0.4;
+    const inside = this.L.space !== null;
+    this.musicLP.frequency.setTargetAtTime(inside ? 1300 : 20000, t, k);
+    this.musicVol.gain.setTargetAtTime(VOLUMES.musique * (inside ? 0.7 : 1), t, k);
+    this.outLP.frequency.setTargetAtTime(inside ? 650 : 20000, t, k);
+    this.outGain.gain.setTargetAtTime(inside ? 0.35 : 1, t, k);
+    // Rumeur de l'auberge : selon le nombre de clients et l'heure.
+    if (this.innBed) {
+      const patrons = this.npcs.filter((n) => buildingAt(n.x, n.y) === 'auberge').length;
+      const evening = this.period === 'soir' || this.period === 'nuit';
+      this.innBed.mul = clamp(patrons / 3, 0.25, 1) * (evening ? 1 : 0.45);
+    }
+    for (const e of [this.innBed, ...(this.fireBeds ?? [])]) if (e) this.updateEmitter(e, immediate);
+    this.applyWeather();
   }
 
   // ---------------------------------------------------------------- météo
-  // Bruit de pluie (bruit filtré en boucle) et vent (bruit grave), dosés selon l'intensité.
   setWeather(meteo, inside) {
+    this.meteo = meteo;
+    this.insideHint = inside;
+    this.applyWeather();
+  }
+
+  applyWeather() {
     if (!this.ctx) return;
-    const c = this.ctx;
-    if (!this.rainSrc) {
-      const mk = (type, freq, q) => {
-        const src = c.createBufferSource(); src.buffer = this.noise; src.loop = true;
-        const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
-        const g = c.createGain(); g.gain.value = 0;
-        src.connect(f).connect(g).connect(this.sfxBus); src.start();
-        return g;
-      };
-      this.rainSrc = mk('bandpass', 1400, 0.6);
-      this.windSrc = mk('lowpass', 320, 0.7);
+    const m = this.meteo, t = m?.type, k = m?.intensity ?? 0;
+    const wild = this.world ? !this.world.inSafeZone(this.L.x, this.L.y) : false;
+    const rain = t === 'pluie' ? k : t === 'orage' ? 1.4 * k : 0;
+    const wind = 0.45 + (wild ? 0.25 : 0) + (t === 'orage' ? 0.8 * k : t === 'neige' || t === 'brume' ? 0.4 * k : t === 'cendres' ? 0.5 * k : t === 'pluie' ? 0.3 * k : 0);
+    const now = this.ctx.currentTime;
+    this.rain?.gain.setTargetAtTime(VOLUMES.pluie * rain, now, 0.8);
+    this.wind?.gain.setTargetAtTime(VOLUMES.vent * wind, now, 0.8);
+  }
+
+  // ---------------------------------------------------------------- événements
+  checkBell(hour) {
+    const h = Math.floor(hour) % 24; // l'état arrondit : 23,999 h peut arriver comme « 24 »
+    const prev = this.lastHour;
+    this.lastHour = h;
+    if (prev === null || h === prev || (h - prev + 24) % 24 !== 1) return; // pas au premier état ni après un saut d'heure
+    // Une seule frappe à chaque heure, l'angélus (3) à 6 h, midi et 18 h ; à minuit, sept coups.
+    const n = h === 0 ? 7 : h === 6 || h === 12 || h === 18 ? 3 : 1;
+    this.toll(n);
+  }
+
+  toll(n = 1) {
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime + 0.1;
+    for (let i = 0; i < n; i++) {
+      const lvl = this.oneShot(BELL, { ref: 22, max: 140, gain: VOLUMES.cloche, reverb: 0.6 },
+        (out, t) => synthBell(this.ctx, out, t, { f: 98 * (n === 7 ? 1 - i * 0.004 : 1), noise: this.noise, cracked: 1 + i * 0.15 }), t0 + i * 2.9);
+      this.dbg.tolls.push({ at: t0 + i * 2.9, level: lvl });
     }
-    const t = meteo?.type, k = (meteo?.intensity ?? 0) * (inside ? 0.35 : 1);
-    const rain = t === 'pluie' ? 0.05 * k : t === 'orage' ? 0.08 * k : 0;
-    const wind = t === 'neige' || t === 'brume' ? 0.05 * k : t === 'orage' ? 0.06 * k : t === 'cendres' ? 0.04 * k : 0.008;
-    this.rainSrc.gain.setTargetAtTime(this.mode === 'muet' ? 0 : rain, c.currentTime, 0.8);
-    this.windSrc.gain.setTargetAtTime(this.mode === 'muet' ? 0 : wind, c.currentTime, 0.8);
+    this.dbg.tolls = this.dbg.tolls.slice(-14);
+  }
+
+  door(spaceId) {
+    const heavy = spaceId === 'eglise' || spaceId === 'forge';
+    this.oneShot({ x: this.L.x, y: this.L.y, space: this.L.space }, { ref: 3, max: 10, gain: VOLUMES.porte, reverb: heavy ? 0.4 : 0.1 },
+      (out, t) => {
+        playBuffer(this.ctx, out, t, this.buf.porte, { rate: heavy ? 0.72 : rand(0.92, 1.05) });
+        if (heavy) synthAnvil(this.ctx, out, t + 0.45, { gain: 0.15, f: 180, noise: this.noise }); // le battant retombe
+      });
+    this.dbg.events.porte = (this.dbg.events.porte ?? 0) + 1;
+  }
+
+  // Ordonnanceur d'ambiance (toutes les 100 ms) : marteau, bêtes, puits, auberge, pas.
+  tick() {
+    const c = this.ctx;
+    if (!c || c.state !== 'running' || this.mode === 'muet') return;
+    const now = c.currentTime, L = this.L, p = this.period, day = p === 'jour' || p === 'aube';
+    const outside = L.space === null;
+    const due = (k, lo, hi) => {
+      this.next ??= {};
+      if (this.next[k] === undefined) this.next[k] = now + rand(lo * 0.3, hi * 0.6);
+      if (now < this.next[k]) return false;
+      this.next[k] = now + rand(lo, hi);
+      return true;
+    };
+
+    // Forge : Garin frappe par séries de sept, puis souffle ; parfois la trempe.
+    const garin = this.npcs.find((n) => n.key === 'garin' || n.id === 'n_garin');
+    this.hammerActive = !!garin && Math.hypot(garin.x - 61.5, garin.y - 51.5) < 3.5;
+    const H = this.hammer ??= { t: 0, n: 0, series: 0 };
+    if (this.hammerActive && Math.hypot(L.x - ANVIL.x, L.y - ANVIL.y) < 34) {
+      if (H.t < now) H.t = now + 0.2;
+      while (H.t < now + 0.25) {
+        const i = H.n;
+        const accent = i === 0 ? 1 : i === 6 ? 0.9 : 0.75 + Math.random() * 0.15;
+        const lvl = this.oneShot(ANVIL, { ref: 4, max: 34, gain: VOLUMES.forge * accent, reverb: 0.35 },
+          (out, t) => { synthAnvil(c, out, t, { gain: 1, noise: this.noise }); synthAnvil(c, out, t + 0.16, { gain: 0.22, noise: this.noise, f: 1060 }); }, H.t);
+        this.dbg.strikes++; this.dbg.lastStrikeGain = lvl;
+        H.n++;
+        if (H.n >= 7) {
+          H.n = 0; H.series++;
+          if (H.series % 3 === 0) {
+            this.oneShot(ANVIL, { ref: 4, max: 24, gain: VOLUMES.forge }, (out, t) => synthQuench(c, out, t, { noise: this.noise }), H.t + 1.2);
+            H.t += rand(6, 9);
+          } else H.t += rand(2.6, 5);
+        } else H.t += rand(0.56, 0.66);
+      }
+    } else H.n = 0;
+
+    // Corbeaux le jour, dehors ; plus nombreux près du cimetière et en forêt.
+    if (day && due('corbeaux', 14, 40)) {
+      const nearGraves = Math.hypot(L.x - 59, L.y - 39) < 16 || L.y < 30;
+      if (nearGraves || Math.random() < 0.6) {
+        const pos = { x: L.x + rand(-14, 14), y: L.y + rand(-14, 6), space: null };
+        this.oneShot(pos, { ref: 8, max: 40, gain: VOLUMES.corbeaux, reverb: 0.2 },
+          (out, t) => playBuffer(c, out, t, this.buf.corbeaux, { rate: rand(0.82, 1.05), offset: pick([0, 0, 1.2]), dur: rand(1.6, 3.6) }));
+        this.dbg.events.corbeaux = (this.dbg.events.corbeaux ?? 0) + 1;
+      }
+    }
+    // Nuit : chouettes, et des loups au nord (la forêt).
+    if (p === 'nuit' && due('chouette', 14, 34)) {
+      const pos = { x: L.x + rand(-16, 16), y: Math.min(L.y - rand(8, 16), 27), space: null };
+      this.oneShot(pos, { ref: 10, max: 50, gain: VOLUMES.chouette, reverb: 0.5 }, (out, t) => synthOwl(c, out, t));
+      this.dbg.events.chouette = (this.dbg.events.chouette ?? 0) + 1;
+    }
+    if (p === 'nuit' && due('loups', 35, 90)) {
+      const pos = { x: rand(25, 70), y: rand(6, 20), space: null };
+      this.oneShot(pos, { ref: 14, max: 90, gain: VOLUMES.loups, reverb: 0.9 }, (out, t) => synthWolf(c, out, t));
+      this.dbg.events.loups = (this.dbg.events.loups ?? 0) + 1;
+    }
+    // Puits : le treuil grince, le seau tombe dans l'eau.
+    if (p !== 'nuit' && Math.hypot(L.x - WELL.x, L.y - WELL.y) < 16 && due('puits', 12, 28)) {
+      this.oneShot(WELL, { ref: 3, max: 16, gain: VOLUMES.puits }, (out, t) => {
+        const r = rand(0.55, 0.75);
+        playBuffer(c, out, t, this.buf.treuil, { rate: r });
+        playBuffer(c, out, t + 0.9, this.buf.treuil, { rate: r * 0.9, gain: 0.7 });
+        noiseBurst(c, this.noise, out, t + 2.3, { type: 'lowpass', freq: 700, q: 0.8, peak: 0.35, att: 0.01, dur: 0.5 });
+        for (let i = 0; i < 4; i++) partial(c, out, t + 2.35 + i * rand(0.05, 0.12), rand(500, 900), 0.05, 0.06);
+      });
+      this.dbg.events.puits = (this.dbg.events.puits ?? 0) + 1;
+    }
+    // Auberge : verres qui trinquent, luth le soir.
+    const nearInn = Math.hypot(L.x - INN.x, L.y - INN.y) < 18;
+    const evening = p === 'soir' || p === 'nuit';
+    if (nearInn && due('verres', 3, 9)) {
+      const pos = { x: INN.x + rand(-2.5, 2.5), y: INN.y + rand(-2.5, 2.5), space: 'auberge' };
+      this.oneShot(pos, { ref: 2.5, max: 14, gain: VOLUMES.auberge * 0.6 }, (out, t) => {
+        const f = rand(2600, 3400);
+        partial(c, out, t, f, 0.12, 0.3); partial(c, out, t, f * 1.47, 0.06, 0.2);
+        if (Math.random() < 0.6) { partial(c, out, t + 0.07, f * 1.1, 0.1, 0.25); partial(c, out, t + 0.07, f * 1.6, 0.05, 0.18); }
+      });
+    }
+    if (nearInn && evening && due('luth', 4, 9)) {
+      const pos = { x: INN.x - 1.5, y: INN.y + 1, space: 'auberge' };
+      const start = Math.floor(Math.random() * 4), len = 6 + Math.floor(Math.random() * 6), beat = rand(0.32, 0.42);
+      this.oneShot(pos, { ref: 2.5, max: 16, gain: VOLUMES.luth }, (out, t) => {
+        let idx = start;
+        for (let i = 0; i < len; i++) {
+          idx = clamp(idx + pick([-2, -1, -1, 1, 1, 2, 0]), 0, LUTE_NOTES.length - 1);
+          const tt = t + i * beat * (i % 4 === 3 ? 1.5 : 1);
+          playBuffer(c, out, tt, pluckBuffer(c, LUTE_NOTES[idx], this.plucks), { gain: 0.8 });
+          if (i % 4 === 0) playBuffer(c, out, tt, pluckBuffer(c, LUTE_NOTES[Math.max(0, idx - 3)] / 2, this.plucks), { gain: 0.5 });
+        }
+      });
+      this.next.luth = now + len * 0.45 + rand(2, 6);
+    }
+    // Pas du joueur, selon le sol.
+    if (performance.now() < (L.movingUntil ?? 0)) {
+      this.stepAt ??= 0;
+      if (this.stepAt < now) this.stepAt = now + 0.02;
+      while (this.stepAt < now + 0.15) {
+        const tile = this.world?.tileAt(L.x, L.y);
+        const soft = tile === T.GRASS || tile === T.DEAD || tile === T.DIRT;
+        const wood = tile === T.BFLOOR && L.space !== 'eglise' && L.space !== 'forge';
+        const b = this.buf[`pas${1 + Math.floor(Math.random() * 4)}`];
+        this.oneShot({ x: L.x, y: L.y, space: L.space }, { ref: 2, max: 6, gain: VOLUMES.pas * (soft ? 0.55 : 1), reverb: L.space === 'eglise' ? 0.5 : 0 }, (out, t) => {
+          if (soft) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.connect(out); out = f; }
+          playBuffer(c, out, t, b, { rate: wood ? rand(1.1, 1.2) : rand(0.85, 1) });
+        }, this.stepAt);
+        this.stepAt += 0.36;
+      }
+    }
   }
 
   // ---------------------------------------------------------------- bruitages
   sfx(name) {
     if (!this.ctx || this.mode === 'muet') return;
-    const t = this.ctx.currentTime, out = this.sfxBus;
-    const seq = (notes, wave, step, vol, len = step) => notes.forEach((n, i) => this.tone(wave, freq(n), t + i * step, len, vol, out));
+    const c = this.ctx, t = c.currentTime + 0.005, out = this.sfxBus, nz = this.noise;
+    const wet = (v) => { const g = c.createGain(); g.gain.value = v; g.connect(this.reverbIn); return g; };
+    const both = (dryOut, w) => { const g = c.createGain(); g.connect(dryOut); g.connect(wet(w)); return g; };
     switch (name) {
-      case 'coup': this.drum('s', t, 0.12, out); this.tone('pulse50', 180, t, 0.05, 0.06, out); break;
-      case 'critique': this.drum('s', t, 0.18, out); seq(['A5', 'E5'], 'pulse25', 0.05, 0.08); break;
-      case 'rate': this.tone('pulse12', 300, t, 0.04, 0.04, out); break;
-      case 'blesse': this.drum('k', t, 0.08, out); this.tone('pulse50', 110, t, 0.08, 0.07, out); break;
-      case 'soin': seq(['C5', 'E5', 'G5', 'C6'], 'triangle', 0.06, 0.12); break;
-      case 'or': seq(['B5', 'E6'], 'pulse25', 0.07, 0.07); break;
-      case 'niveau': seq(['C5', 'E5', 'G5', 'C6', 'G5', 'C6'], 'pulse25', 0.09, 0.08); break;
-      case 'mort': seq(['A4', 'G#4', 'G4', 'F#4', 'F4', 'E4', 'D#4'], 'pulse50', 0.18, 0.08); break; // sept notes, à rebours
-      case 'fragment': this.tone('pulse50', freq('E6'), t, 0.1, 0.05, out, true); this.tone('triangle', freq('B5'), t + 0.12, 0.1, 0.08, out, true); break;
-      case 'tonnerre': {
-        const src = this.ctx.createBufferSource(); src.buffer = this.noise;
-        const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 220;
-        const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t + 0.3); g.gain.exponentialRampToValueAtTime(0.5, t + 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.8);
-        src.connect(f).connect(g).connect(out); src.start(t + 0.3, Math.random() * 0.3); src.stop(t + 3);
+      case 'coup': { // lame contre lame, ou contre l'os
+        const o = both(out, 0.15);
+        for (const f of [1720, 2630, 3910, 5270]) partial(c, o, t, f * rand(0.96, 1.04), 0.07, rand(0.12, 0.28));
+        noiseBurst(c, nz, o, t, { freq: 2600, q: 0.9, peak: 0.35, dur: 0.06 });
+        noiseBurst(c, nz, o, t, { type: 'lowpass', freq: 300, peak: 0.3, dur: 0.08 });
         break;
       }
-      case 'parole': this.tone('pulse25', 520 + Math.random() * 200, t, 0.03, 0.025, out); break;
+      case 'critique': {
+        const o = both(out, 0.3);
+        for (const f of [1210, 1880, 2790, 3960, 5550]) partial(c, o, t, f * rand(0.97, 1.03), 0.09, rand(0.3, 0.6));
+        noiseBurst(c, nz, o, t, { freq: 2200, q: 0.7, peak: 0.45, dur: 0.09 });
+        const k = c.createOscillator(); k.frequency.setValueAtTime(120, t); k.frequency.exponentialRampToValueAtTime(40, t + 0.25);
+        const g = c.createGain(); env(g, t, 0.5, 0.003, 0.3); k.connect(g).connect(o); k.start(t); k.stop(t + 0.32);
+        break;
+      }
+      case 'rate': // l'arme fend l'air
+        noiseBurst(c, nz, out, t, { freq: 500, q: 2.5, peak: 0.22, att: 0.06, dur: 0.22, freqTo: 2400 });
+        break;
+      case 'blesse': { // coup reçu : choc sourd
+        const k = c.createOscillator(); k.frequency.setValueAtTime(110, t); k.frequency.exponentialRampToValueAtTime(42, t + 0.2);
+        const g = c.createGain(); env(g, t, 0.55, 0.003, 0.24); k.connect(g).connect(out); k.start(t); k.stop(t + 0.26);
+        noiseBurst(c, nz, out, t, { type: 'lowpass', freq: 700, q: 0.7, peak: 0.25, dur: 0.12 });
+        break;
+      }
+      case 'soin':
+        playBuffer(c, both(out, 0.3), t, this.buf.soin, { gain: 0.45 });
+        break;
+      case 'or':
+        playBuffer(c, out, t, this.buf.or, { gain: 0.55, rate: rand(0.95, 1.05) });
+        break;
+      case 'niveau':
+        playBuffer(c, both(out, 0.3), t, this.buf.niveau, { gain: 0.5 });
+        synthBell(c, both(out, 0.5), t + 0.1, { f: 392, gain: 0.25, cracked: 0, length: 0.5 });
+        break;
+      case 'mort': { // tambour grave, puis un glas fêlé
+        const o = both(out, 0.6);
+        for (const [dt, a] of [[0, 0.7], [0.55, 0.5]]) {
+          const k = c.createOscillator(); k.frequency.setValueAtTime(75, t + dt); k.frequency.exponentialRampToValueAtTime(34, t + dt + 0.6);
+          const g = c.createGain(); env(g, t + dt, a, 0.004, 0.8); k.connect(g).connect(o); k.start(t + dt); k.stop(t + dt + 0.85);
+          noiseBurst(c, nz, o, t + dt, { type: 'lowpass', freq: 250, peak: a * 0.4, dur: 0.25 });
+        }
+        synthBell(c, o, t + 1.3, { f: 73.4, gain: 0.55, cracked: 2, noise: nz });
+        break;
+      }
+      case 'fragment': // éclat de cloche : un tintement clair et faux, qui s'attarde
+        synthBell(c, both(out, 0.7), t, { f: 659, gain: 0.22, cracked: 1.5, length: 0.6 });
+        synthBell(c, both(out, 0.7), t + 0.18, { f: 494, gain: 0.16, cracked: 1.5, length: 0.6 });
+        break;
+      case 'tonnerre': { // éclair (claquement) puis roulement
+        const o = both(out, 0.5);
+        noiseBurst(c, nz, o, t + 0.3, { type: 'highpass', freq: 900, q: 0.5, peak: 0.25, att: 0.005, dur: 0.35 });
+        const s = c.createBufferSource(); s.buffer = nz; s.loop = true;
+        const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(400, t + 0.3); f.frequency.exponentialRampToValueAtTime(90, t + 4);
+        const g = c.createGain(); g.gain.setValueAtTime(0.0001, t + 0.3); g.gain.exponentialRampToValueAtTime(0.7, t + 0.5);
+        g.gain.setTargetAtTime(0.25, t + 0.8, 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + 4.5);
+        s.connect(f).connect(g).connect(o); s.start(t + 0.3, Math.random()); s.stop(t + 4.6);
+        break;
+      }
+      case 'parole': // un murmure : un fragment de voix de synthèse, très bas
+        if (this.babble) {
+          const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800; f.connect(out);
+          playBuffer(c, f, t, this.babble, { gain: 0.25, offset: rand(0, this.babble.duration - 0.4), dur: 0.22, rate: rand(0.9, 1.1) });
+        }
+        break;
     }
+  }
+
+  // ---------------------------------------------------------------- débogage (?debug)
+  debugState() {
+    const c = this.ctx;
+    return {
+      ctx: c?.state ?? 'absent', mode: this.mode, music: this.current?.name ?? null, wanted: this.wanted,
+      musicPlaying: !!this.current && this.current.gain.gain.value > 0.01,
+      musicGain: this.current?.gain.gain.value ?? 0,
+      decoded: [...this.musicCache.keys()], samples: Object.keys(this.buf),
+      listener: { ...this.L }, period: this.period, hammerActive: !!this.hammerActive,
+      forge: this.spatial(ANVIL, 4, 34).gain, bell: this.spatial(BELL, 22, 140).gain, well: this.spatial(WELL, 3, 16).gain,
+      inn: this.innBed?.level ?? 0, fires: (this.fireBeds ?? []).map((e) => +e.level.toFixed(4)),
+      wind: this.wind?.gain.value ?? 0, musicCutoff: this.musicLP?.frequency.value, ...this.dbg,
+    };
   }
 }
 
-export const audio = new Chip();
-if (new URLSearchParams(location.search).has('debug')) window.__audio = { audio, renderTheme: (...a) => renderTheme(...a) };
+export const audio = new SoundEngine();
 
 // Choix du thème selon la situation du joueur.
 export function themeFor({ inCombat, region, night }) {
@@ -249,28 +762,78 @@ export function themeFor({ inCombat, region, night }) {
   return 'exploration';
 }
 
-// Rendu hors ligne d'un thème (pour l'écouter ou l'exporter en fichier). Renvoie un AudioBuffer.
-export async function renderTheme(name, seconds = 30, sampleRate = 22050) {
-  const ctx = new OfflineAudioContext(1, Math.ceil(seconds * sampleRate), sampleRate);
-  const chip = Object.create(Chip.prototype);
-  chip.ctx = ctx;
-  chip.waves = {};
-  for (const [k, d] of [['pulse12', 0.125], ['pulse25', 0.25], ['pulse50', 0.5]]) {
-    const n = 32, real = new Float32Array(n), imag = new Float32Array(n);
-    for (let i = 1; i < n; i++) real[i] = (2 / (i * Math.PI)) * Math.sin(i * Math.PI * d);
-    chip.waves[k] = ctx.createPeriodicWave(real, imag);
+// Démo hors ligne (débogage) : quelques scènes mixées avec les mêmes sons, rendues dans un AudioBuffer stéréo.
+export async function renderDemo(seconds = 88, sampleRate = 44100) {
+  const ctx = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
+  const load = async (url) => loadBuffer(ctx, url);
+  const [village, nuit, vent, feu, corbeaux, treuil, porte, pas] = await Promise.all(
+    [urlVillage, urlNuit, urlVent, urlFeu, urlCorbeaux, urlTreuil, urlPorte, urlPas1].map(load));
+  const noise = noiseBuffer(ctx);
+  const master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
+  const rev = ctx.createConvolver(); rev.buffer = impulse(ctx); const revIn = ctx.createGain(); revIn.gain.value = 0.25;
+  revIn.connect(rev).connect(master);
+  const bus = (gain, pan = 0, cutoff = 20000, wet = 0) => {
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cutoff;
+    const g = ctx.createGain(); g.gain.value = gain; const p = ctx.createStereoPanner(); p.pan.value = pan;
+    f.connect(g).connect(p).connect(master);
+    if (wet) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w).connect(revIn); }
+    return { in: f, g, f, p };
+  };
+  const loopAt = (buf, loopLen, b, from, to, offset = 0) => {
+    const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
+    const lp = loopPoints(buf, loopLen);
+    s.loopStart = lp.start; s.loopEnd = lp.end;
+    s.connect(b.in); s.start(from, lp.start + offset); s.stop(to);
+  };
+  // Musique : village, étouffée dans l'auberge, puis la nuit.
+  const mus = bus(0.32);
+  loopAt(village, MUSIC.village.loop, mus, 0, 52);
+  mus.g.gain.setValueAtTime(0.32, 34); mus.g.gain.linearRampToValueAtTime(0.22, 36); mus.f.frequency.setValueAtTime(20000, 35);
+  mus.f.frequency.exponentialRampToValueAtTime(1300, 36);
+  mus.g.gain.setValueAtTime(0.22, 48); mus.g.gain.linearRampToValueAtTime(0, 52);
+  const mus2 = bus(0); loopAt(nuit, MUSIC.nuit.loop, mus2, 48, seconds); mus2.g.gain.setValueAtTime(0, 48); mus2.g.gain.linearRampToValueAtTime(0.34, 52);
+  const wind = bus(0.12, 0, 20000); loopAt(vent, LOOPS.vent, wind, 0, seconds);
+  wind.f.frequency.setValueAtTime(20000, 35); wind.f.frequency.exponentialRampToValueAtTime(650, 36); wind.f.frequency.setValueAtTime(650, 50);
+  wind.f.frequency.exponentialRampToValueAtTime(20000, 51); wind.g.gain.setValueAtTime(0.12, 52); wind.g.gain.linearRampToValueAtTime(0.22, 56);
+  // 0–20 s : devant la forge, de jour.
+  const forge = bus(0.5, 0.35, 12000, 0.35);
+  for (let s = 0, t = 1; t < 19; s++) {
+    for (let i = 0; i < 7 && t < 19; i++, t += rand(0.56, 0.66)) { synthAnvil(ctx, forge.in, t, { noise, gain: i === 0 ? 1 : 0.8 }); synthAnvil(ctx, forge.in, t + 0.16, { noise, gain: 0.2 }); }
+    if (s === 1) { synthQuench(ctx, forge.in, t + 1, { noise }); t += 6; } else t += 3.5;
   }
-  chip.noise = ctx.createBuffer(1, sampleRate, sampleRate);
-  const data = chip.noise.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  const out = ctx.createGain(); out.gain.value = 1.2; out.connect(ctx.destination);
-  chip.theme = { name, def: THEMES[name], out, step: 0, next: 0.05 };
-  const stepDur = 60 / THEMES[name].bpm / 2;
-  // Programme toutes les notes d'avance (pas d'horloge en rendu hors ligne).
-  let now = 0;
-  Object.defineProperty(ctx, 'currentTime', { get: () => now, configurable: true });
-  while (chip.theme.next < seconds - 1) { now = chip.theme.next - 0.1; chip.schedule(); }
-  delete ctx.currentTime;
-  void stepDur;
+  const fire1 = bus(0.25, 0.4); loopAt(feu, LOOPS.feu, fire1, 0, 20);
+  playBuffer(ctx, bus(0.2, -0.6, 20000, 0.2).in, 6, corbeaux, { rate: 0.95 });
+  synthBell(ctx, bus(0.35, -0.3, 3500, 0.6).in, 12, { f: 98, noise });
+  // 20–34 s : la place, les braseros, le puits ; on marche.
+  const braz = bus(0.2, -0.3); loopAt(feu, LOOPS.feu, braz, 20, 34, 1.3);
+  const braz2 = bus(0.16, 0.5); loopAt(feu, LOOPS.feu, braz2, 20, 34, 2.1);
+  for (let t = 20; t < 24; t += 0.36) playBuffer(ctx, bus(0.14).in, t, pas, { rate: rand(0.85, 1) });
+  const well = bus(0.5, 0.2);
+  playBuffer(ctx, well.in, 25, treuil, { rate: 0.65 }); playBuffer(ctx, well.in, 25.9, treuil, { rate: 0.6, gain: 0.7 });
+  noiseBurst(ctx, noise, well.in, 27.3, { type: 'lowpass', freq: 700, q: 0.8, peak: 0.35, att: 0.01, dur: 0.5 });
+  playBuffer(ctx, bus(0.18, 0.7, 20000, 0.3).in, 30, corbeaux, { rate: 0.85, dur: 2.5 });
+  // 34–50 s : l'auberge, le soir (rumeur, luth, verres, âtre).
+  playBuffer(ctx, bus(0.45).in, 34.2, porte, { rate: 0.98 });
+  const babble = babbleBuffer(ctx);
+  const inn = bus(0.3, 0); const bs = ctx.createBufferSource(); bs.buffer = babble; bs.loop = true; bs.connect(inn.in); bs.start(35); bs.stop(49.5);
+  inn.g.gain.setValueAtTime(0, 35); inn.g.gain.linearRampToValueAtTime(0.3, 35.6); inn.g.gain.setValueAtTime(0.3, 49); inn.g.gain.linearRampToValueAtTime(0, 49.5);
+  const hearth = bus(0.3, -0.5); loopAt(feu, LOOPS.feu, hearth, 35, 49.5);
+  const plucks = new Map(), lute = bus(0.25, 0.3, 20000, 0.15);
+  let idx = 3;
+  for (let i = 0, t = 36.5; t < 48.5; i++, t += i % 4 === 3 ? 0.55 : 0.37) {
+    idx = clamp(idx + pick([-2, -1, -1, 1, 1, 2, 0]), 0, LUTE_NOTES.length - 1);
+    playBuffer(ctx, lute.in, t, pluckBuffer(ctx, LUTE_NOTES[idx], plucks), { gain: 0.8 });
+    if (i % 4 === 0) playBuffer(ctx, lute.in, t, pluckBuffer(ctx, LUTE_NOTES[Math.max(0, idx - 3)] / 2, plucks), { gain: 0.5 });
+  }
+  for (const t of [37.3, 40.8, 44.1, 46.9]) { const f = rand(2600, 3400), g = bus(0.3, rand(-0.6, 0.6)).in; partial(ctx, g, t, f, 0.12, 0.3); partial(ctx, g, t + 0.07, f * 1.1, 0.1, 0.25); }
+  playBuffer(ctx, bus(0.45).in, 49.6, porte, { rate: 0.94 });
+  // 50 s et après : minuit. Chouette, loups au nord, puis les sept coups.
+  synthOwl(ctx, bus(0.16, -0.5, 6000, 0.5).in, 54);
+  synthWolf(ctx, bus(0.13, 0.3, 3000, 0.9).in, 59);
+  for (let i = 0; i < 7; i++) synthBell(ctx, bus(0.45, -0.2, 4500, 0.6).in, 66 + i * 2.9, { f: 98 * (1 - i * 0.004), noise, cracked: 1 + i * 0.15 });
   return ctx.startRendering();
+}
+
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug')) {
+  window.__audio = { audio, state: () => audio.debugState(), renderDemo };
 }
