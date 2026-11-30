@@ -39,7 +39,7 @@ MODELES = {
     'maison_pierre': dict(taille=(5, 5), porte=2),
     'grange': dict(taille=(8, 5), porte=3),
     'ecurie': dict(taille=(7, 4), porte=3),
-    'tour_garde': dict(taille=(3, 3), porte=1, unique=True),
+    'tour_garde': dict(taille=(3, 3), porte=1),
     'boulangerie': dict(taille=(6, 5), porte=2, entree=True),
     'echoppe': dict(taille=(5, 5), porte=2, entree=True),
 }
@@ -581,7 +581,7 @@ def b_tour_garde(C):
                  (px_ + tx * wdt, py_ + ty * wdt, z1), (px_ - tx * wdt, py_ - ty * wdt, z1)]
         off = [(x + math.cos(a) * 0.012, y + math.sin(a) * 0.012, z) for x, y, z in verts]
         poly('meurtriere', off, [(0, 1, 2, 3)], slit)
-    # porche saillant vers le sud-est (entre les cases de porte de _a (1, 2) et de _b (2, 1))
+    # porche saillant sur la case de porte : face y1 pour _a (1, 2) ; _b est transposé, porche sur la face x1 (2, 1)
     mark = set(bpy.data.objects.keys())
     pw = 0.55
     yf = cy + r + 0.1
@@ -591,10 +591,6 @@ def b_tour_garde(C):
     L.door('porte', 's', cx - 0.34, cx + 0.34, yf - 0.03, 1.68, M)
     box('marche', cx - 0.45, yf - 0.05, 0, cx + 0.45, yf + 0.18, 0.12, M['stone_dark'], 0.02)
     box('blason', cx - 0.12, yf, 1.85, cx + 0.12, yf + 0.03, 2.08, L.mat_flat('blason', (0.25, 0.06, 0.05), 0.7), 0.01)
-    rot = Matrix.Translation(L.G(cx, cy, 0)) @ Matrix.Rotation(math.radians(45), 4, 'Z') @ Matrix.Translation(-L.G(cx, cy, 0))
-    for o in bpy.data.objects:
-        if o.name not in mark:
-            o.matrix_world = rot @ o.matrix_world
     return M
 
 
