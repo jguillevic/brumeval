@@ -410,6 +410,7 @@ net.handlers.self = (m) => {
   game.scene?.setMyId(m.id, m.char.name);
   $('#death').classList.toggle('hidden', !m.dead);
   renderHud();
+  renderLoot(); // le sac change : la fenêtre de transfert aussi
 };
 net.handlers.state = (m) => {
   game.state = m;
@@ -441,6 +442,13 @@ net.handlers.bark = (m) => {
   if (!m.ambient) addLog(`${m.name} : « ${m.text} »`, 'npc'); // les causeries entre villageois restent dans les bulles
 };
 net.handlers.dialogue = (m) => openDialogue(m);
+// Fenêtre de transfert (dépouille ↔ sac) : ouverte, mise à jour ou fermée par le serveur.
+net.handlers.container = (m) => {
+  if (m.closed) { if (!game.loot || game.loot.id === m.id) closeLoot(false); return; }
+  game.loot = m;
+  $('#loot').classList.remove('hidden');
+  renderLoot();
+};
 // Porte franchie : fondu au noir, la nouvelle zone apparaît (le serveur n'envoie plus que ce qui s'y trouve).
 net.handlers.area = () => { closePanels(); game.scene?.enterArea(); };
 net.handlers.reading = (m) => { if (m.isNew) audio.sfx('fragment'); openReading(m); };
@@ -698,6 +706,7 @@ $('#toggles').addEventListener('click', (e) => {
 // Ferme les panneaux, dialogues et écrits ouverts ; renvoie true s'il y en avait un.
 function closeAllPanels() {
   let closed = false;
+  if (game.loot) { closeLoot(true); closed = true; }
   for (const [panel, btn] of [['#sheet', '#sheet-toggle'], ['#bag', '#bag-toggle'], ['#notes', '#notes-toggle'], ['#dialogue'], ['#reading'], ['#pause-opts', '#pause-opts-toggle']]) {
     const p = $(panel);
     if (!p || p.classList.contains('hidden')) continue;
@@ -725,7 +734,46 @@ new MutationObserver(() => {
   $('#menu-badge').classList.toggle('hidden', $('#chat-badge').classList.contains('hidden'));
 }).observe($('#chat-badge'), { attributes: true, childList: true });
 
+// ------------------------------------------------------------------ transfert d'inventaire (fouiller une dépouille)
+// Deux grilles côte à côte, comme dans Baldur's Gate : toucher un objet de la dépouille le prend,
+// toucher un objet du sac le dépose dans la dépouille.
+function renderLoot() {
+  const l = game.loot, c = game.self;
+  if (!l || !c || $('#loot').classList.contains('hidden')) return;
+  const cell = (attr, id, n, name) => `<button type="button" class="cell" ${attr}="${id}" title="${name}">${icon(id)}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`;
+  const empty = (k) => Array.from({ length: k }, () => '<div class="cell empty"></div>');
+  const fill = (cells, min) => [...cells, ...empty(Math.max(0, min - cells.length))].join('');
+  const there = [
+    ...(l.gold ? [cell('data-take', 'or', l.gold, `${l.gold} pièces d'or`)] : []),
+    ...Object.entries(l.items).map(([id, n]) => cell('data-take', id, n, ITEMS[id]?.name ?? id)),
+  ];
+  const mine = Object.entries(c.inventory).filter(([, n]) => n > 0).map(([id, n]) => cell('data-put', id, n, ITEMS[id]?.name ?? id));
+  $('#loot').innerHTML = `<div class="bag-head"><b>Fouiller</b><span class="gold" title="Vos pièces d'or">${icon('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="close">Fermer</button></div>
+    <div class="xfer">
+      <section><h5>${l.label}</h5><div class="grid">${fill(there, 10)}</div>
+        <button type="button" class="use take-all"${there.length ? '' : ' disabled'}>Tout prendre</button></section>
+      <section><h5>Votre sac</h5><div class="grid">${fill(mine, 10)}</div></section>
+    </div>
+    <p class="xfer-hint">Touchez un objet de la dépouille pour le prendre, un objet du sac pour l'y déposer.</p>`;
+}
+$('#loot').addEventListener('click', (e) => {
+  const l = game.loot;
+  if (!l) return;
+  if (e.target.closest('.close')) return closeLoot(true);
+  if (e.target.closest('.take-all')) return net.send({ t: 'take', id: l.id, item: 'tout' });
+  const take = e.target.closest('[data-take]');
+  if (take) return net.send({ t: 'take', id: l.id, item: take.dataset.take });
+  const put = e.target.closest('[data-put]');
+  if (put) net.send({ t: 'put', id: l.id, item: put.dataset.put });
+});
+function closeLoot(tellServer) {
+  if (tellServer && game.loot) net.send({ t: 'closeLoot' });
+  game.loot = null;
+  $('#loot').classList.add('hidden');
+}
+
 function closePanels() {
+  if (game.loot) closeLoot(true);
   $('#dialogue').classList.add('hidden');
   $('#reading').classList.add('hidden');
   setMenu(false);

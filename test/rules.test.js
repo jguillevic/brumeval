@@ -128,7 +128,8 @@ test('zone : combat, mort lourde et dépouille', () => {
   zone.damagePlayer(p, 999);
   assert.ok(p.dead);
   assert.equal(c.gold, 0);
-  const corpse = [...zone.loot.values()].find((l) => l.corpse);
+  const corpse = [...zone.loot.values()].find((l) => l.owner === 'Aldric');
+  assert.ok([...zone.loot.values()].some((l) => l.monster === 'loup'), 'le loup laisse sa dépouille');
   assert.equal(corpse.gold, 42);
   assert.equal(corpse.owner, 'Aldric');
 });
