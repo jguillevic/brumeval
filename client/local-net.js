@@ -44,9 +44,22 @@ export function createLocalNet(dispatch, opts = {}) {
   let last = performance.now();
   setInterval(() => {
     const now = performance.now();
-    zone.tick(Math.min(0.25, (now - last) / 1000));
+    const dt = Math.min(0.25, (now - last) / 1000);
     last = now;
+    // Seul en jeu, onglet masqué : le monde n'avance pas (et reprend sans à-coup, `last` reste à jour).
+    if (!opts.host && document.hidden) return;
+    zone.tick(dt);
   }, 100);
+  // Hébergement : garder l'écran allumé tant qu'on héberge (sinon la veille coupe la partie des invités).
+  let wake = null;
+  const keepAwake = async () => {
+    if (!opts.host || document.hidden || wake) return;
+    try {
+      wake = await navigator.wakeLock?.request('screen');
+      wake?.addEventListener('release', () => { wake = null; });
+    } catch { wake = null; /* absent ou refusé */ }
+  };
+  if (opts.host) { keepAwake(); document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); }); }
   setInterval(() => zone.saveAll(), 15000);
   addEventListener('pagehide', () => zone.saveAll());
   document.addEventListener('visibilitychange', () => { if (document.hidden) zone.saveAll(); });

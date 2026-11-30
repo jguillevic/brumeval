@@ -12,8 +12,9 @@ const out = 'dist-web';
 await build({
   mode: 'solo', base: './',
   define: { __BRUMEVAL_SW__: 'true' }, // la page enregistre le service worker (cette version seulement)
-  build: { outDir: `../${out}`, emptyOutDir: true, modulePreload: false, assetsInlineLimit: 0, cssCodeSplit: false,
-    rollupOptions: { output: { inlineDynamicImports: true } } },
+  build: { outDir: `../${out}`, emptyOutDir: true, modulePreload: { polyfill: false }, // liens modulepreload gardés : le chunk Phaser part en même temps que le code du jeu, assetsInlineLimit: 0, cssCodeSplit: false,
+    // Phaser à part ; PeerJS et client/online/* sortent en chunks chargés à la demande (jeu en ligne).
+    rollupOptions: { output: { manualChunks: { phaser: ['phaser'] } } } },
   logLevel: 'warn',
 });
 
@@ -29,11 +30,14 @@ for (const file of texts) {
 }
 
 const html = readFileSync(join(out, 'index.html'), 'utf8').replace('<title>Brumeval</title>', '<title>Brumeval démo solo</title>');
-writeFileSync(join(out, 'index.html'), html);
 
-// Service worker : liste des fichiers à mettre en cache, version = empreinte de la page et des noms (hachés) des fichiers.
-const list = readdirSync(assets).sort().map((f) => `assets/${f}`);
-const version = createHash('sha1').update(html).update(list.join('\n')).digest('hex').slice(0, 12);
+// Service worker : version = empreinte de la page et des noms (hachés) des fichiers. La page porte cette version
+// (<meta name="brumeval-version">) : le service worker ne range dans son cache que la page de sa propre version.
+// Installation : seulement la page, le JS et le CSS ; textures et sons viennent à la demande (voir sw-template.js).
+const all = readdirSync(assets).sort().map((f) => `assets/${f}`);
+const list = all.filter((f) => /\.(js|css)$/.test(f));
+const version = createHash('sha1').update(html).update(all.join('\n')).digest('hex').slice(0, 12);
+writeFileSync(join(out, 'index.html'), html.replace('<head>', `<head>\n    <meta name="brumeval-version" content="${version}">`));
 const sw = readFileSync('scripts/sw-template.js', 'utf8')
   .replace("'__VERSION__'", JSON.stringify(version))
   .replace('__ASSETS__', JSON.stringify(list));

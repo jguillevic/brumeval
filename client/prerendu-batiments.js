@@ -101,11 +101,15 @@ export const viewRect = (render, k) => {
 // Lueurs (fenêtres, vitraux) de cet exemplaire : [x, y, hauteur] en cases.
 export const renderGlows = (render) => (render.meta.lueurs ?? []).map(([x, y, z]) => [x + render.dx, y + render.dy, z]);
 
-// Lignes non transparentes de chaque colonne (pour rogner les bandes verticales). Une seule analyse par texture,
-// partagée par les exemplaires d'un modèle et gardée si la texture est déchargée puis rechargée.
+// Une seule lecture de l'image (getImageData) donne deux résultats, calculés à la construction :
+//  - lignes non transparentes de chaque colonne (pour rogner les bandes verticales), gardées avec la texture même
+//    déchargée puis rechargée ;
+//  - masque d'opacité réduit (un octet par bloc de 2×2 px : 1 si l'opacité moyenne du bloc dépasse le seuil), pour
+//    tester les silhouettes sans lire la texture à chaque image (voir scene.isOccluded). Pas pour les ombres.
 const BOUNDS = new Map(); // clé de texture -> { top, bot }
-function columnBounds(key, img) {
-  if (BOUNDS.has(key)) return BOUNDS.get(key);
+const OPAQUE = new Map(); // clé -> { w, h, bits }
+const THRESHOLD = 120;
+function analyse(key, img) {
   const w = img.width, h = img.height;
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
@@ -113,34 +117,29 @@ function columnBounds(key, img) {
   ctx.drawImage(img, 0, 0);
   const data = ctx.getImageData(0, 0, w, h).data;
   const top = new Int32Array(w).fill(h), bot = new Int32Array(w).fill(-1);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    if (data[(y * w + x) * 4 + 3] > 2) { if (y < top[x]) top[x] = y; bot[x] = y; }
+  const mw = Math.ceil(w / 2), mh = Math.ceil(h / 2), bits = new Uint8Array(mw * mh);
+  const acc = new Uint16Array(mw * mh); // somme des opacités du bloc (au plus 4 x 255)
+  for (let y = 0; y < h; y++) {
+    const row = (y >> 1) * mw;
+    for (let x = 0; x < w; x++) {
+      const a = data[(y * w + x) * 4 + 3];
+      if (a > 2) { if (y < top[x]) top[x] = y; bot[x] = y; }
+      acc[row + (x >> 1)] += a;
+    }
   }
-  const b = { top, bot };
-  BOUNDS.set(key, b);
-  return b;
+  for (let i = 0; i < acc.length; i++) if (acc[i] / 4 > THRESHOLD) bits[i] = 1;
+  BOUNDS.set(key, { top, bot });
+  if (!key.endsWith('_ombre')) OPAQUE.set(key, { w: mw, h: mh, bits });
 }
-
-// Masque d'opacité réduit d'une texture de bâtiment (un octet par bloc de 2×2 px : 1 si l'opacité moyenne du bloc
-// dépasse le seuil), pour tester les silhouettes sans lire la texture à chaque image (voir scene.isOccluded).
-// L'image est réduite de moitié par le navigateur avant la lecture : quatre fois moins de pixels à parcourir.
-const OPAQUE = new Map(); // clé -> { w, h, bits }
-export function opacityMask(scene, key, threshold = 120) {
+function columnBounds(key, img) {
+  if (!BOUNDS.has(key)) analyse(key, img);
+  return BOUNDS.get(key);
+}
+export function opacityMask(scene, key) {
   if (OPAQUE.has(key)) return OPAQUE.get(key);
   if (!scene.textures.exists(key)) return null;
-  const img = scene.textures.get(key).getSourceImage();
-  const w = Math.ceil(img.width / 2), h = Math.ceil(img.height / 2);
-  const cv = document.createElement('canvas');
-  cv.width = w; cv.height = h;
-  const ctx = cv.getContext('2d', { willReadFrequently: true });
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(img, 0, 0, img.width, img.height, 0, 0, img.width / 2, img.height / 2);
-  const data = ctx.getImageData(0, 0, w, h).data;
-  const bits = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) if (data[i * 4 + 3] > threshold) bits[i] = 1;
-  const m = { w, h, bits };
-  OPAQUE.set(key, m);
-  return m;
+  analyse(key, scene.textures.get(key).getSourceImage());
+  return OPAQUE.get(key) ?? null;
 }
 export const forgetMask = (key) => OPAQUE.delete(key);
 

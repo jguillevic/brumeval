@@ -88,8 +88,13 @@ function dataUrlToBuffer(url) {
   }
   return new TextEncoder().encode(decodeURIComponent(body)).buffer;
 }
+async function fetchBuffer(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status} : ${url}`);
+  return res.arrayBuffer();
+}
 async function loadBuffer(ctx, url) {
-  const ab = url.startsWith('data:') ? dataUrlToBuffer(url) : await (await fetch(url)).arrayBuffer();
+  const ab = url.startsWith('data:') ? dataUrlToBuffer(url) : await fetchBuffer(url);
   return decode(ctx, ab);
 }
 // Fichiers en boucle : la boucle exacte (loopLen secondes) est précédée de PRE s de sa fin et suivie de PRE s de son début,
@@ -322,7 +327,15 @@ class SoundEngine {
     this.babble = babbleBuffer(c);
     this.startBeds();
     this.timer = setInterval(() => this.tick(), 100);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) c.suspend(); else if (this.mode !== 'muet') c.resume(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { clearInterval(this.timer); this.timer = null; c.suspend(); } // onglet masqué : plus de tick
+      else {
+        this.timer ??= setInterval(() => this.tick(), 100);
+        if (this.mode !== 'muet') c.resume();
+      }
+    });
+    // iOS : le contexte peut passer en « interrupted » (appel, verrouillage) ; un geste de l'utilisateur le relance.
+    addEventListener('pointerdown', () => { if (this.mode !== 'muet' && !document.hidden && c.state !== 'running') c.resume?.(); }, { passive: true });
     this.updateListener(true);
     if (this.wanted) { const w = this.wanted; this.wanted = null; this.play(w); }
   }
@@ -350,8 +363,10 @@ class SoundEngine {
       const p = loadBuffer(this.ctx, MUSIC[name].url);
       p.catch(() => this.musicCache.delete(name));
       this.musicCache.set(name, p);
-      // Mémoire : une piste décodée pèse ~20 Mo ; on garde les trois dernières.
-      while (this.musicCache.size > 3) {
+      // Mémoire : une piste décodée pèse ~20 Mo ; on garde les trois dernières (une seule, plus celle en fondu,
+      // sur écran tactile ou petit écran).
+      const keep = (matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 700) ? 1 : 3;
+      while (this.musicCache.size > keep) {
         const old = [...this.musicCache.keys()].find((k) => k !== name && k !== this.current?.name);
         if (!old) break;
         this.musicCache.delete(old);
