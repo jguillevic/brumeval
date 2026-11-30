@@ -23,6 +23,8 @@ try { savedWorld = JSON.parse(readFileSync(WORLD_FILE, 'utf8')); } catch { /* pr
 const zone = new Zone('monde', world, {
   onSave: (char) => db.save(char.name, char),
   world: savedWorld,
+  // MJ : noms de personnages séparés par des virgules, ex. MJ=Aldric,Ysolde npm start
+  isGM: (p) => (process.env.MJ ?? '').split(',').map((n) => n.trim().toLowerCase()).filter(Boolean).includes(p.char.name.toLowerCase()),
   onSaveWorld: (w) => { try { writeFileSync(WORLD_FILE, JSON.stringify(w)); } catch { /* ignoré */ } },
 });
 const online = new Set(); // noms connectés (un seul client par personnage)

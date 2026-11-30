@@ -10,7 +10,7 @@ import { regionName } from '../shared/map.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
 import { NpcSystem } from './npcs.js';
 import { Weather } from './weather.js';
-import { DAY, calendarAt } from '../shared/calendar.js';
+import { DAY, DAYS_PER_SEASON, SEASONS, WEATHERS, calendarAt, ordinal } from '../shared/calendar.js';
 import { buildingAt } from '../shared/map.js';
 
 const PLAYER_SPEED = 4;          // cases par seconde
@@ -36,6 +36,7 @@ export class Zone {
     this.clock = opts.world?.clock ?? ((opts.startDay ?? 14) * DAY + (opts.startHour ?? 16) * 3600);
     this.weather = new Weather(rng, opts.world?.weather);
     this.onSaveWorld = opts.onSaveWorld ?? (() => {});
+    this.isGM = opts.isGM ?? (() => false);
     for (const s of world.spawns) for (let i = 0; i < s.count; i++) this.spawnMonster(s);
     this.npcs = new NpcSystem(this);
   }
@@ -151,7 +152,8 @@ export class Zone {
       case 'rest': this.longRest(p); break;
       case 'chat': {
         const text = String(msg.text ?? '').slice(0, 200).trim();
-        if (text) this.broadcastChat(p.char.name, text);
+        if (text.startsWith('/')) this.command(p, text);
+        else if (text) this.broadcastChat(p.char.name, text);
         break;
       }
     }
@@ -561,6 +563,43 @@ export class Zone {
     this.log(p, 'Repos long : PV, sorts et capacités restaurés. Les prêtres veillent sur votre sommeil.', 'good');
     this.sendSelf(p);
     this.persist(p);
+  }
+
+  // ---------------------------------------------------------------- commandes de MJ
+  command(p, text) {
+    const [cmd, ...args] = text.slice(1).trim().split(/\s+/);
+    const c = (cmd ?? '').toLowerCase();
+    const sansAccents = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const aide = () => this.log(p, 'Commandes de MJ : /meteo <clair|couvert|brume|pluie|orage|neige|cendres> [0-100], /saison <printemps|ete|automne|hiver>, /heure <0-23>, /date (sans MJ).', 'system');
+    if (c === 'date') {
+      const k = this.calendar();
+      return this.log(p, `${ordinal(k.day)} jour de la ${k.lune} (${k.seasonName}), an ${k.year} après le Glas, ${Math.floor(k.hour)} h. Temps : ${this.weather.snapshot().name}.`, 'system');
+    }
+    if (c === 'aide' || c === 'help') return aide();
+    if (!this.isGM(p)) return this.log(p, 'Seul un MJ peut changer le temps et les saisons.', 'warn');
+    if (c === 'meteo') {
+      const type = sansAccents(args[0] ?? '');
+      if (!WEATHERS[type]) return aide();
+      const k = Math.max(0, Math.min(100, Number(args[1] ?? 100))) / 100;
+      Object.assign(this.weather, { type, intensity: k, target: k, pending: null, next: 6 * 3600 });
+      return this.broadcastChat(null, `Le MJ change le temps : ${WEATHERS[type].name}${k < 1 ? ` (${Math.round(k * 100)} %)` : ''}.`);
+    }
+    if (c === 'saison') {
+      const id = sansAccents(args[0] ?? '');
+      const i = SEASONS.findIndex((s) => s.id === id);
+      if (i < 0) return aide();
+      const k = this.calendar();
+      const yearStart = k.totalDays - k.dayOfYear;
+      this.clock = (yearStart + i * DAYS_PER_SEASON + (k.day - 1)) * DAY + k.hour * 3600;
+      return this.broadcastChat(null, `Le MJ fait tourner les saisons : nous voici en ${SEASONS[i].name} (${SEASONS[i].lune}).`);
+    }
+    if (c === 'heure') {
+      const h = Number(args[0]);
+      if (!Number.isFinite(h) || h < 0 || h >= 24) return aide();
+      this.clock = Math.floor(this.clock / DAY) * DAY + h * 3600;
+      return this.broadcastChat(null, `Le MJ avance le temps : il est ${Math.floor(h)} h.`);
+    }
+    aide();
   }
 
   // ---------------------------------------------------------------- écrits

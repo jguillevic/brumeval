@@ -3,6 +3,7 @@ import {
   SPECIES, WEAPONS, XP_TABLE, acFor, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, validateCreation,
 } from '../shared/rules.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
+import { ordinal } from '../shared/calendar.js';
 
 import { startGame } from './scene.js';
 import { icon } from './icons.js';
@@ -323,7 +324,7 @@ function renderSheet() {
   const rows = ABILITIES.map((a) => `<tr><td>${ABILITY_LABELS[a]}</td><td>${c.scores[a]} (${fmtMod(mod(c.scores[a]))})</td></tr>`).join('');
   $('#sheet').innerHTML = `<button type="button" class="close">Fermer</button><b>${c.name}</b> — ${SPECIES[c.species].name}, ${BACKGROUNDS[c.background].name}<br>
     ${CLASSES[c.cls].name} niveau ${c.level} · Maîtrise ${fmtMod(s.prof)}
-    ${game.cal ? `<h4>Calendrier</h4>${game.cal.day}e jour de la ${game.cal.lune} (${game.cal.seasonName}), an ${game.cal.year} après le Glas<br><small>Soleil : ${Math.floor(game.cal.sunrise)}h – ${Math.floor(game.cal.sunset)}h${game.meteo ? ` · ${game.meteo.name}` : ''}</small>` : ''}
+    ${game.cal ? `<h4>Calendrier</h4>${ordinal(game.cal.day)} jour de la ${game.cal.lune} (${game.cal.seasonName}), an ${game.cal.year} après le Glas<br><small>Soleil : ${Math.floor(game.cal.sunrise)}h – ${Math.floor(game.cal.sunset)}h${game.meteo ? ` · ${game.meteo.name}` : ''}</small>` : ''}
     <h4>Caractéristiques</h4><table>${rows}</table>
     <h4>Combat</h4><table>
       <tr><td>Classe d'armure</td><td>${s.ac}</td></tr>
@@ -422,7 +423,7 @@ function useKey(key) {
 
 // ------------------------------------------------------------------ clavier / chat
 const chatInput = $('#chat-input');
-if (TOUCH) chatInput.placeholder = 'Écrire un message…';
+if (TOUCH) chatInput.placeholder = 'Écrire un message… (/aide)';
 window.addEventListener('keydown', (e) => {
   if (!game.started) return;
   if (document.activeElement === chatInput) {

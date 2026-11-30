@@ -27,7 +27,7 @@ export function createLocalNet(dispatch) {
   let monde = null;
   try { monde = JSON.parse(localStorage.getItem(KEY + '-monde')); } catch { /* indisponible */ }
   const zone = new Zone('solo', buildWorld(), {
-    onSave: save, world: monde,
+    onSave: save, world: monde, isGM: () => true, // en solo, on est son propre MJ
     onSaveWorld: (w) => { try { localStorage.setItem(KEY + '-monde', JSON.stringify(w)); } catch { /* ignoré */ } },
   });
   if (new URLSearchParams(location.search).has('debug')) window.__zone = zone;

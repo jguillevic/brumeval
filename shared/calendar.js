@@ -44,7 +44,8 @@ export function skyDarkness(hour, s) {
   return night;
 }
 
-export const dateLabel = (c) => `${c.day}e jour de la ${c.lune}, an ${c.year} après le Glas`;
+export const ordinal = (d) => (d === 1 ? '1er' : `${d}e`);
+export const dateLabel = (c) => `${ordinal(c.day)} jour de la ${c.lune}, an ${c.year} après le Glas`;
 
 // --- Météo ---------------------------------------------------------------------------
 export const WEATHERS = {

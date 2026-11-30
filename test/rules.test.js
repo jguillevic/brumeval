@@ -101,3 +101,19 @@ test('calendrier et météo', async () => {
   assert.ok(!vus.has('orage'), 'pas d\'orage en hiver');
   assert.ok(w.intensity >= 0 && w.intensity <= 1);
 });
+
+test('commandes de MJ', () => {
+  const zone = new Zone('t', buildWorld(), { onSave: () => {}, isGM: (p) => p.char.name === 'Aldric' });
+  const msgs = [];
+  const mj = zone.addPlayer(buildCharacter(input), (m) => msgs.push(m));
+  zone.handle(mj, { t: 'chat', text: '/meteo neige 80' });
+  assert.equal(zone.weather.type, 'neige');
+  assert.equal(zone.weather.intensity, 0.8);
+  zone.handle(mj, { t: 'chat', text: '/saison été' });
+  assert.equal(zone.calendar().season, 'ete');
+  zone.handle(mj, { t: 'chat', text: '/heure 22' });
+  assert.equal(Math.floor(zone.hour()), 22);
+  const autre = zone.addPlayer(buildCharacter({ ...input, name: 'Bram' }), (m) => msgs.push(m));
+  zone.handle(autre, { t: 'chat', text: '/meteo clair' });
+  assert.equal(zone.weather.type, 'neige', 'un joueur non MJ ne peut pas changer le temps');
+});
