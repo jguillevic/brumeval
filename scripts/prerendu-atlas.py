@@ -45,7 +45,7 @@ CHARS = {
 # --- PNJ ----------------------------------------------------------------------------------------
 # Calque : (emplacement, nom Flare, recoloration). Recoloration (toutes clés facultatives) :
 #   hue : teinte imposée en degrés (colorisation), dh : décalage de teinte, s : facteur de saturation,
-#   v : facteur de valeur, lift : mélange vers le blanc (0..1).
+#   v : facteur de valeur, cap : plafond doux de la valeur (ternit les galons), lift : mélange vers le blanc (0..1).
 # Les pixels très sombres (ombre portée, contours) sont épargnés pour garder le modelé.
 SKIN_PALE = {'s': 0.45, 'v': 1.0, 'lift': 0.08}
 SKIN = {'s': 0.72, 'v': 0.9}  # les peaux Flare tirent sur l'orange une fois éclaircies
@@ -114,6 +114,184 @@ NPCS = {
 }
 CHARS.update(NPCS)
 
+# --- Habitants anonymes (clés « villageois_<type> », le serveur les choisit via `sprite`) ------------
+# Sept ans de cendre : tissus usés, couleurs de terre éteintes, rien de vif. Silhouettes distinctes
+# des sept PNJ nommés (gardes en casque de fer et non en coiffe de mailles bleuie, pas de robe blanche, pas d'ocre vif…).
+WOOD = {'hue': 30, 's': 0.5, 'v': 0.85}
+VILLAGEOIS = {
+    # Paysan : chemise de lin bis, braies brunes, bottes usées, hachette de bûcheron.
+    'villageois_paysan': {'avatar': 'male', 'height': 49, 'layers': [
+        ('head', 'head_short', {'s': 0.75, 'v': 0.95}),
+        ('chest', 'cloth_shirt', {'hue': 42, 's': 0.42, 'v': 1.05}),
+        ('hands', 'default_hands', SKIN),
+        ('legs', 'cloth_pants', {'hue': 26, 's': 1.1, 'v': 1.05}),
+        ('feet', 'leather_boots', {'hue': 25, 's': 0.45, 'v': 0.65}),
+        ('main', 'hand_axe', {'s': 0.6, 'v': 0.9}),
+    ]},
+    # Paysanne : chemise bise, corselet de cuir brun, jupe de guède délavée (bleu-gris).
+    'villageois_paysanne': {'avatar': 'female', 'height': 46, 'layers': [
+        ('head', 'head_long', SKIN),
+        ('chest', 'cloth_shirt', {'hue': 45, 's': 0.3, 'v': 1.15}),
+        ('chest', 'leather_chest', {'hue': 26, 's': 0.6, 'v': 0.95}),
+        ('hands', 'default_hands', SKIN),
+        ('legs', 'mage_skirt_alt1', {'hue': 212, 's': 0.45, 'v': 1.3, 'cap': 0.5}),
+        ('feet', 'cloth_sandals', {'hue': 25, 's': 0.45, 'v': 0.6}),
+    ]},
+    # Garde du bourg : casque de fer terne, haubert bruni, braies garance passée, vouge (hache d'infanterie
+    # Flare ternie : le grand bâton Flare porte des cristaux aux deux bouts) ; main gauche libre pour la lanterne.
+    'villageois_garde': {'avatar': 'male', 'height': 51, 'layers': [
+        ('head', 'plate_helm', {'hue': 35, 's': 0.12, 'v': 1.1, 'cap': 0.6}),
+        ('chest', 'chain_cuirass', {'hue': 32, 's': 0.12, 'v': 1.35, 'cap': 0.75}),
+        ('hands', 'leather_gloves', {'hue': 24, 's': 0.55, 'v': 0.8}),
+        ('legs', 'cloth_pants', {'hue': 4, 's': 1.3, 'v': 1.0}),
+        ('feet', 'leather_boots', {'hue': 24, 's': 0.5, 'v': 0.6}),
+        ('main', 'infantry_axe', {'s': 0.55, 'v': 0.9}),
+    ]},
+    # Seconde variante : mailles plus sombres, braies et gants vert-de-gris.
+    'villageois_garde.1': {'avatar': 'male', 'height': 51, 'layers': [
+        ('head', 'plate_helm', {'hue': 200, 's': 0.1, 'v': 1.0, 'cap': 0.55}),
+        ('chest', 'chain_cuirass', {'hue': 200, 's': 0.08, 'v': 1.2, 'cap': 0.7}),
+        ('hands', 'leather_gloves', {'hue': 40, 's': 0.35, 'v': 0.7}),
+        ('legs', 'cloth_pants', {'hue': 95, 's': 0.9, 'v': 0.95}),
+        ('feet', 'leather_boots', {'hue': 30, 's': 0.35, 'v': 0.55}),
+        ('main', 'infantry_axe', {'s': 0.4, 'v': 0.8}),
+    ]},
+    # Boulanger : chemise et tablier (gilet) farinés, avant-bras nus, braies grises.
+    'villageois_boulanger': {'avatar': 'male', 'height': 50, 'layers': [
+        ('head', 'head_short', {'s': 0.6, 'v': 1.05}),
+        ('chest', 'cloth_shirt', {'hue': 40, 's': 0.15, 'v': 1.3, 'lift': 0.2}),
+        ('chest', 'leather_chest', {'hue': 42, 's': 0.12, 'v': 1.7, 'lift': 0.35}),
+        ('hands', 'default_hands', SKIN),
+        ('legs', 'cloth_pants', {'hue': 30, 's': 0.3, 'v': 1.2}),
+        ('feet', 'cloth_sandals', {'hue': 28, 's': 0.4, 'v': 0.7}),
+    ]},
+    # Marchand : pourpoint autrefois vert canard, passé, à col galonné ; braies sombres, bottes.
+    'villageois_marchand': {'avatar': 'male', 'height': 50, 'layers': [
+        ('head', 'head_short', {'s': 0.75, 'v': 0.95}),
+        ('chest', 'mage_vest_alt2', {'hue': 170, 's': 0.6, 'v': 1.3, 'cap': 0.5}),
+        ('hands', 'cloth_gloves', {'hue': 30, 's': 0.35, 'v': 0.8}),
+        ('legs', 'cloth_pants', {'hue': 30, 's': 0.25, 'v': 0.75}),
+        ('feet', 'leather_boots', {'hue': 22, 's': 0.55, 'v': 0.7}),
+    ]},
+    # Lavandière : fichu de toile, chemise blanc-gris aux manches retroussées (avant-bras nus),
+    # jupe grise, battoir de bois.
+    'villageois_lavandiere': {'avatar': 'female', 'height': 47, 'layers': [
+        ('head', 'leather_hood', {'s': 0.35, 'v': 1.6, 'lift': 0.15}),
+        ('chest', 'cloth_shirt', {'hue': 200, 's': 0.1, 'v': 1.3, 'lift': 0.18}),
+        ('hands', 'default_hands', SKIN),
+        ('legs', 'mage_skirt', {'hue': 30, 's': 0.22, 'v': 0.95}),
+        ('feet', 'default_feet', SKIN),
+        ('main', 'club', WOOD),
+    ]},
+    # Vieillard : plus petit (voûté), capuchon gris de cendre, longue cotte grise, bâton noueux.
+    'villageois_vieillard': {'avatar': 'male', 'height': 45, 'layers': [
+        ('head', 'leather_hood', {'s': 0.2, 'v': 1.5}),
+        ('chest', 'mage_vest_alt1', {'hue': 32, 's': 0.1, 'v': 2.0, 'cap': 0.55}),
+        ('hands', 'cloth_gloves', {'hue': 30, 's': 0.15, 'v': 0.7}),
+        ('legs', 'mage_skirt_alt1', {'hue': 32, 's': 0.1, 'v': 2.0, 'cap': 0.52}),
+        ('feet', 'cloth_sandals', {'hue': 28, 's': 0.3, 'v': 0.6}),
+        ('main', 'staff', {'hue': 26, 's': 0.45, 'v': 0.7}),
+    ]},
+    # Moine : froc et capuchon brun-noir, sandales, mains vides.
+    'villageois_moine': {'avatar': 'male', 'height': 50, 'layers': [
+        ('head', 'mage_hood', {'s': 0.55, 'v': 0.6}),
+        ('chest', 'mage_vest', {'hue': 22, 's': 0.45, 'v': 0.62}),
+        ('hands', 'mage_sleeves', {'hue': 22, 's': 0.45, 'v': 0.62}),
+        ('legs', 'mage_skirt', {'hue': 22, 's': 0.45, 'v': 0.6}),
+        ('feet', 'cloth_sandals', {'hue': 25, 's': 0.4, 'v': 0.55}),
+    ]},
+
+    # --- Variantes, pour qu'une foule d'une vingtaine d'habitants ne se répète pas ---
+    # Paysan (2) : chemise vert de sauge passé, braies bises, gourdin.
+    'villageois_paysan.1': {'avatar': 'male', 'height': 50, 'layers': [
+        ('head', 'head_short', {'s': 0.65, 'v': 0.9}),
+        ('chest', 'cloth_shirt', {'s': 0.5, 'v': 1.2}),
+        ('hands', 'default_hands', SKIN),
+        ('legs', 'cloth_pants', {'hue': 35, 's': 0.45, 'v': 0.95}),
+        ('feet', 'leather_boots', {'hue': 25, 's': 0.4, 'v': 0.6}),
+        ('main', 'club', WOOD),
+    ]},
+    # Paysan (3) : capuchon de bure, chemise rouille passée, braies grises, sandales, mains nues.
+    'villageois_paysan.2': {'avatar': 'male', 'height': 48, 'layers': [
+        ('head', 'leather_hood', {'s': 0.55, 'v': 1.15}),
+        ('chest', 'cloth_shirt', {'hue': 18, 's': 0.8, 'v': 1.15}),
+        ('hands', 'default_hands', SKIN),
+        ('legs', 'cloth_pants', {'hue': 40, 's': 0.15, 'v': 1.15}),
+        ('feet', 'cloth_sandals', {'hue': 25, 's': 0.45, 'v': 0.6}),
+    ]},
+    # Paysanne (2) : chemise bise, corselet gris sombre, jupe moutarde éteinte.
+    'villageois_paysanne.1': {'avatar': 'female', 'height': 47, 'layers': [
+        ('head', 'head_long', SKIN),
+        ('chest', 'cloth_shirt', {'hue': 40, 's': 0.2, 'v': 1.2}),
+        ('chest', 'leather_chest', {'hue': 220, 's': 0.1, 'v': 0.8}),
+        ('hands', 'default_hands', SKIN),
+        ('legs', 'mage_skirt', {'hue': 44, 's': 0.75, 'v': 1.05, 'cap': 0.55}),
+        ('feet', 'cloth_sandals', {'hue': 25, 's': 0.45, 'v': 0.6}),
+    ]},
+    # Paysanne (3) : robe à col (corsage et jupe) mauve cendré, bras couverts.
+    'villageois_paysanne.2': {'avatar': 'female', 'height': 46, 'layers': [
+        ('head', 'head_long', SKIN),
+        ('chest', 'mage_vest_alt2', {'hue': 295, 's': 0.2, 'v': 1.35, 'cap': 0.45}),
+        ('hands', 'cloth_gloves', {'hue': 300, 's': 0.15, 'v': 0.8}),
+        ('legs', 'mage_skirt_alt2', {'hue': 295, 's': 0.18, 'v': 1.3, 'cap': 0.45}),
+        ('feet', 'cloth_sandals', {'hue': 25, 's': 0.45, 'v': 0.6}),
+    ]},
+    # Garde (3) : brigandine de cuir brun par-dessus les mailles, braies ocre sale.
+    'villageois_garde.2': {'avatar': 'male', 'height': 51, 'layers': [
+        ('head', 'plate_helm', {'hue': 30, 's': 0.15, 'v': 0.95, 'cap': 0.55}),
+        ('chest', 'chain_cuirass', {'hue': 30, 's': 0.1, 'v': 1.2, 'cap': 0.7}),
+        ('chest', 'leather_chest', {'hue': 22, 's': 0.55, 'v': 1.15}),
+        ('hands', 'leather_gloves', {'hue': 22, 's': 0.5, 'v': 0.7}),
+        ('legs', 'cloth_pants', {'hue': 38, 's': 0.9, 'v': 1.1}),
+        ('feet', 'leather_boots', {'hue': 24, 's': 0.45, 'v': 0.55}),
+        ('main', 'infantry_axe', {'s': 0.45, 'v': 0.85}),
+    ]},
+    # Marchand (2) : pourpoint lie-de-vin passé, braies brunes.
+    'villageois_marchand.1': {'avatar': 'male', 'height': 50, 'layers': [
+        ('head', 'head_short', {'s': 0.7, 'v': 1.0}),
+        ('chest', 'mage_vest_alt2', {'hue': 348, 's': 0.42, 'v': 1.2, 'cap': 0.45}),
+        ('hands', 'cloth_gloves', {'hue': 30, 's': 0.3, 'v': 0.75}),
+        ('legs', 'cloth_pants', {'hue': 28, 's': 0.5, 'v': 0.9}),
+        ('feet', 'leather_boots', {'hue': 22, 's': 0.5, 'v': 0.65}),
+    ]},
+    # Apprenti forgeron : torse nu (la chaleur de la forge), culotte de cuir, marteau de guerre terni.
+    'villageois_forgeron_apprenti': {'avatar': 'male', 'height': 49, 'layers': [
+        ('head', 'head_short', {'s': 0.7, 'v': 0.95}),
+        ('chest', 'default_chest', {'s': 0.5, 'v': 0.78}),  # peau ternie de suie
+        ('hands', 'default_hands', SKIN),
+        ('legs', 'leather_pants', {'hue': 25, 's': 0.45, 'v': 1.05}),
+        ('feet', 'leather_boots', {'hue': 22, 's': 0.4, 'v': 0.55}),
+        ('main', 'war_hammer', {'s': 0.4, 'v': 0.85}),
+    ]},
+    # Chasseur : tête nue, cuir vert-brun de sous-bois, arc court.
+    'villageois_chasseur': {'avatar': 'male', 'height': 50, 'layers': [
+        ('head', 'head_short', {'s': 0.75, 'v': 0.9}),
+        ('chest', 'leather_chest', {'hue': 75, 's': 0.45, 'v': 1.1}),
+        ('hands', 'leather_gloves', {'hue': 30, 's': 0.45, 'v': 0.75}),
+        ('legs', 'leather_pants', {'hue': 40, 's': 0.45, 'v': 0.9}),
+        ('feet', 'leather_boots', {'hue': 28, 's': 0.45, 'v': 0.65}),
+        ('main', 'shortbow', {'hue': 30, 's': 0.55, 'v': 0.9}),
+    ]},
+    # Pèlerin : large capuchon et pèlerine bleu ardoise délavé, bottes de route, bourdon (bâton).
+    'villageois_pelerin': {'avatar': 'male', 'height': 50, 'layers': [
+        ('head', 'mage_hood_alt1', {'s': 0.3, 'v': 1.45, 'cap': 0.6}),
+        ('chest', 'mage_vest_alt1', {'hue': 212, 's': 0.22, 'v': 1.6, 'cap': 0.5}),
+        ('hands', 'cloth_gloves', {'hue': 30, 's': 0.3, 'v': 0.7}),
+        ('legs', 'mage_skirt_alt1', {'hue': 212, 's': 0.2, 'v': 1.5, 'cap': 0.48}),
+        ('feet', 'leather_boots', {'hue': 25, 's': 0.4, 'v': 0.6}),
+        ('main', 'staff', {'hue': 30, 's': 0.5, 'v': 0.85}),
+    ]},
+    # Mendiant : haillons gris-brun sales, jambes et pieds nus, plus petit ; planche désaturée.
+    'villageois_mendiant': {'avatar': 'male', 'height': 47, 'sat': 0.75, 'layers': [
+        ('head', 'head_short', {'s': 0.5, 'v': 0.85}),
+        ('chest', 'cloth_shirt', {'hue': 35, 's': 0.25, 'v': 0.8}),
+        ('hands', 'default_hands', {'s': 0.5, 'v': 0.8}),
+        ('legs', 'default_legs', {'hue': 30, 's': 0.3, 'v': 0.75}),
+        ('feet', 'default_feet', {'s': 0.55, 'v': 0.8}),
+    ]},
+}
+CHARS.update(VILLAGEOIS)
+
 
 def recolor(img, rc):
     """Recolore un calque RGBA (voir NPCS) ; les pixels très sombres restent tels quels."""
@@ -139,6 +317,9 @@ def recolor(img, rc):
     h = (h + rc.get('dh', 0) / 360.0) % 1.0
     s = np.clip(s * rc.get('s', 1.0), 0, 1)
     v2 = np.clip(v * rc.get('v', 1.0), 0, 1)
+    if 'cap' in rc:  # ternit les reflets (galons clairs) : au-delà de 0,8 × cap, pente 1/4
+        k = rc['cap'] * 0.8
+        v2 = np.where(v2 > k, k + (v2 - k) * 0.25, v2)
     # HSV -> RGB
     i = np.floor(h * 6).astype(int) % 6
     f = h * 6 - np.floor(h * 6)
