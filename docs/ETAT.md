@@ -20,7 +20,8 @@ Code : `client/online/`, `shared/online.js`, `client/local-net.js`. Tests : `tes
   - service worker (`scripts/sw-template.js` → `dist-web/sw.js`, version web seulement) : cache d'abord pour les fichiers à empreinte, réseau d'abord pour la page, solo hors ligne après une première visite ;
   - monde découpé en zones de 16 × 16 cases (`client/zones.js`) : sol, arbres, remparts et décor créés près de la caméra seulement ; textures des bâtiments à l'approche, intérieurs près de la porte, planches des personnages quand ils approchent, libérées ensuite ;
   - objets isolés (`_props`) regroupés en un atlas rogné : **relancer `python3 scripts/atlas-props.py` après un nouveau rendu d'objet** (un test le signale) ;
-  - obscurité en demi-résolution dehors, silhouettes sur masque d'opacité toutes les 4 images, teinte de saison peinte dans le sol.
+  - obscurité en demi-résolution dehors, silhouettes sur masque d'opacité toutes les 4 images, teinte de saison peinte dans le sol ;
+  - **lot 1 après relecture par 3 experts** : tweens arrêtés à la destruction des vues (fuite), service worker sans `skipWaiting` en mise à jour + bandeau « Nouvelle version – Recharger », page réseau `no-cache` et versionnée (`<meta name="brumeval-version">`), perte de contexte WebGL → message + rechargement, échecs de texture réessayés (`online`, 30 s), bornes et masque des bâtiments en une lecture et construction étalée (4 ms/image), test des silhouettes corrigé, pas d'ombre/torche inutiles, barre de vie redessinée si les PV changent, monde en pause onglet masqué (solo) et `wakeLock` (hôte), précache réduit (page, JS, CSS, démarrage ; le reste à la demande ; rien en `saveData`/2g/3g), bundle découpé (Phaser à part, PeerJS et `online/*` en chunks dynamiques), 1 musique décodée en mémoire sur mobile, téléversements de textures étalés (1 nouvelle texture Phaser par image).
 - **Graphismes : mode « prérendu » seul** (pixel art, ancien rendu par blocs et bouton « Graphismes » supprimés ; replis minimaux gardés pour les ajouts futurs).
 - **Pause tactique façon BG1**, manuelle par défaut (Espace ou bouton) ; **déplacement au clavier** (ZQSD/WASD/flèches) et joystick tactile.
 - **Portraits Wesnoth (GPL)**, choix à la création, **fiche de personnage façon BG**, portraits des PNJ.
@@ -34,7 +35,18 @@ Code : `client/online/`, `shared/online.js`, `client/local-net.js`. Tests : `tes
 - **Démo publiée sur GitHub Pages : https://jguillevic.github.io/brumeval/** (`.github/workflows/pages.yml`, `npm run build:web` → `dist-web/`). L'artefact claude.ai a été supprimé.
 
 ## À faire ensuite
-- Optimisation, suites possibles : vérifier sur une vraie carte graphique (mesures faites en Canvas et WebGL logiciel) ; plafond de résolution sur très grands écrans si besoin ; atlas des planches de villageois si les requêtes pèsent.
+- **Optimisation, priorité : saccades EN MARCHANT sur téléphone** (constaté par le joueur ; à confirmer après le lot 1). Cause probable : premier téléversement GPU des grandes images (17-24 ms par planche/intérieur mesurés en WebGL logiciel) et libération/rechargement des textures en mémoire limitée. Toutes les mesures jusqu'ici sont sans GPU (Canvas et SwiftShader) : **profiler sur le vrai téléphone** (Android : `chrome://inspect` depuis le PC en USB ; iPhone : Safari Web Inspector depuis un Mac). Pistes par gain/effort :
+  1. rogner les planches de personnages (2160×912, environ 8 Mo GPU chacune, beaucoup de vide) en atlas serrés : /2 à /3 de mémoire et de temps de téléversement ;
+  2. sur mobile, précharger les planches de villageois et PNJ pendant le titre et le chargement ; marge de préchargement des textures plus large que la marge de construction ; délai avant de libérer une texture qui vient de sortir ;
+  3. décor et intérieurs en résolution réduite sur mobile ;
+  4. textures compressées KTX2/Basis (le plus efficace, le plus gros chantier).
+- **Optimisation, lot 2 (relecture experts)** :
+  - fusionner les bandes de bâtiments (environ 800 au total, majorité des GameObjects) là où aucun personnage ne passe derrière : d'abord bandes consécutives de même profondeur, puis une image ou RenderTexture par bâtiment/zone ;
+  - obscurité : toutes les lumières en un seul lot (`beginDraw`/`batchDraw`/`endDraw`, lumière en mode ERASE) ou 30 Hz ; ne rien redessiner dans un intérieur immobile ;
+  - plafond mémoire des textures sur mobile (budget, éviction des plus lointaines), ne pas garder l'image HTML après `addImage` ;
+  - polices hébergées sur le site (woff2 sous-ensemble latin) au lieu de Google Fonts ;
+  - PNG restants : essayer WebP sans perte ; musique : précache des seuls effets, thèmes à la demande ;
+  - mineur : arrondir la profondeur des personnages, pause des animations hors champ, `resize` avec délai et `viewport-fit=cover`, envoyer les écrits (`lore`) seulement à la connexion, repeindre la teinte de saison zone par zone.
 - Halle du marché ; moulin et ruisseau ; tanneries au bord de l'eau.
 - Intérieurs façon BG : clic sur la porte, zone séparée (église, auberge, forge, boulangerie, échoppe, maison de Garin), même mécanisme que les futurs donjons.
 - Attitudes hors combat (assis, au travail...) : abandonnées pour l'instant, trop chères.
