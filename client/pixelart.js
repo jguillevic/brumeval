@@ -386,4 +386,8 @@ export function buildFurniture(scene) {
   sprite(scene, 'f_tonneau', TONNEAU);
   sprite(scene, 'f_enclume', ENCLUME);
   sprite(scene, 'f_cierges', CIERGES);
+  // Boulangerie et échoppe.
+  block(scene, 'f_four', { top: '#3a3430', left: '#4a3a30', right: '#5a4638', height: 12, roof: '#2a2420' });
+  block(scene, 'f_petrin', { top: '#7a6a50', left: '#3a2818', right: '#4a321e', height: 6, bricks: false });
+  block(scene, 'f_coffre', { top: '#5a3a20', left: '#2e1e10', right: '#3a2818', height: 5, bricks: false });
 }

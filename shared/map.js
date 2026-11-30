@@ -3,8 +3,8 @@ import { LORE_OBJECTS } from './lore.js';
 // Carte du monde ouvert, générée de façon déterministe (même résultat côté serveur et client).
 // Plus tard : cartes dessinées dans Tiled et chargées depuis des fichiers JSON.
 
-export const T = { GRASS: 0, PATH: 1, WATER: 2, TREE: 3, FLOOR: 4, WALL: 5, DEAD: 6, TEMPLE: 7, GRAVE: 8, DIRT: 9, HOUSE: 10, TAVERN: 11, FORGE: 12, WELL: 13, BWALL: 14, BFLOOR: 15, DOOR: 16, FURN: 17 };
-const BLOCKING = new Set([T.WATER, T.TREE, T.WALL, T.TEMPLE, T.GRAVE, T.HOUSE, T.TAVERN, T.FORGE, T.WELL, T.BWALL, T.FURN]);
+export const T = { GRASS: 0, PATH: 1, WATER: 2, TREE: 3, FLOOR: 4, WALL: 5, DEAD: 6, TEMPLE: 7, GRAVE: 8, DIRT: 9, HOUSE: 10, TAVERN: 11, FORGE: 12, WELL: 13, BWALL: 14, BFLOOR: 15, DOOR: 16, FURN: 17, PROP: 18 };
+const BLOCKING = new Set([T.WATER, T.TREE, T.WALL, T.TEMPLE, T.GRAVE, T.HOUSE, T.TAVERN, T.FORGE, T.WELL, T.BWALL, T.FURN, T.PROP]);
 
 // Bâtiments : l'intérieur occupe exactement l'empreinte extérieure (même taille dedans et dehors).
 // Une empreinte peut réunir plusieurs rectangles (l'église : nef + clocher-porche).
@@ -41,23 +41,195 @@ export const BUILDINGS = [
   { id: 'maison_4', name: 'Presbytère abandonné', closed: true, rects: [{ x0: 28, y0: 40, x1: 30, y1: 43, height: 30, roof: 'pignon', roofColor: '#2e3238' }], colors: SLATE, stone: true, furniture: [] },
 ];
 
-// Emplacements dans le village agrandi. Les bâtiments sont décrits dans leurs coordonnées d'origine
+// Emplacements dans le bourg. Les bâtiments uniques sont décrits dans leurs coordonnées d'origine
 // (celles utilisées pour les rendus Blender), puis déplacés : un rendu se recale simplement par translation.
-const PLACEMENTS = {
-  eglise: [16, 12], auberge: [11, 14], maison_garin: [12, 9], forge: [19, 15],
-  maison_1: [19, 19], maison_2: [11, 18], maison_3: [11, 8], maison_4: [15, 18],
+// Valeur = coin (x0, y0) de l'empreinte sur la carte actuelle.
+const PLACE_AT = {
+  eglise: [46, 41], auberge: [48, 68], maison_garin: [38, 47], forge: [74, 58],
+  maison_1: [87, 43], maison_2: [67, 81], maison_3: [73, 89], maison_4: [40, 41],
 };
 for (const b of BUILDINGS) {
-  const [dx, dy] = PLACEMENTS[b.id] ?? [0, 0];
   b.origine = { x0: Math.min(...b.rects.map((r) => r.x0)), y0: Math.min(...b.rects.map((r) => r.y0)) };
+  const [tx, ty] = PLACE_AT[b.id] ?? [b.origine.x0, b.origine.y0];
+  const dx = tx - b.origine.x0, dy = ty - b.origine.y0;
   b.shift = { dx, dy };
   for (const r of b.rects) { r.x0 += dx; r.x1 += dx; r.y0 += dy; r.y1 += dy; }
   if (b.door) b.door = { x: b.door.x + dx, y: b.door.y + dy };
   for (const f of b.furniture) { f.x += dx; f.y += dy; }
 }
 
+// --- Modèles de bâtiments (docs/village-spec.md §1) ------------------------------------
+// Taille en orientation _a (largeur x × profondeur y), porte comptée depuis le coin.
+// Un modèle est rendu une fois (coin à l'origine) ; chaque exemplaire recale l'image par translation.
+const TORCHIS = { top: '#3a2e20', left: '#5a4c38', right: '#6a5a44' };
+const COLOMBAGE = { top: '#3a2420', left: '#5a4a38', right: '#6a5844' };
+const PLANCHES = { top: '#2e2418', left: '#4a3a28', right: '#584630' };
+const PIERRE = { top: '#3a3836', left: '#3a3632', right: '#46423c' };
+export const TEMPLATES = {
+  masure: { w: 4, h: 3, door: 1, name: 'Masure', height: 26, roofColor: '#5e5030', colors: TORCHIS, timber: true, closed: true },
+  maison_petite: { w: 4, h: 4, door: 1, name: 'Maison', height: 30, roofColor: '#4a2a1c', colors: COLOMBAGE, timber: true, closed: true },
+  maison: { w: 5, h: 4, door: 2, name: 'Maison', height: 40, roofColor: '#4e2c1e', colors: COLOMBAGE, timber: true, closed: true },
+  maison_haute: { w: 6, h: 5, door: 2, name: 'Maison haute', height: 52, roofColor: '#3e2418', colors: COLOMBAGE, timber: true, closed: true },
+  maison_pierre: { w: 5, h: 5, door: 2, name: 'Maison de pierre', height: 36, roofColor: '#2e3238', colors: PIERRE, stone: true, closed: true },
+  grange: { w: 8, h: 5, door: 3, name: 'Grange', height: 40, roofColor: '#5e5030', colors: PLANCHES, timber: true, closed: true },
+  ecurie: { w: 7, h: 4, door: 3, name: 'Écurie', height: 30, roofColor: '#4a2a1c', colors: PLANCHES, timber: true, closed: true },
+  tour_garde: { w: 3, h: 3, door: 1, name: 'Tour de guet', height: 96, roof: 'tour', roofColor: '#2a2f36', colors: PIERRE, stone: true, closed: true },
+  // Intérieurs : mobilier relatif au coin en orientation _a (échangé en _b). Les murs occupent le pourtour.
+  boulangerie: { w: 6, h: 5, door: 2, name: 'Boulangerie', height: 40, roofColor: '#4a2a1c', colors: COLOMBAGE, timber: true, closed: false,
+    furniture: [ // à aligner sur meta.meubles du rendu
+      { type: 'four', x: 1, y: 1 }, { type: 'four', x: 1, y: 2 }, { type: 'etagere', x: 3, y: 1 }, { type: 'etagere', x: 4, y: 1 },
+      { type: 'comptoir', x: 3, y: 3 }, { type: 'petrin', x: 4, y: 3 },
+    ] },
+  echoppe: { w: 5, h: 5, door: 2, name: 'Échoppe', height: 38, roofColor: '#3e2418', colors: COLOMBAGE, timber: true, closed: false,
+    furniture: [ // à aligner sur meta.meubles du rendu
+      { type: 'etagere', x: 1, y: 1 }, { type: 'etagere', x: 2, y: 1 }, { type: 'coffre', x: 3, y: 1 },
+      { type: 'comptoir', x: 1, y: 3 }, { type: 'tonneau', x: 3, y: 3 },
+    ] },
+};
+
+// Exemplaire d'un modèle : empreinte et porte calculées d'après la spécification.
+// _a : grand côté le long de x, porte sur le bord y1 ; _b : dimensions échangées, porte sur le bord x1.
+export function placeTemplate(id, template, orientation, x0, y0, opts = {}) {
+  const t = TEMPLATES[template];
+  const ob = orientation === 'b';
+  const w = ob ? t.h : t.w, h = ob ? t.w : t.h;
+  const x1 = x0 + w - 1, y1 = y0 + h - 1;
+  const door = ob ? { x: x1, y: y0 + t.door } : { x: x0 + t.door, y: y1 };
+  const furniture = (opts.furniture ?? t.furniture ?? []).map((f) => (ob ? { type: f.type, x: x0 + f.y, y: y0 + f.x } : { type: f.type, x: x0 + f.x, y: y0 + f.y }));
+  return {
+    id, name: opts.name ?? t.name, template, orientation, render: `${template}_${orientation}`,
+    rects: [{ x0, y0, x1, y1, height: opts.height ?? t.height, roof: t.roof ?? 'pignon', roofColor: opts.roofColor ?? t.roofColor }],
+    door, colors: opts.colors ?? t.colors, timber: !!t.timber, stone: !!t.stone, closed: opts.closed ?? t.closed,
+    furniture, origine: { x0: 0, y0: 0 }, shift: { dx: x0, dy: y0 }, home: !!opts.home,
+  };
+}
+
+// --- Objets de décor (docs/village-spec.md §2) ---------------------------------------
+// cases : relatives à la première case ; blocks : la case devient infranchissable (T.PROP).
+const PROP_CASES = {
+  etal: [[0, 0], [1, 0]], charrette: [[0, 0], [1, 0]], abreuvoir: [[0, 0], [1, 0]], linge: [[0, 0], [1, 0]],
+  fontaine: [[0, 0], [1, 0], [0, 1], [1, 1]],
+};
+const NON_BLOCKING = new Set(['potager']);
+export const DECOR = [];
+const prop = (key, x, y, opts = {}) => DECOR.push({ key, x, y, cases: PROP_CASES[key] ?? [[0, 0]], blocks: !NON_BLOCKING.has(key), ...opts });
+const palX = (x0, x1, y) => { for (let x = x0; x <= x1; x++) prop('palissade_x', x, y); };
+const palY = (x, y0, y1) => { for (let y = y0; y <= y1; y++) prop('palissade_y', x, y); };
+
+// --- Le bourg de Cendrefort -------------------------------------------------------------
+// Enceinte : x 34..96, y 38..94. Grand-rue nord-sud (x 63..65), rue des Portes est-ouest (y 64..66),
+// place du marché au croisement (x 55..72, y 67..79), église et parvis au nord-ouest, ferme au sud-ouest.
+export const WALLS = { x0: 34, y0: 38, x1: 96, y1: 94 };
+let nLogis = 0;
+const logis = (tpl, ori, x0, y0, opts = {}) => {
+  const b = placeTemplate(`logis_${String(++nLogis).padStart(2, '0')}`, tpl, ori, x0, y0, { home: true, ...opts });
+  BUILDINGS.push(b);
+  return b;
+};
+const tour = (id, ori, x0, y0) => BUILDINGS.push(placeTemplate(id, 'tour_garde', ori, x0, y0));
+
+// Portes fortifiées : une tour de guet de chaque côté.
+tour('tour_n1', 'a', 60, 37); tour('tour_n2', 'a', 66, 37);
+tour('tour_s1', 'a', 60, 93); tour('tour_s2', 'a', 66, 93);
+tour('tour_e1', 'b', 95, 61); tour('tour_e2', 'b', 95, 67);
+tour('tour_o1', 'b', 33, 61); tour('tour_o2', 'b', 33, 67);
+
+// Commerces.
+BUILDINGS.push(placeTemplate('boulangerie', 'boulangerie', 'b', 49, 77, { name: 'Boulangerie' }));
+BUILDINGS.push(placeTemplate('echoppe', 'echoppe', 'a', 67, 59, { name: 'Échoppe du colporteur' }));
+// Ferme, côté champs (sud-ouest).
+BUILDINGS.push(placeTemplate('grange', 'grange', 'a', 36, 79));
+BUILDINGS.push(placeTemplate('ecurie', 'ecurie', 'a', 36, 87));
+
+// Logis. Nord-est, rangée 1 (portes sur la rue des Tonneliers, y 47..48).
+logis('maison_petite', 'a', 67, 43); logis('maison_petite', 'b', 72, 43); logis('masure', 'b', 77, 43); logis('masure', 'a', 82, 44);
+// Nord-est, rangée 2 (rue Basse, y 56..57).
+logis('maison_pierre', 'a', 67, 51); logis('masure', 'b', 73, 52); logis('masure', 'b', 77, 52); logis('maison', 'a', 82, 52); logis('maison_haute', 'b', 88, 50);
+// Nord-est, rangée 3 (sur la rue des Portes).
+logis('maison', 'a', 82, 60); logis('masure', 'a', 88, 61);
+// Sud-est, rangée 1 (rue des Puisatiers, y 75..76).
+logis('maison_haute', 'a', 74, 70); logis('maison_pierre', 'b', 82, 70); logis('maison', 'a', 88, 71);
+// Sud-est, rangée 2 (rue du Four, y 84..85).
+logis('masure', 'b', 73, 80); logis('masure', 'b', 77, 80); logis('maison_haute', 'a', 82, 79); logis('maison', 'a', 89, 80);
+// Sud-est, rangée 3 (chemin de ronde, y 92..93).
+logis('maison_pierre', 'a', 67, 87); logis('masure', 'a', 82, 89); logis('maison', 'b', 87, 87); logis('masure', 'b', 92, 88);
+// Sous le marché, à l'ouest de la grand-rue (portes vers l'est).
+logis('maison', 'b', 59, 81); logis('maison_petite', 'b', 59, 87); logis('masure', 'b', 54, 84);
+// Ouest : ruelle de l'église et rue des Portes.
+logis('masure', 'b', 36, 41);
+logis('maison_petite', 'b', 40, 55); logis('masure', 'a', 37, 60);
+// Sud-ouest, devant la ferme (rue des Granges, y 75..76).
+logis('maison_pierre', 'a', 37, 70); logis('masure', 'b', 43, 71);
+// Hameau des champs, hors les murs (portes au sud).
+logis('masure', 'a', 22, 93); logis('maison_petite', 'a', 27, 92);
+
+// Place du marché : fontaine, étals, bancs, lanternes, pilori.
+prop('fontaine', 63, 72);
+for (const [x, y] of [[57, 69], [60, 69], [67, 69], [70, 69], [57, 76], [60, 76], [67, 76], [70, 76]]) prop('etal', x, y);
+prop('banc', 60, 73); prop('banc', 67, 73); prop('pilori', 70, 73);
+prop('charrette', 56, 78); prop('tonneaux', 72, 77); prop('caisses', 72, 78);
+prop('arbre_village', 57, 73);
+// Lanternes : marché, parvis, rues.
+const LANTERNES = [[56, 67], [71, 67], [62, 79], [71, 79], [56, 58], [62, 61], [66, 50], [66, 42], [79, 49], [92, 49], [79, 67],
+  [92, 63], [66, 86], [79, 77], [93, 86], [45, 67], [43, 45], [36, 77], [56, 91], [66, 91]];
+for (const [x, y] of LANTERNES) prop('lanterne', x, y);
+// Cimetière : clôture côté grand-rue (avec un portillon), le long de la ruelle nord.
+palY(62, 41, 46); palY(62, 48, 53); palX(55, 60, 40);
+// Ferme : abreuvoir, foin, bois, linge, potagers clos.
+prop('abreuvoir', 44, 88); prop('botte_foin', 45, 80); prop('botte_foin', 46, 81); prop('tas_bois', 44, 79);
+prop('charrette', 37, 85); prop('linge', 45, 84);
+for (let y = 85; y <= 90; y++) for (let x = 50; x <= 53; x++) prop('potager', x, y);
+palX(49, 53, 84); palY(49, 85, 90); palX(49, 53, 91);
+// Arrière-cours : linge, bois, tonneaux, potagers.
+prop('linge', 69, 40); prop('tas_bois', 77, 40); prop('linge', 84, 41); 
+prop('caisses', 86, 50); prop('tas_bois', 72, 50); prop('tonneaux', 82, 58); prop('caisses', 83, 58);
+prop('linge', 76, 78); prop('tas_bois', 87, 77); prop('tonneaux', 93, 77); prop('linge', 84, 86); prop('caisses', 78, 90);
+ prop('tonneaux', 56, 82);
+for (const [x, y] of [[36, 46], [37, 46], [36, 53], [37, 53], [36, 54], [37, 54],
+  [89, 40], [90, 40], [91, 40], [89, 41], [90, 41], [91, 41], [83, 67], [84, 67], [85, 67], [86, 67]]) prop('potager', x, y);
+// Arbres du bourg.
+for (const [x, y] of [[94, 44], [36, 57], [60, 62], [94, 52], [78, 68], [94, 80], [37, 48], [72, 86], [92, 58], [41, 62]]) prop('arbre_village', x, y);
+// Bancs, abreuvoir de la porte est.
+prop('banc', 58, 59); prop('banc', 88, 66); prop('abreuvoir', 92, 67);
+
+// Lieux nommés (emplois du temps des PNJ et des villageois).
+const PLACES = {
+  temple: { x: 49.5, y: 43.6 }, temple_parvis: { x: 49.5, y: 57.2 },
+  taverne: { x: 49.6, y: 70.3 }, taverne_table: { x: 51.5, y: 72.4 }, taverne_coin: { x: 50.5, y: 73.4 },
+  forge: { x: 77.5, y: 61.5 }, maison_garin: { x: 40.4, y: 50.5 },
+  puits: { x: 46.6, y: 61.6 }, cimetiere: { x: 58.5, y: 47.5 }, cimetiere_porte: { x: 63.5, y: 47.5 },
+  marche: { x: 62.5, y: 70.5 }, place: { x: 65.5, y: 70.8 }, echoppe: { x: 69.5, y: 61.5 },
+  porte_nord: { x: 64.5, y: 39.6 }, porte_sud: { x: 64.5, y: 92.5 }, porte_est: { x: 95.5, y: 65.5 }, porte_ouest: { x: 34.6, y: 65.5 },
+  fontaine: { x: 65.8, y: 72.5 }, parvis: { x: 55.5, y: 60.5 },
+};
+// Rondes des gardes (points de passage, cases franchissables).
+const PATROLS = [
+  [{ x: 64.5, y: 40.5 }, { x: 55.5, y: 59.5 }, { x: 44.5, y: 45.5 }, { x: 44.5, y: 62.5 }, { x: 36.5, y: 65.5 }, { x: 58.5, y: 65.5 }],
+  [{ x: 64.5, y: 41.5 }, { x: 88.5, y: 47.5 }, { x: 81.5, y: 52.5 }, { x: 93.5, y: 56.5 }, { x: 94.5, y: 65.5 }, { x: 72.5, y: 64.5 }],
+  [{ x: 94.5, y: 64.5 }, { x: 91.5, y: 75.5 }, { x: 80.5, y: 84.5 }, { x: 91.5, y: 84.5 }, { x: 88.5, y: 92.5 }, { x: 64.5, y: 91.5 }, { x: 68.5, y: 78.5 }],
+  [{ x: 64.5, y: 92.5 }, { x: 45.5, y: 92.5 }, { x: 46.5, y: 86.5 }, { x: 40.5, y: 75.5 }, { x: 35.5, y: 65.5 }, { x: 57.5, y: 74.5 }],
+];
+// Lieux de travail des villageois (cases franchissables ; « dedans » = dans un bâtiment ouvert).
+const WORK = {
+  etal: [[57, 69], [60, 69], [67, 69], [70, 69], [57, 76], [60, 76], [67, 76], [70, 76]].map(([x, y]) => ({ x: x + 1.0, y: y - 0.4 })),
+  four: [{ x: 51.5, y: 79.5 }, { x: 52.5, y: 79.5 }],         // dans la boulangerie
+  boutique_boulangerie: [{ x: 54.5, y: 79.5 }],                // devant la porte : on y vend le pain
+  grange: [{ x: 39.5, y: 84.6 }, { x: 42.5, y: 85.5 }],
+  ecurie: [{ x: 39.5, y: 91.4 }, { x: 46.5, y: 88.5 }],
+  champ: [{ x: 26.5, y: 74.5 }, { x: 29.5, y: 80.5 }, { x: 25.5, y: 85.5 }, { x: 52.0, y: 87.5 }],
+  linge: [{ x: 46.0, y: 85.5 }, { x: 70.0, y: 41.5 }, { x: 85.0, y: 42.5 }, { x: 77.0, y: 79.5 }, { x: 85.0, y: 87.5 }],
+  fontaine: [{ x: 62.5, y: 74.5 }, { x: 65.5, y: 74.5 }],
+  atelier: [{ x: 76.5, y: 41.5 }, { x: 72.5, y: 48.8 }, { x: 81.5, y: 59.5 }, { x: 93.5, y: 76.5 }, { x: 88.0, y: 78.0 }, { x: 58.5, y: 83.0 }],
+  banc: [{ x: 60.5, y: 74.3 }, { x: 67.5, y: 74.3 }, { x: 58.5, y: 60.3 }, { x: 88.5, y: 65.3 }],
+  cimetiere: [{ x: 58.5, y: 44.5 }, { x: 59.5, y: 51.5 }],
+  parvis: [{ x: 52.5, y: 58.5 }, { x: 46.5, y: 58.5 }],
+  taverne: [{ x: 51.5, y: 69.5 }, { x: 53.5, y: 70.6 }, { x: 51.5, y: 71.5 }, { x: 53.5, y: 71.6 }, { x: 53.4, y: 72.8 }, { x: 49.5, y: 72.6 }, { x: 49.5, y: 70.4 }],
+  flanerie: [{ x: 64.5, y: 68.0 }, { x: 58.5, y: 71.5 }, { x: 69.5, y: 71.5 }, { x: 64.5, y: 77.5 }, { x: 55.5, y: 62.5 }, { x: 74.5, y: 65.5 }, { x: 47.5, y: 64.5 }],
+};
+
 // Pré-calcul : empreinte, murs (case de l'empreinte touchant l'extérieur), hauteur par case.
 const key = (x, y) => `${x},${y}`;
+const INSIDE = new Map(); // case intérieure (hors murs) -> id du bâtiment
 for (const b of BUILDINGS) {
   b.tiles = new Map();
   for (const r of b.rects) for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
@@ -70,16 +242,15 @@ for (const b of BUILDINGS) {
     t.wall = wall || !!b.closed;
     // Mur « de devant » : il donne sur l'extérieur côté spectateur (+x ou +y) ; on le dessine bas à l'intérieur.
     t.front = !b.tiles.has(key(t.x + 1, t.y)) || !b.tiles.has(key(t.x, t.y + 1));
+    if (!t.wall) INSIDE.set(key(t.x, t.y), b.id);
   }
   const xs = b.rects.flatMap((r) => [r.x0, r.x1]), ys = b.rects.flatMap((r) => [r.y0, r.y1]);
   Object.assign(b, { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) });
+  // Case devant la porte, dehors (là où l'on frappe ; les villageois y disparaissent la nuit).
+  if (b.door) b.entry = b.tiles.has(key(b.door.x + 1, b.door.y)) ? { x: b.door.x, y: b.door.y + 1 } : { x: b.door.x + 1, y: b.door.y };
 }
 // Bâtiment dont on est à l'intérieur (la porte compte comme l'extérieur), ou null.
-export const buildingAt = (x, y) => {
-  const k = key(Math.floor(x), Math.floor(y));
-  for (const b of BUILDINGS) { const t = b.tiles.get(k); if (t && !t.wall) return b.id; }
-  return null;
-};
+export const buildingAt = (x, y) => INSIDE.get(key(Math.floor(x), Math.floor(y))) ?? null;
 
 function mulberry32(seed) {
   return () => {
@@ -90,35 +261,38 @@ function mulberry32(seed) {
   };
 }
 
+export const MAP_VERSION = 2;
+
 export function buildWorld(seed = 1337) {
-  const W = 96, H = 96;
+  const W = 128, H = 128;
   const rng = mulberry32(seed);
   const tiles = new Uint8Array(W * H);
   const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) tiles[y * W + x] = t; };
   const get = (x, y) => tiles[y * W + x];
   const rect = (x0, y0, x1, y1, t) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, t); };
+  const V = WALLS;
 
   // Fond : herbe, arbres épars, forêt dense au nord.
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const forest = y < 27 ? 0.34 : 0.05;
+    const forest = y < 34 ? 0.34 : 0.05;
     set(x, y, rng() < forest ? T.TREE : T.GRASS);
   }
-  // Lac à l'ouest.
+  // Lac Noir à l'ouest.
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const dx = (x - 15) / 9.5, dy = (y - 42) / 8;
+    const dx = (x - 18) / 11, dy = (y - 50) / 8.5;
     if (dx * dx + dy * dy < 1 + (rng() - 0.5) * 0.15) set(x, y, T.WATER);
   }
   // Ruines maudites au sud-ouest.
-  rect(9, 71, 34, 92, T.DEAD);
-  for (let i = 0; i < 80; i++) {
-    const x = 10 + Math.floor(rng() * 24), y = 72 + Math.floor(rng() * 20);
+  rect(10, 99, 44, 124, T.DEAD);
+  for (let i = 0; i < 130; i++) {
+    const x = 11 + Math.floor(rng() * 33), y = 100 + Math.floor(rng() * 24);
     set(x, y, rng() < 0.6 ? T.GRAVE : T.WALL);
   }
   // Camp gobelin à l'est.
-  rect(72, 37, 90, 58, T.DIRT);
-  for (let i = 0; i < 18; i++) set(73 + Math.floor(rng() * 17), 38 + Math.floor(rng() * 20), T.WALL);
+  rect(102, 50, 122, 77, T.DIRT);
+  for (let i = 0; i < 24; i++) set(103 + Math.floor(rng() * 19), 51 + Math.floor(rng() * 26), T.WALL);
 
-  // Chemins.
+  // Chemins (deux cases de large, sinueux).
   const path = (x0, y0, x1, y1) => {
     let x = x0, y = y0;
     while (x !== x1 || y !== y1) {
@@ -126,43 +300,60 @@ export function buildWorld(seed = 1337) {
       if (x !== x1 && (y === y1 || rng() < 0.5)) x += Math.sign(x1 - x); else y += Math.sign(y1 - y);
     }
   };
-  path(40, 28, 45, 4);   // nord : forêt des Loups
-  path(68, 45, 84, 46);  // est : camp gobelin
-  path(46, 68, 24, 78);  // sud-ouest : ruines
+  path(64, 37, 60, 6);    // nord : forêt des Loups
+  path(97, 65, 108, 62);  // est : camp gobelin
+  path(64, 95, 42, 103);  // sud : ruines du Glas
+  path(33, 65, 20, 66);   // ouest : champs et lac
 
-  // Village de Cendrefort (zone sûre) : un bourg aéré autour de son église, rues larges, grande place.
-  const V = { x0: 26, y0: 28, x1: 68, y1: 68 };
+  // Champs hors les murs, à l'ouest : carrés de potager entre des clôtures (dans DECOR plus bas).
+  rect(21, 70, 32, 90, T.GRASS);
+
+  // Enceinte de Cendrefort (zone sûre).
   rect(V.x0, V.y0, V.x1, V.y1, T.GRASS);
   for (let x = V.x0; x <= V.x1; x++) { set(x, V.y0, T.WALL); set(x, V.y1, T.WALL); }
   for (let y = V.y0; y <= V.y1; y++) { set(V.x0, y, T.WALL); set(V.x1, y, T.WALL); }
-  rect(40, V.y0, 42, V.y0, T.PATH);  // porte nord
-  rect(46, V.y1, 48, V.y1, T.PATH);  // porte sud
-  rect(V.x1, 45, V.x1, 46, T.PATH);  // porte est
-  // Rues de 3 cases : tour de l'église, grand-rue vers l'est, rue de l'ouest, rue de l'auberge, rue du sud.
-  rect(40, 29, 42, 48, T.PATH); rect(40, 30, 54, 32, T.PATH); rect(52, 30, 54, 48, T.PATH);
-  rect(52, 45, 67, 46, T.PATH); rect(27, 43, 42, 45, T.PATH); rect(37, 43, 39, 60, T.PATH);
-  rect(46, 56, 48, 67, T.PATH); rect(29, 57, 66, 58, T.PATH); rect(56, 54, 64, 55, T.PATH);
-  // Grande place pavée devant le clocher, avec le puits.
-  rect(40, 49, 56, 56, T.FLOOR);
-  set(53, 53, T.WELL);
+  // Rues : grand-rue, rue des Portes, rues de quartier, ruelles, chemin de ronde.
+  rect(63, V.y0, 65, V.y1, T.PATH);                 // grand-rue (portes nord et sud)
+  rect(V.x0, 64, V.x1, 66, T.PATH);                 // rue des Portes (portes ouest et est)
+  rect(66, 47, 95, 48, T.PATH);                     // rue des Tonneliers
+  rect(66, 56, 95, 57, T.PATH);                     // rue Basse
+  rect(80, 39, 81, 63, T.PATH); rect(80, 67, 81, 93, T.PATH); // ruelle est
+  rect(73, 75, 95, 76, T.PATH);                     // rue des Puisatiers
+  rect(66, 84, 95, 85, T.PATH);                     // rue du Four
+  rect(35, 92, 95, 93, T.PATH);                     // chemin de ronde sud
+  rect(44, 39, 45, 63, T.PATH);                     // ruelle de l'église
+  rect(35, 75, 47, 76, T.PATH); rect(46, 67, 47, 76, T.PATH); // rue des Granges
+  rect(57, 80, 58, 91, T.PATH);                     // venelle du Four
+  rect(36, 84, 47, 86, T.DIRT);                     // cour de ferme
+  // Parvis de l'église et place du marché, pavés.
+  rect(44, 56, 62, 63, T.FLOOR);
+  rect(54, 67, 72, 79, T.FLOOR);
+  set(45, 60, T.WELL);
   // Cimetière contre l'église.
-  for (let y = 35; y <= 43; y += 2) for (let x = 56; x <= 62; x += 2) set(x, y, T.GRAVE);
+  for (let y = 42; y <= 52; y += 2) for (let x = 55; x <= 61; x += 2) if (!(x === 59 && y === 46)) set(x, y, T.GRAVE);
+
   for (const b of BUILDINGS) {
     for (const t of b.tiles.values()) set(t.x, t.y, t.wall ? T.BWALL : T.BFLOOR);
-    if (b.door) set(b.door.x, b.door.y, T.DOOR);
+    if (b.door && !b.closed) set(b.door.x, b.door.y, T.DOOR);
     for (const f of b.furniture) set(f.x, f.y, T.FURN);
+  }
+  // Objets de décor : ceux qui bloquent deviennent T.PROP (le sol d'origine est gardé pour le dessin).
+  const propGround = new Map();
+  for (const d of DECOR) for (const [cx, cy] of d.cases) {
+    const x = d.x + cx, y = d.y + cy;
+    if (d.blocks) { propGround.set(y * W + x, get(x, y)); set(x, y, T.PROP); } else set(x, y, T.DIRT);
   }
 
   // Clairières autour des points d'apparition.
   const spawns = [
-    { type: 'loup', x: 33, y: 15, count: 4, radius: 5 },
-    { type: 'loup', x: 60, y: 18, count: 4, radius: 5 },
-    { type: 'loup', x: 46, y: 9, count: 3, radius: 4 },
-    { type: 'gobelin', x: 79, y: 43, count: 5, radius: 4 },
-    { type: 'gobelin', x: 82, y: 54, count: 5, radius: 4 },
-    { type: 'squelette', x: 21, y: 75, count: 5, radius: 4 },
-    { type: 'zombie', x: 28, y: 84, count: 4, radius: 4 },
-    { type: 'goule', x: 15, y: 87, count: 1, radius: 1 },
+    { type: 'loup', x: 40, y: 18, count: 4, radius: 5 },
+    { type: 'loup', x: 84, y: 20, count: 4, radius: 5 },
+    { type: 'loup', x: 62, y: 10, count: 3, radius: 4 },
+    { type: 'gobelin', x: 108, y: 55, count: 5, radius: 4 },
+    { type: 'gobelin', x: 116, y: 71, count: 5, radius: 4 },
+    { type: 'squelette', x: 27, y: 105, count: 5, radius: 4 },
+    { type: 'zombie', x: 36, y: 115, count: 4, radius: 4 },
+    { type: 'goule', x: 19, y: 118, count: 1, radius: 1 },
   ];
   for (const s of spawns) {
     for (let y = s.y - s.radius; y <= s.y + s.radius; y++) for (let x = s.x - s.radius; x <= s.x + s.radius; x++) {
@@ -176,36 +367,39 @@ export function buildWorld(seed = 1337) {
     const ox = Math.floor(o.x), oy = Math.floor(o.y);
     for (let y = oy - 1; y <= oy + 1; y++) for (let x = ox - 1; x <= ox + 1; x++) {
       const t = get(x, y);
-      if (t === T.TREE || t === T.GRAVE || t === T.WALL) set(x, y, oy > 68 ? T.DEAD : x > 70 ? T.DIRT : T.GRASS);
+      if (t === T.TREE || t === T.GRAVE || t === T.WALL) set(x, y, oy > 96 ? T.DEAD : x > 100 ? T.DIRT : T.GRASS);
     }
   }
   // Bordure infranchissable.
   for (let i = 0; i < W; i++) { set(i, 0, T.TREE); set(i, H - 1, T.TREE); set(0, i, T.TREE); set(W - 1, i, T.TREE); }
 
   const safeZone = { x0: V.x0, y0: V.y0, x1: V.x1, y1: V.y1 };
-  // Lieux nommés utilisés par les emplois du temps des PNJ.
-  const places = {
-    temple: { x: 47.5, y: 36.6 }, temple_parvis: { x: 47.5, y: 50.2 },
-    taverne: { x: 31.6, y: 50.3 }, taverne_table: { x: 33.5, y: 52.4 }, taverne_coin: { x: 32.5, y: 53.4 },
-    forge: { x: 61.5, y: 51.5 }, maison_garin: { x: 33.4, y: 37.5 },
-    puits: { x: 52.4, y: 54.4 }, cimetiere: { x: 57.5, y: 42.0 }, cimetiere_porte: { x: 54.4, y: 44.0 },
-    marche: { x: 43.5, y: 52.5 }, place: { x: 47.5, y: 53.0 },
-    porte_nord: { x: 41.5, y: 29.6 }, porte_sud: { x: 47.5, y: 66.6 }, porte_est: { x: 66.6, y: 45.5 },
-  };
   // Feux permanents (x, y, rayon de lumière, étiquette, hauteur au-dessus du sol en pixels).
   const fires = [
-    { x: 48, y: 35.6, r: 170, label: 'La Veille', z: 16, s: 0.4 },   // sur l'autel de l'église
-    { x: 62, y: 49.6, r: 120, z: 14, s: 0.8 },                       // foyer de la forge
-    { x: 35.5, y: 49.6, r: 100, z: 14, s: 0.7 },                     // âtre de l'auberge
-    { x: 37.4, y: 50.4, r: 90, label: 'Le Dernier Glas', lumiere: true }, // lanterne de l'auberge (dessinée dans le rendu)
-    { x: 45.5, y: 50.5, r: 110, s: 0.75, brasero: true }, { x: 49.5, y: 50.5, r: 110, s: 0.75, brasero: true }, // braseros du parvis
+    { x: 50, y: 42.6, r: 170, label: 'La Veille', z: 16, s: 0.4 },     // sur l'autel de l'église
+    { x: 78, y: 59.6, r: 120, z: 14, s: 0.8 },                         // foyer de la forge
+    { x: 53.5, y: 69.6, r: 100, z: 14, s: 0.7 },                       // âtre de l'auberge
+    { x: 55.4, y: 70.4, r: 90, label: 'Le Dernier Glas', lumiere: true }, // lanterne de l'auberge (dessinée dans le rendu)
+    { x: 47.5, y: 57.5, r: 110, s: 0.75, brasero: true }, { x: 51.5, y: 57.5, r: 110, s: 0.75, brasero: true }, // braseros du parvis
+    { x: 50.5, y: 78.6, r: 80, z: 10, s: 0.55, four: true },           // gueule du four à pain
   ];
+  // Sources sonores fixes (client/audio.js) : coordonnées de la carte, espace (bâtiment) et fuite à travers les murs.
+  const sounds = {
+    anvil: { x: 76.5, y: 61.5, space: 'forge', leak: { gain: 0.6, cutoff: 3500 } },
+    bell: { x: 49.5, y: 53, space: 'clocher' },
+    well: { x: 45.5, y: 60.5, space: null },
+    inn: { x: 51.5, y: 71.5, space: 'auberge', leak: { gain: 0.4, cutoff: 900 } },
+    graves: { x: 58, y: 47 },
+    market: { x: 64, y: 72.5, space: null },
+    fountain: { x: 64, y: 73, space: null },
+    bakery: { x: 51, y: 79, space: 'boulangerie', leak: { gain: 0.5, cutoff: 1800 } },
+  };
 
   return {
-    W, H, tiles, spawns, safeZone, places,
-    respawn: { x: 47.5, y: 43.4 },
-    temple: { x: 47.5, y: 40.0 },
-    fires,
+    W, H, tiles, spawns, safeZone, places: { ...PLACES }, patrols: PATROLS, work: WORK, sounds, version: MAP_VERSION,
+    respawn: { x: 49.5, y: 50.4 },
+    temple: { x: 49.5, y: 47.0 },
+    fires, decor: DECOR, propGround,
     buildings: BUILDINGS, buildingAt,
     name: 'Cendrefort et ses terres',
     walkable: (x, y) => x >= 0 && y >= 0 && x < W && y < H && !BLOCKING.has(tiles[y * W + x]),
@@ -214,13 +408,20 @@ export function buildWorld(seed = 1337) {
   };
 }
 
+// Champs hors les murs (décor partagé : potagers et clôtures à l'ouest de la porte).
+for (let y = 72; y <= 88; y += 4) for (let x = 22; x <= 31; x++) if (x % 5 !== 1) { prop('potager', x, y); prop('potager', x, y + 1); }
+palX(21, 32, 70); palY(21, 71, 89); palX(21, 32, 90);
+prop('botte_foin', 31, 79); prop('botte_foin', 23, 83); prop('charrette', 28, 70 - 2);
+
 export const REGIONS = [
-  { name: 'Cimetière de Cendrefort', test: (x, y) => x >= 55 && x <= 63 && y >= 33 && y <= 44 },
-  { name: 'Cendrefort', test: (x, y) => x >= 26 && x <= 68 && y >= 28 && y <= 68 },
-  { name: 'Forêt des Loups', test: (x, y) => y < 27 },
-  { name: 'Camp des pillards', test: (x, y) => x >= 71 && y >= 35 && y <= 60 },
-  { name: 'Ruines du Glas', test: (x, y) => x <= 36 && y >= 69 },
-  { name: 'Lac Noir', test: (x, y) => x <= 25 && y >= 30 && y <= 55 },
+  { name: 'Cimetière de Cendrefort', test: (x, y) => x >= 55 && x <= 62 && y >= 40 && y <= 54 },
+  { name: 'Place du marché', test: (x, y) => x >= 54 && x <= 72 && y >= 67 && y <= 79 },
+  { name: 'Cendrefort', test: (x, y) => x >= WALLS.x0 && x <= WALLS.x1 + 1 && y >= WALLS.y0 && y <= WALLS.y1 + 1 },
+  { name: 'Forêt des Loups', test: (x, y) => y < 34 },
+  { name: 'Camp des pillards', test: (x, y) => x >= 100 && y >= 47 && y <= 80 },
+  { name: 'Ruines du Glas', test: (x, y) => x <= 46 && y >= 97 },
+  { name: 'Lac Noir', test: (x, y) => x <= 32 && y >= 38 && y <= 62 },
+  { name: 'Champs de Cendrefort', test: (x, y) => x >= 20 && x <= 33 && y >= 67 && y <= 92 },
 ];
 export const regionName = (x, y) => {
   const b = BUILDINGS.find((bb) => bb.id === buildingAt(x, y));

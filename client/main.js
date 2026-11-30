@@ -239,7 +239,7 @@ net.handlers.fx = (m) => {
 net.handlers.bark = (m) => {
   game.scene?.showBark(m.id, m.text);
   audio.sfx('parole');
-  addLog(`${m.name} : « ${m.text} »`, 'npc');
+  if (!m.ambient) addLog(`${m.name} : « ${m.text} »`, 'npc'); // les causeries entre villageois restent dans les bulles
 };
 net.handlers.dialogue = (m) => openDialogue(m);
 net.handlers.reading = (m) => { if (m.isNew) audio.sfx('fragment'); openReading(m); };

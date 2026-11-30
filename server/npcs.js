@@ -4,6 +4,7 @@
 import { findPath, nearestWalkable } from './pathfinding.js';
 import { NPCS, NPC_EXCHANGES } from '../shared/lore.js';
 import { SEASONS, periodAt } from '../shared/calendar.js';
+import { Villageois } from './villageois.js';
 
 const SPEED = 1.6;
 const BARK_RANGE = 4.5;
@@ -29,6 +30,8 @@ export class NpcSystem {
         goal: null, idleIn: 2 + zone.rng() * 4, patrolIdx: 0, barkCd: {}, speaking: 0,
       });
     }
+    // Habitants anonymes (même table que les PNJ : dialogue et instantané passent par ici).
+    this.village = new Villageois(this);
   }
 
   // Lieu prévu à cette heure (null = caché / chez soi).
@@ -61,6 +64,7 @@ export class NpcSystem {
   tick(dt) {
     const hour = this.zone.hour();
     for (const n of this.npcs.values()) {
+      if (n.villager) continue;
       n.speaking = Math.max(0, n.speaking - dt);
       const def = n.def;
       let target;
@@ -97,7 +101,9 @@ export class NpcSystem {
       }
       if (n.speaking === 0) this.zone.moveAlong(n, SPEED, dt);
     }
+    this.village.tick(dt);
     this.proximity(dt);
+    this.village.proximity();
     this.exchanges(dt);
   }
 
@@ -105,7 +111,7 @@ export class NpcSystem {
   proximity() {
     const now = this.zone.time;
     for (const n of this.npcs.values()) {
-      if (n.hidden) continue;
+      if (n.hidden || n.villager) continue;
       for (const p of this.zone.players.values()) {
         if (p.dead || dist(n, p) > BARK_RANGE || !sameSpace(n, p)) continue;
         const c = p.char;
@@ -140,9 +146,10 @@ export class NpcSystem {
     });
   }
 
-  bark(n, text) {
+  // ambient : conversation entre villageois (bulle seulement, pas dans le journal du joueur).
+  bark(n, text, ambient = false) {
     n.speaking = Math.max(n.speaking, 1.5);
-    const msg = { t: 'bark', id: n.id, name: n.def.name, text };
+    const msg = { t: 'bark', id: n.id, name: n.def.name, text, ...(ambient ? { ambient: true } : {}) };
     for (const p of this.zone.players.values()) if (dist(p, n) < 14 && sameSpace(p, n)) p.send(msg);
   }
 
@@ -151,6 +158,7 @@ export class NpcSystem {
     const n = [...this.npcs.values()].find((x) => x.id === id);
     if (!n || n.hidden) return;
     if (dist(n, p) > 2.6 || !sameSpace(n, p)) return this.zone.log(p, 'Approchez-vous pour parler.', 'warn');
+    if (n.villager) return this.village.talk(p, n, topicId);
     const c = p.char;
     c.flags ??= {}; c.met ??= {};
     const ctx = this.context(p);
@@ -178,9 +186,10 @@ export class NpcSystem {
   }
 
   snapshot() {
-    return [...this.npcs.values()].filter((n) => !n.hidden).map((n) => ({
+    const night = this.zone.calendar().period !== 'jour';
+    return [...this.npcs.values()].filter((n) => !n.hidden && !n.villager).map((n) => ({
       id: n.id, key: n.key, name: n.def.name, title: n.def.title, x: +n.x.toFixed(2), y: +n.y.toFixed(2),
-      look: n.def.look, torch: !!n.def.torch && this.zone.calendar().period !== 'jour',
-    }));
+      look: n.def.look, torch: !!n.def.torch && night,
+    })).concat(this.village.snapshot(night));
   }
 }

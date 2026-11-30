@@ -1,42 +1,77 @@
 // A* sur grille, 8 directions, sans couper les coins.
+// Tas binaire et tableaux typés réutilisés d'un appel à l'autre (marqués par génération) :
+// la carte du bourg est grande et beaucoup de villageois cherchent leur chemin.
+let cap = 0, gScore, came, stamp, closedStamp, gen = 0;
+let heapK = new Int32Array(1024), heapF = new Float64Array(1024), heapN = 0;
+
+function ensure(n) {
+  if (n <= cap) return;
+  cap = n;
+  gScore = new Float64Array(n); came = new Int32Array(n); stamp = new Uint32Array(n); closedStamp = new Uint32Array(n);
+}
+function push(k, f) {
+  if (heapN === heapK.length) {
+    const k2 = new Int32Array(heapN * 2), f2 = new Float64Array(heapN * 2);
+    k2.set(heapK); f2.set(heapF); heapK = k2; heapF = f2;
+  }
+  let i = heapN++;
+  while (i > 0) {
+    const p = (i - 1) >> 1;
+    if (heapF[p] <= f) break;
+    heapK[i] = heapK[p]; heapF[i] = heapF[p]; i = p;
+  }
+  heapK[i] = k; heapF[i] = f;
+}
+function pop() {
+  const top = heapK[0];
+  const k = heapK[--heapN], f = heapF[heapN];
+  let i = 0;
+  for (;;) {
+    let c = 2 * i + 1;
+    if (c >= heapN) break;
+    if (c + 1 < heapN && heapF[c + 1] < heapF[c]) c++;
+    if (heapF[c] >= f) break;
+    heapK[i] = heapK[c]; heapF[i] = heapF[c]; i = c;
+  }
+  heapK[i] = k; heapF[i] = f;
+  return top;
+}
+
 export function findPath(world, sx, sy, tx, ty, maxNodes = 15000) {
   sx = Math.floor(sx); sy = Math.floor(sy); tx = Math.floor(tx); ty = Math.floor(ty);
   if (!world.walkable(tx, ty)) return null;
   if (sx === tx && sy === ty) return [];
   const W = world.W;
-  const key = (x, y) => y * W + x;
+  ensure(W * world.H);
+  if (++gen === 0xffffffff) { stamp.fill(0); closedStamp.fill(0); gen = 1; }
   const h = (x, y) => { const dx = Math.abs(x - tx), dy = Math.abs(y - ty); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); };
-  const open = [{ x: sx, y: sy, g: 0, f: h(sx, sy) }];
-  const came = new Map();
-  const gScore = new Map([[key(sx, sy), 0]]);
-  const closed = new Set();
+  const start = sy * W + sx, goal = ty * W + tx;
+  heapN = 0;
+  stamp[start] = gen; gScore[start] = 0; came[start] = -1;
+  push(start, h(sx, sy));
   let expanded = 0;
-  while (open.length && expanded < maxNodes) {
-    let bi = 0;
-    for (let i = 1; i < open.length; i++) if (open[i].f < open[bi].f) bi = i;
-    const cur = open[bi];
-    open[bi] = open[open.length - 1]; open.pop();
-    const ck = key(cur.x, cur.y);
-    if (closed.has(ck)) continue;
-    closed.add(ck);
+  while (heapN && expanded < maxNodes) {
+    const ck = pop();
+    if (closedStamp[ck] === gen) continue;
+    closedStamp[ck] = gen;
     expanded++;
-    if (cur.x === tx && cur.y === ty) {
+    if (ck === goal) {
       const out = [];
-      let k = ck;
-      while (k !== key(sx, sy)) { out.push({ x: (k % W) + 0.5, y: Math.floor(k / W) + 0.5 }); k = came.get(k); }
+      for (let k = ck; k !== start; k = came[k]) out.push({ x: (k % W) + 0.5, y: Math.floor(k / W) + 0.5 });
       return out.reverse();
     }
+    const cx = ck % W, cy = (ck - cx) / W, cg = gScore[ck];
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if (!dx && !dy) continue;
-      const nx = cur.x + dx, ny = cur.y + dy;
+      const nx = cx + dx, ny = cy + dy;
       if (!world.walkable(nx, ny)) continue;
-      if (dx && dy && (!world.walkable(cur.x + dx, cur.y) || !world.walkable(cur.x, cur.y + dy))) continue;
-      const nk = key(nx, ny);
-      if (closed.has(nk)) continue;
-      const g = cur.g + (dx && dy ? 1.414 : 1);
-      if (g < (gScore.get(nk) ?? Infinity)) {
-        gScore.set(nk, g); came.set(nk, ck);
-        open.push({ x: nx, y: ny, g, f: g + h(nx, ny) });
+      if (dx && dy && (!world.walkable(cx + dx, cy) || !world.walkable(cx, cy + dy))) continue;
+      const nk = ny * W + nx;
+      if (closedStamp[nk] === gen) continue;
+      const g = cg + (dx && dy ? 1.414 : 1);
+      if (stamp[nk] !== gen || g < gScore[nk]) {
+        stamp[nk] = gen; gScore[nk] = g; came[nk] = ck;
+        push(nk, g + h(nx, ny));
       }
     }
   }

@@ -69,7 +69,8 @@ export class Zone {
 
   // ---------------------------------------------------------------- joueurs
   addPlayer(char, send) {
-    const pos = char.pos && this.world.walkable(Math.floor(char.pos.x), Math.floor(char.pos.y))
+    // Position sauvegardée, si elle date de la carte actuelle (sinon retour au temple).
+    const pos = char.pos && (char.pos.v ?? 1) === (this.world.version ?? 1) && this.world.walkable(Math.floor(char.pos.x), Math.floor(char.pos.y))
       ? char.pos : { ...this.world.respawn };
     const p = {
       id: `p${nextId++}`, kind: 'player', char, send,
@@ -94,7 +95,7 @@ export class Zone {
   }
 
   persist(p) {
-    p.char.pos = p.dead ? null : { x: p.x, y: p.y };
+    p.char.pos = p.dead ? null : { x: p.x, y: p.y, v: this.world.version ?? 1 };
     this.onSave(p.char);
   }
 

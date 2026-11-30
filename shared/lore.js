@@ -92,7 +92,7 @@ export const NPCS = {
   hugues: {
     name: 'Hugues', title: 'le Veilleur', look: { body: 0x4a4a52, head: 0xb09078, helm: true }, torch: true,
     schedule: [[6, 20, 'ronde'], [20, 30, 'porte_nord']], wander: 0.5,
-    patrol: ['place', 'porte_est', 'cimetiere_porte', 'porte_nord', 'marche', 'porte_sud'],
+    patrol: ['place', 'porte_est', 'cimetiere_porte', 'porte_nord', 'porte_ouest', 'marche', 'porte_sud'],
     greet: [
       { cond: (c) => !c.known, text: 'Halte. … Vous respirez, c\'est déjà ça. Pas d\'armes tirées dans l\'enceinte.' },
       { cond: (c) => c.night, text: 'Je compte les vivants chaque nuit. Vous êtes dans le compte. Pour l\'instant.' },
@@ -152,7 +152,7 @@ export const NPCS = {
   },
   fennec: {
     name: 'Fennec', title: 'colporteur', look: { body: 0x8a6a3a, head: 0xc09878, hat: true },
-    schedule: [[9, 19, 'marche'], [19, 33, 'taverne_coin']], wander: 0.4,
+    schedule: [[9, 19, 'echoppe'], [19, 33, 'taverne_coin']], wander: 0.4,
     greet: [
       { cond: (c) => !c.known, text: 'Fennec, colporteur, pour vous servir ! Je déballe bientôt, la route du col était… cendreuse.' },
       { text: 'Toujours en vie ? Excellent pour les affaires.' },
@@ -182,15 +182,15 @@ export const NPC_EXCHANGES = [
 
 // --- Inscriptions et écrits trouvés dans le monde ---------------------------------
 export const LORE_OBJECTS = [
-  { id: 'registre', kind: 'livre', x: 50.5, y: 36.7, title: 'Registre des sépultures', flag: 'lu_registre',
+  { id: 'registre', kind: 'livre', x: 52.5, y: 43.7, title: 'Registre des sépultures', flag: 'lu_registre',
     text: '… Frère Odon, quatre-vingts ans, de vieillesse. — Couché.\nMarthe, lavandière, de la fièvre. — Couchée.\nMélis, fille de Sœur Aldegonde, sept ans, de la fièvre. — Couchée.\n\n(La ligne suivante a été grattée au couteau. On devine un seul mot : « Rouverte ».)' },
-  { id: 'stele', kind: 'stele', x: 33.5, y: 70.5, title: 'Stèle à l\'entrée des ruines', flag: 'lu_stele',
+  { id: 'stele', kind: 'stele', x: 44.5, y: 101.5, title: 'Stèle à l\'entrée des ruines', flag: 'lu_stele',
     text: 'ICI LA MÈRE-CLOCHE, FONDUE DES CENDRES DE NOS PÈRES.\nSONNÉE À L\'ENDROIT, ELLE COUCHE LES MORTS.\nSONNÉE À REBOURS, ELLE LES APPELLE.\nQUE NUL NE LA SONNE À REBOURS.' },
-  { id: 'chasseur', kind: 'note', x: 38.5, y: 20.5, title: 'Carnet de chasseur, détrempé', flag: 'lu_chasseur',
+  { id: 'chasseur', kind: 'note', x: 52.5, y: 24.5, title: 'Carnet de chasseur, détrempé', flag: 'lu_chasseur',
     text: 'Troisième jour. Le cerf que j\'ai abattu hier s\'est relevé pendant que je le dépeçais. Il est reparti vers le sud-ouest, à moitié vidé.\nLes loups n\'ont plus rien à manger qui reste mort. Ils commencent à regarder vers le village.\nJe redescends demain. Si la cendre me laisse.' },
-  { id: 'gobelin', kind: 'note', x: 77.5, y: 50.5, title: 'Peau griffonnée', flag: 'lu_gobelin',
+  { id: 'gobelin', kind: 'note', x: 110.5, y: 66.5, title: 'Peau griffonnée', flag: 'lu_gobelin',
     text: '(Des dessins maladroits, au charbon.)\nMorceau qui chante = morts marchent.\nMorceau qui chante PAS = morts dorment.\nPrendre morceaux. Mettre sous nos morts.\nHumains gardent grosse cloche cassée. Humains pas comprendre.' },
-  { id: 'tombe_abbe', kind: 'tombe', x: 25.5, y: 80.5, title: 'Tombe de l\'abbé', flag: 'lu_tombe',
+  { id: 'tombe_abbe', kind: 'tombe', x: 30.5, y: 114.5, title: 'Tombe de l\'abbé', flag: 'lu_tombe',
     text: 'DOM HÉLIER, ABBÉ DU GLAS.\nIL A FAIT FONDRE LA CLOCHE.\nPUISSE-T-ELLE LUI PARDONNER.\n\n(La dalle est fendue. Il n\'y a rien dessous.)' },
 ];
 

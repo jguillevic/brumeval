@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCharacter, validateCreation, deriveStats, levelForXp, pointBuyCost } from '../shared/rules.js';
-import { buildWorld } from '../shared/map.js';
+import { buildWorld, BUILDINGS, DECOR, TEMPLATES } from '../shared/map.js';
 import { findPath } from '../server/pathfinding.js';
 import { Zone } from '../server/zone.js';
 
@@ -38,6 +38,79 @@ test('carte : chemins du village vers chaque région', () => {
   for (const s of w.spawns) assert.ok(findPath(w, w.respawn.x, w.respawn.y, s.x, s.y, 60000), `pas de chemin vers ${s.type}`);
 });
 
+test('carte : chaque porte est accessible depuis le temple', () => {
+  const w = buildWorld();
+  for (const b of BUILDINGS) {
+    if (!b.door) continue;
+    assert.ok(w.walkable(b.entry.x, b.entry.y), `seuil bloqué : ${b.id}`);
+    if (!b.closed) assert.ok(w.walkable(b.door.x, b.door.y), `porte bloquée : ${b.id}`);
+    assert.ok(findPath(w, w.respawn.x, w.respawn.y, b.entry.x, b.entry.y, 60000), `porte inaccessible : ${b.id}`);
+  }
+  // Lieux de travail des villageois et rondes des gardes.
+  for (const p of [...Object.values(w.work).flat(), ...w.patrols.flat(), ...Object.values(w.places)]) {
+    assert.ok(findPath(w, w.respawn.x, w.respawn.y, p.x, p.y, 60000), `lieu inaccessible : ${p.x}, ${p.y}`);
+  }
+});
+
+test('carte : bâtiments et objets ne se chevauchent pas', () => {
+  const occ = new Map();
+  const take = (x, y, who) => { const k = `${x},${y}`; assert.ok(!occ.has(k), `${who} chevauche ${occ.get(k)} en ${k}`); occ.set(k, who); };
+  for (const b of BUILDINGS) for (const t of b.tiles.values()) take(t.x, t.y, b.id);
+  for (const d of DECOR) for (const [cx, cy] of d.cases) take(d.x + cx, d.y + cy, d.key);
+  // Toujours une case libre entre deux bâtiments.
+  for (const a of BUILDINGS) for (const b of BUILDINGS) {
+    if (a.id >= b.id) continue;
+    for (const t of a.tiles.values()) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      assert.ok(!b.tiles.has(`${t.x + dx},${t.y + dy}`), `${a.id} et ${b.id} se touchent`);
+    }
+  }
+  // Les exemplaires de modèles ont la taille de la spécification (échangée en _b) et leur porte sur le bon bord.
+  const homes = BUILDINGS.filter((b) => b.template);
+  assert.ok(homes.filter((b) => b.home).length >= 30, 'un bourg dense : au moins 30 logis');
+  for (const b of homes) {
+    const t = TEMPLATES[b.template], [w, h] = b.orientation === 'b' ? [t.h, t.w] : [t.w, t.h];
+    assert.equal(b.x1 - b.x0 + 1, w, b.id); assert.equal(b.y1 - b.y0 + 1, h, b.id);
+    if (b.orientation === 'b') assert.deepEqual(b.door, { x: b.x1, y: b.y0 + t.door }, b.id);
+    else assert.deepEqual(b.door, { x: b.x0 + t.door, y: b.y1 }, b.id);
+  }
+});
+
+test('villageois : deux journées, rentrés la nuit, gardes à la torche', () => {
+  const w = buildWorld();
+  const zone = new Zone('t', w, { onSave: () => {}, startHour: 6, rng: ((s) => () => ((s = (s * 16807) % 2147483647) / 2147483647))(7) });
+  const msgs = [];
+  const p = zone.addPlayer(buildCharacter(input), (m) => msgs.push(m));
+  const V = zone.npcs.village;
+  assert.ok(V.list.length >= 18 && V.list.length <= 25, `${V.list.length} villageois`);
+  assert.equal(new Set(V.list.filter((v) => v.def.type !== 'garde').map((v) => v.home.id)).size, V.list.filter((v) => v.def.type !== 'garde').length, 'un logis chacun');
+  let seenDay = 0;
+  for (let i = 0; i < 2 * 24 * 60 * 10; i++) {
+    zone.tick(0.1);
+    const h = zone.hour();
+    if (Math.abs(h - 11) < 0.01) seenDay = Math.max(seenDay, V.list.filter((v) => !v.hidden).length);
+    if (Math.abs(h - 2) < 0.01) {
+      for (const v of V.list) {
+        if (v.def.type === 'garde') assert.ok(!v.hidden, `${v.def.name} garde la nuit`);
+        else assert.ok(v.hidden, `${v.def.name}, ${v.def.title}, devrait dormir (${v.activity} en ${v.x.toFixed(1)}, ${v.y.toFixed(1)})`);
+      }
+      const snap = zone.npcs.snapshot().filter((n) => n.villager);
+      assert.ok(snap.length === 4 && snap.every((n) => n.torch && n.sprite.startsWith('villageois_garde')), 'la nuit, seuls les gardes, torche en main');
+    }
+    if (i === 700) { p.x = V.list[0].x + 1; p.y = V.list[0].y; }
+  }
+  assert.ok(seenDay >= 20, `le jour, le bourg vit (${seenDay} dehors)`);
+  // Dialogue court avec un villageois.
+  zone.clock = 14 * 86400 + 11 * 3600;
+  for (let i = 0; i < 20; i++) zone.tick(0.1);
+  const v = V.list.find((x) => !x.hidden && x.def.type !== 'garde');
+  p.x = v.x; p.y = v.y + 1; p.path = [];
+  zone.handle(p, { t: 'talk', id: v.id });
+  for (let i = 0; i < 30 && !msgs.some((m) => m.t === 'dialogue'); i++) zone.tick(0.1);
+  const d = msgs.find((m) => m.t === 'dialogue');
+  assert.ok(d && d.name === v.def.name && d.topics.some((t) => t.id === 'glas'));
+  assert.ok(msgs.some((m) => m.t === 'bark' && m.id.startsWith('v_')), 'les villageois parlent');
+});
+
 test('zone : combat, mort lourde et dépouille', () => {
   const w = buildWorld();
   const msgs = [];
@@ -72,7 +145,7 @@ test('PNJ : emploi du temps, dialogue, indices', () => {
   zone.tick(0.1);
   assert.ok(c.flags.vu_melis, 'la croiser débloque le sujet');
   zone.handle(p, { t: 'talk', id: 'n_bertil' });
-  for (let i = 0; i < 40 && !msgs.some((m) => m.t === 'dialogue'); i++) zone.tick(0.1);
+  for (let i = 0; i < 120 && !msgs.some((m) => m.t === 'dialogue'); i++) zone.tick(0.1);
   const d = msgs.find((m) => m.t === 'dialogue');
   assert.ok(d && d.topics.some((t) => t.id === 'melis'), 'Bertil peut parler de Mélis');
   zone.handle(p, { t: 'read', id: 'registre' });
