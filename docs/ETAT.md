@@ -14,6 +14,13 @@ RPG navigateur isométrique, fantasy sombre, règles D&D SRD 5.2.1, univers orig
 Code : `client/online/`, `shared/online.js`, `client/local-net.js`. Tests : `test/online.test.js`. Reste à vérifier sur le vrai Internet.
 
 ## Fait
+- **Optimisation (novembre 2026)** :
+  - textures déclarées dans un catalogue (`client/textures.js`) et chargées hors de Phaser ; celles du démarrage (décor de base, planches jouables, bâtiments visibles depuis l'arrivée : `client/preload.js`, `startupKeys` de `client/zones.js`) se chargent dès l'écran titre ;
+  - écran de chargement (`#loading`) avec barre de progression : plus d'écran noir ;
+  - service worker (`scripts/sw-template.js` → `dist-web/sw.js`, version web seulement) : cache d'abord pour les fichiers à empreinte, réseau d'abord pour la page, solo hors ligne après une première visite ;
+  - monde découpé en zones de 16 × 16 cases (`client/zones.js`) : sol, arbres, remparts et décor créés près de la caméra seulement ; textures des bâtiments à l'approche, intérieurs près de la porte, planches des personnages quand ils approchent, libérées ensuite ;
+  - objets isolés (`_props`) regroupés en un atlas rogné : **relancer `python3 scripts/atlas-props.py` après un nouveau rendu d'objet** (un test le signale) ;
+  - obscurité en demi-résolution dehors, silhouettes sur masque d'opacité toutes les 4 images, teinte de saison peinte dans le sol.
 - **Graphismes : mode « prérendu » seul** (pixel art, ancien rendu par blocs et bouton « Graphismes » supprimés ; replis minimaux gardés pour les ajouts futurs).
 - **Pause tactique façon BG1**, manuelle par défaut (Espace ou bouton) ; **déplacement au clavier** (ZQSD/WASD/flèches) et joystick tactile.
 - **Portraits Wesnoth (GPL)**, choix à la création, **fiche de personnage façon BG**, portraits des PNJ.
@@ -27,7 +34,7 @@ Code : `client/online/`, `shared/online.js`, `client/local-net.js`. Tests : `tes
 - **Démo publiée sur GitHub Pages : https://jguillevic.github.io/brumeval/** (`.github/workflows/pages.yml`, `npm run build:web` → `dist-web/`). L'artefact claude.ai a été supprimé.
 
 ## À faire ensuite
-- **Optimisation (prioritaire, chantier prêt à relancer)** : écran noir et chargement long au démarrage, ralentissements en sortant des bâtiments. Plan validé : précharger dès l'écran titre, écran de chargement avec barre de progression, service worker (cache, solo hors ligne), découpage de la carte en zones (objets créés seulement près de la caméra, textures des intérieurs/faubourgs/monstres à la demande, atlas), allègements par image (obscurité en demi-résolution, silhouettes testées moins souvent, rien hors champ). Mesurer avant/après.
+- Optimisation, suites possibles : vérifier sur une vraie carte graphique (mesures faites en Canvas et WebGL logiciel) ; plafond de résolution sur très grands écrans si besoin ; atlas des planches de villageois si les requêtes pèsent.
 - Halle du marché ; moulin et ruisseau ; tanneries au bord de l'eau.
 - Intérieurs façon BG : clic sur la porte, zone séparée (église, auberge, forge, boulangerie, échoppe, maison de Garin), même mécanisme que les futurs donjons.
 - Attitudes hors combat (assis, au travail...) : abandonnées pour l'instant, trop chères.
