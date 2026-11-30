@@ -40,7 +40,8 @@ for (const [path, meta] of Object.entries(METAS)) {
 }
 // Variantes d'un objet : 'grave', 'grave.1', 'grave.2'…
 const VARIANTS = {};
-for (const k of Object.keys(PROPS)) (VARIANTS[k.split('.')[0]] ??= []).push(k);
+// Variante pondérée : "poids": n dans le meta la fait revenir n fois plus souvent (remparts).
+for (const k of Object.keys(PROPS)) (VARIANTS[k.split('.')[0]] ??= []).push(...Array(PROPS[k].poids ?? 1).fill(k));
 for (const list of Object.values(VARIANTS)) list.sort();
 
 export function preloadBatiments(scene) {

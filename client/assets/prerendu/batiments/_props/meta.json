@@ -187,108 +187,448 @@
   "ox": 36.0,
   "oy": 135.0
  },
- "rempart_n0": {
-  "ox": 36.0,
-  "oy": 124.0
+ "rempart_n0_0": {
+  "ox": 37.0,
+  "oy": 95.0,
+  "poids": 4
  },
- "rempart_n1": {
-  "ox": 36.0,
-  "oy": 99.0
+ "rempart_n0_0.3": {
+  "ox": 37.0,
+  "oy": 101.0
  },
- "rempart_s0": {
-  "ox": 36.0,
-  "oy": 115.0
+ "rempart_n0_1.2": {
+  "ox": 37.0,
+  "oy": 86.0
  },
- "rempart_s1": {
+ "rempart_n1_0.1": {
   "ox": 36.0,
-  "oy": 105.0
+  "oy": 79.0,
+  "poids": 3
  },
- "rempart_s0.1": {
+ "rempart_n1_0.4": {
   "ox": 36.0,
-  "oy": 115.0
+  "oy": 79.0,
+  "poids": 2
  },
- "rempart_o0": {
+ "rempart_n1_1": {
   "ox": 36.0,
-  "oy": 124.0
+  "oy": 79.0,
+  "poids": 4
  },
- "rempart_o1": {
+ "rempart_n1_1.3": {
   "ox": 36.0,
-  "oy": 99.0
+  "oy": 79.0
  },
- "rempart_e0": {
+ "rempart_n1_1.6": {
   "ox": 36.0,
-  "oy": 115.0
+  "oy": 80.0
  },
- "rempart_e1": {
-  "ox": 36.0,
-  "oy": 105.0
+ "rempart_s0_0.2": {
+  "ox": 37.0,
+  "oy": 86.0,
+  "poids": 2
  },
- "rempart_e0.1": {
-  "ox": 36.0,
-  "oy": 115.0
+ "rempart_s0_0.5": {
+  "ox": 40.0,
+  "oy": 87.0
  },
- "rempart_n0o0": {
-  "ox": 36.0,
-  "oy": 122.0
+ "rempart_s0_1.1": {
+  "ox": 37.0,
+  "oy": 83.0,
+  "poids": 3
  },
- "rempart_n0o1": {
-  "ox": 36.0,
-  "oy": 124.0
+ "rempart_s0_1.4": {
+  "ox": 45.0,
+  "oy": 78.0
  },
- "rempart_n1o0": {
-  "ox": 36.0,
-  "oy": 124.0
+ "rempart_s1_0": {
+  "ox": 37.0,
+  "oy": 83.0,
+  "poids": 4
  },
- "rempart_n1o1": {
-  "ox": 36.0,
-  "oy": 99.0
+ "rempart_s1_1": {
+  "ox": 37.0,
+  "oy": 83.0,
+  "poids": 4
  },
- "rempart_n0e0": {
-  "ox": 36.0,
-  "oy": 124.0
+ "rempart_o0_0": {
+  "ox": 37.0,
+  "oy": 98.0,
+  "poids": 4
  },
- "rempart_n0e1": {
-  "ox": 36.0,
-  "oy": 124.0
+ "rempart_o0_0.3": {
+  "ox": 40.0,
+  "oy": 101.0
  },
- "rempart_n1e0": {
-  "ox": 36.0,
-  "oy": 115.0
+ "rempart_o0_1.2": {
+  "ox": 37.0,
+  "oy": 87.0
  },
- "rempart_n1e1": {
-  "ox": 36.0,
-  "oy": 99.0
+ "rempart_o1_0.1": {
+  "ox": 37.0,
+  "oy": 78.0,
+  "poids": 3
  },
- "rempart_s0o0": {
-  "ox": 36.0,
-  "oy": 124.0
+ "rempart_o1_0.4": {
+  "ox": 37.0,
+  "oy": 79.0,
+  "poids": 2
  },
- "rempart_s0o1": {
-  "ox": 36.0,
-  "oy": 115.0
+ "rempart_o1_1": {
+  "ox": 37.0,
+  "oy": 78.0,
+  "poids": 4
  },
- "rempart_s1o0": {
-  "ox": 36.0,
-  "oy": 124.0
+ "rempart_o1_1.3": {
+  "ox": 37.0,
+  "oy": 78.0
  },
- "rempart_s1o1": {
-  "ox": 36.0,
-  "oy": 99.0
+ "rempart_o1_1.6": {
+  "ox": 37.0,
+  "oy": 80.0
  },
- "rempart_s0e0": {
-  "ox": 36.0,
-  "oy": 115.0
+ "rempart_e0_0.2": {
+  "ox": 37.0,
+  "oy": 85.0,
+  "poids": 2
  },
- "rempart_s0e1": {
-  "ox": 36.0,
-  "oy": 115.0
+ "rempart_e0_0.5": {
+  "ox": 37.0,
+  "oy": 87.0
  },
- "rempart_s1e0": {
-  "ox": 36.0,
-  "oy": 115.0
+ "rempart_e0_1.1": {
+  "ox": 37.0,
+  "oy": 85.0,
+  "poids": 3
  },
- "rempart_s1e1": {
+ "rempart_e0_1.4": {
+  "ox": 37.0,
+  "oy": 79.0
+ },
+ "rempart_e1_0": {
   "ox": 36.0,
-  "oy": 105.0
+  "oy": 83.0,
+  "poids": 4
+ },
+ "rempart_e1_1": {
+  "ox": 36.0,
+  "oy": 83.0,
+  "poids": 4
+ },
+ "rempart_n0o0_00": {
+  "ox": 37.0,
+  "oy": 100.0
+ },
+ "rempart_n1o1_11": {
+  "ox": 37.0,
+  "oy": 78.0
+ },
+ "rempart_n1e0_01": {
+  "ox": 37.0,
+  "oy": 85.0
+ },
+ "rempart_s0o1_10": {
+  "ox": 37.0,
+  "oy": 87.0
+ },
+ "rempart_s0e0_00": {
+  "ox": 37.0,
+  "oy": 88.0
+ },
+ "rempart_s1e1_11": {
+  "ox": 37.0,
+  "oy": 83.0
+ },
+ "rempart_n0_0.1": {
+  "ox": 37.0,
+  "oy": 92.0,
+  "poids": 3
+ },
+ "rempart_n0_1": {
+  "ox": 37.0,
+  "oy": 94.0,
+  "poids": 4
+ },
+ "rempart_n0_1.3": {
+  "ox": 37.0,
+  "oy": 101.0
+ },
+ "rempart_n1_0.2": {
+  "ox": 36.0,
+  "oy": 79.0
+ },
+ "rempart_n1_0.5": {
+  "ox": 38.0,
+  "oy": 79.0
+ },
+ "rempart_n1_1.1": {
+  "ox": 36.0,
+  "oy": 79.0,
+  "poids": 3
+ },
+ "rempart_n1_1.4": {
+  "ox": 36.0,
+  "oy": 79.0,
+  "poids": 2
+ },
+ "rempart_s0_0": {
+  "ox": 37.0,
+  "oy": 84.0,
+  "poids": 4
+ },
+ "rempart_s0_0.3": {
+  "ox": 37.0,
+  "oy": 84.0,
+  "poids": 2
+ },
+ "rempart_s0_0.6": {
+  "ox": 48.0,
+  "oy": 86.0
+ },
+ "rempart_s0_1.2": {
+  "ox": 37.0,
+  "oy": 88.0,
+  "poids": 2
+ },
+ "rempart_s0_1.5": {
+  "ox": 40.0,
+  "oy": 87.0
+ },
+ "rempart_s1_0.1": {
+  "ox": 37.0,
+  "oy": 83.0,
+  "poids": 3
+ },
+ "rempart_s1_1.1": {
+  "ox": 37.0,
+  "oy": 83.0,
+  "poids": 3
+ },
+ "rempart_o0_0.1": {
+  "ox": 37.0,
+  "oy": 93.0,
+  "poids": 3
+ },
+ "rempart_o0_1": {
+  "ox": 37.0,
+  "oy": 94.0,
+  "poids": 4
+ },
+ "rempart_o0_1.3": {
+  "ox": 40.0,
+  "oy": 101.0
+ },
+ "rempart_o1_0.2": {
+  "ox": 37.0,
+  "oy": 79.0
+ },
+ "rempart_o1_0.5": {
+  "ox": 37.0,
+  "oy": 79.0
+ },
+ "rempart_o1_1.1": {
+  "ox": 37.0,
+  "oy": 79.0,
+  "poids": 3
+ },
+ "rempart_o1_1.4": {
+  "ox": 37.0,
+  "oy": 79.0,
+  "poids": 2
+ },
+ "rempart_e0_0": {
+  "ox": 37.0,
+  "oy": 87.0,
+  "poids": 4
+ },
+ "rempart_e0_0.3": {
+  "ox": 37.0,
+  "oy": 82.0,
+  "poids": 2
+ },
+ "rempart_e0_0.6": {
+  "ox": 37.0,
+  "oy": 88.0
+ },
+ "rempart_e0_1.2": {
+  "ox": 37.0,
+  "oy": 86.0,
+  "poids": 2
+ },
+ "rempart_e0_1.5": {
+  "ox": 37.0,
+  "oy": 87.0
+ },
+ "rempart_e1_0.1": {
+  "ox": 36.0,
+  "oy": 83.0,
+  "poids": 3
+ },
+ "rempart_e1_1.1": {
+  "ox": 36.0,
+  "oy": 83.0,
+  "poids": 3
+ },
+ "rempart_n0o1_10": {
+  "ox": 37.0,
+  "oy": 96.0
+ },
+ "rempart_n0e0_00": {
+  "ox": 37.0,
+  "oy": 97.0
+ },
+ "rempart_n1e1_11": {
+  "ox": 36.0,
+  "oy": 78.0
+ },
+ "rempart_s1o0_01": {
+  "ox": 37.0,
+  "oy": 96.0
+ },
+ "rempart_s0e1_10": {
+  "ox": 37.0,
+  "oy": 84.0
+ },
+ "rempart_n0_0.2": {
+  "ox": 37.0,
+  "oy": 86.0
+ },
+ "rempart_n0_1.1": {
+  "ox": 37.0,
+  "oy": 97.0,
+  "poids": 3
+ },
+ "rempart_n1_0": {
+  "ox": 36.0,
+  "oy": 79.0,
+  "poids": 4
+ },
+ "rempart_n1_0.3": {
+  "ox": 36.0,
+  "oy": 78.0
+ },
+ "rempart_n1_0.6": {
+  "ox": 36.0,
+  "oy": 81.0
+ },
+ "rempart_n1_1.2": {
+  "ox": 36.0,
+  "oy": 79.0
+ },
+ "rempart_n1_1.5": {
+  "ox": 38.0,
+  "oy": 79.0
+ },
+ "rempart_s0_0.1": {
+  "ox": 37.0,
+  "oy": 87.0,
+  "poids": 3
+ },
+ "rempart_s0_0.4": {
+  "ox": 37.0,
+  "oy": 79.0
+ },
+ "rempart_s0_1": {
+  "ox": 37.0,
+  "oy": 82.0,
+  "poids": 4
+ },
+ "rempart_s0_1.3": {
+  "ox": 37.0,
+  "oy": 84.0,
+  "poids": 2
+ },
+ "rempart_s0_1.6": {
+  "ox": 48.0,
+  "oy": 85.0
+ },
+ "rempart_s1_0.2": {
+  "ox": 37.0,
+  "oy": 83.0
+ },
+ "rempart_s1_1.2": {
+  "ox": 37.0,
+  "oy": 83.0
+ },
+ "rempart_o0_0.2": {
+  "ox": 42.0,
+  "oy": 86.0
+ },
+ "rempart_o0_1.1": {
+  "ox": 37.0,
+  "oy": 95.0,
+  "poids": 3
+ },
+ "rempart_o1_0": {
+  "ox": 37.0,
+  "oy": 78.0,
+  "poids": 4
+ },
+ "rempart_o1_0.3": {
+  "ox": 37.0,
+  "oy": 79.0
+ },
+ "rempart_o1_0.6": {
+  "ox": 37.0,
+  "oy": 81.0
+ },
+ "rempart_o1_1.2": {
+  "ox": 37.0,
+  "oy": 79.0
+ },
+ "rempart_o1_1.5": {
+  "ox": 37.0,
+  "oy": 79.0
+ },
+ "rempart_e0_0.1": {
+  "ox": 37.0,
+  "oy": 85.0,
+  "poids": 3
+ },
+ "rempart_e0_0.4": {
+  "ox": 37.0,
+  "oy": 79.0
+ },
+ "rempart_e0_1": {
+  "ox": 37.0,
+  "oy": 85.0,
+  "poids": 4
+ },
+ "rempart_e0_1.3": {
+  "ox": 37.0,
+  "oy": 84.0,
+  "poids": 2
+ },
+ "rempart_e0_1.6": {
+  "ox": 37.0,
+  "oy": 84.0
+ },
+ "rempart_e1_0.2": {
+  "ox": 36.0,
+  "oy": 83.0
+ },
+ "rempart_e1_1.2": {
+  "ox": 36.0,
+  "oy": 83.0
+ },
+ "rempart_n1o0_01": {
+  "ox": 37.0,
+  "oy": 91.0
+ },
+ "rempart_n0e1_10": {
+  "ox": 37.0,
+  "oy": 94.0
+ },
+ "rempart_s0o0_00": {
+  "ox": 36.0,
+  "oy": 98.0
+ },
+ "rempart_s1o1_11": {
+  "ox": 36.0,
+  "oy": 79.0
+ },
+ "rempart_s1e0_01": {
+  "ox": 37.0,
+  "oy": 87.0
  }
 }

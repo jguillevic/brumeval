@@ -25,6 +25,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import maisons_lib as L  # noqa: E402
+import rempart as R  # noqa: E402
 from maisons_lib import beam, box, cylinder, point_light, poly  # noqa: E402
 
 T = 0.42      # épaisseur des murs
@@ -40,6 +41,11 @@ MODELES = {
     'grange': dict(taille=(8, 5), porte=3),
     'ecurie': dict(taille=(7, 4), porte=3),
     'tour_garde': dict(taille=(3, 3), porte=1, unique=True),
+    # tours rondes le long des courtines (rempart.py) : un rendu par côté de l'enceinte, tronçons de mur compris
+    'tour_courtine_n': dict(taille=(3, 3), porte=1, unique=True),
+    'tour_courtine_s': dict(taille=(3, 3), porte=1, unique=True),
+    'tour_courtine_o': dict(taille=(3, 3), porte=1, unique=True),
+    'tour_courtine_e': dict(taille=(3, 3), porte=1, unique=True),
     'boulangerie': dict(taille=(6, 5), porte=2, entree=True),
     'echoppe': dict(taille=(5, 5), porte=2, entree=True),
 }
@@ -846,9 +852,19 @@ def _chest(x, y, M):
 # ---------------------------------------------------------------------------
 # Rendu
 # ---------------------------------------------------------------------------
+def b_tour_courtine(side):
+    def f(C):
+        M = make_mats(C, roof='slate', moss=0.4)
+        M['roof'] = L.mat_roof('ardoise_cone', 'd', (0.11, 0.12, 0.14), (0.16, 0.17, 0.19), slate=True, moss=0.35, scale=1.4)
+        R.tour_courtine(M, side)
+        return M
+    return f
+
+
 BUILDERS = {'masure': b_masure, 'maison_petite': b_maison_petite, 'maison': b_maison, 'maison_haute': b_maison_haute,
             'maison_pierre': b_maison_pierre, 'grange': b_grange, 'ecurie': b_ecurie, 'tour_garde': b_tour_garde,
-            'boulangerie': b_boulangerie, 'echoppe': b_echoppe}
+            'boulangerie': b_boulangerie, 'echoppe': b_echoppe,
+            **{f'tour_courtine_{s}': b_tour_courtine(s) for s in 'nsoe'}}
 INT_H = {'boulangerie': 2.4, 'echoppe': 2.35}
 
 
