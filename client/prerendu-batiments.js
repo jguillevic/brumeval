@@ -121,25 +121,28 @@ function columnBounds(key, img) {
   return b;
 }
 
-// Masque d'opacité réduit d'une texture de bâtiment (1 octet par bloc de 2×2 px : 1 si un pixel y dépasse le seuil),
-// pour tester les silhouettes sans lire la texture à chaque image (voir scene.isOccluded).
+// Masque d'opacité réduit d'une texture de bâtiment (un octet par bloc de 2×2 px : 1 si l'opacité moyenne du bloc
+// dépasse le seuil), pour tester les silhouettes sans lire la texture à chaque image (voir scene.isOccluded).
+// L'image est réduite de moitié par le navigateur avant la lecture : quatre fois moins de pixels à parcourir.
 const OPAQUE = new Map(); // clé -> { w, h, bits }
 export function opacityMask(scene, key, threshold = 120) {
   if (OPAQUE.has(key)) return OPAQUE.get(key);
   if (!scene.textures.exists(key)) return null;
   const img = scene.textures.get(key).getSourceImage();
-  const W = img.width, H = img.height, w = Math.ceil(W / 2), h = Math.ceil(H / 2);
+  const w = Math.ceil(img.width / 2), h = Math.ceil(img.height / 2);
   const cv = document.createElement('canvas');
-  cv.width = W; cv.height = H;
+  cv.width = w; cv.height = h;
   const ctx = cv.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(img, 0, 0);
-  const data = ctx.getImageData(0, 0, W, H).data;
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(img, 0, 0, img.width, img.height, 0, 0, img.width / 2, img.height / 2);
+  const data = ctx.getImageData(0, 0, w, h).data;
   const bits = new Uint8Array(w * h);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (data[(y * W + x) * 4 + 3] > threshold) bits[(y >> 1) * w + (x >> 1)] = 1;
+  for (let i = 0; i < w * h; i++) if (data[i * 4 + 3] > threshold) bits[i] = 1;
   const m = { w, h, bits };
   OPAQUE.set(key, m);
   return m;
 }
+export const forgetMask = (key) => OPAQUE.delete(key);
 
 // Vue extérieure découpée en bandes verticales de 32 px, une par diagonale de cases (même x écran),
 // pour que le tri de profondeur avec les personnages reste juste : chaque bande prend la profondeur

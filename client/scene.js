@@ -17,7 +17,7 @@ import { PrerenduDecor } from './prerendu-decor.js';
 import { declared, ensureTexture, hasFailed, release, request } from './textures.js';
 import { ZONE, ENTER_MARGIN, LEAVE_MARGIN, TALL, indexWorld, planZones, zoneBox, zonesNear } from './zones.js';
 import { BASE_KEYS as BASE_TEXTURES } from './preload.js';
-import { buildingKeys, buildingRender, exteriorStrips, interiorImage, interiorMask, propTexture, shadowImage, viewRect, renderGlows, decorImage } from './prerendu-batiments.js';
+import { buildingKeys, buildingRender, opacityMask, forgetMask, exteriorStrips, interiorImage, interiorMask, propTexture, shadowImage, viewRect, renderGlows, decorImage } from './prerendu-batiments.js';
 
 const TW = 64, TH = 32;
 const FAR = 26; // au-delà (en cases), une entité n'a pas de vue : elle est hors de l'écran
@@ -86,7 +86,7 @@ class WorldScene extends Phaser.Scene {
       const w = this.scale.width, h = this.scale.height;
       this.cameras.main.setSize(w, h);
       this.uiCam.setSize(w, h);
-      this.darkRT.resize(w, h);
+      this.makeDarkness();
       this.applyFollowOffset();
     });
     this.ready = true;
@@ -241,19 +241,13 @@ class WorldScene extends Phaser.Scene {
     const z = { objs: [], lamps: [] };
     const ox = (zx * C - zy * C - C) * (TW / 2), oy = (zx * C + zy * C) * (TH / 2);
     const rt = this.add.renderTexture(ox, oy, C * TW, C * TH).setOrigin(0).setDepth(-1000);
+    z.rt = rt; z.zx = zx; z.zy = zy;
+    this.paintGround(z);
     const n0 = this.children.list.length;
-    rt.beginDraw();
     for (let y = zy * C; y < Math.min(this.world.H, zy * C + C); y++) for (let x = zx * C; x < Math.min(W, zx * C + C); x++) {
-      let t = tiles[y * W + x];
-      if (t === T.PROP) t = this.world.propGround.get(y * W + x) ?? T.FLOOR; // objet de décor : dessiné à part
-      const groundType = GROUND.has(t) ? t : (t === T.GRAVE ? T.DEAD : t === T.TREE ? T.GRASS : (t === T.BWALL || t === T.DOOR || t === T.FURN) ? T.BFLOOR : T.FLOOR);
-      const p = iso(x, y);
-      const [gk, gf] = this.decor.groundFrame(groundType, x, y);
-      rt.batchDrawFrame(gk, gf, p.x - TW / 2 - ox, p.y - oy);
       // Objets en hauteur (arbres, tombes, murs, puits) : sprites séparés pour le tri de profondeur.
-      this.decor.placeObject(t, x, y);
+      this.decor.placeObject(tiles[y * W + x], x, y);
     }
-    rt.endDraw();
     z.objs.push(rt, ...this.children.list.slice(n0));
     // Objets de décor du bourg : rendu Blender s'il existe, sinon l'atlas Flare (des caisses pour un objet inconnu).
     // Profondeur : celle de la case de l'objet la plus proche du spectateur (comme les objets de la carte).
@@ -278,6 +272,31 @@ class WorldScene extends Phaser.Scene {
     for (const l of z.lamps) this.addStatic(l.glow, !hide && !!this.lampsOn);
     this.zones.set(key, z);
     this.lightsDirty = true;
+  }
+
+  // Sol d'une zone, peint dans sa texture de rendu, avec la teinte de saison par-dessus (le losange de la zone).
+  paintGround(z) {
+    const { W, H, tiles } = this.world, C = ZONE, rt = z.rt, ox = rt.x, oy = rt.y;
+    const x0 = z.zx * C, y0 = z.zy * C, x1 = Math.min(W, x0 + C), y1 = Math.min(H, y0 + C);
+    rt.clear();
+    rt.beginDraw();
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      let t = tiles[y * W + x];
+      if (t === T.PROP) t = this.world.propGround.get(y * W + x) ?? T.FLOOR; // objet de décor : dessiné à part
+      const groundType = GROUND.has(t) ? t : (t === T.GRAVE ? T.DEAD : t === T.TREE ? T.GRASS : (t === T.BWALL || t === T.DOOR || t === T.FURN) ? T.BFLOOR : T.FLOOR);
+      const p = iso(x, y);
+      const [gk, gf] = this.decor.groundFrame(groundType, x, y);
+      rt.batchDrawFrame(gk, gf, p.x - TW / 2 - ox, p.y - oy);
+    }
+    const tint = this.weatherFx?.groundTint;
+    if (tint) {
+      this.tintG ??= this.make.graphics({ add: false });
+      const pt = (x, y) => { const p = iso(x, y); return { x: p.x - ox, y: p.y - oy }; };
+      this.tintG.clear().fillStyle(tint.color, tint.alpha).fillPoints([pt(x0, y0), pt(x1, y0), pt(x1, y1), pt(x0, y1)], true);
+      rt.batchDraw(this.tintG, 0, 0);
+    }
+    rt.endDraw();
+    z.tint = tint;
   }
 
   dropZone(key) {
@@ -454,6 +473,7 @@ class WorldScene extends Phaser.Scene {
       if (used.has(key) || !declared(key) || BASE_TEXTURES.includes(key)) continue;
       if (!key.startsWith('bat_') && !key.startsWith('pr_')) continue;
       if (key.startsWith('pr_')) removePrerenduAnims(this, key.slice(3));
+      else forgetMask(key);
       release(this, key);
     }
   }
@@ -551,17 +571,45 @@ class WorldScene extends Phaser.Scene {
   // Obscurité : une texture plein écran sur une seconde caméra, percée par les sources de lumière.
   setupDarkness() {
     const w = this.scale.width, h = this.scale.height;
-    this.darkRT = this.add.renderTexture(0, 0, w, h).setOrigin(0).setDepth(200000);
-    this.cameras.main.ignore(this.darkRT);
     this.uiCam = this.cameras.add(0, 0, w, h);
-    this.uiCam.ignore(this.children.list.filter((o) => o !== this.darkRT));
-    this.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, (go) => { if (go !== this.darkRT) this.uiCam.ignore(go); });
+    this.uiCam.ignore(this.children.list);
+    this.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, (go) => this.uiCam.ignore(go));
+    this.makeDarkness();
     this.lightImg = this.make.image({ key: 'light', add: false }).setOrigin(0.5);
     this.hour = 16;
   }
 
+  // Dehors, l'obscurité est un dégradé doux : calculée en demi-résolution (4 fois moins de pixels à effacer et
+  // remplir à chaque image), puis agrandie (écart mesuré : 2/255 au plus). Dans un bâtiment, la découpe suit
+  // exactement l'image de l'intérieur : pleine résolution. Deux textures de taille fixe, recréées si la fenêtre
+  // change de taille (rétrécir une texture de rendu existante la décale en WebGL).
+  makeDarkness() {
+    const w = this.scale.width, h = this.scale.height;
+    for (const rt of [this.darkFull, this.darkHalf]) rt?.destroy();
+    const make = (k) => {
+      const rt = this.add.renderTexture(0, 0, Math.ceil(w * k), Math.ceil(h * k)).setOrigin(0).setScale(1 / k).setDepth(200000);
+      rt.cameraFilter = 0; // vue par la seule caméra d'interface
+      this.cameras.main.ignore(rt);
+      return rt;
+    };
+    this.darkFull = make(1);
+    this.darkHalf = make(0.5);
+    this.darkK = null;
+    this.sizeDarkness();
+  }
+
+  sizeDarkness() {
+    const k = this.space ? 1 : 0.5;
+    if (k === this.darkK) return;
+    this.darkK = k;
+    this.darkRT = k === 1 ? this.darkFull : this.darkHalf;
+    this.darkFull.setVisible(k === 1);
+    this.darkHalf.setVisible(k !== 1);
+  }
+
   drawDarkness(time) {
-    const cam = this.cameras.main, z = cam.zoom, rt = this.darkRT;
+    this.sizeDarkness();
+    const cam = this.cameras.main, k = this.darkK, z = cam.zoom * k, rt = this.darkRT;
     const season = SEASONS.find((x) => x.id === this.cal?.season) ?? SEASONS[2];
     const wdark = { couvert: 0.05, brume: 0.05, pluie: 0.1, orage: 0.18, neige: 0.04, cendres: 0.12 }[this.meteo?.type] ?? 0;
     const dark = this.space ? 0.35 : Math.min(0.95, skyDarkness(this.hour, season) + wdark * (this.meteo?.intensity ?? 0));
@@ -592,7 +640,7 @@ class WorldScene extends Phaser.Scene {
     rt.fill(0x030408, dark * (1 - 0.75 * lit));
     const light = (wx, wy, radius, strength = 1) => {
       const sx = (wx - cam.worldView.x) * z, sy = (wy - cam.worldView.y) * z;
-      if (sx < -radius || sy < -radius || sx > cam.width + radius || sy > cam.height + radius) return;
+      if (sx < -radius * z || sy < -radius * z || sx > cam.width * k + radius * z || sy > cam.height * k + radius * z) return;
       this.lightImg.setScale((radius * 2 * z) / 256).setAlpha(strength);
       rt.erase(this.lightImg, sx, sy);
     };
@@ -775,6 +823,9 @@ class WorldScene extends Phaser.Scene {
       // Lanternes allumées du soir à l'aube.
       const on = !!this.cal && this.cal.period !== 'jour';
       if (on !== this.lampsOn) { this.lampsOn = on; const hide = this.hideWorld(); for (const l of this.lamps) this.want(l.glow, on && !hide); }
+      // Nouvelle saison : la teinte du sol est repeinte dans les zones existantes.
+      const tint = this.weatherFx?.groundTint;
+      for (const z of this.zones.values()) if (z.tint !== tint) this.paintGround(z);
       if (this.followed) this.updateZones();
       this.cull();
       this.collectTextures(time);
@@ -797,9 +848,11 @@ class WorldScene extends Phaser.Scene {
       }
       const p = iso(v.x, v.y);
       v.container.setPosition(p.x, p.y);
-      if (v.pr && !this.frozen) this.animatePrerendu(v, time);
+      if (v.pr && !this.frozen && v.container.visible) this.animatePrerendu(v, time); // hors champ : rien à animer
       if (v.pr && v.torch?.visible) v.torch.setPosition(...(TORCH_HAND[v.dir] ?? TORCH_HAND[6]));
-      v.container.setDepth((v.x + v.y) * 10 + (v.kind === 'loot' ? 6 : v.kind === 'lore' ? 4 : 1));
+      // Profondeur changée seulement si elle change : chaque setDepth relance le tri de toute la liste d'affichage.
+      const depth = (v.x + v.y) * 10 + (v.kind === 'loot' ? 6 : v.kind === 'lore' ? 4 : 1);
+      if (v.container.depth !== depth) v.container.setDepth(depth);
       if (v.bubble) v.bubble.setPosition(v.container.x, v.container.y - v.h - 30 - this.bubbleLift(v)).setVisible(v.container.visible);
     }
     this.updateGhosts();
@@ -809,19 +862,26 @@ class WorldScene extends Phaser.Scene {
     }
     const t = this.targetId && this.views.get(this.targetId);
     this.ring.setVisible(!!t);
-    if (t) this.ring.setPosition(t.container.x, t.container.y).setDepth(t.container.depth - 1);
+    if (t) { this.ring.setPosition(t.container.x, t.container.y); if (this.ring.depth !== t.container.depth - 1) this.ring.setDepth(t.container.depth - 1); }
   }
-
-  // Décor prêt autour de la caméra (tout est construit d'un coup pour l'instant).
-  worldReady() { return true; }
 
   // Silhouette à travers les bâtiments (comme dans Baldur's Gate) : si un bâtiment situé devant un joueur
   // le recouvre réellement (pixel opaque de son image), on dessine une copie translucide par-dessus.
+  // Le test n'est refait que toutes les 4 images (décalées d'une vue à l'autre), ou plus tôt si la vue a bougé de
+  // plusieurs pixels ; entre deux, la silhouette suit simplement le personnage.
   updateGhosts() {
     if (!this.buildings) return;
+    this.ghostFrame = (this.ghostFrame ?? 0) + 1;
+    let n = 0;
     for (const v of this.views.values()) {
       if (v.kind !== 'player' && v.kind !== 'npc') continue;
-      const occluded = v.container.visible && !this.space && this.isOccluded(v);
+      n++;
+      let occluded = false;
+      if (v.container.visible && !this.space) {
+        const c = v.container, moved = !v.occAt || Math.abs(c.x - v.occAt.x) > 6 || Math.abs(c.y - v.occAt.y) > 6 || c.depth !== v.occAt.d;
+        if (moved || (this.ghostFrame + n) % 4 === 0) { v.occ = this.isOccluded(v); v.occAt = { x: c.x, y: c.y, d: c.depth }; }
+        occluded = v.occ;
+      } else v.occAt = null;
       if (occluded && !v.ghost) {
         v.ghost = this.add.sprite(0, 0, v.sprite.texture.key, v.sprite.frame.name).setDepth(150000);
         v.ghostLabel = this.add.text(0, 0, '', { fontFamily: FONT_NOM, fontSize: '13px', fontStyle: '600', color: '#e8d9a8', stroke: '#0a0806', strokeThickness: 3 }).setOrigin(0.5).setDepth(150001);
@@ -839,7 +899,8 @@ class WorldScene extends Phaser.Scene {
     }
   }
 
-  // Plusieurs points du corps (tête, buste, jambes, côtés) : il suffit que l'un soit caché.
+  // Plusieurs points du corps (tête, buste, jambes, côtés) : il suffit que l'un soit caché. L'opacité vient d'un
+  // masque réduit calculé une fois par texture (opacityMask), pas d'une lecture de la texture à chaque image.
   isOccluded(v) {
     const cx = Math.round(v.container.x), by = Math.round(v.container.y), d = v.container.depth, h = v.h;
     const pts = [[0, 0.75], [0, 0.45], [0, 0.15], [-6, 0.45], [6, 0.45]].map(([dx, f]) => [cx + dx, by - h * f]);
@@ -856,10 +917,14 @@ class WorldScene extends Phaser.Scene {
         if (!o.visible || o.depth <= d) continue;
         const key = o.texture.key;
         if (!key.startsWith('bat_') || key.endsWith('_ombre')) continue;
+        let mask = null;
         for (const [px, py] of pts) {
           const lx = (px - o.x) / o.scaleX, ly = (py - o.y) / o.scaleY;
           if (lx < 0 || ly < 0 || lx >= o.frame.width || ly >= o.frame.height) continue;
-          if (this.textures.getPixelAlpha(Math.floor(lx), Math.floor(ly), key, o.frame.name) > 120) return true;
+          mask ??= opacityMask(this, key);
+          if (!mask) break;
+          const sx = (o.frame.cutX + Math.floor(lx)) >> 1, sy = (o.frame.cutY + Math.floor(ly)) >> 1;
+          if (mask.bits[sy * mask.w + sx]) return true;
         }
       }
     }

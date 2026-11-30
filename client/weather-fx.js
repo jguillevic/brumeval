@@ -5,9 +5,6 @@
 import Phaser from 'phaser';
 import { DISABLED_WEATHERS } from '../shared/calendar.js';
 
-const TW = 64, TH = 32;
-const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
-
 // Teinte du sol selon la saison (sous les ombres et les personnages).
 const SEASON_TINT = {
   printemps: { color: 0x3a6a2a, alpha: 0.06 },
@@ -34,10 +31,9 @@ export class WeatherFx {
     this.textures();
     const w = scene.scale.width, h = scene.scale.height;
 
-    // --- Monde (caméra principale) : teinte de saison et manteau de neige par plaques.
-    const pts = [iso(0, 0), iso(world.W, 0), iso(world.W, world.H), iso(0, world.H)];
-    this.tint = scene.add.graphics().setDepth(-960).setAlpha(0);
-    this.tintPts = pts;
+    // --- Monde (caméra principale) : manteau de neige par plaques. La teinte de saison du sol (groundTint) est
+    // peinte par la scène dans les textures du sol de chaque zone (pas un aplat de plus à chaque image).
+    this.groundTint = null;
     this.snowGround = scene.add.tileSprite(0, 0, w, h, 'neige_sol').setOrigin(0).setScrollFactor(0).setDepth(-955).setAlpha(0);
 
     // --- Écran (caméra d'interface, au-dessus de l'obscurité).
@@ -71,7 +67,7 @@ export class WeatherFx {
       this.snowFar, this.snowNear, this.ashFall, this.flash];
     // Visibles seulement par la caméra d'interface (le crochet d'ajout les masque par défaut pour elle).
     for (const o of this.screenObjs) { o.cameraFilter = 0; scene.cameras.main.ignore(o); }
-    for (const o of [this.tint, this.snowGround]) uiCam.ignore(o);
+    uiCam.ignore(this.snowGround);
     scene.scale.on('resize', () => this.resize());
   }
 
@@ -154,10 +150,8 @@ export class WeatherFx {
     }
     this.wind += (this.windTarget - this.wind) * Math.min(1, dt * 0.8);
 
-    // Sol : teinte de saison, et neige par plaques accrochée au monde.
-    const st = SEASON_TINT[season];
-    if (this.tintColor !== st.color) { this.tint.clear().fillStyle(st.color, 1).fillPoints(this.tintPts, true); this.tintColor = st.color; }
-    this.tint.setAlpha(st.alpha);
+    // Sol : teinte de saison (lue par la scène), et neige par plaques accrochée au monde.
+    this.groundTint = SEASON_TINT[season];
     const want = t === 'neige' ? 0.35 + 0.55 * (meteo.intensity ?? 0) : 0; // pas de manteau d'hiver tant que la neige est désactivée
     this.snowCover += (want - this.snowCover) * Math.min(1, dt / (want > this.snowCover ? 50 : 160));
     this.snowGround.setAlpha(this.snowCover).setTilePosition(cam.scrollX, cam.scrollY);
