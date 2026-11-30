@@ -3,6 +3,7 @@
 // des nappes de brume et de neige accrochées au monde (elles défilent avec la caméra), et un étalonnage
 // de couleur propre à chaque temps.
 import Phaser from 'phaser';
+import { DISABLED_WEATHERS } from '../shared/calendar.js';
 
 const TW = 64, TH = 32;
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
@@ -97,7 +98,7 @@ export class WeatherFx {
     };
     radial('flocon_flou', 10, '255,255,255', 0.35);
     const ash = sc.textures.createCanvas('cendre_flocon', 8, 8), actx = ash.getContext();
-    actx.fillStyle = 'rgba(150,145,138,0.9)';
+    actx.fillStyle = 'rgba(70,64,60,0.9)'; // cendre sombre, pas de la neige
     actx.beginPath(); actx.moveTo(1, 3); actx.lineTo(5, 0); actx.lineTo(7, 4); actx.lineTo(3, 7); actx.closePath(); actx.fill();
     ash.refresh();
     this.noiseTexture('brouillard', 256, [176, 180, 186], 0.3, 2.2, 6);
@@ -140,7 +141,7 @@ export class WeatherFx {
 
   // ---------------------------------------------------------------- image par image
   update(dt, cal, meteo, inside) {
-    const t = meteo?.type ?? 'clair', k = inside ? 0 : (meteo?.intensity ?? 0);
+    const t0 = meteo?.type ?? 'clair', t = DISABLED_WEATHERS.has(t0) ? 'couvert' : t0, k = inside ? 0 : (meteo?.intensity ?? 0);
     const cam = this.scene.cameras.main;
     const season = cal?.season ?? 'automne';
 

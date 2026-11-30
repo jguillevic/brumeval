@@ -1,11 +1,12 @@
 // Météo du monde, la même pour tous les joueurs. Chaîne de Markov douce : le temps change toutes les
 // 2 à 6 heures de jeu, tiré selon le climat de la saison, et l'intensité monte et descend progressivement.
-import { CLIMATE, WEATHERS } from '../shared/calendar.js';
+import { CLIMATE, DISABLED_WEATHERS, WEATHERS } from '../shared/calendar.js';
 
 export class Weather {
   constructor(rng = Math.random, init = null) {
     this.rng = rng;
-    this.type = init?.type ?? 'couvert';
+    // Un temps désactivé (la neige) sauvegardé dans une ancienne partie est remplacé tout de suite.
+    this.type = init?.type && !DISABLED_WEATHERS.has(init.type) ? init.type : 'couvert';
     this.intensity = init?.intensity ?? 0.6;
     this.target = init?.target ?? this.intensity;
     this.next = init?.next ?? 3 * 3600;   // secondes de jeu avant le prochain changement

@@ -66,9 +66,21 @@ function decode(ctx, ab) {
     if (p?.then) p.then(ok, ko);
   });
 }
+// Les fichiers intégrés à la page (démo solo) sont des URL « data: » : on les décode nous-mêmes, car certaines
+// pages hôtes (aperçus, artefacts) interdisent fetch() sur ce type d'adresse.
+function dataUrlToBuffer(url) {
+  const i = url.indexOf(',');
+  const meta = url.slice(5, i), body = url.slice(i + 1);
+  if (meta.endsWith(';base64')) {
+    const bin = atob(body), out = new Uint8Array(bin.length);
+    for (let k = 0; k < bin.length; k++) out[k] = bin.charCodeAt(k);
+    return out.buffer;
+  }
+  return new TextEncoder().encode(decodeURIComponent(body)).buffer;
+}
 async function loadBuffer(ctx, url) {
-  const res = await fetch(url);
-  return decode(ctx, await res.arrayBuffer());
+  const ab = url.startsWith('data:') ? dataUrlToBuffer(url) : await (await fetch(url)).arrayBuffer();
+  return decode(ctx, ab);
 }
 // Fichiers en boucle : la boucle exacte (loopLen secondes) est précédée de PRE s de sa fin et suivie de PRE s de son début,
 // pour que le décodeur MP3 ait du contexte aux points de bouclage (pas de clic). Chromium et Firefox retirent le délai

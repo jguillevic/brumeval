@@ -229,9 +229,11 @@ class WorldScene extends Phaser.Scene {
       ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
       tex.refresh();
     }
+    // Cendre : petit éclat sombre et irrégulier (pas un flocon rond et clair).
     g.clear();
-    g.fillStyle(0xbab2a6).fillCircle(2, 2, 2);
-    g.generateTexture('ash', 4, 4);
+    g.fillStyle(0x4a4440).fillTriangle(0, 1, 4, 0, 2, 3);
+    g.fillStyle(0x2e2a28).fillTriangle(2, 3, 4, 0, 4, 3);
+    g.generateTexture('ash', 5, 4);
     g.destroy();
   }
 
@@ -455,8 +457,8 @@ class WorldScene extends Phaser.Scene {
   makeAsh() {
     // Cendres qui tombent, attachées à la caméra.
     this.ash = this.add.particles(0, 0, 'ash', {
-      x: { min: 0, max: 2000 }, y: -10, lifespan: 9000, speedY: { min: 15, max: 35 }, speedX: { min: -10, max: 10 },
-      scale: { min: 0.3, max: 0.9 }, alpha: { start: 0.5, end: 0 }, frequency: 120, quantity: 1,
+      x: { min: 0, max: 2000 }, y: -10, lifespan: 12000, speedY: { min: 8, max: 18 }, speedX: { min: -14, max: 6 },
+      scale: { min: 0.5, max: 1 }, rotate: { start: 0, end: 540 }, alpha: { start: 0.7, end: 0 }, frequency: 420, quantity: 1,
     }).setScrollFactor(0).setDepth(100000);
   }
 
@@ -668,7 +670,7 @@ class WorldScene extends Phaser.Scene {
 
   update(time, delta) {
     this.weatherFx?.update(delta / 1000, this.cal, this.meteo, !!this.space);
-    if (this.ash) this.ash.frequency = this.meteo?.type === 'cendres' && !this.space ? Math.max(12, 120 - 108 * this.meteo.intensity) : 120;
+    if (this.ash) this.ash.frequency = this.meteo?.type === 'cendres' && !this.space ? Math.max(60, 420 - 360 * this.meteo.intensity) : 420;
     const meV = this.views.get(this.myId);
     if (meV && this.buildings) this.refreshSpace(buildingAt(meV.x, meV.y));
     for (const v of this.views.values()) v.container.setVisible(buildingAt(v.x, v.y) === this.space);
