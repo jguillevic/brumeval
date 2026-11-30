@@ -12,7 +12,7 @@ Auteurs : Clint Bellanger et les contributeurs de Flare (« Flare Team »), sauf
 
 **Modifications** : les fichiers de `client/assets/prerendu/` sont des **œuvres dérivées** : calques de l'avatar superposés,
 poses extraites (attente, course, attaque) et réarrangées en planches 8 directions × 16 poses, réduites, éclaircies,
-réduites à 256 couleurs. Script : `scripts/prerendu-atlas.py`. Ces planches sont donc diffusées sous **CC-BY-SA 3.0**
+réduites à 256 couleurs ; pour les PNJ (`npc_*.png`), chaque calque est en plus recoloré (teinte, saturation, valeur). Script : `scripts/prerendu-atlas.py`. Ces planches sont donc diffusées sous **CC-BY-SA 3.0**
 (https://creativecommons.org/licenses/by-sa/3.0/).
 
 | Fichier Brumeval | Fichiers Flare d'origine | Auteur | Licence |
@@ -24,6 +24,13 @@ réduites à 256 couleurs. Script : `scripts/prerendu-atlas.py`. Ces planches so
 | `client/assets/prerendu/squelette.png` | `mods/fantasycore/images/enemies/skeleton.png` + `mods/fantasycore/animations/enemies/skeleton.txt` | Clint Bellanger / Flare Team ; concept de l’épée : Misha (CC-BY 3.0, https://opengameart.org/content/bastardsword001-concept) | CC-BY-SA 3.0 |
 | `client/assets/prerendu/zombie.png` | `mods/fantasycore/images/enemies/zombie.png` + `mods/fantasycore/animations/enemies/zombie.txt` | Clint Bellanger / Flare Team | CC-BY-SA 3.0 |
 | `client/assets/prerendu/goule.png` | `mods/empyrean_campaign/images/enemies/zombie_dark.png` + `mods/empyrean_campaign/animations/enemies/zombie_dark.txt` | Clint Bellanger / Flare Team | CC-BY-SA 3.0 |
+| `client/assets/prerendu/npc_aldegonde.png` (PNJ) | `mods/fantasycore/images/avatar/female/{mage_hood, mage_vest, mage_sleeves, mage_skirt, mage_boots, staff}.png` + animations `mods/fantasycore/animations/avatar/female/*.txt` correspondantes ; recoloré : robe et capuche blanchies, bâton doré | Clint Bellanger / Flare Team | CC-BY-SA 3.0 |
+| `client/assets/prerendu/npc_garin.png` (PNJ) | `mods/fantasycore/images/avatar/male/{head_bald, leather_chest, default_hands, cloth_pants, leather_boots, smith_hammer}.png` + animations `mods/fantasycore/animations/avatar/male/*.txt` correspondantes ; recoloré : cuir assombri en brun, bras nus | Clint Bellanger / Flare Team | CC-BY-SA 3.0 |
+| `client/assets/prerendu/npc_ysabeau.png` (PNJ) | `mods/fantasycore/images/avatar/female/{head_long, cloth_shirt, default_hands, mage_skirt, cloth_sandals}.png` + animations `mods/fantasycore/animations/avatar/female/*.txt` correspondantes ; recoloré : corsage rouge brun, jupe brune | Clint Bellanger / Flare Team | CC-BY-SA 3.0 |
+| `client/assets/prerendu/npc_hugues.png` (PNJ) | `mods/fantasycore/images/avatar/male/{chain_coif, chain_cuirass, leather_gloves, leather_pants, leather_boots, infantry_axe}.png` + animations `mods/fantasycore/animations/avatar/male/*.txt` correspondantes ; recoloré : mailles bleuies, cuir sombre | Clint Bellanger / Flare Team | CC-BY-SA 3.0 |
+| `client/assets/prerendu/npc_melis.png` (PNJ) | `mods/fantasycore/images/avatar/female/{head_long, mage_vest, default_hands, mage_skirt, default_feet}.png` + animations `mods/fantasycore/animations/avatar/female/*.txt` correspondantes ; recoloré : réduite à ~70 %, robe blanc-gris, planche pâlie, désaturée et bleuie | Clint Bellanger / Flare Team | CC-BY-SA 3.0 |
+| `client/assets/prerendu/npc_bertil.png` (PNJ) | `mods/fantasycore/images/avatar/male/{mage_hood, mage_vest, cloth_gloves, mage_skirt, leather_boots, staff}.png` + animations `mods/fantasycore/animations/avatar/male/*.txt` correspondantes ; recoloré : teintes de terre ternes | Clint Bellanger / Flare Team | CC-BY-SA 3.0 |
+| `client/assets/prerendu/npc_fennec.png` (PNJ) | `mods/fantasycore/images/avatar/male/{leather_hood, leather_chest, leather_gloves, leather_pants, leather_boots, dagger}.png` + animations `mods/fantasycore/animations/avatar/male/*.txt` correspondantes ; recoloré : cuir ocre et brun | Clint Bellanger / Flare Team | CC-BY-SA 3.0 |
 | `client/assets/prerendu/meta.json` | dimensions et points d'ancrage calculés à partir des fichiers d'animation ci-dessus | — | CC-BY-SA 3.0 |
 
 URL de chaque fichier : `https://github.com/flareteam/flare-game/blob/c641d2ac2801617f6be3e327454de39250d489b9/<chemin>`.
