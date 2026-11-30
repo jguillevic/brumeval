@@ -14,12 +14,13 @@ RPG navigateur isométrique, fantasy sombre, règles D&D SRD 5.2.1, univers orig
 Code : `client/online/`, `shared/online.js`, `client/local-net.js`. Tests : `test/online.test.js`. Reste à vérifier sur le vrai Internet.
 
 ## Fait
+- **Graphismes : mode « prérendu » seul** (pixel art, ancien rendu par blocs et bouton « Graphismes » supprimés ; replis minimaux gardés pour les ajouts futurs).
 - **Pause tactique façon BG1**, manuelle par défaut (Espace ou bouton) ; **déplacement au clavier** (ZQSD/WASD/flèches) et joystick tactile.
 - **Portraits Wesnoth (GPL)**, choix à la création, **fiche de personnage façon BG**, portraits des PNJ.
 - **Personnages refaits en 3D** à partir des sources de Flare (10 planches : Garin, Bertil, Mélis, Fennec, Aldegonde, gardes...), villageois (19 planches) et PNJ prérendus.
 - **Enceinte et remparts** : remparts sur textures photo Poly Haven (CC0), courtine de 2 cases d'épaisseur rendue par morceaux, chemin de ronde, tours de courtine et tours de garde aux portes.
 - **Faubourgs** du Relais (nord, route de la forêt) et des Tanneurs (sud), hors les murs.
-- Grand bourg 128×128 : marché, 30 logis, boulangerie, échoppe, ferme, écuries (ferme, relais, auberge), gibet hors les murs (chemin de l'ouest), croix de carrefour (3), 24 villageois avec routines. Spec : `docs/village-spec.md`.
+- Grand bourg 128×128 : marché, 25 logis dans les murs, boulangerie, échoppe, ferme, écuries (ferme, relais, auberge), gibet hors les murs (chemin de l'ouest), croix de carrefour (3), 24 villageois avec routines. Spec : `docs/village-spec.md`.
 - **Analyse historique** du village : `docs/village-historique.md`.
 - Interface refaite (pierre/laiton/parchemin, Cinzel/EB Garamond/IM Fell) ; textes Phaser (noms, lieux, bulles) alignés dessus ; bulles de dialogue décalées ou différées quand elles se chevauchent.
 - Son : musiques Flare, ambiance positionnelle, bruitages. Calendrier, saisons, météo.

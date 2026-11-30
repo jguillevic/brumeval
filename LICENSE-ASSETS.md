@@ -1,9 +1,9 @@
 # Licences des images et des sons
 
-Le code de Brumeval et les graphismes générés par le code (pixel art, mode « ancien ») ne sont pas concernés ici, ni les sons synthétisés par le code.
+Le code de Brumeval et les petites textures générées par le code (silhouettes de repli, coffre, lueurs) ne sont pas concernés ici, ni les sons synthétisés par le code.
 Ce fichier liste les **images et sons tiers** inclus dans le jeu (sons : voir la dernière partie).
 
-## Personnages prérendus (mode Graphismes : « prérendu »)
+## Personnages prérendus
 
 Source : projet **Flare** — https://github.com/flareteam/flare-game (commit `c641d2ac2801617f6be3e327454de39250d489b9`).
 Licence des graphismes de Flare : **CC-BY-SA 3.0** (versions ultérieures permises), d'après `README.md`, `LICENSE.txt`
@@ -94,7 +94,7 @@ cadrages réglés à la main dans `tools/portraits/cadrages.json`.
 
 # Licences des ressources graphiques
 
-Le code de Brumeval et les graphismes générés par le code (modes « pixel art » et « ancien ») ne sont pas concernés par ce fichier.
+Le code de Brumeval et les petites textures générées par le code ne sont pas concernés par ce fichier.
 
 ## Décor prérendu (`client/assets/prerendu/decor/`)
 

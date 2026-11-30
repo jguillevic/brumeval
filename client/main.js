@@ -12,7 +12,6 @@ import { drawPortrait } from './ui-portrait.js';
 import { focusPosition, npcPortraitId, portraitChoices, portraitEntry, portraitFallback, portraitImg, portraitUrl } from './ui-portraits.js';
 import { sheetHtml } from './ui-sheet.js';
 import { audio, themeFor } from './audio.js';
-import { gfxMode, setGfxMode } from './pixelart.js';
 import { installJoystick, installKeyboardMove } from './clavier.js';
 import { createPauseUi } from './pause-ui.js';
 
@@ -650,17 +649,6 @@ function setToggleLabel(btn, text) {
 }
 setToggleLabel(soundBtn, audio.label());
 soundBtn.addEventListener('click', () => { audio.unlock(); audio.cycleMode(); setToggleLabel(soundBtn, audio.label()); addLog(audio.label(), 'system'); });
-
-// ------------------------------------------------------------------ graphismes
-const gfxBtn = $('#gfx-toggle');
-const GFX_MODES = { prerendu: 'prérendu', pixel: 'pixel art', ancien: 'ancien' };
-const GFX_ORDER = Object.keys(GFX_MODES);
-setToggleLabel(gfxBtn, `Graphismes : ${GFX_MODES[gfxMode()] ?? GFX_MODES.prerendu}`);
-gfxBtn.addEventListener('click', () => {
-  setGfxMode(GFX_ORDER[(GFX_ORDER.indexOf(gfxMode()) + 1) % GFX_ORDER.length]);
-  addLog('Changement de style graphique…', 'system');
-  setTimeout(() => location.reload(), 300);
-});
 
 // ------------------------------------------------------------------ pause tactique (voir pause-ui.js)
 const pauseUi = createPauseUi({ send: (m) => net.send(m), scene: () => game.scene, log: addLog, touch: TOUCH });

@@ -7,8 +7,6 @@ export function preloadFeu(scene) {
   scene.load.spritesheet('pr_feu', feuUrl, { frameWidth: feuMeta.w, frameHeight: feuMeta.h });
 }
 
-export function hasFeu(scene) { return scene.textures.exists('pr_feu'); }
-
 // Crée une flamme animée dont le pied est en (x, y). `scale` : 1 pour un brasero, ~0.5 pour une torche.
 export function makeFeu(scene, x, y, scale = 1) {
   if (!scene.anims.exists('pr_feu')) {

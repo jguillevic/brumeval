@@ -39,7 +39,6 @@ npm run build && npm start   # http://localhost:2567
 ```
 Options : `PORT`, `MAX_PLAYERS` (16 au maximum : une partie en ligne réunit 1 à 16 joueurs), `DB_FILE`, `PAUSE_DROITS` (`tous` par défaut, `hote` pour réserver la pause à l'hôte et aux MJ).
 Machine sans carte graphique ou très lente : ajouter `?canvas` à l'URL.
-Styles graphiques (Menu → Graphismes) : pixel art (par défaut), prérendu (essai : personnages rendus en 3D), ancien.
 
 Démo solo hors ligne (un seul fichier HTML, le serveur tourne dans la page) : `npm run build:solo` → `dist-solo/brumeval-solo.html`.
 
@@ -83,8 +82,8 @@ Tests : `npm test`.
 ## Le grand bourg (v0.12)
 
 - **Cendrefort** (`shared/map.js`) : enceinte de 63 × 57 cases, quatre portes flanquées de tours de guet, grand-rue, rue des Portes, place du marché (étals, fontaine, pilori, lanternes), église et cimetière, auberge, forge, boulangerie et échoppe (on y entre), ferme (grange, écurie, potagers), plus de trente logis dans les rues et ruelles, un hameau aux champs. Plan et formats communs : [docs/village-spec.md](docs/village-spec.md).
-- **Modèles de bâtiments** : `placeTemplate(id, modèle, 'a'|'b', x0, y0)` pose un exemplaire d'un modèle (masure, maison, maison haute, maison de pierre, grange, écurie, tour de guet, boulangerie, échoppe) ; un rendu Blender `<modèle>_<a|b>` sert à tous ses exemplaires (recalés par translation). Sans rendu : blocs et toits dessinés par le code.
-- **Décor** (`DECOR`) : étals, charrettes, tonneaux, bancs, lanternes (allumées du soir à l'aube), arbres, palissades, linge, potagers… rendus Blender s'ils existent (`_props`), sinon dessins simples (`client/props-fallback.js`).
+- **Modèles de bâtiments** : `placeTemplate(id, modèle, 'a'|'b', x0, y0)` pose un exemplaire d'un modèle (masure, maison, maison haute, maison de pierre, grange, écurie, tour de guet, boulangerie, échoppe) ; un rendu Blender `<modèle>_<a|b>` sert à tous ses exemplaires (recalés par translation). Sans rendu : un volume de pierre ou de colombages, en attendant.
+- **Décor** (`DECOR`) : étals, charrettes, tonneaux, bancs, lanternes (allumées du soir à l'aube), arbres, palissades, linge, potagers… rendus Blender (`_props`) ; en attendant un rendu, l'objet Flare le plus proche (caisses par défaut).
 - **Villageois** (`server/villageois.js`, textes dans `shared/villageois.js`) : 24 habitants avec un logis, un métier et une journée (étal, four, champ, linge, ronde…), certains à l'auberge le soir, tous rentrés la nuit sauf les gardes à la torche. Ils se saluent, causent entre eux, saluent le joueur, et laissent parfois filer une rumeur.
 
 ## Calendrier, météo et saisons (v0.11)
@@ -101,7 +100,7 @@ Tests : `npm test`.
   À activer une fois dans le dépôt : *Settings → Pages → Build and deployment → Source : GitHub Actions*.
   Adresse : `https://<compte>.github.io/brumeval/`.
 - **Version en fichiers séparés** : `npm run build:web` → `dist-web/` (page + `assets/`, images converties en WebP quand c'est plus léger,
-  via `scripts/webp.py` et Pillow). `dist-web/artifact.html` est la même page pour une page claude.ai.
+  via `scripts/webp.py` et Pillow).
 - L'ancienne version en un seul fichier reste disponible : `npm run build:solo`.
 
 ## Architecture
@@ -136,7 +135,8 @@ Une `Zone` simule un espace de jeu ; les **donjons instanciés** seront de nouve
 
 ## Graphismes
 
-Menu → **Graphismes** fait défiler trois styles (rechargement de la page) : *pixel art* (par défaut, généré par le code), *prérendu* (décor en rendus 3D façon Baldur's Gate / Diablo, essai) et *ancien* (formes simples).
+Un seul style, *prérendu*, façon Baldur's Gate / Diablo : personnages Flare, bâtiments, objets et flammes rendus dans Blender
+(`tools/blender/`), décor de Flare. Un personnage ou un objet encore sans rendu prend une silhouette ou un objet Flare de repli.
 Le décor prérendu reprend des tuiles de **Flare (le loup et les bâtiments du village sont rendus avec Blender, voir tools/blender/)** (https://github.com/flareteam/flare-game) sous licence **CC-BY-SA 3.0** : attribution obligatoire, et les images modifiées (`client/assets/prerendu/`) restent sous la même licence (partage à l'identique). Détail par fichier : [LICENSE-ASSETS.md](LICENSE-ASSETS.md).
 
 ### Portraits
@@ -152,4 +152,4 @@ Les anciens personnages reçoivent un portrait de leur espèce et de leur classe
 
 Règles : voir [LICENSE-SRD.md](LICENSE-SRD.md).
 
-Images et sons tiers : voir [LICENSE-ASSETS.md](LICENSE-ASSETS.md). Les musiques et bruitages viennent aussi de Flare (CC-BY-SA 3.0, CC-BY 3.0 ou CC0 selon le fichier). Les personnages du mode **Graphismes : prérendu (essai)** viennent du projet [Flare](https://github.com/flareteam/flare-game) sous **CC-BY-SA 3.0** : toute redistribution doit citer les auteurs (attribution), et les images modifiées (nos planches le sont) doivent rester sous la même licence (partage à l'identique). Les planches se régénèrent avec `scripts/prerendu-atlas.py` à partir d'un clone de flare-game.
+Images et sons tiers : voir [LICENSE-ASSETS.md](LICENSE-ASSETS.md). Les musiques et bruitages viennent aussi de Flare (CC-BY-SA 3.0, CC-BY 3.0 ou CC0 selon le fichier). Les personnages prérendus viennent du projet [Flare](https://github.com/flareteam/flare-game) sous **CC-BY-SA 3.0** : toute redistribution doit citer les auteurs (attribution), et les images modifiées (nos planches le sont) doivent rester sous la même licence (partage à l'identique). Les planches se régénèrent avec `scripts/prerendu-atlas.py` à partir d'un clone de flare-game.
