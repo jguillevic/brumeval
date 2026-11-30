@@ -481,7 +481,7 @@ class WorldScene extends Phaser.Scene {
       if (bl.built) for (const k of [bl.keys?.ext, bl.keys?.ombre]) if (k) used.add(k);
       if (bl.insideBuilt && bl.keys?.int) used.add(bl.keys.int);
     }
-    for (const v of this.views.values()) if (v.pr) used.add(`pr_${v.pr}`);
+    for (const v of this.views.values()) if (v.pr || v.sheet) used.add(`pr_${v.pr ?? v.sheet}`);
     for (const key of this.textures.getTextureKeys()) {
       if (used.has(key) || !declared(key) || BASE_TEXTURES.includes(key)) continue;
       if (!key.startsWith('bat_') && !key.startsWith('pr_')) continue;
@@ -666,7 +666,7 @@ class WorldScene extends Phaser.Scene {
     for (const v of this.views.values()) {
       if (!v.container.visible) continue;
       if (v.kind === 'npc' && v.data.torch) light(v.container.x, v.container.y - 30, 130 * flick(v.x), 0.95);
-      else if (v.kind === 'loot') light(v.container.x, v.container.y, 70, 0.7);
+      else if (v.kind === 'loot' && !v.data.empty) light(v.container.x, v.container.y, 70, 0.7);
       else if (v.kind === 'lore' && !v.data.read) light(v.container.x, v.container.y - 10, 55 * flick(v.y), 0.6);
     }
   }
@@ -694,6 +694,9 @@ class WorldScene extends Phaser.Scene {
       if (id !== this.myId && this.distance(data) > FAR) return;
       const pr = kind === 'loot' || kind === 'lore' ? null : this.sheetFor(kind, data);
       if (pr === false) return;
+      // Dépouille d'un monstre : sa planche (le corps couché) ; repli sur le sac et le crâne si elle manque.
+      const corpseSheet = kind === 'loot' && data.monster ? this.sheetFor('monster', { type: data.monster, x: data.x, y: data.y }) : null;
+      if (corpseSheet === false) return;
       if (kind === 'npc' || kind === 'lore') return this.createStatic(id, kind, data, pr);
       const c = this.add.container(0, 0);
       let sprite;
@@ -705,14 +708,25 @@ class WorldScene extends Phaser.Scene {
       else if (kind === 'monster') {
         const def = MONSTERS[data.type] ?? {};
         sprite = this.add.image(0, 0, this.lookTexture(`mob_${data.type}`, { body: def.color ?? 0x5a5a5a, head: 0x8a9a7a, small: def.shape === 'small' })).setOrigin(0.5, 1);
+      } else if (corpseSheet) {
+        const m = prerenduMeta(corpseSheet);
+        sprite = this.add.image(0, 0, `pr_${corpseSheet}`, 6 * 16 + 1).setOrigin(m.ox, m.oy).setAngle(80).setTint(0x8a7c70);
       } else sprite = this.add.image(0, 0, data.corpse ? 'corpse' : 'loot').setOrigin(0.5, 0.8);
-      const shadow = pr ? null : this.add.ellipse(0, 0, 26, 10, 0x000000, 0.35); // les sprites Flare ont déjà leur ombre
-      if (kind === 'loot') {
+      const shadow = pr || corpseSheet ? null : this.add.ellipse(0, 0, 26, 10, 0x000000, 0.35); // les sprites Flare ont déjà leur ombre
+      if (kind === 'loot' && corpseSheet) {
+        // Flaque sombre sous le corps ; halo discret seulement s'il reste quelque chose à prendre.
+        const pool = this.add.ellipse(4, -2, 46, 18, 0x3a0806, 0.55);
+        const glow = this.add.image(0, -4, 'glow_or').setScale(1.2, 0.55).setAlpha(0.5);
+        this.tweens.add({ targets: glow, alpha: { from: 0.25, to: 0.6 }, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        c.add([pool, glow]);
+        c.glow = glow;
+      } else if (kind === 'loot') {
         // Halo pulsant (doré : butin, rouge : dépouille) pour repérer le butin de loin.
         const glow = this.add.image(0, -2, data.corpse ? 'glow_mort' : 'glow_or').setScale(1.3, 0.65).setAlpha(0.7);
         this.tweens.add({ targets: glow, alpha: { from: 0.45, to: 1 }, scaleX: { from: 1.1, to: 1.6 }, scaleY: { from: 0.55, to: 0.8 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
         this.tweens.add({ targets: sprite, y: -4, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
         c.add(glow);
+        c.glow = glow;
       }
       c.add([shadow, sprite].filter(Boolean));
       if (kind !== 'loot') {
@@ -729,7 +743,7 @@ class WorldScene extends Phaser.Scene {
           backgroundColor: 'rgba(10,10,12,0.75)', padding: { x: 5, y: 2 },
         }).setOrigin(0.5);
         c.add(label);
-        v = { container: c, sprite, kind, x: data.x, y: data.y, h: 30 };
+        v = { container: c, sprite, label, glow: c.glow, kind, x: data.x, y: data.y, h: 30, sheet: corpseSheet };
       }
       this.views.set(id, v);
       const p = iso(data.x, data.y);
@@ -743,6 +757,11 @@ class WorldScene extends Phaser.Scene {
       return;
     }
     if (kind === 'lore') { v.glow?.setVisible(!data.read); return; }
+    if (kind === 'loot') {
+      v.label?.setVisible(!data.empty);
+      v.glow?.setVisible(!data.empty);
+      return;
+    }
     if (v.label && kind !== 'loot') {
       v.label.setText(kind === 'player' ? `${data.name} (${data.level})` : data.name);
       if (v.barHp !== data.hp || v.barMax !== data.hpMax) { // barre redessinée seulement si les PV changent
@@ -994,7 +1013,7 @@ class WorldScene extends Phaser.Scene {
   pickView(wx, wy) {
     let best = null, bestD = this.sys.game.device.input.touch ? 40 : 26;
     for (const [id, v] of this.views) {
-      if (id === this.myId || !v.container.visible) continue;
+      if (id === this.myId || !v.container.visible || (v.kind === 'loot' && v.data?.empty)) continue;
       const d = Math.hypot(wx - v.container.x, wy - (v.container.y - v.h / 2));
       const prio = v.kind === 'monster' ? 0 : v.kind === 'npc' ? 1 : v.kind === 'loot' ? 2 : v.kind === 'lore' ? 3 : 8;
       if (d + prio < bestD) { best = [id, v]; bestD = d + prio; }
@@ -1069,7 +1088,7 @@ class WorldScene extends Phaser.Scene {
   // Appelé à chaque image : n'allume ou n'éteint un contour que si son état change.
   updateHighlights() {
     for (const [id, v] of this.views) {
-      const want = id !== this.myId && !v.data?.dead && v.container.visible && (this.revealAll || this.hoverId === id);
+      const want = id !== this.myId && !v.data?.dead && !(v.kind === 'loot' && v.data?.empty) && v.container.visible && (this.revealAll || this.hoverId === id);
       if (!!v.lit !== want) this.setHighlight(v, want);
     }
     if (this.hoverId && !this.views.has(this.hoverId) && !String(this.hoverId).startsWith('porte:')) { this.hoverId = null; this.game.canvas.style.cursor = ''; }

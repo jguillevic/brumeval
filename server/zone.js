@@ -19,6 +19,7 @@ const PLAYER_RADIUS = 0.3;       // demi-largeur du joueur pour les collisions d
 const SHORT_REST_AFTER = 30;     // secondes hors combat avant un repos court automatique
 const COMBAT_TIMEOUT = 6;        // secondes sans coup donné/reçu pour sortir du combat
 const GAME_SPEED = 60;           // 1 seconde réelle = 1 minute de jeu (une journée = 24 min)
+const LOOT_REACH = 2.5;           // distance (cases) jusqu'à laquelle la fenêtre de transfert reste ouverte
 const RESPAWN_DELAY = 7 * DAY;   // un monstre tué revient au bout d'une semaine de jeu (horloge du jeu, ~2 h 48 réelles)
 
 let nextId = 1;
@@ -91,7 +92,7 @@ export class Zone {
       ? char.pos : { ...this.world.respawn };
     const p = {
       id: `p${nextId++}`, kind: 'player', char, send,
-      x: pos.x, y: pos.y, path: [], dir: null, target: null, pendingPickup: null, pendingTalk: null, pendingRead: null, pendingDoor: null,
+      x: pos.x, y: pos.y, path: [], dir: null, target: null, pendingPickup: null, pendingTalk: null, pendingRead: null, pendingDoor: null, openLoot: null,
       cooldown: 0, inCombatFor: 0, outOfCombat: SHORT_REST_AFTER, repathIn: 0,
       prone: 0, paralyzed: 0, sapped: false, surge: 0, dead: false,
     };
@@ -173,9 +174,12 @@ export class Zone {
         this.discover(p, msg.item, it.title, it.text, it.flag);
         break;
       }
+      case 'take': this.transfer(p, msg, true); break;
+      case 'put': this.transfer(p, msg, false); break;
+      case 'closeLoot': p.openLoot = null; break;
       case 'pickup': {
         const l = this.loot.get(msg.id);
-        if (!l) return;
+        if (!l || this.lootEmpty(l)) return;
         p.target = null; p.pendingPickup = l.id; p.pendingDoor = null; p.dir = null;
         p.path = findPath(this.pworld, p.x, p.y, l.x, l.y) ?? [];
         break;
@@ -219,7 +223,7 @@ export class Zone {
     this.clock += dt * GAME_SPEED;
     this.weather.tick(dt * GAME_SPEED, this.calendar().season);
     this.npcs.tick(dt);
-    for (const l of this.loot.values()) if (this.time > l.expiresAt) this.loot.delete(l.id);
+    for (const l of this.loot.values()) if (this.time > l.expiresAt) { this.refreshContainer(l, true); this.loot.delete(l.id); }
     this.checkEnemySight();
     this.broadcastState();
   }
@@ -346,7 +350,12 @@ export class Zone {
     if (p.pendingPickup) {
       const l = this.loot.get(p.pendingPickup);
       if (!l) p.pendingPickup = null;
-      else if (dist(p, l) <= 1.5) { this.pickup(p, l); p.pendingPickup = null; }
+      else if (dist(p, l) <= 1.5) { p.pendingPickup = null; p.path = []; this.openLoot(p, l); }
+    }
+    // Fenêtre de transfert : elle se ferme si l'on s'éloigne de la dépouille.
+    if (p.openLoot) {
+      const l = this.loot.get(p.openLoot);
+      if (!l || dist(p, l) > LOOT_REACH) this.sendContainer(p, null);
     }
     if (p.pendingDoor) {
       const b = this.world.doors.find((d) => d.id === p.pendingDoor);
@@ -526,7 +535,8 @@ export class Zone {
     const gold = m.def.gold[1] ? m.def.gold[0] + Math.floor(this.rng() * (m.def.gold[1] - m.def.gold[0] + 1)) : 0;
     const items = {};
     for (const [item, chance] of m.def.drops) if (this.rng() < chance) items[item] = (items[item] ?? 0) + 1;
-    if (gold || Object.keys(items).length) this.dropLoot(m.x, m.y, gold, items, `Butin : ${m.def.name}`, null, 120);
+    // Dépouille du monstre, toujours laissée sur place (vide, elle n'est qu'un décor) ; on la fouille par la fenêtre de transfert.
+    this.dropLoot(m.x, m.y, gold, items, `Dépouille : ${m.def.name}`, null, DEATH.corpseLifetime, { monster: m.type });
   }
 
   monsterAttack(m, p) {
@@ -766,25 +776,65 @@ export class Zone {
   }
 
   // ---------------------------------------------------------------- butin
-  dropLoot(x, y, gold, items, label, owner, lifetime) {
-    const l = { id: `l${nextId++}`, x, y, gold, items, label, owner, ownerUntil: this.time + DEATH.ownerOnlySeconds, expiresAt: this.time + lifetime, corpse: !!owner };
+  // Dépouille (d'un joueur : owner ; d'un monstre : opts.monster). Ce qu'elle contient se transfère objet par objet.
+  dropLoot(x, y, gold, items, label, owner, lifetime, opts = {}) {
+    const l = { id: `l${nextId++}`, x, y, gold, items, label, owner, ownerUntil: this.time + DEATH.ownerOnlySeconds, expiresAt: this.time + lifetime, corpse: true, monster: opts.monster ?? null };
     this.loot.set(l.id, l);
     return l;
   }
 
-  pickup(p, l) {
+  lootEmpty(l) { return !l.gold && !Object.values(l.items).some((n) => n > 0); }
+
+  // Ouvre la fenêtre de transfert (dépouille d'un côté, sac de l'autre) une fois arrivé à côté.
+  openLoot(p, l) {
     if (l.owner && l.owner !== p.char.name && this.time < l.ownerUntil) {
       return this.log(p, `Seul ${l.owner} peut fouiller sa dépouille pour l'instant.`, 'warn');
     }
-    const parts = [];
-    if (l.gold) { p.char.gold += l.gold; parts.push(`${l.gold} po`); }
-    for (const [id, n] of Object.entries(l.items)) {
-      p.char.inventory[id] = (p.char.inventory[id] ?? 0) + n;
-      parts.push(`${n} × ${ITEMS[id]?.name ?? id}`);
+    if (this.lootEmpty(l)) return this.log(p, 'Il n\'y a plus rien à prendre.', 'system');
+    p.openLoot = l.id;
+    this.sendContainer(p, l);
+  }
+
+  sendContainer(p, l) {
+    if (!l) { p.send({ t: 'container', id: p.openLoot, closed: true }); p.openLoot = null; return; }
+    p.send({ t: 'container', id: l.id, label: l.label, gold: l.gold, items: Object.fromEntries(Object.entries(l.items).filter(([, n]) => n > 0)) });
+  }
+
+  // Ferme la fenêtre de ceux qui fouillent cette dépouille, ou la met à jour.
+  refreshContainer(l, closed = false) {
+    for (const q of this.players.values()) if (q.openLoot === l.id) this.sendContainer(q, closed ? null : l);
+  }
+
+  // Transfert d'inventaire : de la dépouille vers le sac (prendre) ou du sac vers la dépouille (déposer).
+  // item : un identifiant d'objet (toute la pile), 'or' ou 'tout' (prendre seulement).
+  transfer(p, msg, take) {
+    const l = this.loot.get(msg.id);
+    if (!l || p.openLoot !== l.id) return;
+    if (dist(p, l) > LOOT_REACH) return this.sendContainer(p, null);
+    const item = String(msg.item ?? '');
+    const c = p.char, moved = [];
+    if (take) {
+      const ids = item === 'tout' ? ['or', ...Object.keys(l.items)] : [item];
+      for (const id of ids) {
+        if (id === 'or') { if (l.gold) { c.gold += l.gold; moved.push(`${l.gold} po`); l.gold = 0; } continue; }
+        const n = l.items[id] ?? 0;
+        if (n <= 0) continue;
+        c.inventory[id] = (c.inventory[id] ?? 0) + n;
+        delete l.items[id];
+        moved.push(`${n > 1 ? `${n} × ` : ''}${ITEMS[id]?.name ?? id}`);
+      }
+      if (moved.length) this.log(p, `Vous prenez : ${moved.join(', ')}.`, 'loot');
+    } else {
+      const n = c.inventory[item] ?? 0;
+      if (n <= 0 || !ITEMS[item]) return;
+      l.items[item] = (l.items[item] ?? 0) + n;
+      delete c.inventory[item];
+      this.log(p, `Vous déposez : ${n > 1 ? `${n} × ` : ''}${ITEMS[item].name}.`, 'loot');
+      l.expiresAt = Math.max(l.expiresAt, this.time + DEATH.corpseLifetime); // ce qu'on y laisse ne disparaît pas aussitôt
     }
-    this.loot.delete(l.id);
-    this.log(p, `Vous ramassez : ${parts.join(', ') || 'rien'}.`, 'loot');
     this.sendSelf(p);
+    this.refreshContainer(l);
+    if (this.lootEmpty(l)) for (const q of this.players.values()) if (q.openLoot === l.id) this.sendContainer(q, null);
   }
 
   // ---------------------------------------------------------------- pause tactique
@@ -906,7 +956,7 @@ export class Zone {
       hp: m.hp, hpMax: m.hpMax, prone: m.prone > 0, elite: !!m.def.elite,
     }));
     const loot = [...this.loot.values()].map((l) => ({ area: areaOf(l),
-      id: l.id, x: l.x, y: l.y, label: l.label, corpse: l.corpse, owner: l.owner,
+      id: l.id, x: l.x, y: l.y, label: l.label, corpse: l.corpse, owner: l.owner, monster: l.monster, empty: this.lootEmpty(l),
       summary: [l.gold ? `${l.gold} po` : null, ...Object.entries(l.items).map(([id, n]) => `${n > 1 ? `${n} × ` : ''}${ITEMS[id]?.name ?? id}`)].filter(Boolean).join(', '),
     }));
     const npcs = this.npcs.snapshot();
