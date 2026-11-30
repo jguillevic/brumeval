@@ -127,7 +127,15 @@ const logis = (tpl, ori, x0, y0, opts = {}) => {
   BUILDINGS.push(b);
   return b;
 };
-const tour = (id, ori, x0, y0) => BUILDINGS.push(placeTemplate(id, 'tour_garde', ori, x0, y0));
+// Rendu propre à chaque tour de porte (tools/blender/bourg.py, tour_porte_*) : la courtine n'arrive que d'un côté,
+// raccordée par une porte au niveau du chemin de ronde. Les tours est et ouest sont la transposée (_b) des nord et sud.
+const TOUR_RENDU = { tour_n1: 'n1_a', tour_n2: 'n2_a', tour_s1: 's1_a', tour_s2: 's2_a',
+  tour_o1: 'n1_b', tour_o2: 'n2_b', tour_e1: 's1_b', tour_e2: 's2_b' };
+const tour = (id, ori, x0, y0) => {
+  const b = placeTemplate(id, 'tour_garde', ori, x0, y0);
+  b.render = `tour_porte_${TOUR_RENDU[id]}`;
+  BUILDINGS.push(b);
+};
 
 // Portes fortifiées : une tour de guet de chaque côté.
 tour('tour_n1', 'a', 60, 37); tour('tour_n2', 'a', 66, 37);

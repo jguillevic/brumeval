@@ -58,8 +58,6 @@ export function preloadBatiments(scene) {
 // (meta.origine, (0, 0) pour un modèle) au coin du bâtiment ; la meta partagée n'est jamais modifiée.
 export function buildingRender(scene, b) {
   let id = b.render ?? b.id;
-  // La tour de guet a le même rendu dans les deux orientations : _b peut manquer.
-  if (!RENDERS[id] && b.template === 'tour_garde') id = 'tour_garde_a';
   // Variantes d'un modèle (« maison_a », « maison_a.1 »…) : choix stable selon l'identifiant du bâtiment.
   const n = RENDERS[id]?.meta?.variantes ?? 1;
   if (n > 1) {

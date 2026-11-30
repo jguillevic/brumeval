@@ -1,14 +1,14 @@
 {
- "id": "tour_garde_a",
- "modele": "tour_garde",
- "orientation": "a",
+ "id": "tour_porte_n2_b",
+ "modele": "tour_porte_n2",
+ "orientation": "b",
  "taille": [
   3,
   3
  ],
  "porte": [
-  1,
-  2
+  2,
+  1
  ],
  "origine": {
   "x0": 0,
@@ -18,12 +18,12 @@
   "left": -115.0,
   "top": -439.0,
   "width": 638,
-  "height": 540
+  "height": 542
  },
  "ombre": {
   "left": -115.0,
   "top": -439.0,
   "width": 638,
-  "height": 540
+  "height": 542
  }
 }

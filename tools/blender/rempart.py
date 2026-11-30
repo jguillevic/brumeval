@@ -266,7 +266,7 @@ def _clip(sec, lo, hi):
 
 
 class Piece:
-    def __init__(self, M, side, half, other=None, mat_key='rp_'):
+    def __init__(self, M, side, half, other=None, mat_key='rp_', cut=None):
         self.M = M
         self.side, self.half = side, half
         self.along, self.outer = SIDES[side]
@@ -280,6 +280,7 @@ class Piece:
         self.empty = other is not None and half == 1 and other[1] == 0
         self.flip = other is not None and SIDES[other[0]][1] > 0  # angle du côté a = 1 de la case
         self.ext = 0.02 if mat_key == 'rp_' else -0.03
+        self.cut = cut   # (a min, a max) : tronçon partiel (sous l'emprise d'une tour)
 
     def pt(self, a, d, z):
         """(a depuis l'angle ou dans la case, d, z) -> coordonnées de jeu."""
@@ -330,6 +331,8 @@ class Piece:
 
     @property
     def a_range(self):
+        if self.cut:
+            return max(self.lo, self.cut[0]), min(self.lo + 1.0, self.cut[1])
         return self.lo, self.lo + 1.0
 
 
@@ -704,21 +707,23 @@ def _parts(parts):
     return [(parts[i], int(parts[i + 1])) for i in range(0, len(parts), 2)]
 
 
-def build(M, parts, kind, seed, mat_key='rp_'):
-    """Construit la case 'parts' (en (0, 0)) avec la variante 'kind'."""
+def build(M, parts, kind, seed, mat_key='rp_', cut=None, ext=None):
+    """Construit la case 'parts' (en (0, 0)) avec la variante 'kind' ; cut : tronçon partiel le long du mur."""
     rnd = random.Random(seed)
     ps = _parts(parts)
     for i, (side, half) in enumerate(ps):
         other = ps[1 - i] if len(ps) == 2 else None
-        P = Piece(M, side, half, other, mat_key)
+        P = Piece(M, side, half, other, mat_key, cut)
+        if ext is not None:
+            P.ext = ext
         if P.empty:
             continue
         if kind == 'echelle' and half == 1:
             v_echelle(P, rnd)
         body(P, rnd)
         merlons_plain(P, rnd, 0.2 if kind == 'uni' else 0.0) if kind not in ('casse', 'machicoulis') else None
-        if mat_key != 'rp_':
-            continue    # fantôme : profil et merlons suffisent
+        if mat_key != 'rp_' or cut:
+            continue    # fantôme ou tronçon sous une tour : profil et merlons suffisent
         if half == 0 and other is None:
             putlogs(P, rnd, 'out')
             proud_stones(P, rnd, 'out', rnd.randint(2, 4))
@@ -815,18 +820,7 @@ def _slot(name, cx, cy, r, ang, wdt, za, zb, mat):
 def tour_courtine(M, side):
     rnd = random.Random(zlib.crc32(('tour_' + side).encode()))
     mats_rempart(M, 0.0, (0, 0))
-    # tronçons de courtine : (dx, dy, parties) dans l'emprise
-    stubs = {'n': [(k, 1, 'n0') for k in range(3)] + [(k, 2, 'n1') for k in range(3)],
-             's': [(k, 1, 's0') for k in range(3)] + [(k, 0, 's1') for k in range(3)],
-             'o': [(1, k, 'o0') for k in range(3)] + [(2, k, 'o1') for k in range(3)],
-             'e': [(1, k, 'e0') for k in range(3)] + [(0, k, 'e1') for k in range(3)]}[side]
-    for dx, dy, parts in stubs:
-        before = set(L.bpy.data.objects.keys())
-        build(M, parts, 'uni', rnd.randrange(1 << 30))
-        for o in L.bpy.data.objects:
-            if o.name not in before:
-                o.location.x += dx
-                o.location.y -= dy
+    troncons(M, side, '-+', rnd)
     cx = cy = 1.5
     r, hz = TOUR_R, TOUR_H
     st, T = M['rp_y'], M['taille_y']
@@ -854,6 +848,8 @@ def tour_courtine(M, side):
     cylinder('toit', cx, cy, zr, zr + 2.35, r - 0.02, M['roof'], 48, r1=0.03)
     cylinder('egout', cx, cy, zr - 0.06, zr + 0.04, r, M['roof'], 48, r1=r - 0.08)
     cylinder('epi', cx, cy, zr + 2.3, zr + 2.75, 0.025, M['iron'], 8)
+    for end in '-+':
+        porte_chemin(M, side, end, rnd)
     # archères à étrier sur la moitié tournée vers la caméra (sud-est), à deux niveaux
     for ang, z0 in ((-20, 1.0), (40, 0.9), (100, 1.05), (10, 2.45), (70, 2.5)):
         ang += rnd.uniform(-6, 6)
@@ -863,3 +859,94 @@ def tour_courtine(M, side):
     for k in range(7):
         z = 0.95 + k * 0.27
         _slot('boulin', cx, cy, r + 0.004, -40 + k * 26, 0.03, z, z + 0.06, M['trou'])
+
+
+# ---------------------------------------------------------------------------
+# Raccord du chemin de ronde aux tours (tours de courtine et tours de porte, emprise 3×3, centre (1,5 ; 1,5)).
+# Côté d'où arrive la courtine ('-' : depuis les coordonnées basses le long du mur, '+' : depuis les hautes) :
+# tronçons de mur sous l'emprise jusqu'au centre de la tour, puis un avant-corps carré plaqué contre le fût, dont la
+# face (à 0,12 du bord de l'emprise) porte une porte en arc au niveau des dalles, avec seuil de pierre.
+def _repere(side):
+    """(axe le long du mur, base, signe) : coordonnée en travers locale = base + signe × d (d du profil)."""
+    return {'n': ('x', 1.0, 1.0), 's': ('x', 2.0, -1.0), 'o': ('y', 1.0, 1.0), 'e': ('y', 2.0, -1.0)}[side]
+
+
+def _loc(side, a, d, z):
+    along, base, sg = _repere(side)
+    c = base + sg * d
+    return (a, c, z) if along == 'x' else (c, a, z)
+
+
+def troncons(M, side, ends, rnd):
+    """Tronçons de courtine sous l'emprise d'une tour : case du bord entière, case du milieu jusqu'au centre."""
+    rows = {'n': ((1, 'n0'), (2, 'n1')), 's': ((1, 's0'), (0, 's1')), 'o': ((1, 'o0'), (2, 'o1')),
+            'e': ((1, 'e0'), (0, 'e1'))}[side]
+    along = _repere(side)[0]
+    if ends == '-+':   # courtine des deux côtés : les trois cases entières
+        tiles = ((0, None), (1, None), (2, None))
+    else:
+        tiles = ((0, None), (1, (0.0, 0.5))) if ends == '-' else ((2, None), (1, (0.5, 1.0)))
+    for k, cut in tiles:
+        for c, parts in rows:
+            dx, dy = (k, c) if along == 'x' else (c, k)
+            before = set(L.bpy.data.objects.keys())
+            # cases du bord : débord de 0,02 (vers la case de mur voisine comme vers la case du milieu) ;
+            # case du milieu raccourcie d'autant : pas de faces confondues entre tronçons
+            build(M, parts, 'uni', rnd.randrange(1 << 30), cut=cut, ext=-0.02 if k == 1 else 0.02)
+            for o in L.bpy.data.objects:
+                if o.name not in before:
+                    o.location.x += dx
+                    o.location.y -= dy
+
+
+def porte_chemin(M, side, end, rnd, top=None):
+    """Avant-corps et porte en arc au bout du chemin de ronde, contre le fût de la tour."""
+    st, T = M['rp_y'], M['taille_y']
+    sgn = -1.0 if end == '-' else 1.0
+    face = 0.12 if end == '-' else 2.88           # face de l'avant-corps, le long du mur
+    back = 1.5                                    # noyée dans le fût
+    top = top if top is not None else RH + 1.3
+    dm = (PI_ + GI) / 2                            # axe du chemin de ronde
+    e0, e1 = dm - 0.47, dm + 0.47                  # avant-corps : juste la largeur de la porte et de son arc
+
+    def B(name, a0, a1, d0, d1, z0, z1, mat, bevel=0.0):
+        p0, p1 = _loc(side, a0, d0, z0), _loc(side, a1, d1, z1)
+        return L.box(name, p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], mat, bevel)
+
+    def A(a_off):   # position le long du mur : décalage depuis la face, positif vers le chemin de ronde
+        return face + sgn * a_off
+
+    # avant-corps posé sur le mur, dans l'axe du chemin de ronde, chaperon de pierre de taille
+    B('avant_corps', face, back, e0, e1, RH - 0.2, top, st)
+    B('chaperon_ac', A(0.03), back, e0 - 0.03, e1 + 0.03, top, top + 0.06, T, 0.01)
+    B('glacis_ac', A(0.01), back, e0 + 0.05, e1 - 0.05, top + 0.06, top + 0.11, T, 0.01)
+    # porte : baie sombre, vantail de bois, arc de claveaux, seuil au niveau des dalles
+    w, h = 0.28, 0.72                              # demi-largeur, hauteur des piédroits
+    zs = RH
+    B('baie', A(0.006), A(-0.05), dm - w, dm + w, zs, zs + h, M['trou'])
+    n = 7
+    for i in range(n):   # arc plein cintre dans la baie (noir) puis claveaux autour
+        t0, t1 = math.pi * i / n, math.pi * (i + 1) / n
+        c = []
+        for aa in (A(0.006), A(-0.05)):
+            for tt, rr in ((t0, 0.0), (t0, w), (t1, w), (t1, 0.0)):
+                c.append(_loc(side, aa, dm - math.cos(tt) * rr, zs + h + math.sin(tt) * rr))
+        L.hexa('baie_arc', c, M['trou'], 0)
+    for i in range(n):
+        t0, t1 = math.pi * i / n + 0.02, math.pi * (i + 1) / n - 0.02
+        ro = w + rnd.uniform(0.09, 0.12)
+        c = []
+        for aa in (A(0.022), A(-0.03)):
+            for tt, rr in ((t0, w), (t1, w), (t1, ro), (t0, ro)):
+                c.append(_loc(side, aa, dm - math.cos(tt) * rr, zs + h + math.sin(tt) * rr))
+        L.hexa('claveau', c, T, 0.004)
+    for s_ in (-1, 1):   # piédroits en pierre de taille
+        for k in range(3):
+            z0 = zs + k * h / 3
+            dd0, dd1 = (dm - w - 0.1, dm - w) if s_ < 0 else (dm + w, dm + w + 0.1)
+            B('piedroit', A(0.02), A(-0.03), dd0, dd1, z0, z0 + h / 3 - 0.008, T, 0.004)
+    # vantail entrouvert : planches sombres en retrait
+    B('vantail', A(-0.02), A(-0.045), dm - w + 0.02, dm + 0.06, zs + 0.01, zs + h + 0.12, M['door'])
+    for z in (zs + 0.15, zs + 0.5):
+        B('penture', A(-0.015), A(-0.025), dm - w + 0.03, dm + 0.03, z, z + 0.03, M['iron'])
+    B('seuil', A(0.09), A(-0.04), dm - w - 0.06, dm + w + 0.06, zs - 0.03, zs + 0.025, T, 0.008)
