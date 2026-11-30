@@ -142,7 +142,7 @@ export class NpcSystem {
     if (!near.length) return;
     const ex = pick(near, this.zone.rng);
     ex.lines.forEach(([who, text], i) => {
-      setTimeout(() => { const n = this.npcs.get(who); if (n && !n.hidden) this.bark(n, text); }, i * 3200);
+      this.zone.after(i * 3.2, () => { const n = this.npcs.get(who); if (n && !n.hidden) this.bark(n, text); });
     });
   }
 

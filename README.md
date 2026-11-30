@@ -19,7 +19,7 @@ Production (un seul port) :
 ```bash
 npm run build && npm start   # http://localhost:2567
 ```
-Options : `PORT`, `MAX_PLAYERS` (plafond technique, 100 par défaut), `DB_FILE`.
+Options : `PORT`, `MAX_PLAYERS` (16 au maximum : une partie en ligne réunit 1 à 16 joueurs), `DB_FILE`, `PAUSE_DROITS` (`tous` par défaut, `hote` pour réserver la pause à l'hôte et aux MJ).
 Machine sans carte graphique ou très lente : ajouter `?canvas` à l'URL.
 Styles graphiques (Menu → Graphismes) : pixel art (par défaut), prérendu (essai : personnages rendus en 3D), ancien.
 
@@ -39,6 +39,9 @@ Tests : `npm test`.
 | Fiche de personnage | **C** |
 | Parler | **Entrée** |
 | Repos long | Bouton au temple de Cendrefort |
+| Pause tactique | **Espace** ou bouton « Pause » ; Menu → Pauses pour les pauses automatiques |
+
+**Pause tactique** (comme Baldur's Gate 1) : tout se fige (combats, déplacements, monstres, villageois, horloge, météo, recharges). Les ordres donnés pendant la pause (déplacement, cible, capacité) sont exécutés à la reprise. Pauses automatiques réglables : ennemi en vue, gravement blessé (moins de 25 % des PV), cible tuée, fin de capacité. En ligne, la pause fige toute la partie pour tous les joueurs et le chat dit qui l'a déclenchée ; n'importe quel joueur peut figer ou relancer, sauf si le MJ tape `/pause-droits hote`.
 
 ## Contenu du prototype (v0.1)
 
@@ -71,7 +74,7 @@ Tests : `npm test`.
 - **Calendrier** (`shared/calendar.js`) : 4 saisons de 7 jours (Lune des Semailles, des Moissons, des Brumes, du Glas), années comptées depuis la nuit du Glas. Une journée = 24 minutes réelles ; le lever et le coucher du soleil suivent la saison.
 - **Météo** (`server/weather.js`) : commune à tous les joueurs, tirée selon le climat de la saison avec transitions douces — ciel dégagé, couvert, brume, pluie, orage, pluie de cendres (la neige existe dans le code mais est désactivée pour l'instant). Effets : brume (monstres moins perceptifs), orage et cendres (morts-vivants plus agressifs).
 - **Rendu** (`client/weather-fx.js`) : pluie, flocons, nappes de brume, éclairs, manteau de neige au sol, teinte de saison ; sons de pluie, de vent et de tonnerre. Les PNJ commentent le temps.
-- **Commandes de MJ** dans le chat : `/meteo pluie 80`, `/saison hiver`, `/heure 22`, `/date`, `/aide`. En solo on est son propre MJ ; sur un serveur, les MJ sont désignés au lancement : `MJ=Aldric,Ysolde npm start`.
+- **Commandes de MJ** dans le chat : `/meteo pluie 80`, `/saison hiver`, `/heure 22`, `/pause-droits hote|tous`, `/date`, `/pause`, `/aide`. En solo on est son propre MJ ; sur un serveur, les MJ sont désignés au lancement : `MJ=Aldric,Ysolde npm start`.
 - Le monde (heure et météo) est sauvegardé (`data/monde.json` côté serveur, navigateur en solo).
 
 ## Démo en ligne

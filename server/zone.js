@@ -12,6 +12,7 @@ import { NpcSystem } from './npcs.js';
 import { Weather } from './weather.js';
 import { DAY, DAYS_PER_SEASON, DISABLED_WEATHERS, SEASONS, WEATHERS, calendarAt, ordinal } from '../shared/calendar.js';
 import { buildingAt } from '../shared/map.js';
+import { AUTO_PAUSES, ENEMY_FORGET, ENEMY_SIGHT, GamePause, PAUSE_RIGHTS, WOUNDED_RATIO, sanitizeAutoPause } from './pause.js';
 
 const PLAYER_SPEED = 4;          // cases par seconde
 const PLAYER_RADIUS = 0.3;       // demi-largeur du joueur pour les collisions du déplacement au clavier (en cases)
@@ -38,6 +39,10 @@ export class Zone {
     this.weather = new Weather(rng, opts.world?.weather);
     this.onSaveWorld = opts.onSaveWorld ?? (() => {});
     this.isGM = opts.isGM ?? (() => false);
+    // Pause tactique : état de la partie, partagé par toutes ses zones (voir server/pause.js).
+    this.solo = !!opts.solo;
+    this.pause = opts.pause ?? new GamePause({ rights: opts.pauseRights });
+    this.timers = [];           // minuteries en temps simulé (figées pendant la pause)
     for (const s of world.spawns) for (let i = 0; i < s.count; i++) this.spawnMonster(s);
     this.npcs = new NpcSystem(this);
   }
@@ -82,6 +87,7 @@ export class Zone {
     p.stats = deriveStats(char);
     char.hp = Math.min(char.hp, p.stats.hpMax);
     this.players.set(p.id, p);
+    this.initPausePlayer(p);
     this.sendSelf(p);
     this.log(p, `Bienvenue à ${this.world.name}, ${char.name}. Les cendres du Glas tombent encore sur le village.`, 'system');
     this.broadcastChat(null, `${char.name} entre dans Cendrefort.`);
@@ -91,6 +97,7 @@ export class Zone {
   removePlayer(p) {
     this.persist(p);
     this.players.delete(p.id);
+    if (!this.players.size) this.pause.state = null; // partie vide : personne ne doit la retrouver figée
     for (const m of this.monsters.values()) if (m.target === p.id) m.target = null;
     this.broadcastChat(null, `${p.char.name} quitte les terres.`);
   }
@@ -102,6 +109,7 @@ export class Zone {
 
   // ---------------------------------------------------------------- commandes
   handle(p, msg) {
+    if (this.handlePause(p, msg)) return;
     if (p.dead) return;
     switch (msg.t) {
       case 'move': {
@@ -174,13 +182,18 @@ export class Zone {
 
   // ---------------------------------------------------------------- simulation
   tick(dt) {
+    // Pause : rien n'avance (ni this.time, ni l'horloge, ni la météo) ; dt est simplement oublié,
+    // si bien que la reprise ne rattrape rien.
+    if (this.pause.paused) return this.broadcastState();
     this.time += dt;
+    this.tickTimers();
     for (const p of this.players.values()) this.tickPlayer(p, dt);
     for (const m of this.monsters.values()) this.tickMonster(m, dt);
     this.clock += dt * GAME_SPEED;
     this.weather.tick(dt * GAME_SPEED, this.calendar().season);
     this.npcs.tick(dt);
     for (const l of this.loot.values()) if (this.time > l.expiresAt) this.loot.delete(l.id);
+    this.checkEnemySight();
     this.broadcastState();
   }
 
@@ -378,7 +391,10 @@ export class Zone {
   }
 
   actionCooldown(p) {
-    if (p.surge > 0) { p.surge--; return 0.25; }
+    if (p.surge > 0) {
+      if (--p.surge === 0) this.autoPause(p, 'ability', 'Fougue');
+      return 0.25;
+    }
     return ACTION_COOLDOWN * (BACKGROUNDS[p.char.background].feat === 'vigilant' ? 0.9 : 1);
   }
 
@@ -460,6 +476,7 @@ export class Zone {
     m.respawnIn = m.def.elite ? 90 : 30;
     // Expérience partagée entre les joueurs proches (les groupes viendront ensuite).
     this.log(killer, `${m.def.name} s'effondre.`, 'good');
+    if (killer.kind === 'player') this.autoPause(killer, 'kill', m.def.name);
     const near = [...this.players.values()].filter((p) => !p.dead && dist(p, m) < 15);
     const share = Math.max(1, Math.floor(m.def.xp / Math.max(1, near.length)));
     for (const p of near) this.gainXp(p, share);
@@ -489,6 +506,7 @@ export class Zone {
   }
 
   damagePlayer(p, dmg) {
+    const before = p.char.hp;
     p.char.hp -= dmg;
     if (p.char.hp <= 0) {
       if (p.char.resources.relentless > 0) {
@@ -496,6 +514,8 @@ export class Zone {
         this.log(p, 'Endurance implacable : vous refusez de tomber !', 'good');
       } else this.killPlayer(p);
     }
+    const seuil = p.stats.hpMax * WOUNDED_RATIO;
+    if (!p.dead && before >= seuil && p.char.hp < seuil) this.autoPause(p, 'wounded', `${p.char.hp} PV sur ${p.stats.hpMax}`);
     this.sendSelf(p);
   }
 
@@ -517,7 +537,7 @@ export class Zone {
     this.log(p, `Vous êtes mort. Votre or et votre sac gisent à l'endroit de votre chute${lost ? `, et vous perdez ${lost} XP` : ''}.`, 'bad');
     this.broadcastChat(null, `☠ ${c.name} a péri (${regionName(p.x, p.y)}).`);
     for (const m of this.monsters.values()) if (m.target === p.id) m.target = null;
-    setTimeout(() => {
+    this.after(4, () => {
       if (!this.players.has(p.id)) return;
       p.dead = false;
       p.x = this.world.respawn.x; p.y = this.world.respawn.y;
@@ -526,7 +546,7 @@ export class Zone {
       this.log(p, 'Vous rouvrez les yeux sur les dalles froides de l\'église de Cendrefort.', 'system');
       this.sendSelf(p);
       this.persist(p);
-    }, 4000);
+    });
     this.persist(p);
   }
 
@@ -584,7 +604,8 @@ export class Zone {
     }
     if (ab.kind === 'self_heal') {
       if (!payCost()) return;
-      return this.heal(p, p, roll(ab.dice[0], ab.dice[1], this.rng) + p.char.level, ab.name);
+      this.heal(p, p, roll(ab.dice[0], ab.dice[1], this.rng) + p.char.level, ab.name);
+      return this.autoPause(p, 'ability', ab.name);
     }
     if (ab.kind === 'surge') {
       if (!payCost()) return;
@@ -598,7 +619,8 @@ export class Zone {
       if (dist(p, ally) > ab.range) return this.log(p, 'Trop loin : approchez-vous pour toucher votre allié.', 'warn');
       if (!payCost()) return;
       p.cooldown = this.actionCooldown(p);
-      return this.heal(p, ally, roll(ab.dice[0], ab.dice[1], this.rng) + mod(p.char.scores.sag), ab.name);
+      this.heal(p, ally, roll(ab.dice[0], ab.dice[1], this.rng) + mod(p.char.scores.sag), ab.name);
+      return this.autoPause(p, 'ability', ab.name);
     }
     // Sorts offensifs.
     const m = this.monsters.get(targetId ?? p.target);
@@ -608,6 +630,7 @@ export class Zone {
     if (!payCost()) return;
     p.target = m.id;
     this.performAttack(p, m, ab);
+    this.autoPause(p, 'ability', ab.name);
   }
 
   heal(src, dst, amount, label) {
@@ -644,12 +667,18 @@ export class Zone {
     const [cmd, ...args] = text.slice(1).trim().split(/\s+/);
     const c = (cmd ?? '').toLowerCase();
     const sansAccents = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    const aide = () => this.log(p, 'Déplacement : clic, ou ZQSD (WASD en QWERTY) et les flèches ; deux touches pour les diagonales. Commandes de MJ : /meteo <clair|couvert|brume|pluie|orage|cendres> [0-100], /saison <printemps|ete|automne|hiver>, /heure <0-23>, /date (sans MJ).', 'system');
+    const aide = () => {
+      this.log(p, 'Déplacement : clic, ou ZQSD (WASD en QWERTY) et les flèches ; deux touches pour les diagonales.', 'system');
+      this.log(p, 'Pause tactique : barre d\'Espace ou bouton « Pause » (ou /pause). Les ordres donnés pendant la pause (déplacement, cible, capacité) sont exécutés à la reprise. Pauses automatiques : bouton ⚙ à côté de « Pause ».', 'system');
+      if (!this.solo) this.log(p, `En ligne, la pause fige toute la partie. Droits actuels : ${this.pause.rights === 'hote' ? 'hôte et MJ seulement' : 'tous les joueurs'}.`, 'system');
+      this.log(p, 'Commandes : /date, /pause. MJ : /meteo <clair|couvert|brume|pluie|orage|cendres> [0-100], /saison <printemps|ete|automne|hiver>, /heure <0-23>, /pause-droits <hote|tous>.', 'system');
+    };
     if (c === 'date') {
       const k = this.calendar();
       return this.log(p, `${ordinal(k.day)} jour de la ${k.lune} (${k.seasonName}), an ${k.year} après le Glas, ${Math.floor(k.hour)} h. Temps : ${this.weather.snapshot().name}.`, 'system');
     }
     if (c === 'aide' || c === 'help') return aide();
+    if (c === 'pause') return this.setPause(p, !this.pause.paused);
     if (!this.isGM(p)) return this.log(p, 'Seul un MJ peut changer le temps et les saisons.', 'warn');
     if (c === 'meteo') {
       const type = sansAccents(args[0] ?? '');
@@ -666,6 +695,12 @@ export class Zone {
       const yearStart = k.totalDays - k.dayOfYear;
       this.clock = (yearStart + i * DAYS_PER_SEASON + (k.day - 1)) * DAY + k.hour * 3600;
       return this.broadcastChat(null, `Le MJ fait tourner les saisons : nous voici en ${SEASONS[i].name} (${SEASONS[i].lune}).`);
+    }
+    if (c === 'pause-droits') {
+      const r = sansAccents(args[0] ?? '');
+      if (!PAUSE_RIGHTS.includes(r)) return this.log(p, `Droits de pause : ${this.pause.rights}. Usage : /pause-droits <hote|tous>.`, 'system');
+      this.pause.rights = r;
+      return this.broadcastChat(null, r === 'hote' ? 'Le MJ réserve la pause à l\'hôte et aux MJ.' : 'Le MJ ouvre la pause à tous les joueurs.');
     }
     if (c === 'heure') {
       const h = Number(args[0]);
@@ -710,6 +745,94 @@ export class Zone {
     this.sendSelf(p);
   }
 
+  // ---------------------------------------------------------------- pause tactique
+  // Tout ce qui touche à la pause est regroupé ici ; la boucle n'a que deux points d'entrée :
+  // tick() s'arrête net si la partie est figée, et handle() passe d'abord par handlePause().
+  initPausePlayer(p) {
+    p.autoPause = sanitizeAutoPause(null); // aucune pause automatique tant que le client n'a rien demandé
+    p.orders = [];                         // ordres instantanés reçus pendant la pause, rejoués à la reprise
+    p.seenEnemies = new Set();             // monstres déjà « en vue » (pause automatique « ennemi en vue »)
+  }
+
+  // Minuteries en temps simulé, à la place de setTimeout : elles s'arrêtent avec la partie.
+  after(seconds, fn) { this.timers.push({ at: this.time + seconds, fn }); }
+  tickTimers() {
+    if (!this.timers.length) return;
+    const due = this.timers.filter((t) => t.at <= this.time);
+    this.timers = this.timers.filter((t) => t.at > this.time);
+    for (const t of due) t.fn();
+  }
+
+  // Hôte : un MJ, ou à défaut le joueur connecté depuis le plus longtemps (le premier de la Map).
+  isHost(p) { return this.solo || this.isGM(p) || this.players.values().next().value === p; }
+  canControlPause(p) { return this.pause.rights === 'tous' || this.isHost(p); }
+
+  // Renvoie true si le message est entièrement traité ici.
+  handlePause(p, msg) {
+    if (msg.t === 'pause') { this.setPause(p, msg.on === undefined ? !this.pause.paused : !!msg.on); return true; }
+    if (msg.t === 'autopause') { p.autoPause = sanitizeAutoPause(msg.prefs); return true; }
+    // Actions instantanées : pendant la pause, on les note sans les résoudre (pas d'attaque ni de soin gratuits).
+    // Déplacements et cibles, eux, ne font que poser une intention que tick() exécutera à la reprise.
+    if (this.pause.paused && (msg.t === 'ability' || msg.t === 'rest') && !p.dead) {
+      if (p.orders.length >= 4) p.orders.shift();
+      p.orders.push({ ...msg });
+      this.log(p, 'Ordre noté : il sera exécuté à la reprise.', 'system');
+      return true;
+    }
+    return false;
+  }
+
+  setPause(p, on, reason = null, detail = null) {
+    if (on === this.pause.paused) return false;
+    if (!this.canControlPause(p)) {
+      this.log(p, 'Seuls l\'hôte et les MJ peuvent mettre la partie en pause ou la relancer.', 'warn');
+      return false;
+    }
+    const name = p.char.name;
+    if (on) {
+      this.pause.state = { by: name, reason, detail };
+      const why = reason ? `${AUTO_PAUSES[reason]}${detail ? ` : ${detail}` : ''}` : null;
+      // En solo, le bandeau suffit pour une pause manuelle ; le journal garde la raison des pauses automatiques.
+      if (this.solo) { if (why) this.log(p, `Pause automatique (${why}).`, 'system'); }
+      else this.broadcastChat(null, why ? `⏸ Pause automatique pour ${name} (${why}).` : `⏸ ${name} met la partie en pause.`);
+    } else {
+      this.pause.state = null;
+      if (!this.solo) this.broadcastChat(null, `▶ ${name} relance la partie.`);
+      // Les ordres notés pendant la pause partent maintenant, dans l'ordre où ils ont été donnés.
+      for (const q of this.players.values()) {
+        const orders = q.orders.splice(0);
+        for (const o of orders) this.handle(q, o);
+      }
+    }
+    const msg = { t: 'pause', paused: this.pause.state };
+    for (const q of this.players.values()) q.send(msg);
+    this.broadcastState();
+    return true;
+  }
+
+  // Pause automatique choisie par ce joueur ; en ligne, elle fige la partie pour tous (comme BG1).
+  autoPause(p, reason, detail = null) {
+    if (this.pause.paused || p.kind !== 'player' || !p.autoPause?.[reason] || !this.canControlPause(p)) return;
+    this.setPause(p, true, reason, detail);
+  }
+
+  // « Ennemi en vue » : un monstre vivant entre dans le champ de vision du joueur, ou l'engage.
+  checkEnemySight() {
+    for (const p of this.players.values()) {
+      if (p.dead) { p.seenEnemies.clear(); continue; }
+      const safe = this.world.inSafeZone(p.x, p.y);
+      let spotted = null;
+      for (const m of this.monsters.values()) {
+        const seen = p.seenEnemies.has(m.id);
+        if (m.dead) { if (seen) p.seenEnemies.delete(m.id); continue; }
+        const d = dist(p, m);
+        if (!seen && (m.target === p.id || (!safe && d <= ENEMY_SIGHT))) { p.seenEnemies.add(m.id); spotted ??= m; }
+        else if (seen && d > ENEMY_FORGET && m.target !== p.id) p.seenEnemies.delete(m.id);
+      }
+      if (spotted) this.autoPause(p, 'enemy', spotted.def.name);
+    }
+  }
+
   // ---------------------------------------------------------------- réseau
   fx(src, dst, kind, amount, label) {
     const msg = { t: 'fx', kind, src: src.id, dst: dst.id, amount, label };
@@ -749,9 +872,9 @@ export class Zone {
     const meteo = { ...this.weather.snapshot(), lightning: this.weather.lightning };
     for (const p of this.players.values()) {
       p.send({
-        t: 'state', time: this.time, hour: +this.hour().toFixed(2), cal, meteo, players, monsters, loot, npcs,
+        t: 'state', time: this.time, hour: +this.hour().toFixed(2), cal, meteo, players, monsters, loot, npcs, paused: this.pause.state,
         lore: LORE_OBJECTS.map((o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, title: o.title, read: !!p.char.notes?.includes(o.id) })),
-        me: { cooldown: p.cooldown, inCombat: p.inCombatFor > 0, region: regionName(p.x, p.y), safe: this.world.inSafeZone(p.x, p.y), nearTemple: dist(p, this.world.temple) <= 4 },
+        me: { cooldown: p.cooldown, inCombat: p.inCombatFor > 0, region: regionName(p.x, p.y), safe: this.world.inSafeZone(p.x, p.y), nearTemple: dist(p, this.world.temple) <= 4, canPause: this.canControlPause(p) },
       });
     }
   }

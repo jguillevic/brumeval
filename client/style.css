@@ -617,3 +617,63 @@ body.touch .dlg-text { font-size: 16.5px; }
 @media (prefers-reduced-motion: reduce) {
   #portrait.low .bar.hp div, #death { animation: none; }
 }
+
+/* ==========================================================================
+   Pause tactique (client/pause-ui.js)
+   ========================================================================== */
+/* Image figée : légère désaturation et assombrissement du monde (l'interface reste nette). */
+#game canvas { transition: filter 0.25s ease-out; }
+body.paused #game canvas { filter: saturate(0.4) brightness(0.72) sepia(0.12); }
+
+/* Bouton rond cerclé de laiton : en haut à droite sur ordinateur, en bas à gauche (sous le pouce) sur téléphone. */
+#pause-btn {
+  position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); right: calc(14px + env(safe-area-inset-right, 0px));
+  width: 66px; height: 66px; padding: 0; border-radius: 50%; border: 4px solid transparent;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: radial-gradient(circle at 50% 35%, #3b3128 0%, #1a140f 62%, #0c0907 100%) padding-box, var(--brass-ring) border-box;
+  box-shadow: 0 0 0 1px #000, 0 4px 10px rgba(0, 0, 0, 0.7), inset 0 2px 8px rgba(0, 0, 0, 0.9);
+  color: var(--gold-hi); -webkit-tap-highlight-color: transparent;
+}
+#pause-btn svg { width: 20px; height: 20px; filter: drop-shadow(0 1px 1px #000); }
+#pause-btn .lbl { font: 700 8px/1 var(--f-title); letter-spacing: 0.02em; text-transform: uppercase; color: #ecd9a6; }
+#pause-btn:hover { box-shadow: 0 0 0 1px #000, 0 0 12px rgba(240, 200, 110, 0.5), inset 0 2px 8px rgba(0, 0, 0, 0.9); }
+#pause-btn:active { transform: scale(0.94); }
+#pause-btn[aria-pressed="true"] { background: radial-gradient(circle at 50% 35%, #7a2a1c 0%, #3c100a 62%, #1a0604 100%) padding-box, var(--brass-ring) border-box; }
+#pause-btn.locked:not([aria-pressed="true"]) { opacity: 0.55; }
+body.touch #pause-btn { top: auto; right: auto; left: calc(14px + env(safe-area-inset-left, 0px)); bottom: calc(34px + env(safe-area-inset-bottom, 0px)); }
+
+/* Bandeau « Pause » : discret, en haut du tiers supérieur, ne capte pas les clics (on peut donner des ordres). */
+#pause-banner {
+  position: absolute; top: 17%; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 32px));
+  pointer-events: none !important; text-align: center; padding: 4px 24px 2px; z-index: 3;
+  background: linear-gradient(90deg, transparent, rgba(14, 10, 7, 0.82) 20%, rgba(14, 10, 7, 0.82) 80%, transparent);
+  animation: pauseIn 0.25s ease-out both;
+}
+#pause-banner .orn-sep { margin: 2px auto; opacity: 0.85; }
+.pause-title {
+  font: 700 clamp(1.6rem, 6vw, 2.3rem)/1.05 var(--f-title); letter-spacing: 0.42em; text-indent: 0.42em; text-transform: uppercase;
+  color: var(--gold-hi); text-shadow: 0 0 18px rgba(212, 174, 98, 0.45), 0 2px 0 #1a1008;
+}
+.pause-why { font: italic 15px/1.3 var(--f-text); color: #d8c8a4; text-shadow: 0 1px 2px #000; margin-top: 2px; }
+.pause-why:empty { display: none; }
+@keyframes pauseIn { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translateX(-50%); } }
+
+/* Panneau des pauses automatiques : parchemin, comme la fiche. */
+#pause-opts { position: absolute; top: calc(78px + env(safe-area-inset-top, 0px)); left: calc(342px + env(safe-area-inset-left, 0px)); z-index: 4; width: 360px; padding: 4px; }
+.po-page {
+  position: relative; color: var(--ink); padding: 14px 18px 16px; border-radius: 2px; font-size: 15px; line-height: 1.35;
+  background: var(--parch-stains), var(--grain), var(--parch);
+  box-shadow: 0 0 0 1px #3a2410, 0 0 0 3px #7d6130, 0 0 0 4px #1a1008, 0 10px 28px rgba(0, 0, 0, 0.75), inset 0 0 36px rgba(110, 65, 20, 0.55), inset 0 0 3px rgba(60, 30, 5, 0.9);
+}
+.po-head { display: flex; align-items: center; gap: 10px; }
+.po-head b { flex: 1; font: 700 17px/1.1 var(--f-title); letter-spacing: 0.08em; color: var(--ink-red); }
+.po-page .orn-rule { background-image: var(--sep-ink); margin: 6px auto 8px; }
+.po-intro { margin: 0 0 8px; font-style: italic; color: var(--ink-soft); }
+.po-row { display: flex; gap: 10px; align-items: flex-start; padding: 7px 4px; border-top: 1px dotted rgba(91, 67, 41, 0.45); cursor: pointer; }
+.po-row input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: #7a1e14; }
+.po-row b { display: block; font: 600 14.5px/1.2 var(--f-title); letter-spacing: 0.03em; color: var(--ink); }
+.po-row small { display: block; color: var(--ink-soft); font-size: 13.5px; }
+body.touch #toggles #pause-opts-toggle { grid-column: 1 / -1; }
+body.touch #pause-opts { position: fixed; left: 12px; right: 12px; top: calc(86px + env(safe-area-inset-top, 0px)); width: auto; z-index: 20; }
+body.touch .po-row { padding: 10px 4px; }
+@media (prefers-reduced-motion: reduce) { #pause-banner { animation: none; } #game canvas { transition: none; } }
