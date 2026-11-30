@@ -292,6 +292,12 @@ VILLAGEOIS = {
 }
 CHARS.update(VILLAGEOIS)
 
+# Planches désormais rendues en 3D (corps, armature et animations Flare habillés dans Blender) par
+# tools/blender/personnages_flare.py : on ne les régénère plus ici sauf demande explicite (les entrées
+# ci-dessus restent comme version de repli).
+MODELES_3D = {'npc_garin', 'npc_bertil', 'npc_melis', 'npc_fennec', 'npc_aldegonde', 'villageois_garde',
+              'villageois_garde.1', 'villageois_garde.2', 'villageois_boulanger', 'villageois_lavandiere'}
+
 
 def recolor(img, rc):
     """Recolore un calque RGBA (voir NPCS) ; les pixels très sombres restent tels quels."""
@@ -432,7 +438,10 @@ def main():
     root, out_dir = Path(sys.argv[1]), Path(sys.argv[2])
     out_dir.mkdir(parents=True, exist_ok=True)
     orders = layer_order(root)
-    only = sys.argv[3:] or list(CHARS)
+    only = sys.argv[3:] or [k for k in CHARS if k not in MODELES_3D]
+    for k in only:
+        if k in MODELES_3D:
+            print(f'attention : {k} est normalement rendu par tools/blender/personnages_flare.py (planche 3D écrasée)')
     meta_path = out_dir / 'meta.json'
     meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
     for key in only:
