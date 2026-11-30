@@ -8,6 +8,7 @@ export const PAUSE_RIGHTS = ['tous', 'hote'];
 
 // Pauses automatiques. Le serveur n'en déclenche aucune tant que le client n'a pas envoyé ses réglages
 // (message { t: 'autopause' }) : les valeurs par défaut vivent côté client (voir client/pause-ui.js).
+// Par défaut, toutes sont désactivées (pause manuelle seule), côté serveur comme côté client.
 export const AUTO_PAUSES = {
   enemy: 'ennemi en vue',
   wounded: 'gravement blessé',

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { buildCharacter } from '../shared/rules.js';
 import { buildWorld } from '../shared/map.js';
 import { Zone } from '../server/zone.js';
+import { AUTO_PAUSES, sanitizeAutoPause } from '../server/pause.js';
 
 const input = { name: 'Aldric', species: 'nain', cls: 'guerrier', background: 'soldat',
   scores: { for: 15, dex: 13, con: 14, int: 10, sag: 12, cha: 8 }, bonus: { mode: 'deux', plus2: 'for', plus1: 'con' } };
@@ -161,4 +162,27 @@ test('pause automatique : gravement blessé, cible tuée ; en ligne elle fige to
   const wolf = [...zone.monsters.values()].find((m) => m.type === 'loup');
   zone.killMonster(b, wolf);
   assert.equal(zone.pause.state?.reason, 'kill');
+});
+
+test('pauses automatiques : toutes désactivées par défaut (pause manuelle seule), en solo comme en ligne', async () => {
+  const { AUTO_DEFAULTS } = await import('../client/pause-ui.js');
+  assert.deepEqual(Object.keys(AUTO_DEFAULTS).sort(), Object.keys(AUTO_PAUSES).sort());
+  assert.ok(Object.values(AUTO_DEFAULTS).every((v) => v === false), 'client : aucune pause automatique par défaut');
+  assert.ok(Object.values(sanitizeAutoPause(undefined)).every((v) => v === false), 'serveur : aucune sans réglages');
+
+  for (const solo of [true, false]) {
+    const zone = makeZone({ solo });
+    const p = join(zone);
+    // Le client envoie ses défauts, comme au démarrage.
+    zone.handle(p, { t: 'autopause', prefs: AUTO_DEFAULTS });
+    const sk = [...zone.monsters.values()].find((m) => m.type === 'squelette');
+    p.x = sk.x + 9; p.y = sk.y;
+    zone.tick(0.1);
+    p.char.hp = p.stats.hpMax;
+    zone.damagePlayer(p, p.stats.hpMax - 1);
+    const wolf = [...zone.monsters.values()].find((m) => m.type === 'loup');
+    zone.killMonster(p, wolf);
+    zone.autoPause(p, 'ability', 'Second souffle');
+    assert.equal(zone.pause.paused, false, `${solo ? 'solo' : 'en ligne'} : rien ne fige la partie de lui-même`);
+  }
 });

@@ -669,7 +669,7 @@ export class Zone {
     const sansAccents = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const aide = () => {
       this.log(p, 'Déplacement : clic, ou ZQSD (WASD en QWERTY) et les flèches ; deux touches pour les diagonales.', 'system');
-      this.log(p, 'Pause tactique : barre d\'Espace ou bouton « Pause » (ou /pause). Les ordres donnés pendant la pause (déplacement, cible, capacité) sont exécutés à la reprise. Pauses automatiques : bouton ⚙ à côté de « Pause ».', 'system');
+      this.log(p, 'Pause tactique : barre d\'Espace ou bouton « Pause » (ou /pause). Les ordres donnés pendant la pause (déplacement, cible, capacité) sont exécutés à la reprise. Pauses automatiques (désactivées par défaut) : menu, bouton « Pauses ».', 'system');
       if (!this.solo) this.log(p, `En ligne, la pause fige toute la partie. Droits actuels : ${this.pause.rights === 'hote' ? 'hôte et MJ seulement' : 'tous les joueurs'}.`, 'system');
       this.log(p, 'Commandes : /date, /pause. MJ : /meteo <clair|couvert|brume|pluie|orage|cendres> [0-100], /saison <printemps|ete|automne|hiver>, /heure <0-23>, /pause-droits <hote|tous>.', 'system');
     };

@@ -1,5 +1,6 @@
 // Pause tactique (façon Baldur's Gate 1), côté client : barre d'Espace, bouton (utilisable au doigt),
-// bandeau « Pause », image figée et désaturée, et panneau des pauses automatiques.
+// petit badge « Pause » et liseré doré (rien qui masque la scène : on doit voir où donner ses ordres),
+// image figée et légèrement désaturée, et panneau des pauses automatiques (désactivées par défaut).
 // Le serveur fait autorité : le client demande la pause ({ t: 'pause', on }), envoie ses réglages
 // de pauses automatiques ({ t: 'autopause', prefs }) et affiche l'état reçu (state.paused, message 'pause').
 
@@ -9,12 +10,11 @@ const AUTO = [
   ['kill', 'Cible tuée', 'La créature que vous combattiez s\'effondre.'],
   ['ability', 'Fin de capacité', 'Un sort ou une capacité vient de se résoudre (Second souffle, fin de Fougue, Soins…).'],
 ];
-// En solo, toutes les pauses automatiques ; en ligne, elles figent toute la partie : seulement les deux essentielles.
-const DEFAULTS = {
-  solo: { enemy: true, wounded: true, kill: true, ability: true },
-  ligne: { enemy: true, wounded: true, kill: false, ability: false },
-};
-const storeKey = (solo) => `brumeval-pauses-auto-${solo ? 'solo' : 'ligne'}`;
+// Par défaut, pause MANUELLE uniquement (solo comme en ligne) : chaque pause automatique s'active dans le panneau.
+export const AUTO_DEFAULTS = Object.freeze({ enemy: false, wounded: false, kill: false, ability: false });
+// v2 : les réglages enregistrés avec les anciens défauts (tout activé) sont abandonnés.
+const STORE_VERSION = 2;
+const storeKey = (solo) => `brumeval-pauses-auto-v${STORE_VERSION}-${solo ? 'solo' : 'ligne'}`;
 
 const ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
 const ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>';
@@ -36,12 +36,9 @@ export function createPauseUi({ send, scene, log, touch }) {
   btn.setAttribute('aria-pressed', 'false');
   btn.addEventListener('click', () => { btn.blur(); toggle(); });
 
-  // --- bandeau ---
-  const banner = el('div', { id: 'pause-banner', className: 'hidden', role: 'status' },
-    el('div', { className: 'orn-sep', ariaHidden: 'true' }),
-    el('div', { className: 'pause-title', textContent: 'Pause' }),
-    el('div', { className: 'pause-why' }),
-    el('div', { className: 'orn-sep flip', ariaHidden: 'true' }));
+  // --- indicateur discret : petit badge près du bouton + liseré doré au bord de l'écran (ne capte aucun clic) ---
+  const badge = el('div', { id: 'pause-badge', className: 'hidden', role: 'status' });
+  const frame = el('div', { id: 'pause-frame', className: 'hidden', ariaHidden: 'true' });
 
   // --- panneau des pauses automatiques (accessible depuis le menu) ---
   const panel = el('div', { id: 'pause-opts', className: 'hidden' });
@@ -49,11 +46,13 @@ export function createPauseUi({ send, scene, log, touch }) {
   optsBtn.innerHTML = `<i>${ICON_HOURGLASS}</i><span class="lbl">Pauses</span>`;
   optsBtn.addEventListener('click', () => togglePanel());
   document.querySelector('#toggles')?.append(optsBtn);
-  hud.append(btn, banner, panel);
+  hud.append(frame, btn, badge, panel);
 
   function loadPrefs() {
-    const base = DEFAULTS[solo ? 'solo' : 'ligne'];
+    const base = AUTO_DEFAULTS;
     try {
+      // Anciennes clés (sans version) : on les efface, tout le monde repart en pause manuelle seule.
+      for (const k of ['brumeval-pauses-auto-solo', 'brumeval-pauses-auto-ligne']) localStorage.removeItem(k);
       const raw = JSON.parse(localStorage.getItem(storeKey(solo)) ?? 'null');
       if (raw && typeof raw === 'object') return { ...base, ...raw };
     } catch { /* stockage indisponible */ }
@@ -75,8 +74,8 @@ export function createPauseUi({ send, scene, log, touch }) {
       el('div', { className: 'po-head' }, el('b', { textContent: 'Pauses automatiques' }), close),
       el('div', { className: 'orn-rule', ariaHidden: 'true' }),
       el('p', { className: 'po-intro', textContent: solo
-        ? 'Le jeu se fige de lui-même dans ces situations. Espace (ou le bouton Pause) pour reprendre.'
-        : 'En ligne, une pause automatique fige la partie pour tous les joueurs.' }),
+        ? 'Par défaut, la pause est manuelle (Espace ou bouton). Cochez les situations où le jeu doit se figer de lui-même.'
+        : 'Par défaut, la pause est manuelle. En ligne, une pause automatique fige la partie pour tous les joueurs.' }),
       ...rows));
   }
   function togglePanel(open = panel.classList.contains('hidden')) {
@@ -97,15 +96,17 @@ export function createPauseUi({ send, scene, log, touch }) {
     paused = state ?? null;
     if (!changed) return;
     document.body.classList.toggle('paused', on);
-    banner.classList.toggle('hidden', !on);
+    badge.classList.toggle('hidden', !on);
+    frame.classList.toggle('hidden', !on);
     btn.innerHTML = `${on ? ICON_PLAY : ICON_PAUSE}<span class="lbl">${on ? 'Reprendre' : 'Pause'}</span>`;
     btn.setAttribute('aria-pressed', String(on));
     btn.title = on ? 'Reprendre (Espace)' : 'Pause tactique (Espace)';
     if (on) {
-      const why = state.reason ? `Pause automatique : ${REASONS[state.reason] ?? state.reason}${state.detail ? ` (${state.detail})` : ''}` : '';
-      const who = !solo && state.by ? `par ${state.by}` : '';
-      const hint = touch ? 'Touchez « Reprendre »' : 'Espace pour reprendre';
-      banner.querySelector('.pause-why').textContent = [why || who, why && who ? who : '', hint].filter(Boolean).join(' · ');
+      // Le badge reste court ; la raison détaillée est dans le journal (solo) ou le chat (en ligne), envoyée par le serveur.
+      badge.textContent = state.reason ? 'Pause auto' : 'Pause';
+      const why = state.reason ? `Pause automatique : ${REASONS[state.reason] ?? state.reason}${state.detail ? ` (${state.detail})` : ''}` : 'Pause';
+      const who = !solo && state.by ? ` · par ${state.by}` : '';
+      badge.title = `${why}${who} · ${touch ? 'touchez « Reprendre »' : 'Espace pour reprendre'}`;
     }
     scene()?.setFrozen?.(on);
   }
