@@ -18,11 +18,13 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from iso_common import (HPX, add_moonlight, material, placement, render,  # noqa: E402,F401
-                        reset, setup_camera)
+                        reset, setup_camera, shadow_layer)
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'client', 'assets', 'prerendu', 'batiments')
 SAMPLES = 48
+THREADS = 2
+SHADOW_ALPHA = 0.48  # opacité de l'ombre portée pleine (l'église : ≈ 0,45)
 
 # Direction vers la lune (Blender) reprise de iso_common.add_moonlight : sert à prévoir l'ombre portée.
 _L = Vector((-0.35, -1.0, 1.15)).normalized()
@@ -896,12 +898,44 @@ def camera_for(left, top, W, H, ss=2):
 
 
 def shadow_catcher(x0, y0, x1, y1, margin=10):
+    """Sol qui reçoit les ombres. Par défaut simple sol invisible à la caméra (renvoie la lumière sur le pied
+    des murs) ; render_shadow() en fait un capteur d'ombre le temps du rendu de l'ombre portée."""
     bpy.ops.mesh.primitive_plane_add(size=1)
     p = bpy.context.active_object
     p.scale = (x1 - x0 + 2 * margin, y1 - y0 + 2 * margin, 1)
     p.location = G((x0 + x1) / 2, (y0 + y1) / 2, 0)
-    p.is_shadow_catcher = True
+    p.visible_camera = False
     return p
+
+
+def render_shadow(path, W, H, catcher, casters, strength=None, samples=16):
+    """Ombre portée seule (même cadrage) : les objets projettent leur ombre mais sont invisibles à la caméra.
+
+    Les lumières ponctuelles (feux, lanternes) sont éteintes : seule l'ombre de la lune reste au sol.
+    Si strength est donné, le résultat est un calque noir + alpha (iso_common.shadow_layer)."""
+    sc = bpy.context.scene
+    lights = [o for o in sc.objects if o.type == 'LIGHT' and o.data.type != 'SUN' and not o.hide_render]
+    meshes = [o for o in casters if o.type == 'MESH' and o is not catcher and not o.hide_render]
+    for o in lights:
+        o.hide_render = True
+    for o in meshes:
+        o.visible_camera = False
+    catcher.is_shadow_catcher = True
+    catcher.visible_camera = True
+    catcher.hide_render = False
+    old = sc.cycles.samples
+    sc.cycles.samples = samples
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    render(path, W, H, 2)
+    sc.cycles.samples = old
+    catcher.is_shadow_catcher = False
+    catcher.visible_camera = False
+    for o in meshes:
+        o.visible_camera = True
+    for o in lights:
+        o.hide_render = False
+    if strength is not None:
+        shadow_layer(path, strength)
 
 
 def quantize(path, colors=256):
@@ -917,7 +951,7 @@ def do_render(path, W, H, samples=SAMPLES, quant=True):
     sc.cycles.use_adaptive_sampling = True
     sc.cycles.adaptive_threshold = 0.02
     sc.render.threads_mode = 'FIXED'
-    sc.render.threads = 4
+    sc.render.threads = THREADS
     sc.cycles.max_bounces = 6
     sc.cycles.transparent_max_bounces = 4
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -926,13 +960,18 @@ def do_render(path, W, H, samples=SAMPLES, quant=True):
         quantize(path)
 
 
-def write_meta(bid, ext_pl, int_pl=None):
-    d = os.path.join(OUT, bid)
+def write_meta(bid, ext_pl, int_pl=None, origin=None, outdir=OUT):
+    """meta.json du bâtiment ; les champs existants (lore, flammes, lueurs, intérieur non re-rendu…) sont gardés."""
+    d = os.path.join(outdir, bid)
     os.makedirs(d, exist_ok=True)
-    meta = {'id': bid, 'exterieur': ext_pl}
+    path = os.path.join(d, 'meta.json')
+    meta = json.load(open(path)) if os.path.exists(path) else {}
+    meta.update({'id': bid, 'exterieur': ext_pl, 'ombre': dict(ext_pl)})
     if int_pl:
         meta['interieur'] = int_pl
-    with open(os.path.join(d, 'meta.json'), 'w') as f:
+    if origin:
+        meta['origine'] = origin
+    with open(path, 'w') as f:
         json.dump(meta, f, indent=1)
         f.write('\n')
 

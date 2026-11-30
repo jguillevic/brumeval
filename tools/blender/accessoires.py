@@ -2,8 +2,9 @@
 
 Usage :  /home/user/blender-venv/bin/python tools/blender/accessoires.py [clé ...] [--samples N]
 Chaque accessoire est modélisé sur la case (0, 0). Sortie : client/assets/prerendu/batiments/_props/<clé>.png
-et _props/meta.json {"<clé>": {"ox", "oy"}} : origine en pixels = point des pieds, c.-à-d. le coin bas
-du losange de la case (iso(1, 1) dans le repère de la case).
+et _props/meta.json {"<clé>": {"ox", "oy"}} : origine en pixels = point des pieds, posé au centre de la case
+(iso(0,5, 0,5) dans le repère de la case). Pas d'ombre portée au sol (elle passerait sur les voisins),
+seulement une légère ombre de contact sous l'objet.
 """
 import json
 import math
@@ -109,7 +110,9 @@ def _mound_obj(name, cx, cy, rx, ry, h, mat, n=14):
     return poly(name, verts, faces, mat, smooth=True)
 
 
-ALL = {'puits': puits, 'grave': grave_cross, 'grave_2': grave_headstone, 'grave_3': grave_broken, 'brasero': brasero}
+# Clés du jeu : variantes '<clé>.1', '<clé>.2'… tirées au hasard par case (client/prerendu-batiments.js).
+ALL = {'puits': puits, 'grave': grave_cross, 'grave.1': grave_headstone, 'grave.2': grave_broken, 'brasero': brasero}
+CONTACT = 0.35  # opacité de l'ombre de contact (l'ombre portée au sol n'est pas gardée)
 
 
 def render_prop(key, samples):
@@ -119,12 +122,34 @@ def render_prop(key, samples):
     mark = set(L.bpy.data.objects.keys())
     ALL[key](M)
     objs = [o for o in L.bpy.data.objects if o.name not in mark]
+    # Cadrage inchangé (il prévoit la place de l'ombre portée) : les ancres ox/oy restent les mêmes.
     left, top, W, H = L.frame_for(objs, margin=4, extra_pts=[(0, 0, 0), (1, 1, 0)])
     cam, pl = L.camera_for(left, top, W, H)
-    if key != 'brasero':  # le feu éclairerait le capteur d'ombre (carré visible)
-        L.shadow_catcher(0, 0, 1, 1, 4)
-    L.do_render(os.path.join(PROPS, key + '.png'), W, H, samples)
-    return {'ox': round(-pl['left'], 2), 'oy': round(32 - pl['top'], 2)}
+    sol = L.shadow_catcher(0, 0, 1, 1, 4)
+    sol.hide_render = key == 'brasero'  # le feu éclairerait le sol (carré visible)
+    path = os.path.join(PROPS, key + '.png')
+    L.do_render(path, W, H, samples, quant=False)
+    # Ombre seulement au contact de l'objet : l'ombre portée, masquée près de la silhouette, glissée dessous.
+    tmp = path + '.ombre.png'
+    L.render_shadow(tmp, W, H, sol, objs)
+    contact_shadow(path, tmp)
+    os.remove(tmp)
+    L.quantize(path)
+    # (ox, oy) = point des pieds au centre de la case : iso(0,5, 0,5) = (0, 16) dans le repère de la case.
+    return {'ox': round(-pl['left'], 2), 'oy': round(16 - pl['top'], 2)}
+
+
+def contact_shadow(path, shadow_path, reach=3):
+    from PIL import Image, ImageChops, ImageFilter
+    im = Image.open(path).convert('RGBA')
+    obj = im.split()[3]
+    near = obj.point(lambda v: 255 if v > 40 else 0).filter(ImageFilter.MaxFilter(2 * reach + 1))
+    near = near.filter(ImageFilter.GaussianBlur(reach / 2))
+    sh = Image.open(shadow_path).convert('RGBA').split()[3]
+    a = ImageChops.multiply(sh, near).point(lambda v: int(v * CONTACT + 0.5))
+    out = Image.merge('RGBA', (Image.new('L', sh.size, 0),) * 3 + (a,))
+    out.alpha_composite(im)
+    out.save(path)
 
 
 if __name__ == '__main__':

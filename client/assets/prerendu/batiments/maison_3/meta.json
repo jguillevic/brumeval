@@ -5,5 +5,15 @@
   "top": 370.0,
   "width": 572,
   "height": 406
+ },
+ "ombre": {
+  "left": -199.0,
+  "top": 370.0,
+  "width": 572,
+  "height": 406
+ },
+ "origine": {
+  "x0": 19,
+  "y0": 21
  }
 }
