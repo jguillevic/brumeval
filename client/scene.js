@@ -19,6 +19,8 @@ import { ZONE, ENTER_MARGIN, LEAVE_MARGIN, TALL, indexWorld, planZones, zoneBox,
 import { BASE_KEYS as BASE_TEXTURES } from './preload.js';
 import { buildingKeys, buildingRender, opacityMask, forgetMask, exteriorStrips, interiorImage, interiorMask, propTexture, shadowImage, viewRect, renderGlows, decorImage } from './prerendu-batiments.js';
 
+// Couleur du contour des éléments interactifs, par type de vue.
+const HIGHLIGHT = { monster: 0xe0503c, npc: 0xf0dca0, loot: 0xffd060, lore: 0xa8d4ff, player: 0x8fbce8 };
 const TW = 64, TH = 32;
 const FAR = 26; // au-delà (en cases), une entité n'a pas de vue : elle est hors de l'écran
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
@@ -83,6 +85,8 @@ class WorldScene extends Phaser.Scene {
     if (!dbg.has('noash')) this.makeAsh();
     this.ring = this.add.ellipse(0, 0, 44, 22).setStrokeStyle(2, 0xc9a45c).setVisible(false).setDepth(1);
     this.input.on('pointerdown', (p) => this.onClick(p));
+    // Survol à la souris : contour de l'élément sous le pointeur (pas sur écran tactile, où le doigt glisse).
+    if (!this.sys.game.device.input.touch) this.input.on('pointermove', (p) => this.onHover(p));
     this.setupDarkness();
     this.weatherFx = new WeatherFx(this, this.world, this.uiCam);
     this.scale.on('resize', () => {
@@ -781,11 +785,12 @@ class WorldScene extends Phaser.Scene {
       const pt = propTexture(this, `lore_${data.kind}`);
       const sprite = pt ? this.add.image(0, 0, pt.key, pt.frame).setDisplayOrigin(pt.ox, pt.oy) : this.add.image(0, 0, `lore_${data.kind}`).setOrigin(0.5, 0.85);
       // Écrit déjà dessiné dans le rendu d'un bâtiment (ex. le registre sur son lutrin) : on ne garde que la lueur.
-      if (this.renderedLore?.has(data.id)) sprite.setVisible(false);
+      const baked = !!this.renderedLore?.has(data.id);
+      if (baked) sprite.setVisible(false);
       const glow = this.add.image(0, -6, 'glow_or').setScale(0.8, 0.45).setAlpha(0.5).setVisible(!data.read);
       this.tweens.add({ targets: glow, alpha: { from: 0.2, to: 0.6 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       c.add([glow, sprite]);
-      v = { container: c, sprite, glow, kind, x: data.x, y: data.y, h: 24 };
+      v = { container: c, sprite, glow, kind, x: data.x, y: data.y, h: 24, baked };
     }
     v.data = data; this.retarget(v, data.x, data.y);
     const p = iso(data.x, data.y);
@@ -876,6 +881,7 @@ class WorldScene extends Phaser.Scene {
     if (!this.shown && this.views.has(this.myId) && this.worldReady()) {
       if ((this.shownFrames = (this.shownFrames ?? 0) + 1) >= 3) { this.shown = true; this.cb.onShown?.(); }
     }
+    this.updateHighlights();
     const t = this.targetId && this.views.get(this.targetId);
     this.ring.setVisible(!!t);
     if (t) { this.ring.setPosition(t.container.x, t.container.y); if (this.ring.depth !== t.container.depth - 1) this.ring.setDepth(t.container.depth - 1); }
@@ -980,17 +986,23 @@ class WorldScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------ entrées
-  onClick(pointer) {
-    if (pointer.rightButtonDown()) return;
-    const wx = pointer.worldX, wy = pointer.worldY;
-    // Test en coordonnées écran sur le corps des sprites (priorité : monstre > butin > joueur).
+  // Élément cliquable sous un point du monde : [id, vue] ou null.
+  // Test en coordonnées écran sur le corps des sprites (priorité : monstre > PNJ > butin > écrit > joueur).
+  pickView(wx, wy) {
     let best = null, bestD = this.sys.game.device.input.touch ? 40 : 26;
     for (const [id, v] of this.views) {
-      if (id === this.myId) continue;
+      if (id === this.myId || !v.container.visible) continue;
       const d = Math.hypot(wx - v.container.x, wy - (v.container.y - v.h / 2));
       const prio = v.kind === 'monster' ? 0 : v.kind === 'npc' ? 1 : v.kind === 'loot' ? 2 : v.kind === 'lore' ? 3 : 8;
       if (d + prio < bestD) { best = [id, v]; bestD = d + prio; }
     }
+    return best;
+  }
+
+  onClick(pointer) {
+    if (pointer.rightButtonDown()) return;
+    const wx = pointer.worldX, wy = pointer.worldY;
+    const best = this.pickView(wx, wy);
     if (best) {
       const [id, v] = best;
       if (v.kind === 'monster') { this.targetId = id; return this.cb.onClickMonster(id); }
@@ -1006,6 +1018,43 @@ class WorldScene extends Phaser.Scene {
   }
 
   clearTarget() { this.targetId = null; }
+
+  // ------------------------------------------------------------ contours des éléments interactifs
+  // Contour (lueur serrée autour de la silhouette) sur ce qu'on peut cliquer : au survol de la souris, ou sur tout
+  // ce qui est à l'écran tant que le joueur le demande (Tab maintenue, bouton « Révéler » sur téléphone).
+  onHover(pointer) {
+    const best = this.pickView(pointer.worldX, pointer.worldY);
+    this.hoverId = best ? best[0] : null;
+    this.game.canvas.style.cursor = best ? 'pointer' : '';
+  }
+
+  setRevealAll(on) { this.revealAll = !!on; }
+
+  // Appelé à chaque image : n'allume ou n'éteint un contour que si son état change.
+  updateHighlights() {
+    for (const [id, v] of this.views) {
+      const want = id !== this.myId && !v.data?.dead && v.container.visible && (this.revealAll || this.hoverId === id);
+      if (!!v.lit !== want) this.setHighlight(v, want);
+    }
+    if (this.hoverId && !this.views.has(this.hoverId)) { this.hoverId = null; this.game.canvas.style.cursor = ''; }
+  }
+
+  setHighlight(v, on) {
+    v.lit = on;
+    const color = HIGHLIGHT[v.kind] ?? 0xffffff;
+    // Écrit : sa lueur au sol se rallume aussi (même déjà lu).
+    if (v.kind === 'lore') v.glow.setVisible(on || !v.data?.read);
+    // Écrit déjà dessiné dans le rendu d'un bâtiment (pas d'image à détourer) : anneau au sol, comme le cercle de cible.
+    if (v.baked) {
+      if (!v.mark) { v.mark = this.add.ellipse(0, 0, 44, 22).setStrokeStyle(2, color); v.container.addAt(v.mark, 0); }
+      v.mark.setVisible(on);
+      return;
+    }
+    const fx = v.sprite.preFX; // WebGL seulement ; en Canvas, une teinte claire fait office de contour
+    if (!fx) { if (on) v.sprite.setTint(0xfff0c0); else if (!v.data?.paralyzed) v.sprite.clearTint(); return; }
+    if (!v.outline) { fx.setPadding(8); v.outline = fx.addGlow(color, 5, 0, false, 0.1, 6); }
+    v.outline.active = on;
+  }
 
   // Pause tactique : sprites, flammes, lueurs (tweens) et particules (pluie, cendres) se figent ;
   // les nouveaux effets créés pendant la pause (repère de clic) restent figés jusqu'à la reprise.

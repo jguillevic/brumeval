@@ -394,7 +394,7 @@ net.handlers.welcome = async () => {
   if (game.myId) game.scene.setMyId(game.myId, game.self?.name);
   setTimeout(showGame, 20000); // filet de sécurité : un fichier qui ne vient pas ne bloque pas l'entrée en jeu
   if (game.state) game.scene.applyState(game.state);
-  if (!TOUCH) addLog('Déplacement : clic, ou ZQSD (WASD en QWERTY) et les flèches. Deux touches pour les diagonales.', 'system');
+  if (!TOUCH) addLog('Déplacement : clic, ou ZQSD (WASD en QWERTY) et les flèches. Deux touches pour les diagonales. Tab maintenue : révèle ce qui est interactif.', 'system');
   // Médaillon : recadrage du sprite du joueur (léger : ne redessine que si l'image change).
   setInterval(() => {
     const ok = drawPortrait(game.scene, $('#h-face'), game.self);
@@ -639,6 +639,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Enter') { chatInput.focus(); e.preventDefault(); return; }
+  if (e.key === 'Tab') { e.preventDefault(); game.scene?.setRevealAll(true); return; } // tant qu'elle est maintenue
   if (dialogueKey(e)) return;
   if (['1', '2', '9'].includes(e.key)) useKey(e.key);
   if (e.key === 'c' || e.key === 'C') toggleSheet();
@@ -652,6 +653,20 @@ window.addEventListener('keydown', (e) => {
     if (menuOpen()) setMenu(false);
     else if (!closeAllPanels()) setMenu(true);
   }
+});
+
+// Tab relâchée (ou fenêtre quittée) : les contours de tout ce qui est interactif s'éteignent.
+window.addEventListener('keyup', (e) => { if (e.key === 'Tab') game.scene?.setRevealAll(false); });
+window.addEventListener('blur', () => game.scene?.setRevealAll(false));
+// Téléphone : le bouton « Révéler » détoure tout ce qui est interactif pendant quelques secondes (ou jusqu'au clic suivant).
+let revealTimer = 0;
+$('#reveal-btn').addEventListener('click', () => {
+  const btn = $('#reveal-btn');
+  const on = !btn.classList.contains('on');
+  btn.classList.toggle('on', on);
+  game.scene?.setRevealAll(on);
+  clearTimeout(revealTimer);
+  if (on) revealTimer = setTimeout(() => { btn.classList.remove('on'); game.scene?.setRevealAll(false); }, 5000);
 });
 
 // Déplacement au clavier (ZQSD / WASD / flèches), sauf pendant une saisie ou sous un panneau modal
