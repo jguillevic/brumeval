@@ -19,6 +19,7 @@ const PLAYER_RADIUS = 0.3;       // demi-largeur du joueur pour les collisions d
 const SHORT_REST_AFTER = 30;     // secondes hors combat avant un repos court automatique
 const COMBAT_TIMEOUT = 6;        // secondes sans coup donné/reçu pour sortir du combat
 const GAME_SPEED = 60;           // 1 seconde réelle = 1 minute de jeu (une journée = 24 min)
+const RESPAWN_DELAY = 7 * DAY;   // un monstre tué revient au bout d'une semaine de jeu (horloge du jeu, ~2 h 48 réelles)
 
 let nextId = 1;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -48,6 +49,12 @@ export class Zone {
     this.pause = opts.pause ?? new GamePause({ rights: opts.pauseRights });
     this.timers = [];           // minuteries en temps simulé (figées pendant la pause)
     for (const s of world.spawns) for (let i = 0; i < s.count; i++) this.spawnMonster(s);
+    // Monstres tués avant la dernière sauvegarde : ils restent morts jusqu'à leur date de retour.
+    for (const r of opts.world?.respawns ?? []) {
+      const spawn = world.spawns[r.s];
+      const m = spawn && [...this.monsters.values()].find((x) => x.spawn === spawn && !x.dead);
+      if (m && Number.isFinite(r.at)) { m.dead = true; m.hp = 0; m.respawnAt = r.at; }
+    }
     this.npcs = new NpcSystem(this);
   }
 
@@ -70,7 +77,7 @@ export class Zone {
       id: `m${nextId++}`, kind: 'monster', type: spawn.type, def, spawn,
       x: pos.x, y: pos.y, home: { ...pos }, hp, hpMax: hp,
       target: null, path: [], cooldown: 0, wanderIn: this.rng() * 5, repathIn: 0,
-      prone: 0, sapped: false, paralyzedTarget: null, dead: false, respawnIn: 0,
+      prone: 0, sapped: false, paralyzedTarget: null, dead: false, respawnAt: 0,
       fortitudeUsed: false,
     };
     this.monsters.set(m.id, m);
@@ -360,8 +367,7 @@ export class Zone {
 
   tickMonster(m, dt) {
     if (m.dead) {
-      m.respawnIn -= dt;
-      if (m.respawnIn <= 0) { this.monsters.delete(m.id); this.spawnMonster(m.spawn); }
+      if (this.clock >= m.respawnAt) { this.monsters.delete(m.id); this.spawnMonster(m.spawn); }
       return;
     }
     m.cooldown = Math.max(0, m.cooldown - dt);
@@ -509,7 +515,7 @@ export class Zone {
 
   killMonster(killer, m) {
     m.dead = true; m.hp = 0; m.path = []; m.target = null;
-    m.respawnIn = m.def.elite ? 90 : 30;
+    m.respawnAt = this.clock + RESPAWN_DELAY;
     // Expérience partagée entre les joueurs proches (les groupes viendront ensuite).
     this.log(killer, `${m.def.name} s'effondre.`, 'good');
     if (killer.kind === 'player') this.autoPause(killer, 'kill', m.def.name);
@@ -924,7 +930,8 @@ export class Zone {
 
   saveAll() {
     for (const p of this.players.values()) this.persist(p);
-    this.onSaveWorld({ clock: this.clock, weather: this.weather.save() });
+    const respawns = [...this.monsters.values()].filter((m) => m.dead).map((m) => ({ s: this.world.spawns.indexOf(m.spawn), at: m.respawnAt }));
+    this.onSaveWorld({ clock: this.clock, weather: this.weather.save(), respawns });
   }
 }
 
