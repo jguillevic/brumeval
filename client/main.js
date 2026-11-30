@@ -4,6 +4,7 @@ import {
 } from '../shared/rules.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
 import { ordinal } from '../shared/calendar.js';
+import { buildingAt } from '../shared/map.js';
 
 import { startGame } from './scene.js';
 import { icon } from './icons.js';
@@ -217,6 +218,9 @@ net.handlers.state = (m) => {
   const period = m.cal?.period ?? 'jour';
   game.cal = m.cal; game.meteo = m.meteo;
   audio.play(themeFor({ inCombat: m.me.inCombat, region: m.me.region, night: period === 'nuit' }));
+  // Ambiance spatialisée : le joueur est l'auditeur (position, bâtiment où il se trouve).
+  const me = m.players.find((p) => p.id === game.myId);
+  if (me) audio.setListener(me.x, me.y, buildingAt(me.x, me.y), { hour: m.hour, period, npcs: m.npcs, world: game.scene?.world });
   audio.setWeather(m.meteo, !!game.scene?.space);
   const h = Math.floor(m.hour ?? 0);
   const periodName = { aube: 'aube', jour: 'jour', soir: 'crépuscule', nuit: 'nuit' }[period];
