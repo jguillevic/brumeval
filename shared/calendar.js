@@ -48,6 +48,9 @@ export const ordinal = (d) => (d === 1 ? '1er' : `${d}e`);
 export const dateLabel = (c) => `${ordinal(c.day)} jour de la ${c.lune}, an ${c.year} après le Glas`;
 
 // --- Météo ---------------------------------------------------------------------------
+// Temps désactivés : ni tirés par le climat, ni proposés aux MJ.
+export const DISABLED_WEATHERS = new Set(['neige']);
+
 export const WEATHERS = {
   clair: { name: 'ciel dégagé', dark: 0 },
   couvert: { name: 'ciel couvert', dark: 0.05 },
@@ -63,5 +66,6 @@ export const CLIMATE = {
   printemps: { clair: 3, couvert: 3, brume: 2, pluie: 3, orage: 1, cendres: 1 },
   ete: { clair: 5, couvert: 2, brume: 1, pluie: 1, orage: 2, cendres: 1 },
   automne: { clair: 1, couvert: 3, brume: 4, pluie: 3, orage: 1, cendres: 2 },
-  hiver: { clair: 2, couvert: 3, brume: 2, neige: 5, cendres: 2 },
+  // Neige mise de côté pour l'instant (son rendu reste dans le code) : l'hiver est gris, brumeux et pluvieux.
+  hiver: { clair: 2, couvert: 4, brume: 4, pluie: 2, cendres: 3 },
 };

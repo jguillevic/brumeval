@@ -10,7 +10,7 @@ import { regionName } from '../shared/map.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
 import { NpcSystem } from './npcs.js';
 import { Weather } from './weather.js';
-import { DAY, DAYS_PER_SEASON, SEASONS, WEATHERS, calendarAt, ordinal } from '../shared/calendar.js';
+import { DAY, DAYS_PER_SEASON, DISABLED_WEATHERS, SEASONS, WEATHERS, calendarAt, ordinal } from '../shared/calendar.js';
 import { buildingAt } from '../shared/map.js';
 
 const PLAYER_SPEED = 4;          // cases par seconde
@@ -570,7 +570,7 @@ export class Zone {
     const [cmd, ...args] = text.slice(1).trim().split(/\s+/);
     const c = (cmd ?? '').toLowerCase();
     const sansAccents = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    const aide = () => this.log(p, 'Commandes de MJ : /meteo <clair|couvert|brume|pluie|orage|neige|cendres> [0-100], /saison <printemps|ete|automne|hiver>, /heure <0-23>, /date (sans MJ).', 'system');
+    const aide = () => this.log(p, 'Commandes de MJ : /meteo <clair|couvert|brume|pluie|orage|cendres> [0-100], /saison <printemps|ete|automne|hiver>, /heure <0-23>, /date (sans MJ).', 'system');
     if (c === 'date') {
       const k = this.calendar();
       return this.log(p, `${ordinal(k.day)} jour de la ${k.lune} (${k.seasonName}), an ${k.year} après le Glas, ${Math.floor(k.hour)} h. Temps : ${this.weather.snapshot().name}.`, 'system');
@@ -579,7 +579,7 @@ export class Zone {
     if (!this.isGM(p)) return this.log(p, 'Seul un MJ peut changer le temps et les saisons.', 'warn');
     if (c === 'meteo') {
       const type = sansAccents(args[0] ?? '');
-      if (!WEATHERS[type]) return aide();
+      if (!WEATHERS[type] || DISABLED_WEATHERS.has(type)) return aide();
       const k = Math.max(0, Math.min(100, Number(args[1] ?? 100))) / 100;
       Object.assign(this.weather, { type, intensity: k, target: k, pending: null, next: 6 * 3600 });
       return this.broadcastChat(null, `Le MJ change le temps : ${WEATHERS[type].name}${k < 1 ? ` (${Math.round(k * 100)} %)` : ''}.`);

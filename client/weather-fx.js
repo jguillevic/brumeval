@@ -157,7 +157,7 @@ export class WeatherFx {
     const st = SEASON_TINT[season];
     if (this.tintColor !== st.color) { this.tint.clear().fillStyle(st.color, 1).fillPoints(this.tintPts, true); this.tintColor = st.color; }
     this.tint.setAlpha(st.alpha);
-    const want = t === 'neige' ? 0.35 + 0.55 * (meteo.intensity ?? 0) : season === 'hiver' ? 0.25 : 0;
+    const want = t === 'neige' ? 0.35 + 0.55 * (meteo.intensity ?? 0) : 0; // pas de manteau d'hiver tant que la neige est désactivée
     this.snowCover += (want - this.snowCover) * Math.min(1, dt / (want > this.snowCover ? 50 : 160));
     this.snowGround.setAlpha(this.snowCover).setTilePosition(cam.scrollX, cam.scrollY);
 
