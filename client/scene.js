@@ -457,7 +457,7 @@ class WorldScene extends Phaser.Scene {
     this.hour = state.hour ?? 16;
     for (const n of state.npcs ?? []) { seen.add(n.id); this.upsert(n.id, 'npc', n); }
     for (const o of state.lore ?? []) { seen.add(o.id); this.upsert(o.id, 'lore', o); }
-    for (const [id, v] of this.views) if (!seen.has(id)) { v.container.destroy(); this.views.delete(id); }
+    for (const [id, v] of this.views) if (!seen.has(id)) { v.container.destroy(); v.bubble?.destroy(); v.ghost?.destroy(); v.ghostLabel?.destroy(); this.views.delete(id); }
     const me = state.players.find((p) => p.id === this.myId);
     if (me) {
       this.targetId = me.target ?? (this.views.has(this.targetId) ? this.targetId : null);
@@ -621,11 +621,10 @@ class WorldScene extends Phaser.Scene {
     const v = this.views.get(id);
     if (!v) return;
     v.bubble?.destroy();
-    const b = this.add.text(0, -v.h - 30, text, {
+    const b = this.add.text(v.container.x, v.container.y - v.h - 30, text, {
       fontFamily: 'Georgia', fontSize: '12px', fontStyle: 'italic', color: '#ece4d0', align: 'center',
       backgroundColor: 'rgba(12,12,14,0.85)', padding: { x: 7, y: 4 }, wordWrap: { width: 170 },
-    }).setOrigin(0.5, 1);
-    v.container.add(b);
+    }).setOrigin(0.5, 1).setDepth(99998);
     v.bubble = b;
     this.time.delayedCall(Math.min(7000, 2500 + text.length * 45), () => { if (v.bubble === b) { b.destroy(); v.bubble = null; } });
   }
@@ -641,11 +640,56 @@ class WorldScene extends Phaser.Scene {
       const p = iso(v.x, v.y);
       v.container.setPosition(p.x, p.y);
       if (v.pr) this.animatePrerendu(v, time);
-      v.container.setDepth((v.x + v.y) * 10 + (v.kind === 'loot' ? 6 : v.kind === 'lore' ? 4 : 1) + (v.bubble ? 5000 : 0));
+      v.container.setDepth((v.x + v.y) * 10 + (v.kind === 'loot' ? 6 : v.kind === 'lore' ? 4 : 1));
+      if (v.bubble) v.bubble.setPosition(v.container.x, v.container.y - v.h - 30).setVisible(v.container.visible);
     }
+    this.updateGhosts();
     const t = this.targetId && this.views.get(this.targetId);
     this.ring.setVisible(!!t);
     if (t) this.ring.setPosition(t.container.x, t.container.y).setDepth(t.container.depth - 1);
+  }
+
+  // Silhouette à travers les bâtiments (comme dans Baldur's Gate) : si un bâtiment situé devant un joueur
+  // le recouvre réellement (pixel opaque de son image), on dessine une copie translucide par-dessus.
+  updateGhosts() {
+    if (!this.buildings) return;
+    for (const v of this.views.values()) {
+      if (v.kind !== 'player' && v.kind !== 'npc') continue;
+      const occluded = v.container.visible && !this.space && this.isOccluded(v);
+      if (occluded && !v.ghost) {
+        v.ghost = this.add.sprite(0, 0, v.sprite.texture.key, v.sprite.frame.name).setDepth(150000);
+        v.ghostLabel = this.add.text(0, 0, '', { fontFamily: 'Georgia', fontSize: '11px', color: '#e8d9a8', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setDepth(150001);
+      }
+      if (!v.ghost) continue;
+      v.ghost.setVisible(occluded);
+      v.ghostLabel.setVisible(occluded && v.kind === 'player');
+      if (!occluded) continue;
+      const sp = v.sprite;
+      v.ghost.setTexture(sp.texture.key, sp.frame.name).setOrigin(sp.originX, sp.originY)
+        .setPosition(v.container.x + sp.x, v.container.y + sp.y).setScale(sp.scaleX, sp.scaleY).setFlipX(sp.flipX)
+        .setAlpha(v.id === this.myId ? 0.7 : 0.4);
+      if (this.renderer.type === Phaser.WEBGL) v.ghost.setTintFill(v.id === this.myId ? 0xd8c890 : 0x9aa8c0);
+      v.ghostLabel.setText(v.label?.text ?? '').setPosition(v.container.x, v.container.y - v.h - 14).setAlpha(0.8);
+    }
+  }
+
+  // Plusieurs points du corps (tête, buste, jambes, côtés) : il suffit que l'un soit caché.
+  isOccluded(v) {
+    const cx = Math.round(v.container.x), by = Math.round(v.container.y), d = v.container.depth, h = v.h;
+    const pts = [[0, 0.75], [0, 0.45], [0, 0.15], [-6, 0.45], [6, 0.45]].map(([dx, f]) => [cx + dx, by - h * f]);
+    for (const bl of this.buildings.values()) {
+      for (const o of bl.outside) {
+        if (!o.visible || o.depth <= d || o.type !== 'Image') continue;
+        const key = o.texture.key;
+        if (!key.startsWith('bat_') || key.endsWith('_ombre')) continue;
+        for (const [px, py] of pts) {
+          const lx = (px - o.x) / o.scaleX, ly = (py - o.y) / o.scaleY;
+          if (lx < 0 || ly < 0 || lx >= o.frame.width || ly >= o.frame.height) continue;
+          if (this.textures.getPixelAlpha(Math.floor(lx), Math.floor(ly), key, o.frame.name) > 120) return true;
+        }
+      }
+    }
+    return false;
   }
 
   // Marche / attente / direction déduites de l'écart entre la position affichée et la cible serveur.
