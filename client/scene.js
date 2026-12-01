@@ -11,6 +11,9 @@ import { SEASONS, skyDarkness } from '../shared/calendar.js';
 import { WeatherFx } from './weather-fx.js';
 import { FogLayer } from './brouillard-scene.js';
 
+// Écran tactile (classe posée par main.js) : bulles et chiffres plus compacts et plus brefs, pour ne pas masquer les ennemis.
+const touchUi = () => document.body.classList.contains('touch');
+
 // Polices de l'interface (chargées par la page) : noms en EB Garamond, lieux en Cinzel.
 const FONT_NOM = '"EB Garamond", Garamond, Georgia, serif';
 // Teinte d'une entité selon son état : paralysé, puis le premier état actif (CONDITIONS), sinon sa teinte propre.
@@ -958,12 +961,14 @@ class WorldScene extends Phaser.Scene {
       if (!v.pendingBark) { v.pendingBark = true; this.time.delayedCall(2500, () => { v.pendingBark = false; if (this.views.get(id) === v) this.showBark(id, text); }); }
       return;
     }
+    const touch = touchUi();
     const b = this.add.text(v.container.x, v.container.y - v.h - 30, text, {
-      fontFamily: FONT_NOM, fontSize: '14px', fontStyle: 'italic', color: '#ece4d0', align: 'center',
-      backgroundColor: 'rgba(12,12,14,0.85)', padding: { x: 7, y: 4 }, wordWrap: { width: 170 },
+      fontFamily: FONT_NOM, fontSize: touch ? '13px' : '14px', fontStyle: 'italic', color: '#ece4d0', align: 'center',
+      backgroundColor: touch ? 'rgba(12,12,14,0.72)' : 'rgba(12,12,14,0.85)', padding: { x: 7, y: 4 }, wordWrap: { width: touch ? 140 : 170 },
     }).setOrigin(0.5, 1).setDepth(99998);
     v.bubble = b;
-    this.time.delayedCall(Math.min(7000, 2500 + text.length * 45), () => { if (v.bubble === b) { b.destroy(); v.bubble = null; } });
+    const life = touch ? Math.min(4500, 2000 + text.length * 35) : Math.min(7000, 2500 + text.length * 45);
+    this.time.delayedCall(life, () => { if (v.bubble === b) { b.destroy(); v.bubble = null; } });
   }
 
   // Décalage vertical d'une bulle qui en recouvre une autre, visible, plus proche du fond (affichée sous elle).
@@ -1463,10 +1468,12 @@ class WorldScene extends Phaser.Scene {
     }
     const text = kind === 'miss' ? 'raté' : kind === 'heal' ? `+${amount}` : `${amount}`;
     const color = kind === 'miss' ? '#9a9a9a' : kind === 'heal' ? '#7fdf6a' : kind === 'crit' ? '#ffb347' : (v.kind === 'player' ? '#ff6b5b' : '#ffffff');
+    // Sur téléphone : plus petit, monte moins haut et s'efface plus vite (sinon il couvre les ennemis situés derrière la cible).
+    const touch = touchUi();
     const t = this.add.text(v.container.x + (Math.random() * 16 - 8), v.container.y - v.h - 10, text, {
-      fontFamily: 'Georgia', fontSize: kind === 'crit' ? '20px' : '15px', color, stroke: '#000', strokeThickness: 3, fontStyle: 'bold',
+      fontFamily: 'Georgia', fontSize: kind === 'crit' ? (touch ? '17px' : '20px') : (touch ? '13px' : '15px'), color, stroke: '#000', strokeThickness: 3, fontStyle: 'bold',
     }).setOrigin(0.5).setDepth(99999);
-    this.tweens.add({ targets: t, y: t.y - 34, alpha: 0, duration: 1000, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
+    this.tweens.add({ targets: t, y: t.y - (touch ? 22 : 34), alpha: 0, duration: touch ? 750 : 1000, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
     if (kind !== 'miss' && kind !== 'heal') {
       v.sprite.setTintFill(0xffffff);
       this.time.delayedCall(80, () => { if (v.sprite.active) v.sprite.setTint(stateTint(v.data)); });

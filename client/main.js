@@ -589,7 +589,7 @@ net.handlers.shop = (m) => { if (!m.closed && game.loot) closeLoot(true); shopUi
 net.handlers.area = () => { closePanels(); game.scene?.enterArea(); };
 net.handlers.reading = (m) => { if (m.isNew) audio.sfx('fragment'); openReading(m); };
 net.handlers.log = (m) => {
-  addLog(m.text, m.kind);
+  addLog(m.text, m.kind, !m.fx);
   if (m.kind === 'loot') audio.sfx('or');
   if (m.kind === 'level' && m.text.startsWith('Niveau')) audio.sfx('niveau');
 };
@@ -610,16 +610,18 @@ net.handlers.chat = (m) => {
 
 // « quest » n'en fait pas partie : le bandeau de quête (#quest-banners) l'annonce déjà.
 const TOAST_KINDS = new Set(['story', 'crit', 'bad', 'good', 'heal', 'xp', 'level', 'loot', 'warn', 'system']);
+// Au plus 2 notifications à la fois, et brèves : elles passent par-dessus la scène (et les ennemis au-dessus du personnage).
 function toast(text, kind) {
   const box = $('#toasts');
   const t = el('div', { className: `k-${kind}`, textContent: text });
   box.append(t);
-  while (box.children.length > 3) box.firstChild.remove();
-  setTimeout(() => { t.style.opacity = '0'; }, 2600);
-  setTimeout(() => t.remove(), 3300);
+  while (box.children.length > 2) box.firstChild.remove();
+  setTimeout(() => { t.style.opacity = '0'; }, 2200);
+  setTimeout(() => t.remove(), 2800);
 }
-function addLog(text, kind = 'info') {
-  if (TOUCH && TOAST_KINDS.has(kind) && !$('#log').classList.contains('open')) toast(text, kind);
+// toastOk = false : journal seulement (coups et soins, déjà montrés par les chiffres flottants de la scène).
+function addLog(text, kind = 'info', toastOk = true) {
+  if (TOUCH && toastOk && TOAST_KINDS.has(kind) && !$('#log').classList.contains('open')) toast(text, kind);
   const box = $('#log');
   box.append(el('div', { className: `k-${kind}`, textContent: text }));
   while (box.children.length > 150) box.firstChild.remove();
