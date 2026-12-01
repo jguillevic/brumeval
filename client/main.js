@@ -12,6 +12,7 @@ import { icon, uiIcon } from './icons.js';
 import { drawPortrait } from './ui-portrait.js';
 import { focusPosition, npcPortraitId, portraitChoices, portraitEntry, portraitFallback, portraitImg, portraitUrl } from './ui-portraits.js';
 import { sheetHtml } from './ui-sheet.js';
+import { createLevelUi } from './ui-niveau.js';
 import { audio, themeFor } from './audio.js';
 import { installJoystick, installKeyboardMove } from './clavier.js';
 import { createPauseUi } from './pause-ui.js';
@@ -602,6 +603,7 @@ function renderHud() {
   if (mr.inspiration) parts.push(`Inspiration <b>${r.inspiration}</b>`);
   if (mr.relentless) parts.push(`Endurance <b>${r.relentless}</b>`);
   $('#h-res').innerHTML = parts.join(' · ');
+  levelUi.update(c);
   renderHotbar();
   if (!$('#sheet').classList.contains('hidden')) renderSheet();
   renderBag();
@@ -1132,3 +1134,7 @@ for (const [t, extra] of [['welcome', (m) => pauseUi.start(m.solo)], ['state', (
   net.handlers[t] = (m) => { base(m); extra(m); };
 }
 net.handlers.pause = (m) => pauseUi.onPause(m);
+
+// ------------------------------------------------------------------ montée de niveau (voir ui-niveau.js)
+const levelUi = createLevelUi({ send: (m) => net.send(m), onOpen: () => closePanels() });
+net.handlers.levelRefused = (m) => levelUi.onRefused(m);

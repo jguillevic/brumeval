@@ -49,7 +49,17 @@ export const FEATS = {
   initie_magicien: { name: 'Initié à la magie (magicien)', desc: 'Lance Projectile magique une fois par repos long sans dépenser d\'emplacement.' },
   vigilant: { name: 'Vigilant', desc: 'Adaptation temps réel : vos actions se rechargent 10 % plus vite.' },
   attaquant_sauvage: { name: 'Attaquant sauvage', desc: 'Lancez deux fois les dégâts de vos attaques d\'arme et gardez le meilleur.' },
+  // Dons généraux, pris au niveau 4 (8, 12…) à la place d'une amélioration de caractéristique (shared/niveaux.js).
+  robuste: { name: 'Robuste', general: true, desc: '+2 points de vie maximum par niveau.' },
+  maitre_armes: { name: 'Maître d’armes', general: true, classes: ['guerrier', 'clerc'], ability: 'for', desc: '+1 en Force (max 20) et +1 aux dégâts de vos attaques d’arme.' },
+  mage_de_guerre: { name: 'Mage de guerre', general: true, classes: ['magicien', 'clerc'], ability: 'primary', desc: '+1 à votre caractéristique d’incantation (max 20) ; vos sorts offensifs portent 2 cases plus loin.' },
 };
+
+// Choix de montée de niveau (shared/niveaux.js), lus ici sans import pour éviter un cycle.
+const levelPicks = (char) => Object.values(char?.levelUps ?? {});
+export const hasLevelFeat = (char, id) => levelPicks(char).some((x) => x.feat === id);
+export const hasLevelTalent = (char, id) => levelPicks(char).some((x) => x.talent === id);
+export const levelSubclass = (char) => levelPicks(char).find((x) => x.subclass)?.subclass ?? null;
 
 // --- Armes (avec maîtrise d'arme, règle 2024) --------------------------------
 export const WEAPONS = {
@@ -176,6 +186,8 @@ export function hpMaxFor(char) {
   let hp = c.hitDie + conMod;
   hp += (char.level - 1) * (c.hitDie / 2 + 1 + conMod);
   if (char.species === 'nain') hp += char.level;
+  if (hasLevelTalent(char, 'endurci')) hp += char.level;
+  if (hasLevelFeat(char, 'robuste')) hp += 2 * char.level;
   return Math.max(1, hp);
 }
 
@@ -237,13 +249,19 @@ export function deriveStats(char) {
     prof,
     weapon: w,
     weaponAttack: mod(char.scores[abil]) + prof,
-    weaponDmgMod: mod(char.scores[abil]),
+    weaponDmgMod: mod(char.scores[abil]) + (hasLevelFeat(char, 'maitre_armes') ? 1 : 0),
     spellAttack: spellMod(char) + prof,
     spellDC: 8 + prof + spellMod(char),
     maxResources: maxResources(char),
     className: c.name,
     feat: FEATS[BACKGROUNDS[char.background].feat],
     nextXp: XP_TABLE[char.level] ?? null,
+    // Effets des choix de niveau (shared/niveaux.js), appliqués par server/zone.js.
+    subclass: levelSubclass(char),
+    critOn: levelSubclass(char) === 'champion' ? 19 : 20,
+    spellRange: hasLevelFeat(char, 'mage_de_guerre') ? 2 : 0,
+    speedMul: hasLevelTalent(char, 'pied_leger') ? 1.15 : 1,
+    sightMalus: hasLevelTalent(char, 'pas_feutre') ? 1 : 0,
   };
 }
 

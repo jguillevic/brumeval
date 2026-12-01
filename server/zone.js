@@ -7,6 +7,7 @@ import {
   cantripDice, d20, deriveStats, hpMaxFor, levelForXp, maxResources, mod, roll, XP_TABLE,
 } from '../shared/rules.js';
 import { regionName } from '../shared/map.js';
+import { applyLevelChoice, choiceLabel, pendingCount, pendingLevel, validateLevelChoice } from '../shared/niveaux.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
 import { NpcSystem } from './npcs.js';
 import { QuestSystem } from './quests.js';
@@ -236,6 +237,7 @@ export class Zone {
       }
       case 'ability': this.useAbility(p, String(msg.key), msg.target); break;
       case 'rest': this.longRest(p); break;
+      case 'levelUp': this.levelUp(p, msg); break;
       case 'chat': {
         const text = String(msg.text ?? '').slice(0, 200).trim();
         if (text.startsWith('/')) this.command(p, text);
@@ -414,7 +416,7 @@ export class Zone {
     if (p.dir) {
       // Déplacement au clavier : il prime sur la poursuite. Une cible prise en marchant (sort lancé)
       // n'est pas poursuivie, mais l'attaque automatique part si elle est à portée.
-      this.moveDir(p, PLAYER_SPEED * slow, dt);
+      this.moveDir(p, PLAYER_SPEED * slow * (p.stats.speedMul ?? 1), dt);
       const m = p.target && this.monsters.get(p.target);
       if (p.target && (!m || m.dead)) p.target = null;
       else if (m) {
@@ -438,11 +440,11 @@ export class Zone {
           const dest = nearestWalkable(this.pworld, m.x, m.y, 2);
           p.path = dest ? (findPath(this.pworld, p.x, p.y, dest.x, dest.y) ?? []) : [];
         }
-        this.moveAlong(p, PLAYER_SPEED * slow, dt);
+        this.moveAlong(p, PLAYER_SPEED * slow * (p.stats.speedMul ?? 1), dt);
       }
       return;
     }
-    this.moveAlong(p, PLAYER_SPEED * slow, dt);
+    this.moveAlong(p, PLAYER_SPEED * slow * (p.stats.speedMul ?? 1), dt);
     if (p.pendingTalk) {
       const n = [...this.npcs.npcs.values()].find((x) => x.id === p.pendingTalk);
       if (!n || n.hidden || areaOf(n) !== areaOf(p)) p.pendingTalk = null;
@@ -503,7 +505,7 @@ export class Zone {
       for (const p of this.players.values()) {
         if (p.dead || p.dlgLock || this.world.inSafeZone(p.x, p.y) || areaOf(p) !== areaOf(m)) continue;
         const fx = this.weather.effects;
-        const aggro = def.aggro - (p.char.species === 'elfe' ? 2 : 0) + (this.isNight() ? 2 : 0) + fx.aggro + (def.undead ? fx.undeadAggro : 0);
+        const aggro = def.aggro - (p.char.species === 'elfe' ? 2 : 0) - (p.stats.sightMalus ?? 0) + (this.isNight() ? 2 : 0) + fx.aggro + (def.undead ? fx.undeadAggro : 0);
         const d = dist(m, p);
         if (d < aggro && d < bestD) { best = p; bestD = d; }
       }
@@ -549,7 +551,8 @@ export class Zone {
   // ---------------------------------------------------------------- combat
   autoAbility(p) {
     const id = CLASSES[p.char.cls].auto;
-    return { id, ...ABILITY_DEFS[id], range: ABILITY_DEFS[id].range ?? p.stats.weapon.range };
+    const d = ABILITY_DEFS[id];
+    return { id, ...d, range: d.range ? d.range + (p.stats.spellRange ?? 0) : p.stats.weapon.range };
   }
 
   actionCooldown(p) {
@@ -563,19 +566,20 @@ export class Zone {
   enterCombat(p) { p.inCombatFor = COMBAT_TIMEOUT; p.outOfCombat = 0; }
 
   // Jet d'attaque d20 avec avantage/désavantage et inspiration héroïque.
-  attackRoll(bonus, ac, { adv = false, dis = false, inspiration = null } = {}) {
+  // critOn : 19 pour le Champion (Critique amélioré), 20 sinon ; un critique touche toujours.
+  attackRoll(bonus, ac, { adv = false, dis = false, inspiration = null, critOn = 20 } = {}) {
     let r = d20(this.rng);
     if (adv && !dis) r = Math.max(r, d20(this.rng));
     if (dis && !adv) r = Math.min(r, d20(this.rng));
-    let hit = r === 20 || (r !== 1 && r + bonus >= ac);
+    let hit = r >= critOn || (r !== 1 && r + bonus >= ac);
     let inspired = false;
     if (!hit && inspiration && inspiration.char.resources.inspiration > 0) {
       inspiration.char.resources.inspiration--;
       inspired = true;
       r = d20(this.rng);
-      hit = r === 20 || (r !== 1 && r + bonus >= ac);
+      hit = r >= critOn || (r !== 1 && r + bonus >= ac);
     }
-    return { r, total: r + bonus, hit, crit: r === 20, inspired };
+    return { r, total: r + bonus, hit, crit: r >= critOn, inspired };
   }
 
   performAttack(p, m, ab) {
@@ -585,7 +589,7 @@ export class Zone {
     const adv = m.prone > 0;
     if (ab.kind === 'weapon') {
       const w = p.stats.weapon;
-      const res = this.attackRoll(p.stats.weaponAttack, m.def.ac, { adv, inspiration: p });
+      const res = this.attackRoll(p.stats.weaponAttack, m.def.ac, { adv, inspiration: p, critOn: p.stats.critOn ?? 20 });
       if (res.inspired) this.log(p, 'Inspiration héroïque : vous relancez le dé !', 'good');
       if (!res.hit) return this.fx(p, m, 'miss', 0, `${w.name} (${rollText(res, p.stats.weaponAttack, m.def.ac)})`);
       const n = w.dice[0] * (res.crit ? 2 : 1);
@@ -597,7 +601,7 @@ export class Zone {
     } else if (ab.kind === 'spell_attack') {
       const res = this.attackRoll(p.stats.spellAttack, m.def.ac, { adv, inspiration: p });
       if (!res.hit) return this.fx(p, m, 'miss', 0, `${ab.name} (${rollText(res, p.stats.spellAttack, m.def.ac)})`);
-      const dmg = roll(cantripDice(lvl) * ab.dice[0] * (res.crit ? 2 : 1), ab.dice[1], this.rng);
+      const dmg = roll(cantripDice(lvl) * ab.dice[0] * (res.crit ? 2 : 1), ab.dice[1], this.rng) + this.evocation(p);
       this.damageMonster(p, m, dmg, ab.dmgType, res.crit, `${ab.name} (${rollText(res, p.stats.spellAttack, m.def.ac)})`);
     } else if (ab.kind === 'spell_save') {
       const save = d20(this.rng) + mod(m.def.saves?.[ab.save] ?? 10);
@@ -607,8 +611,14 @@ export class Zone {
     } else if (ab.kind === 'auto_hit') {
       let total = 0;
       for (let i = 0; i < ab.darts; i++) total += roll(ab.dice[0], ab.dice[1], this.rng) + ab.bonus;
+      total += this.evocation(p);
       this.damageMonster(p, m, total, ab.dmgType, false, ab.name);
     }
+  }
+
+  // Évocateur (sous-classe du magicien, niveau 3) : + modificateur d'Intelligence aux dégâts de ses sorts.
+  evocation(p) {
+    return p.stats.subclass === 'evocateur' ? Math.max(0, mod(p.char.scores.int)) : 0;
   }
 
   applyMastery(p, m, mastery) {
@@ -729,10 +739,30 @@ export class Zone {
       p.stats = deriveStats(c);
       c.hp = p.stats.hpMax;
       c.resources = { ...maxResources(c), relentless: c.resources.relentless, inspiration: c.resources.inspiration };
-      this.log(p, `Niveau ${c.level} atteint ! PV max : ${p.stats.hpMax}.`, 'level');
+      this.log(p, `Niveau ${c.level} atteint ! PV max : ${p.stats.hpMax}. Touchez l’étoile du portrait pour vos choix.`, 'level');
       this.broadcastChat(null, `${c.name} atteint le niveau ${c.level}.`);
       this.persist(p);
     }
+    this.sendSelf(p);
+  }
+
+  // ---------------------------------------------------------------- montée de niveau (shared/niveaux.js)
+  // Le client envoie { t: 'levelUp', level, choice } pour le premier niveau en attente ; tout le reste est refusé.
+  levelUp(p, msg) {
+    const c = p.char;
+    const level = Number(msg.level);
+    const v = validateLevelChoice(c, level, msg.choice);
+    if (!v.ok) {
+      p.send({ t: 'levelRefused', level: pendingLevel(c), error: v.error });
+      return this.log(p, `Choix refusé : ${v.error}`, 'warn');
+    }
+    const hpMaxBefore = p.stats.hpMax;
+    applyLevelChoice(c, level, v.clean);
+    p.stats = deriveStats(c);
+    c.hp = Math.min(p.stats.hpMax, c.hp + Math.max(0, p.stats.hpMax - hpMaxBefore)); // Endurci, Robuste : PV gagnés tout de suite
+    const left = pendingCount(c);
+    this.log(p, `Progression, niveau ${level} : ${choiceLabel(c, v.clean)}.${left ? ` Encore ${left} niveau${left > 1 ? 'x' : ''} à valider.` : ''}`, 'good');
+    this.persist(p);
     this.sendSelf(p);
   }
 
@@ -791,14 +821,16 @@ export class Zone {
       if (dist(p, ally) > ab.range) return this.log(p, 'Trop loin : approchez-vous pour toucher votre allié.', 'warn');
       if (!payCost()) return;
       p.cooldown = this.actionCooldown(p);
-      this.heal(p, ally, roll(ab.dice[0], ab.dice[1], this.rng) + mod(p.char.scores.sag), ab.name);
+      // Domaine de la Vie (sous-classe du clerc, niveau 3) : Disciple de la Vie, 2 + niveau du sort de plus.
+      const life = p.stats.subclass === 'vie' ? 3 : 0;
+      this.heal(p, ally, roll(ab.dice[0], ab.dice[1], this.rng) + mod(p.char.scores.sag) + life, life ? `${ab.name} (Disciple de la Vie)` : ab.name);
       return this.autoPause(p, 'ability', ab.name);
     }
     // Sorts offensifs.
     const m = this.monsters.get(targetId ?? p.target);
     if (!m || m.dead) return this.log(p, 'Aucune cible.', 'warn');
     if (this.world.inSafeZone(p.x, p.y)) return;
-    if (dist(p, m) > ab.range) return this.log(p, 'Cible hors de portée.', 'warn');
+    if (dist(p, m) > ab.range + (p.stats.spellRange ?? 0)) return this.log(p, 'Cible hors de portée.', 'warn');
     if (!payCost()) return;
     p.target = m.id;
     this.performAttack(p, m, ab);

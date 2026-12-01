@@ -4,6 +4,7 @@ import { STAGES, communionStage } from '../shared/communion.js';
 import {
   ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, MASTERIES, SPECIES, XP_TABLE, cantripDice, fmtMod, mod, portraitOf,
 } from '../shared/rules.js';
+import { SUBCLASSES, choiceLabel, pendingLevel, subclassOf } from '../shared/niveaux.js';
 import { icon } from './icons.js';
 import { charPortraitUrl, focusPosition } from './ui-portraits.js';
 
@@ -20,6 +21,12 @@ export function sheetHtml(c, s, calHtml = '') {
   const lo = XP_TABLE[c.level - 1], hi = XP_TABLE[c.level] ?? lo;
   const xpPct = hi > lo ? Math.max(0, Math.min(100, ((c.xp - lo) / (hi - lo)) * 100)) : 100;
   const url = charPortraitUrl(c);
+  // Progression (shared/niveaux.js) : choix validés niveau par niveau, et ce qui attend encore.
+  const sub = subclassOf(c) && SUBCLASSES[subclassOf(c)];
+  const ups = Object.entries(c.levelUps ?? {}).filter(([, x]) => Object.keys(x).length).sort((a, b) => a[0] - b[0]);
+  const pend = pendingLevel(c);
+  const prog = ups.map(([l, x]) => `<li><span>Niveau ${l}</span><b>${esc(choiceLabel(c, x))}</b></li>`).join('')
+    + (pend ? `<li class="pending"><span>Niveau ${pend}</span><b>à valider : touchez l’étoile du portrait</b></li>` : '');
   const r = c.resources ?? {}, mr = s.maxResources;
 
   const stats = ABILITIES.map((a) => `<div class="stat" title="${ABILITY_LABELS[a]}"><span class="ab">${ABBR[a]}</span><span class="full">${ABILITY_LABELS[a]}</span><b class="mod">${fmtMod(mod(c.scores[a]))}</b><span class="sc">${c.scores[a]}</span></div>`).join('');
@@ -78,7 +85,7 @@ export function sheetHtml(c, s, calHtml = '') {
     </div>
     <div class="sh-right">
       <header class="sh-head"><div class="sh-name">${esc(c.name)}</div>
-        <div class="sh-sub">${SPECIES[c.species].name} · ${cls.name} de niveau ${c.level} · ${BACKGROUNDS[c.background].name}</div></header>
+        <div class="sh-sub">${SPECIES[c.species].name} · ${cls.name}${sub ? ` (${sub.name})` : ''} de niveau ${c.level} · ${BACKGROUNDS[c.background].name}</div></header>
       <div class="sh-xp" title="Expérience"><div class="sh-xp-bar"><i style="width:${xpPct.toFixed(1)}%"></i></div><small>Expérience ${c.xp}${s.nextXp ? ` / ${s.nextXp}` : ''}</small></div>
       <div class="orn-rule" aria-hidden="true"></div>
       <div class="stat-block">${stats}</div>
@@ -87,6 +94,7 @@ export function sheetHtml(c, s, calHtml = '') {
       <h4>Combat</h4>
       <table class="combat">${combat.join('')}</table>
       ${resHtml ? `<h4>Ressources</h4><ul class="sh-res">${resHtml}</ul>` : ''}
+      ${prog ? `<h4>Progression</h4><ul class="sh-prog">${prog}</ul>${sub ? `<p><b>${sub.feature}</b> — ${sub.desc}</p>` : ''}` : ''}
       <h4>Don d'origine</h4><p><b>${s.feat.name}</b> — ${s.feat.desc}</p>
       <h4>${SPECIES[c.species].name}</h4><p>${SPECIES[c.species].trait}</p>
       ${communionStage(c) ? `<h4>Communion</h4><p>${STAGES.slice(1, communionStage(c) + 1).map((st) => `<b>${st.name}</b> — ${st.sign}`).join("<br>")}</p>` : ""}
