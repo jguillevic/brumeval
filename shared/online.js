@@ -6,7 +6,7 @@
 import {
   ABILITIES, BACKGROUNDS, ITEMS, XP_TABLE, buildCharacter, finalScores, hpMaxFor, levelForXp, maxResources, validateCreation,
 } from './rules.js';
-import { LORE_ITEMS, LORE_OBJECTS } from './lore.js';
+import { LORE_ITEMS, LORE_NOTES, LORE_OBJECTS } from './lore.js';
 import { TRIGGERS, sanitizeQuests } from './quests.js';
 
 export const MAX_PLAYERS = 16;        // hôte compris
@@ -45,7 +45,7 @@ export function joinRefusal(playerCount, max = MAX_PLAYERS) {
 }
 
 // ------------------------------------------------------------------ import de personnage
-const KNOWN_NOTES = new Set([...LORE_OBJECTS.map((o) => o.id), ...Object.keys(LORE_ITEMS)]);
+const KNOWN_NOTES = new Set([...LORE_OBJECTS.map((o) => o.id), ...Object.keys(LORE_ITEMS), ...Object.keys(LORE_NOTES)]);
 const MAX_GOLD = 1_000_000;
 const MAX_STACK = 999;
 const isInt = (n) => Number.isInteger(n);
@@ -110,6 +110,7 @@ export function validateImport(input) {
   char.met = boolMap(raw.met);
   char.heard = boolMap(raw.heard, 2000);
   char.quests = sanitizeQuests(raw.quests);
+  char.prologue = raw.prologue === true; // personnage créé à l'instant (création) : il se réveillera dans le linceul
   char.trig = Object.fromEntries(Object.keys(boolMap(raw.trig)).filter((id) => TRIGGERS.some((t) => t.id === id)).map((id) => [id, true]));
   char.deaths = isInt(raw.deaths) && raw.deaths >= 0 ? raw.deaths : 0;
   const p = raw.pos;

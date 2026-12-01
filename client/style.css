@@ -575,7 +575,7 @@ body:not(.touch) #notes .close { display: none; }
 #quests-toggle { position: relative; }
 .k-quest { color: var(--gold-hi); font-family: var(--f-title); } .k-story { color: #dccaa2; font-style: italic; font-family: var(--f-hand); }
 /* Bandeau de quête, au centre en haut, façon « Journal mis à jour » */
-#quest-banners { position: absolute; top: calc(96px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+#quest-banners { position: absolute; top: 26%; /* sous les notifications du haut (#toasts) */ left: 50%; transform: translateX(-50%); z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 .quest-banner { text-align: center; padding: 8px 26px 10px; background: linear-gradient(90deg, transparent, rgba(10, 8, 6, 0.85) 18%, rgba(10, 8, 6, 0.85) 82%, transparent); transition: opacity 0.8s; animation: quest-in 0.5s ease-out; }
 .quest-banner small { display: block; color: #b8a684; font: italic 14px var(--f-text); letter-spacing: 0.08em; }
 .quest-banner b { color: var(--gold-hi); font: 600 20px var(--f-title); letter-spacing: 0.06em; }

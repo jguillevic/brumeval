@@ -73,7 +73,7 @@ export function createLocalNet(dispatch, opts = {}) {
       if (msg.t === 'create') {
         const v = validateCreation(msg.character ?? {});
         if (!v.ok) return fail(v.errors.join(' '));
-        char = buildCharacter({ ...msg.character, name: v.name });
+        char = { ...buildCharacter({ ...msg.character, name: v.name }), prologue: true }; // il se réveillera dans le linceul
       } else if (msg.t === 'login') {
         char = loadSave();
         if (!char) return fail('Aucune partie enregistrée dans ce navigateur.');
