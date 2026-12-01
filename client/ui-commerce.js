@@ -22,7 +22,7 @@ export function createShopUi({ net, game, $ }) {
     if (sel && (sel.side === 'buy' ? !s.stock[sel.id] : !(c.inventory[sel.id] > 0))) game.shopSel = null;
     // Pile vendue jusqu'au bout : on garde l'objet choisi, sur une autre pile s'il en reste.
     else if (sel?.side === 'sell' && disposition(c)[sel.i]?.id !== sel.id) sel.i = disposition(c).findIndex((e) => e.id === sel.id);
-    const cell = (side, id, n, price, no) => `<button type="button" class="cell${no ? ' no' : ''}${game.shopSel?.side === side && game.shopSel.id === id ? ' sel' : ''}" data-${side}="${id}" title="${esc(nameOf(id))}${price != null ? ` — ${price} po` : ''}">${icon(id)}${price != null ? `<span class="pr">${price}</span>` : ''}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`;
+    const cell = (side, id, n, price, no) => `<button type="button" class="cell${no ? ' no' : ''}${game.shopSel?.side === side && game.shopSel.id === id ? ' sel' : ''}" data-${side}="${id}" data-fiche="${id}" title="${esc(nameOf(id))}${price != null ? ` — ${price} po` : ''}">${icon(id)}${price != null ? `<span class="pr">${price}</span>` : ''}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`;
     const empty = (k) => Array.from({ length: k }, () => '<div class="cell empty"></div>');
     const fill = (cells, min) => [...cells, ...empty(Math.max(0, min - cells.length))].join('');
     const theirs = Object.entries(s.stock).map(([id, { n, price }]) => cell('buy', id, n, price, price > c.gold));

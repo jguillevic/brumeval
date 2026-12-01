@@ -27,6 +27,7 @@ import { barChoices, barksOn, loadBar, orderBark, saveBar, setBarks, showChapter
 import { saves } from './saves.js';
 import { installCursors } from './curseurs.js';
 import { installTooltips } from './ui-bulle.js';
+import { ficheObjet } from '../shared/fiche-objet.js';
 import { catalogKeys, urlOf, warm } from './textures.js';
 import { createMapPanel } from './carte.js';
 
@@ -71,7 +72,7 @@ const net = {
   },
 };
 
-installTooltips(); // infobulles de l’interface dans le style du jeu (client/ui-bulle.js)
+installTooltips(document, { fiche: (id) => ficheObjet(id, game.self) }); // infobulles du jeu, et fiche des objets au survol (client/ui-bulle.js)
 installCursors(); // gantelet doré façon Baldur's Gate (sur ordinateur), dès l'écran titre
 const game = { started: false, self: null, stats: null, scene: null, state: null, mode: 'solo' };
 
@@ -1073,7 +1074,7 @@ new MutationObserver(() => {
 function renderLoot() {
   const l = game.loot, c = game.self;
   if (!l || !c || $('#loot').classList.contains('hidden')) return;
-  const cell = (attr, id, n, name) => `<button type="button" class="cell" ${attr}="${id}" title="${name}">${icon(id)}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`;
+  const cell = (attr, id, n, name) => `<button type="button" class="cell" ${attr}="${id}" data-fiche="${id}" title="${name}">${icon(id)}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`;
   const empty = (k) => Array.from({ length: k }, () => '<div class="cell empty"></div>');
   const fill = (cells, min) => [...cells, ...empty(Math.max(0, min - cells.length))].join('');
   const there = [
