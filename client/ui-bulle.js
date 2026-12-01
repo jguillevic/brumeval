@@ -5,7 +5,9 @@
 
 const DELAY = 350; // ms avant d'afficher, comme une infobulle native (pas de clignotement en passant la souris)
 
-export function installTooltips(doc = document) {
+// opts.fiche(id) → fiche de l'objet (shared/fiche-objet.js) : un élément qui désigne un objet (data-fiche, data-id ou
+// data-besace) affiche sa fiche complète (dégâts, CA, effet, poids, valeur, comparaison) au lieu de son seul titre.
+export function installTooltips(doc = document, opts = {}) {
   if (matchMedia?.('(hover: none)').matches) return null;
   const tip = doc.createElement('div');
   tip.id = 'ui-tip';
@@ -29,7 +31,23 @@ export function installTooltips(doc = document) {
     if (y + h > innerHeight - 8) y = Math.max(8, my - h - 12);
     tip.style.left = `${x}px`; tip.style.top = `${y}px`;
   };
+  const el = (tag, cls, text) => Object.assign(doc.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
+  const showFiche = (f) => {
+    const dl = el('dl', 'fiche');
+    dl.append(...f.lignes.flatMap(([k, v]) => [el('dt', null, k), el('dd', null, v)]));
+    tip.replaceChildren(el('b', null, f.titre), el('span', 'sous', f.sous),
+      ...(f.lignes.length ? [dl] : []),
+      ...(f.effet ? [el('p', 'effet', f.effet)] : []),
+      ...(f.compare ? [el('p', 'compare', f.compare)] : []),
+      ...f.alertes.map((a) => el('p', 'alerte', a)),
+      ...(f.desc ? [el('p', 'desc', f.desc)] : []));
+    tip.classList.add('riche');
+  };
   const show = () => {
+    const id = target && (target.dataset.fiche ?? target.dataset.id ?? target.dataset.besace);
+    const f = id && opts.fiche?.(id);
+    if (f) { textOf(target); showFiche(f); tip.classList.remove('hidden'); place(); return; }
+    tip.classList.remove('riche');
     const text = target && textOf(target);
     if (!text) return;
     const i = text.indexOf(' : ');
@@ -42,12 +60,12 @@ export function installTooltips(doc = document) {
   const hide = () => { clearTimeout(timer); target = null; tip.classList.add('hidden'); };
 
   doc.addEventListener('mouseover', (e) => {
-    const el = e.target.closest?.('[title], [data-tip]');
-    if (el === target) return;
+    const over = e.target.closest?.('[title], [data-tip], [data-fiche]');
+    if (over === target) return;
     hide();
-    if (!el || el.closest('#game')) return; // la scène a sa propre infobulle (#tip)
-    textOf(el);
-    target = el;
+    if (!over || over.closest('#game')) return; // la scène a sa propre infobulle (#tip)
+    textOf(over);
+    target = over;
     timer = setTimeout(show, DELAY);
   });
   doc.addEventListener('mousemove', (e) => { mx = e.clientX; my = e.clientY; if (!tip.classList.contains('hidden')) place(); }, { passive: true });
