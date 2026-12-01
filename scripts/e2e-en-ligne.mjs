@@ -46,7 +46,7 @@ async function join(page, code, name, cls) {
   await createChar(page, name, cls);
 }
 
-const save = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('brumeval-solo-v1')));
+const save = (page) => page.evaluate(() => JSON.parse(localStorage.getItem(`brumeval-perso-${JSON.parse(localStorage.getItem('brumeval-parties')).current}`)));
 
 try {
   console.log('1. Hôte');
@@ -114,7 +114,7 @@ try {
   console.log(`  débit par invité affiché : ${rates.join(', ')}`);
 
   console.log('6. Un invité ferme son onglet');
-  await C.page.evaluate(() => { const c = JSON.parse(localStorage.getItem('brumeval-solo-v1')); return c.xp; });
+  await C.page.evaluate(() => { const c = JSON.parse(localStorage.getItem(`brumeval-perso-${JSON.parse(localStorage.getItem('brumeval-parties')).current}`)); return c.xp; });
   await C.page.close({ runBeforeUnload: true });
   await H.page.waitForFunction(() => window.__zone.players.size === 2, null, { timeout: 20000 });
   ok(true, 'l\'hôte a retiré C de la partie');

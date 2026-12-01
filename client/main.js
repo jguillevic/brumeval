@@ -309,36 +309,73 @@ async function loadWorld() {
 }
 
 if (SOLO) setupSoloLobby();
+// Accueil sans serveur (solo, hôte, invité) : une partie par personnage (client/saves.js).
+// « Continuer » liste les personnages de ce navigateur ; « Nouveau personnage » en ajoute un sans écraser les autres.
 async function setupSoloLobby() {
   const { loadSave } = await import('./local-net.js');
+  const { saves } = await import('./saves.js');
   preloadOnTitle(loadSave());
   document.querySelectorAll('input[name=password]').forEach((i) => { i.required = false; i.closest('label').classList.add('hidden'); });
   $('#create-form .grid2').style.gridTemplateColumns = '1fr';
-  const save = loadSave();
+  const nameLabel = $('#login-form input[name=name]').closest('label');
+  nameLabel.classList.add('hidden');
+  $('#login-form input[name=name]').required = false;
+  const list = el('div', { id: 'save-list', className: 'save-list', role: 'listbox', ariaLabel: 'Personnages enregistrés' });
+  nameLabel.after(list);
   const note = $('#solo-note');
   note.classList.remove('hidden');
-  if (save) {
+  const submit = $('#login-form button[type=submit]');
+  let mode = 'solo';
+
+  const when = (t) => {
+    const d = new Date(t);
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + ', ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  };
+  function render() {
+    const all = saves.list();
+    const cur = saves.currentId();
+    const sel = all.find((x) => x.id === cur) ?? all[0];
+    if (sel && sel.id !== cur) saves.select(sel.id);
+    $('.tabs button[data-tab=login]').classList.toggle('hidden', !all.length);
+    if (!all.length) {
+      $('.tabs button[data-tab=create]').click();
+      note.textContent = 'Démo solo : pas de compte, chaque personnage a sa propre partie, enregistrée dans ce navigateur.';
+      return;
+    }
     $('.tabs button[data-tab=login]').textContent = 'Continuer';
-    const nameInput = $('#login-form input[name=name]');
-    nameInput.value = save.name; nameInput.readOnly = true;
-    $('#login-form button[type=submit]').textContent = `Reprendre avec ${save.name} (niv. ${save.level})`;
-    note.textContent = `Démo solo : la partie est enregistrée dans ce navigateur. Créer un nouveau personnage remplacera ${save.name}.`;
-  } else {
-    $('.tabs button[data-tab=login]').classList.add('hidden');
-    $('.tabs button[data-tab=create]').click();
-    note.textContent = 'Démo solo : pas de compte, la partie est enregistrée dans ce navigateur.';
+    list.replaceChildren(...all.map((x) => {
+      const pid = Object.hasOwn(PORTRAITS, x.portrait ?? '') ? x.portrait : null;
+      const card = el('div', { className: `save-card${x.id === sel.id ? ' selected' : ''}`, role: 'option', tabIndex: 0, ariaSelected: String(x.id === sel.id) },
+        el('figure', { className: 'save-face' }, pid ? portraitImg(pid, '') : portraitFallback(x.name)),
+        el('div', { className: 'save-info' },
+          el('b', { textContent: x.name }),
+          el('span', { textContent: `${CLASSES[x.cls]?.name ?? ''} ${SPECIES[x.species]?.name?.toLowerCase() ?? ''}, niveau ${x.level}` }),
+          el('small', { textContent: `Dernière partie : ${when(x.updated)}` })));
+      const del = el('button', { type: 'button', className: 'save-del', title: `Supprimer ${x.name}`, ariaLabel: `Supprimer ${x.name}`, textContent: '✕' });
+      del.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!confirm(`Supprimer ${x.name}, niveau ${x.level}, et sa partie ? C'est définitif.`)) return;
+        saves.remove(x.id);
+        render();
+      });
+      card.append(del);
+      const pick = () => { saves.select(x.id); render(); };
+      card.addEventListener('click', pick);
+      card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+      card.addEventListener('dblclick', () => { saves.select(x.id); submit.click(); });
+      return card;
+    }));
+    submit.textContent = mode === 'guest' ? `Présenter ${sel.name} (niv. ${sel.level}) à l'hôte` : `Reprendre avec ${sel.name} (niv. ${sel.level})`;
+    $('#login-form input[name=name]').value = sel.name;
+    note.textContent = mode === 'guest'
+      ? "Votre personnage reste enregistré dans ce navigateur ; l'hôte vérifie seulement qu'il est plausible."
+      : `Démo solo : chaque personnage a sa propre partie, enregistrée dans ce navigateur (${all.length} personnage${all.length > 1 ? 's' : ''}). Un nouveau personnage n'en remplace aucun.`;
   }
+  render();
   // Accueil : jouer seul (par défaut), héberger une partie en ligne, ou en rejoindre une.
   const { setupWelcome, setupPartyToggle } = await import('./online/lobby.js');
   setupPartyToggle();
-  setupWelcome({
-    onChosen: (mode) => {
-      game.mode = mode;
-      if (save) $('#login-form button[type=submit]').textContent = mode === 'guest'
-        ? `Présenter ${save.name} (niv. ${save.level}) à l'hôte` : `Reprendre avec ${save.name} (niv. ${save.level})`;
-      if (mode === 'guest') note.textContent = 'Votre personnage reste enregistré dans ce navigateur ; l\'hôte vérifie seulement qu\'il est plausible.';
-    },
-  });
+  setupWelcome({ onChosen: (m) => { game.mode = m; mode = m; render(); } });
 }
 
 async function enter(msg) {

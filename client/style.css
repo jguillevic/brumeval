@@ -208,6 +208,21 @@ h3 small { color: var(--ink-soft); font-weight: normal; font-family: var(--f-tex
 .primary:hover { filter: brightness(1.12); }
 .error { color: #8a1a10; font-weight: 600; min-height: 1.2em; margin: 10px 0 0; }
 .srd { color: var(--ink-soft); font-size: 0.8rem; text-align: center; margin-bottom: 0; }
+/* « Continuer » : personnages enregistrés dans ce navigateur, une partie chacun */
+.save-list { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 14px; max-height: 46vh; overflow-y: auto; scrollbar-width: thin; }
+.save-card { position: relative; display: flex; align-items: center; gap: 12px; padding: 8px 40px 8px 8px; cursor: pointer; border: 1px solid rgba(91, 67, 41, 0.35); border-radius: 3px; background: rgba(255, 248, 225, 0.25); }
+.save-card:hover, .save-card:focus-visible { background: rgba(255, 248, 225, 0.5); outline: none; }
+.save-card.selected { background: rgba(255, 244, 210, 0.7); border-color: var(--ink-red); box-shadow: 0 0 0 1px var(--ink-red), inset 0 0 14px rgba(122, 30, 20, 0.15); }
+.save-face { flex: none; width: 52px; height: 52px; margin: 0; border: 1px solid #6a5430; border-radius: 2px; overflow: hidden; background: #2a2018; }
+.save-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.save-face .pf-fallback { width: 100%; height: 100%; font-size: 24px; }
+.save-info { display: flex; flex-direction: column; min-width: 0; }
+.save-info b { color: var(--ink); font-family: var(--f-title); font-size: 16px; letter-spacing: 0.04em; }
+.save-card.selected .save-info b { color: var(--ink-red); }
+.save-info span { color: var(--ink); font-size: 14.5px; }
+.save-info small { color: var(--ink-soft); font-size: 13px; font-style: italic; }
+.save-del { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--ink-soft); font-size: 15px; cursor: pointer; }
+.save-del:hover, .save-del:focus-visible { color: var(--ink-red); background: rgba(122, 30, 20, 0.12); }
 #solo-note { color: var(--ink-soft); font-size: 0.95rem; text-align: center; font-style: italic; }
 
 /* ==========================================================================
