@@ -14,6 +14,7 @@ RPG navigateur isométrique, fantasy sombre, règles D&D SRD 5.2.1, univers orig
 Code : `client/online/`, `shared/online.js`, `client/local-net.js`. Tests : `test/online.test.js`. Reste à vérifier sur le vrai Internet.
 
 ## Fait
+- **Saccades en marchant, lot 1 (décembre 2026)** : planches de personnages serrées (`scripts/prerendu-serrer.py`, à relancer après chaque nouvelle planche) : chaque pose est recadrée sur ses pixels visibles et rangée en étagères, `meta.json` garde par pose `[x, y, l, h, dx, dy]` et le client en fait des cadres Phaser rognés (`sheetFrames` dans `client/prerendu.js`, `setTrim` dans `client/textures.js`), affichage identique au pixel près (vérifié en WebGL et en Canvas). Mémoire graphique des 34 planches : 142 Mo → 54 Mo. Planches des PNJ et villageois téléchargées et décodées après le démarrage (`client/preload.js`), et celles des entités entre 26 et 42 cases (`FAR_PREFETCH`) ; une texture devenue inutile est gardée 45 s (planche) ou 15 s (bâtiment) avant d'être libérée (`collectTextures`), plus de nouveau téléversement pour un villageois qui sort de l'écran et revient. Pas mesuré sur téléphone.
 - **Interface téléphone, premier lot (décembre 2026, PR #43)** : menu sous le portrait en deux colonnes, sans défilement (`body.touch #toggles`) ; boutons d’action dimensionnés selon la largeur (`--slot`, 46 à 60 px) pour ne plus chevaucher le joystick ; les lignes de dégâts et de soins (`fx` dans `Zone.log`) ne font plus de notification sur téléphone (journal seulement) ; notifications limitées à 2 et plus brèves ; chiffres de dégâts et bulles de répliques plus compacts et plus courts (`touchUi` dans `client/scene.js`).
 - **Fiche d’objet au survol (décembre 2026)** : `shared/fiche-objet.js` (dégâts, CA, propriétés, effet, poids, valeur, comparaison avec ce qu’on porte, avertissements) affichée par l’infobulle de l’interface (`client/ui-bulle.js`) dans le sac, le mannequin, la besace, les dépouilles et le commerce. Tests : `test/fiche-objet.test.js`.
 - **Infobulles du jeu (décembre 2026)** : les attributs `title` de l’interface s’affichent dans une infobulle stylisée (`client/ui-bulle.js`, `#ui-tip`) au lieu de la bulle native du navigateur ; « Emplacement : Objet » sur deux lignes.
@@ -68,10 +69,9 @@ Code : `client/online/`, `shared/online.js`, `client/local-net.js`. Tests : `tes
 Priorité au téléphone : performances d’abord, puis interface.
 
 - **Optimisation, priorité : saccades EN MARCHANT sur téléphone** (constaté par le joueur ; à confirmer après le lot 1). Cause probable : premier téléversement GPU des grandes images (17-24 ms par planche/intérieur mesurés en WebGL logiciel) et libération/rechargement des textures en mémoire limitée. Toutes les mesures jusqu'ici sont sans GPU (Canvas et SwiftShader) : **profiler sur le vrai téléphone** (Android : `chrome://inspect` depuis le PC en USB ; iPhone : Safari Web Inspector depuis un Mac). Pistes par gain/effort :
-  1. rogner les planches de personnages (2160×912, environ 8 Mo GPU chacune, beaucoup de vide) en atlas serrés : /2 à /3 de mémoire et de temps de téléversement ;
-  2. sur mobile, précharger les planches de villageois et PNJ pendant le titre et le chargement ; marge de préchargement des textures plus large que la marge de construction ; délai avant de libérer une texture qui vient de sortir ;
-  3. décor et intérieurs en résolution réduite sur mobile ;
-  4. textures compressées KTX2/Basis (le plus efficace, le plus gros chantier).
+  1. ~~planches serrées~~ et ~~préchargement, libération retardée~~ : faits (voir « Fait », décembre 2026) ;
+  2. décor et intérieurs en résolution réduite sur mobile ;
+  3. textures compressées KTX2/Basis (le plus efficace, le plus gros chantier).
 - **Optimisation, lot 2 (relecture experts)** :
   - fusionner les bandes de bâtiments (environ 800 au total, majorité des GameObjects) là où aucun personnage ne passe derrière : d'abord bandes consécutives de même profondeur, puis une image ou RenderTexture par bâtiment/zone ;
   - obscurité : toutes les lumières en un seul lot (`beginDraw`/`batchDraw`/`endDraw`, lumière en mode ERASE) ou 30 Hz ; ne rien redessiner dans un intérieur immobile ;

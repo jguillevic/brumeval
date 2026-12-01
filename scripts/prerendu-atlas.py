@@ -13,6 +13,8 @@ PNJ du village (clés « npc_<clé> ») : mêmes calques, mais chaque calque peu
 (teinte imposée ou décalée, saturation, valeur, éclaircissement vers le blanc) pour que chaque
 habitant ait sa silhouette et ses couleurs. Un même emplacement peut recevoir plusieurs calques.
 Exemple : python3 -I scripts/prerendu-atlas.py <flare-game> client/assets/prerendu npc_garin
+
+Les planches sortent en grille : lancer ensuite scripts/prerendu-serrer.py (planches serrées, moins de mémoire graphique).
 """
 import json
 import math
