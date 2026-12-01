@@ -1075,6 +1075,34 @@ html.curseurs canvas[data-cur=fouiller] { cursor: var(--cur-fouiller) !important
 html.curseurs canvas[data-cur=lire] { cursor: var(--cur-lire) !important; }
 html.curseurs canvas[data-cur=porte] { cursor: var(--cur-porte) !important; }
 
+/* ===================================================================   Carte de zone (L, solo) : client/carte.js
+   ========================================================================== */
+#carte { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 30;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: radial-gradient(ellipse at center, rgba(10, 6, 3, 0.55), rgba(0, 0, 0, 0.88)); }
+#carte.hidden { display: none; }
+.carte-parchemin { width: min(1100px, 100%); height: min(760px, 100%); display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 12px;
+  margin: 0; border-radius: 4px; overflow: hidden; filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.8)); box-shadow: 0 0 0 1px #3e2f17, inset 0 0 40px rgba(110, 65, 20, 0.5); }
+.carte-parchemin h4 { flex: none; }
+.carte-lieu { flex: none; min-height: 1.3em; text-align: center; font: italic 15px var(--f-hand); color: var(--ink-soft); }
+.carte-cadre { position: relative; flex: 1; min-height: 0; border: 1px solid rgba(90, 60, 25, 0.45); border-radius: 3px;
+  box-shadow: inset 0 0 24px rgba(110, 65, 20, 0.35); }
+.carte-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
+.carte-outils { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.carte-outils button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #5e4620; color: var(--ink);
+  background: rgba(236, 220, 180, 0.85); font: 700 18px/1 var(--f-text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+.carte-outils button:hover { border-color: var(--ink-red); color: var(--ink-red); }
+.carte-legende { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font: italic 14px var(--f-text); color: var(--ink-soft); }
+.carte-legende i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; vertical-align: 0; border-radius: 50%; }
+.carte-legende .lg-moi { background: #a3201a; box-shadow: 0 0 0 2px rgba(163, 32, 26, 0.3); }
+.carte-legende .lg-pnj { background: #2b1c0e; }
+.carte-legende .lg-ecrit { background: #2f4f86; border-radius: 0; transform: rotate(45deg) scale(0.85); }
+.carte-parchemin .close { flex: none; display: block; margin: 0 auto; min-width: 120px; }
+body.touch .carte-parchemin { padding: 8px 8px 8px; gap: 4px; }
+body.touch .carte-parchemin h4 { font-size: 1rem; }
+body.touch .carte-outils button { width: 42px; height: 42px; }
+@media (max-height: 480px) { .carte-legende, .carte-lieu { display: none; } .carte-parchemin h4 { font-size: 0.95rem; } }
+=======
 /* --- Fiche : réputation du bourg --- */
 .sheet-page .sh-rep-bar { display: block; height: 6px; margin: 4px 0 3px; border-radius: 3px; background: rgba(91, 67, 41, 0.25); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4); overflow: hidden; }
 .sheet-page .sh-rep-bar i { display: block; height: 100%; background: linear-gradient(90deg, #7a2a1e, #b98a35 50%, #e0c070); }

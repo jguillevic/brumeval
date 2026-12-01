@@ -6,6 +6,7 @@ import { LORE_ITEMS, fragmentOf } from '../shared/lore.js';
 import { journalOf } from '../shared/quests.js';
 import { ordinal } from '../shared/calendar.js';
 import { buildingAt } from '../shared/map.js';
+import { decodeFog, encodeFog } from '../shared/brouillard.js';
 
 import { startGame } from './scene.js';
 import { icon, uiIcon } from './icons.js';
@@ -23,6 +24,7 @@ import { barChoices, barksOn, loadBar, orderBark, saveBar, setBarks, showChapter
 import { saves } from './saves.js';
 import { installCursors } from './curseurs.js';
 import { catalogKeys, urlOf, warm } from './textures.js';
+import { createMapPanel } from './carte.js';
 
 const $ = (s) => document.querySelector(s);
 // Typographie française : espaces insécables avant « ; : ! ? » et à l'intérieur des guillemets.
@@ -472,6 +474,7 @@ net.handlers.welcome = async () => {
     onClickDoor: (id) => { closePanels(); keyboard.forget(); net.send({ t: 'door', id }); },
   });
   if (game.myId) game.scene.setMyId(game.myId, game.self?.name);
+  if (SOLO && game.mode === 'solo') startFog();
   setTimeout(showGame, 20000); // filet de sécurité : un fichier qui ne vient pas ne bloque pas l'entrée en jeu
   if (game.state) game.scene.applyState(game.state);
   if (!TOUCH) addLog('Déplacement : clic, ou ZQSD (WASD en QWERTY) et les flèches. Deux touches pour les diagonales. Tab maintenue : révèle ce qui est interactif.', 'system');
@@ -516,6 +519,7 @@ net.handlers.state = (m) => {
   }
   const cd = Math.min(1, Math.max(0, (m.me.cooldown ?? 0) / 2));
   for (const s of document.querySelectorAll('#hotbar .slot.timed')) s.style.setProperty('--cd', cd.toFixed(3));
+  if (game.map?.isOpen()) game.map.refresh();
 };
 net.handlers.fx = (m) => {
   game.scene?.showFx(m);
@@ -816,6 +820,7 @@ function quick(saving) {
   if (saving) {
     if (game.self?.prologue && !game.self.flags?.reveil_fini) return addLog('Pas de sauvegarde rapide pendant le réveil.', 'warn');
     net.local.flush();
+    game.saveFog?.();
     if (saves.quickSave()) { addLog('Sauvegarde rapide (F9 pour y revenir).', 'level'); audio.sfx('fragment'); }
     return;
   }
@@ -824,6 +829,7 @@ function quick(saving) {
   const at = new Date(q.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   if (!confirm(`Revenir à la sauvegarde rapide de ${at} ? Ce qui s’est passé depuis sera perdu.`)) return;
   net.local.freeze();
+  game.fogFrozen = true;
   saves.quickLoad();
   try { sessionStorage.setItem('brumeval-reprise', saves.currentId()); } catch { /* ignoré */ }
   location.reload();
@@ -871,6 +877,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'k' || e.key === 'K') $('#quests-toggle').click();
   if (e.key === 'm' || e.key === 'M') $('#sound-toggle').click();
   if (e.key === 'j' || e.key === 'J') $('#log-toggle').click();
+  if (e.key === 'l' || e.key === 'L') toggleMap();
   if (e.key === 'Escape' && game.scene?.aim) { game.scene.cancelAim(); return; } // visée d'un sort de zone
   if (e.key === 'Escape') {
     // Dialogue obligatoire : Échap ne ferme rien et n'ouvre pas le menu, il rappelle seulement qu'il faut répondre.
@@ -922,6 +929,7 @@ $('#toggles').addEventListener('click', (e) => {
 function closeAllPanels() {
   let closed = false;
   if (game.loot) { closeLoot(true); closed = true; }
+  if (game.map?.hide()) closed = true;
   if (game.shop) { shopUi.close(true); closed = true; }
   for (const [panel, btn] of [['#sheet', '#sheet-toggle'], ['#bag', '#bag-toggle'], ['#notes', '#notes-toggle'], ['#dialogue'], ['#reading'], ['#pause-opts', '#pause-opts-toggle']]) {
     const p = $(panel);
@@ -992,6 +1000,7 @@ function closeLoot(tellServer) {
 
 function closePanels() {
   if (game.loot) closeLoot(true);
+  game.map?.hide();
   if (game.shop) shopUi.close(true);
   hideDialogue();
   $('#reading').classList.add('hidden');
@@ -1185,6 +1194,45 @@ for (const [t, extra] of [['welcome', (m) => pauseUi.start(m.solo)], ['state', (
 }
 net.handlers.pause = (m) => pauseUi.onPause(m);
 
+// ------------------------------------------------------------------ brouillard de guerre et carte (solo)
+// Ce que le personnage a vu (shared/brouillard.js) : voile dans la scène, carte de zone (L), rangé avec sa partie.
+function startFog() {
+  const world = game.scene.world;
+  game.fog = decodeFog(saves.loadFog(), world.W, world.H);
+  let dirty = false;
+  game.saveFog = () => {
+    if (!dirty || game.fogFrozen) return;
+    dirty = false;
+    saves.storeFog(encodeFog(game.fog));
+  };
+  game.scene.setFog(game.fog, { onReveal: () => { dirty = true; } });
+  setInterval(game.saveFog, 5000);
+  addEventListener('pagehide', game.saveFog);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) game.saveFog(); });
+  game.map = createMapPanel({
+    root: $('#carte'), button: $('#map-toggle'), world,
+    getFog: () => game.fog,
+    getChar: () => game.self,
+    getPos: () => { const me = game.state?.players?.find((p) => p.id === game.myId); return me ? { x: me.x, y: me.y } : null; },
+    onTravel: (x, y) => {
+      if (game.scene?.space) { addLog('Sortez d’abord : la carte ne montre que les chemins du dehors.', 'warn'); return false; }
+      if (game.dlgLocked) { net.handlers.dlgLocked?.(); return false; }
+      keyboard.forget();
+      net.send({ t: 'move', x, y });
+      say('move');
+      return true;
+    },
+    log: addLog,
+  });
+  $('#map-toggle').classList.remove('hidden');
+  if (new URLSearchParams(location.search).has('debug')) window.__carte = game.map;
+}
+function toggleMap() {
+  if (!game.map) return addLog('La carte de zone : en solo seulement.', 'warn');
+  if (!game.map.isOpen()) closeAllPanels();
+  game.map.toggle();
+}
+$('#map-toggle').addEventListener('click', () => toggleMap());
 // ------------------------------------------------------------------ montée de niveau (voir ui-niveau.js)
 const levelUi = createLevelUi({ send: (m) => net.send(m), onOpen: () => closePanels() });
 net.handlers.levelRefused = (m) => levelUi.onRefused(m);

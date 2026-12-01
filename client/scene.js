@@ -9,6 +9,7 @@ import { NPCS } from '../shared/lore.js';
 import { buildingAt } from '../shared/map.js';
 import { SEASONS, skyDarkness } from '../shared/calendar.js';
 import { WeatherFx } from './weather-fx.js';
+import { FogLayer } from './brouillard-scene.js';
 
 // Polices de l'interface (chargées par la page) : noms en EB Garamond, lieux en Cinzel.
 const FONT_NOM = '"EB Garamond", Garamond, Georgia, serif';
@@ -114,7 +115,16 @@ class WorldScene extends Phaser.Scene {
     const dlg = document.getElementById('dialogue');
     if (dlg && window.ResizeObserver) new ResizeObserver(() => { if (this.followed) this.focusOn(this.focusId); }).observe(dlg);
     this.ready = true;
+    if (this.fogData) this.setFog(this.fogData.fog, this.fogData.opts);
     if (this.pending) this.applyState(this.pending);
+  }
+
+  // Brouillard de guerre (solo seulement, client/brouillard-scene.js) : fog = createFog/decodeFog (shared/brouillard.js).
+  setFog(fog, opts = {}) {
+    this.fogData = { fog, opts };
+    if (!this.ready) return;
+    this.fogLayer?.destroy();
+    this.fogLayer = new FogLayer(this, fog, opts);
   }
 
   // ------------------------------------------------------------ textures générées
@@ -951,6 +961,7 @@ class WorldScene extends Phaser.Scene {
     const meV = this.views.get(this.myId);
     if (this.aim?.at) this.drawAim(this.aim.at); // le cône suit le personnage qui marche
     if (meV && this.buildings) this.refreshSpace(buildingAt(meV.x, meV.y));
+    if (meV && this.fogLayer) this.fogLayer.update(meV, this.cal?.period, this.space);
     if (this.buildings) {
       // Lanternes allumées du soir à l'aube.
       const on = !!this.cal && this.cal.period !== 'jour';
@@ -967,7 +978,7 @@ class WorldScene extends Phaser.Scene {
     for (const v of this.views.values()) {
       const c = v.container;
       const near = c.x > wv.x - vm && c.x < wv.right + vm && c.y > wv.y - vm && c.y < wv.bottom + vm + 100;
-      c.setVisible(near && buildingAt(v.x, v.y) === this.space);
+      c.setVisible(near && buildingAt(v.x, v.y) === this.space && (!this.fogLayer || v === meV || this.fogLayer.shows(v)));
     }
     if (this.darkRT) this.drawDarkness(time);
     // Chaque nouvelle position serveur est rejointe à vitesse constante en un peu plus d'un intervalle d'état :

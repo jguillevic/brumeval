@@ -5,6 +5,7 @@
 //   brumeval-parties        { current: id, list: [{ id, name, cls, species, level, portrait, updated }] }
 //   brumeval-perso-<id>     le personnage
 //   brumeval-monde-<id>     son monde (absent pour un personnage qui n'a joué qu'en invité)
+//   brumeval-brouillard-<id> ce qu'il a déjà vu (solo : shared/brouillard.js, encodeFog)
 //
 // Ancienne sauvegarde unique (brumeval-solo-v1 et brumeval-solo-v1-monde) : reprise comme premier emplacement.
 
@@ -13,6 +14,7 @@ const LEGACY = 'brumeval-solo-v1';
 const charKey = (id) => `brumeval-perso-${id}`;
 const worldKey = (id) => `brumeval-monde-${id}`;
 const quickKey = (id) => `brumeval-rapide-${id}`;
+const fogKey = (id) => `brumeval-brouillard-${id}`;
 
 // storage : objet à la manière de localStorage (getItem, setItem, removeItem). Toutes les erreurs de stockage
 // (navigation privée, quota, aperçu) sont ignorées : le jeu continue, sans sauvegarde.
@@ -69,11 +71,14 @@ export function createSaves(storage, { now = () => Date.now(), newId } = {}) {
     },
     loadWorld: (id = index().current) => (id ? get(worldKey(id)) : null),
     storeWorld(w, id = index().current) { if (id) set(worldKey(id), w); },
+    // Brouillard de guerre (solo) : { v, W, H, b } (shared/brouillard.js).
+    loadFog: (id = index().current) => (id ? get(fogKey(id)) : null),
+    storeFog(f, id = index().current) { if (id) set(fogKey(id), f); },
     // Sauvegarde rapide (F5 / F9, en solo) : une copie du personnage et de son monde, à côté de l'emplacement.
     quickSave(id = index().current) {
       const c = get(charKey(id));
       if (!c) return false;
-      set(quickKey(id), { at: now(), char: c, world: get(worldKey(id)) });
+      set(quickKey(id), { at: now(), char: c, world: get(worldKey(id)), fog: get(fogKey(id)) });
       return true;
     },
     quickInfo: (id = index().current) => { const q = id ? get(quickKey(id)) : null; return q ? { at: q.at, level: q.char?.level } : null; },
@@ -82,6 +87,7 @@ export function createSaves(storage, { now = () => Date.now(), newId } = {}) {
       if (!q?.char) return false;
       set(charKey(id), q.char);
       if (q.world) set(worldKey(id), q.world); else del(worldKey(id));
+      if (q.fog) set(fogKey(id), q.fog); else del(fogKey(id));
       const idx = index();
       idx.list = idx.list.map((s) => (s.id === id ? { ...summary(id, q.char), updated: s.updated } : s));
       write(idx);
@@ -90,7 +96,7 @@ export function createSaves(storage, { now = () => Date.now(), newId } = {}) {
     // Fichier d'un personnage (export) : à garder ailleurs ou à importer dans un autre navigateur.
     exportSlot(id) {
       const c = get(charKey(id));
-      return c ? { format: 'brumeval-personnage', v: 1, char: c, world: get(worldKey(id)) } : null;
+      return c ? { format: 'brumeval-personnage', v: 1, char: c, world: get(worldKey(id)), fog: get(fogKey(id)) } : null;
     },
     // Import : validate(char) → { ok, char, errors } (shared/online.js, validateImport). Nouvel emplacement, sans rien écraser.
     importSlot(data, validate) {
@@ -102,11 +108,12 @@ export function createSaves(storage, { now = () => Date.now(), newId } = {}) {
       idx.current = id; write(idx);
       this.storeChar(v.char, id);
       if (data.world && typeof data.world === 'object') set(worldKey(id), data.world);
+      if (data.fog && typeof data.fog === 'object') set(fogKey(id), data.fog); // relu par decodeFog, qui écarte l'illisible
       return { ok: true, id, char: v.char };
     },
     remove(id) {
       const idx = index();
-      del(charKey(id)); del(worldKey(id)); del(quickKey(id));
+      del(charKey(id)); del(worldKey(id)); del(quickKey(id)); del(fogKey(id));
       idx.list = idx.list.filter((s) => s.id !== id);
       if (idx.current === id) idx.current = idx.list.sort((a, b) => b.updated - a.updated)[0]?.id ?? null;
       write(idx);
