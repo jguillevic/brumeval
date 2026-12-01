@@ -3,23 +3,20 @@
 import { buildWorld } from '../shared/map.js';
 import { buildCharacter, maxResources, validateCreation } from '../shared/rules.js';
 import { Zone } from '../server/zone.js';
+import { saves } from './saves.js';
 
-const KEY = 'brumeval-solo-v1';
+// Une partie par personnage (client/saves.js) : l'emplacement courant est choisi à l'accueil avant d'entrer.
 let current = null;
 
 export function loadSave() {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw);
-  } catch { /* stockage indisponible (navigation privée, aperçu) */ }
-  return window.claude?.hot?.data?.char ?? null;
+  return saves.loadChar() ?? window.claude?.hot?.data?.char ?? null;
 }
 
 function save(char) {
   current = char;
-  try { localStorage.setItem(KEY, JSON.stringify(char)); } catch { /* ignoré */ }
+  saves.storeChar(char);
 }
-// Aussi utilisé par l'invité d'une partie en ligne : son personnage est celui du jeu solo.
+// Aussi utilisé par l'invité d'une partie en ligne : son personnage est l'un de ceux du jeu solo.
 export const storeChar = save;
 
 // Conserve la partie si la page est rechargée par l'hôte de l'artefact.
@@ -27,14 +24,13 @@ window.claude?.hot?.snapshot?.(() => ({ char: current ?? loadSave() }));
 
 // opts.onSaveGuest(char) : en partie hébergée, sauvegarde d'un personnage qui n'est pas celui de l'hôte.
 export function createLocalNet(dispatch, opts = {}) {
-  let monde = null;
-  try { monde = JSON.parse(localStorage.getItem(KEY + '-monde')); } catch { /* indisponible */ }
+  const monde = saves.loadWorld(); // le monde de l'emplacement choisi à l'accueil
   const zone = new Zone('solo', buildWorld(), {
     // Seul le personnage de cette page est enregistré ici ; ceux des invités repartent chez eux.
     onSave: (c) => (player && c !== player.char ? opts.onSaveGuest?.(c) : save(c)),
     world: monde, isGM: (p) => !player || p === player, // en solo comme en hébergeant, on est son propre MJ
     solo: !opts.host, // en solo : pause libre et messages au journal ; en hébergeant : pause de partie, annoncée dans le chat
-    onSaveWorld: (w) => { try { localStorage.setItem(KEY + '-monde', JSON.stringify(w)); } catch { /* ignoré */ } },
+    onSaveWorld: (w) => saves.storeWorld(w),
   });
   if (new URLSearchParams(location.search).has('debug')) window.__zone = zone;
   let player = null;
@@ -79,8 +75,9 @@ export function createLocalNet(dispatch, opts = {}) {
         if (!char) return fail('Aucune partie enregistrée dans ce navigateur.');
         char.resources = { ...maxResources(char), ...(char.resources ?? {}) };
       } else return;
-      // Un personnage neuf commence une nouvelle partie : le monde de la précédente (monstres tués, heure, météo) est oublié.
-      if (msg.t === 'create') zone.resetWorld();
+      // Un personnage neuf commence une nouvelle partie, dans un nouvel emplacement : les autres ne sont pas touchés,
+      // et le monde chargé (celui de l'emplacement précédent) repart à neuf avant d'être enregistré dans le nouveau.
+      if (msg.t === 'create') { saves.create(); zone.resetWorld(); }
       save(char);
       deliver({ t: 'welcome', world: { seed: 1337 }, solo: true });
       player = zone.addPlayer(char, deliver);

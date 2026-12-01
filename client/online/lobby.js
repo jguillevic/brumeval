@@ -1,6 +1,7 @@
 // Écran d'accueil (jouer seul / héberger / rejoindre) et panneau « Partie » en jeu.
 // Choisit le transport : local (solo), local + invités WebRTC (hôte), ou relais vers l'hôte (invité).
-import { createLocalNet, loadSave } from '../local-net.js';
+import { createLocalNet } from '../local-net.js';
+import { saves } from '../saves.js';
 import { MAX_PLAYERS, formatCode, generateCode, normalizeCode } from '../../shared/online.js';
 
 const $ = (s) => document.querySelector(s);
@@ -30,8 +31,11 @@ export function setupWelcome({ onChosen }) {
     const flash = sessionStorage.getItem(FLASH);
     if (flash) { $('#welcome-error').textContent = flash; sessionStorage.removeItem(FLASH); }
   } catch { /* ignoré */ }
-  const save = loadSave();
-  if (save) $('#welcome-char').textContent = `Votre personnage : ${save.name}, niveau ${save.level}. Il vous suit en solo comme en ligne.`;
+  const all = saves.list();
+  if (all.length) {
+    const [last, ...others] = all;
+    $('#welcome-char').textContent = `Dernier personnage joué : ${last.name}, niveau ${last.level}${others.length ? ` (et ${others.length} autre${others.length > 1 ? 's' : ''})` : ''}. Chacun vous suit en solo comme en ligne.`;
+  }
 
   const showBook = (banner) => {
     welcome.classList.add('hidden');

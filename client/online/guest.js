@@ -4,13 +4,14 @@
 import { buildCharacter, validateCreation } from '../../shared/rules.js';
 import { PROTOCOL_VERSION, StateDecoder } from '../../shared/online.js';
 import { loadSave, storeChar } from '../local-net.js';
+import { saves } from '../saves.js';
 
 const PING_EVERY = 2000;
 const SILENCE = 12000;
 
 export function createGuestNet(dispatch, conn, { onEnd = () => {} } = {}) {
   const decoder = new StateDecoder();
-  let pending = null, joined = false, ended = false, heard = Date.now();
+  let pending = null, pendingNew = false, joined = false, ended = false, heard = Date.now();
   const fail = (error) => dispatch({ t: 'error', error });
   const out = (msg) => conn.send(JSON.stringify(msg));
 
@@ -30,7 +31,7 @@ export function createGuestNet(dispatch, conn, { onEnd = () => {} } = {}) {
       case 'sd': { const s = decoder.decode(m); if (s) dispatch(s); return; }
       case 'self': storeChar(m.char); break;
       case 'save': storeChar(m.char); return;
-      case 'welcome': joined = true; if (pending) storeChar(pending); break;
+      case 'welcome': joined = true; if (pending) { if (pendingNew) saves.create(); storeChar(pending); } break;
       case 'hello': return;
       case 'refused': case 'kicked': case 'bye': return end(m.error);
     }
@@ -55,6 +56,7 @@ export function createGuestNet(dispatch, conn, { onEnd = () => {} } = {}) {
         const v = validateCreation(msg.character ?? {});
         if (!v.ok) return fail(v.errors.join(' '));
         char = { ...buildCharacter({ ...msg.character, name: v.name }), prologue: true }; // il se réveillera dans le linceul
+        pendingNew = true; // nouvel emplacement à l'arrivée dans la partie : les autres personnages ne sont pas écrasés
       } else if (msg.t === 'login') {
         char = loadSave();
         if (!char) return fail('Aucun personnage enregistré dans ce navigateur : créez-en un.');

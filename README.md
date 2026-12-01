@@ -8,7 +8,7 @@ Inspirations : l'esprit de *The 4th Coming* (monde ouvert, mort punitive, social
 
 Ouvrir **https://jguillevic.github.io/brumeval/** (ou `dist-web/` servi localement, voir « Démo en ligne »). L'écran d'accueil propose :
 
-- **Jouer seul** (par défaut) : le monde tourne dans la page, hors ligne ; personnage et monde sont enregistrés dans le navigateur.
+- **Jouer seul** (par défaut) : le monde tourne dans la page, hors ligne. Chaque personnage a sa propre partie (personnage et monde), enregistrée dans le navigateur : « Continuer » les liste, « Nouveau personnage » en ajoute un sans écraser les autres.
 - **Héberger une partie en ligne** : votre page fait tourner la partie (votre sauvegarde sert de monde). Une fois en jeu, le panneau **Partie** affiche le **code à partager** (6 caractères, par exemple `ACD-EFH`), la liste des joueurs et un bouton **Exclure**. 16 joueurs au maximum, vous compris : le suivant reçoit un refus poli. L'hôte est MJ (`/meteo`, `/saison`, `/heure`), les invités non. Gardez l'onglet ouvert : la partie s'arrête quand vous le fermez.
 - **Rejoindre une partie** : saisir le code (majuscules, minuscules, espace ou tiret : peu importe), puis créer un personnage ou présenter le sien. Comme l'import de personnage de BG1, **votre personnage reste chez vous** (même sauvegarde que le solo) : l'hôte le vérifie sommairement (création légale, XP, or et objets plausibles), puis il vous est renvoyé à chaque progrès ; à la déconnexion, l'XP, l'or et les objets gagnés sont dans votre navigateur. Si l'hôte part : « L'hôte a quitté la partie », retour à l'accueil, personnage enregistré.
 
