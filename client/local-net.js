@@ -79,6 +79,8 @@ export function createLocalNet(dispatch, opts = {}) {
         if (!char) return fail('Aucune partie enregistrée dans ce navigateur.');
         char.resources = { ...maxResources(char), ...(char.resources ?? {}) };
       } else return;
+      // Un personnage neuf commence une nouvelle partie : le monde de la précédente (monstres tués, heure, météo) est oublié.
+      if (msg.t === 'create') zone.resetWorld();
       save(char);
       deliver({ t: 'welcome', world: { seed: 1337 }, solo: true });
       player = zone.addPlayer(char, deliver);
