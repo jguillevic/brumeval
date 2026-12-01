@@ -1091,6 +1091,9 @@ class WorldScene extends Phaser.Scene {
     const best = this.pickView(pointer.worldX, pointer.worldY);
     this.hoverId = best ? best[0] : null;
     this.game.canvas.style.cursor = best ? 'pointer' : '';
+    // Infobulle (client/main.js) : ce qu'on survole, et où est la souris à l'écran.
+    const v = best?.[1];
+    this.cb.onHover?.(v && best[0] !== this.myId ? { kind: v.kind, data: v.data ?? null, door: v.door ?? null } : null, pointer.event?.clientX, pointer.event?.clientY);
   }
 
   setRevealAll(on) { this.revealAll = !!on; }

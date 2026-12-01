@@ -16,6 +16,8 @@ import { audio, themeFor } from './audio.js';
 import { installJoystick, installKeyboardMove } from './clavier.js';
 import { createPauseUi } from './pause-ui.js';
 import { startPreload, preloadState } from './preload.js';
+import { barChoices, barksOn, loadBar, orderBark, saveBar, setBarks, showChapter, tipContent } from './ui-jeu.js';
+import { saves } from './saves.js';
 import { catalogKeys, urlOf, warm } from './textures.js';
 
 const $ = (s) => document.querySelector(s);
@@ -358,7 +360,9 @@ async function setupSoloLobby() {
         saves.remove(x.id);
         render();
       });
-      card.append(del);
+      const exp = el('button', { type: 'button', className: 'save-exp', title: `Exporter ${x.name} dans un fichier`, ariaLabel: `Exporter ${x.name}`, textContent: '⇩' });
+      exp.addEventListener('click', (e) => { e.stopPropagation(); exportSave(x); });
+      card.append(exp, del);
       const pick = () => { saves.select(x.id); render(); };
       card.addEventListener('click', pick);
       card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
@@ -371,11 +375,40 @@ async function setupSoloLobby() {
       ? "Votre personnage reste enregistré dans ce navigateur ; l'hôte vérifie seulement qu'il est plausible."
       : `Démo solo : chaque personnage a sa propre partie, enregistrée dans ce navigateur (${all.length} personnage${all.length > 1 ? 's' : ''}). Un nouveau personnage n'en remplace aucun.`;
   }
+  // Export d'un personnage (et de son monde) dans un fichier ; import d'un fichier dans un nouvel emplacement.
+  function exportSave(x) {
+    const data = saves.exportSlot(x.id);
+    if (!data) return;
+    const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })), download: `brumeval-${x.name}.json` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  const file = el('input', { type: 'file', accept: '.json,application/json', className: 'hidden' });
+  const importBtn = el('button', { type: 'button', className: 'btn save-import', textContent: 'Importer un personnage (fichier)…' });
+  importBtn.addEventListener('click', () => file.click());
+  file.addEventListener('change', async () => {
+    const f = file.files?.[0];
+    file.value = '';
+    if (!f) return;
+    const { validateImport } = await import('../shared/online.js');
+    let data = null;
+    try { data = JSON.parse(await f.text()); } catch { /* illisible */ }
+    const r = saves.importSlot(data, validateImport);
+    if (!r.ok) return showError(`Import impossible : ${(r.errors ?? ['fichier illisible.']).join(' ')}`);
+    $('#lobby-error').textContent = '';
+    $('.tabs button[data-tab=login]').click();
+    render();
+  });
+  note.after(importBtn, file); // visible aussi sans personnage (onglet « Nouveau personnage »)
   render();
+  // Retour sur une sauvegarde rapide (F9) : la page a été rechargée, on reprend aussitôt ce personnage.
+  let reprise = null;
+  try { reprise = sessionStorage.getItem('brumeval-reprise'); sessionStorage.removeItem('brumeval-reprise'); } catch { /* ignoré */ }
   // Accueil : jouer seul (par défaut), héberger une partie en ligne, ou en rejoindre une.
   const { setupWelcome, setupPartyToggle } = await import('./online/lobby.js');
   setupPartyToggle();
   setupWelcome({ onChosen: (m) => { game.mode = m; mode = m; render(); } });
+  if (reprise && saves.select(reprise)) { $('#mode-solo').click(); render(); $('#login-form').requestSubmit(); }
 }
 
 async function enter(msg) {
@@ -421,8 +454,9 @@ net.handlers.welcome = async () => {
     onShown: () => showGame(),
     onBuildProgress: (k) => loading.progress(0.8 + 0.2 * k),
     // Un clic reprend la main sur le clavier : le serveur oublie la direction en cours.
-    onClickGround: (x, y) => { closePanels(); keyboard.forget(); net.send({ t: 'move', x, y }); },
-    onClickMonster: (id) => { keyboard.forget(); net.send({ t: 'target', id }); },
+    onClickGround: (x, y) => { closePanels(); keyboard.forget(); net.send({ t: 'move', x, y }); say('move'); },
+    onClickMonster: (id) => { keyboard.forget(); net.send({ t: 'target', id }); say('attack'); },
+    onHover: (info, cx, cy) => showTip(info, cx, cy),
     onClickLoot: (id) => { keyboard.forget(); net.send({ t: 'pickup', id }); },
     onClickPlayer: (id) => { game.allyTarget = id; addLog('Allié sélectionné pour vos soins.', 'system'); },
     onClickNpc: (id) => { keyboard.forget(); net.send({ t: 'talk', id }); },
@@ -480,6 +514,8 @@ net.handlers.bark = (m) => {
   if (!m.ambient) addLog(`${m.name} : « ${m.text} »`, 'npc'); // les causeries entre villageois restent dans les bulles
 };
 net.handlers.dialogue = (m) => openDialogue(m);
+// Écran de chapitre (fin du réveil, etc.) : le dialogue en cours reste dessous.
+net.handlers.chapter = (m) => { audio.sfx('niveau'); showChapter(m.n, m.title); };
 // Quête commencée, avancée ou terminée : bandeau et son ; le journal se met à jour avec la fiche (message self).
 net.handlers.quest = (m) => {
   const head = { start: 'Nouvelle quête', step: 'Journal mis à jour', done: 'Quête accomplie', fail: 'Quête échouée' }[m.kind] ?? 'Journal';
@@ -571,11 +607,19 @@ function renderHud() {
   requestAnimationFrame(layoutHud);
 }
 
+// Barre d'actions : l'attaque automatique de la classe, puis 4 emplacements configurables (touches 1 à 4).
+// Clic droit (ou appui long) sur un emplacement : choisir ce qu'on y met (client/ui-jeu.js, gardé par personnage).
 function renderHotbar() {
   const c = game.self;
   const cls = CLASSES[c.cls];
-  const slots = [['A', cls.auto, true], ['1', cls.abilities[1]], ['2', cls.abilities[2]], ['9', 'potion']];
-  $('#hotbar').replaceChildren(...slots.filter(([, id]) => id).map(([key, id, auto]) => {
+  game.bar = loadBar(c);
+  const slot = (key, id, auto, index) => {
+    if (!id) {
+      const b = el('div', { className: 'slot empty', title: `Emplacement ${key} vide : cliquez pour y mettre une action` });
+      b.innerHTML = `<span class="face">+</span><span class="key">${key}</span>`;
+      b.addEventListener('click', () => openBarMenu(index, b));
+      return b;
+    }
     const def = ABILITY_DEFS[id];
     let count = '';
     if (id === 'potion') count = c.inventory.potion_soins ?? 0;
@@ -584,13 +628,71 @@ function renderHotbar() {
     const timed = !def.instant;
     const b = el('div', {
       className: `slot${auto ? ' auto' : ''}${timed ? ' timed' : ''}${count !== '' && !count ? ' spent' : ''}`,
-      title: auto ? `${def.name} (automatique : touchez un ennemi)` : `${def.name} (touche ${key})`,
+      title: auto ? `${def.name} (automatique : touchez un ennemi)` : `${def.name} (touche ${key} ; clic droit pour changer)`,
     });
     b.innerHTML = `<span class="face">${icon(id)}</span><span class="cd"></span><span class="key">${auto ? 'auto' : key}</span>`
       + `<span class="name">${def.name}</span>${count !== '' ? `<span class="count">${count ?? 0}</span>` : ''}`;
-    if (!auto) { b.setAttribute('role', 'button'); b.addEventListener('click', () => useKey(key)); }
+    if (!auto) {
+      b.setAttribute('role', 'button');
+      b.addEventListener('click', () => { if (!b.dataset.held) useKey(key); delete b.dataset.held; });
+      b.addEventListener('contextmenu', (e) => { e.preventDefault(); openBarMenu(index, b); });
+      let hold = 0; // appui long sur écran tactile
+      b.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') hold = setTimeout(() => { b.dataset.held = '1'; openBarMenu(index, b); }, 550); });
+      for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => clearTimeout(hold));
+    }
     return b;
-  }));
+  };
+  $('#hotbar').replaceChildren(slot('A', cls.auto, true, -1), ...game.bar.map((id, i) => slot(String(i + 1), id, false, i)));
+}
+
+// Menu d'un emplacement : les actions possibles pour la classe, ou « (Vide) ». Une action déjà placée ailleurs est échangée.
+function openBarMenu(index, anchor) {
+  document.querySelector('.bar-menu')?.remove();
+  const c = game.self;
+  const menu = el('div', { className: 'bar-menu', role: 'menu' }, el('small', { textContent: `Emplacement ${index + 1}` }));
+  const pick = (id) => {
+    const bar = [...game.bar];
+    const other = id ? bar.indexOf(id) : -1;
+    if (other >= 0 && other !== index) bar[other] = bar[index];
+    bar[index] = id;
+    saveBar(c, bar); menu.remove(); renderHotbar();
+  };
+  for (const id of barChoices(c.cls)) {
+    const b = el('button', { type: 'button', className: game.bar[index] === id ? 'on' : '', role: 'menuitem' });
+    b.innerHTML = `<span class="face">${icon(id)}</span><span>${ABILITY_DEFS[id].name}</span>`;
+    b.addEventListener('click', () => pick(id));
+    menu.append(b);
+  }
+  const none = el('button', { type: 'button', textContent: '(Vide)', role: 'menuitem' });
+  none.addEventListener('click', () => pick(null));
+  menu.append(none);
+  document.body.append(menu);
+  const r = anchor.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, r.left + r.width / 2 - menu.offsetWidth / 2))}px`;
+  menu.style.top = `${Math.max(8, r.top - menu.offsetHeight - 8)}px`;
+  const off = (e) => { if (!menu.contains(e.target)) { menu.remove(); removeEventListener('pointerdown', off, true); } };
+  setTimeout(() => addEventListener('pointerdown', off, true));
+}
+
+// ------------------------------------------------------------------ infobulle au survol (nom, état, menace)
+const tip = el('div', { id: 'tip', className: 'hidden', role: 'tooltip' });
+document.body.append(tip);
+function showTip(info, cx, cy) {
+  const t = tipContent(info, game.self, game.stats?.hpMax ?? 1);
+  if (!t || cx == null) { tip.classList.add('hidden'); return; }
+  tip.replaceChildren(el('b', { textContent: t.title }), ...t.lines.map((l) => el('span', { textContent: l })),
+    ...(t.threat ? [el('span', { className: `threat ${t.threat.cls}`, textContent: `Menace : ${t.threat.label}` })] : []));
+  tip.classList.remove('hidden');
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = `${Math.min(innerWidth - w - 8, cx + 16)}px`;
+  tip.style.top = `${Math.min(innerHeight - h - 8, cy + 18)}px`;
+}
+
+// ------------------------------------------------------------------ répliques du personnage aux ordres
+function say(kind) {
+  const c = game.self;
+  const line = c && !game.state?.paused && orderBark(kind, c.cls);
+  if (line) game.scene?.showBark(game.myId, line);
 }
 
 function renderSheet() {
@@ -680,14 +782,35 @@ $('#chat-toggle').addEventListener('click', () => {
 });
 $('#rest-btn').addEventListener('click', () => net.send({ t: 'rest' }));
 
+// Sauvegarde rapide (F5) et chargement rapide (F9), en solo seulement : une copie par personnage (client/saves.js).
+// Le chargement recharge la page sur la copie ; plus rien n'est écrit entre-temps (le monde est figé).
+function quick(saving) {
+  if (!SOLO || game.mode !== 'solo' || !net.local?.flush) return addLog('Sauvegarde rapide : en solo seulement.', 'warn');
+  if (saving) {
+    if (game.self?.prologue && !game.self.flags?.reveil_fini) return addLog('Pas de sauvegarde rapide pendant le réveil.', 'warn');
+    net.local.flush();
+    if (saves.quickSave()) { addLog('Sauvegarde rapide (F9 pour y revenir).', 'level'); audio.sfx('fragment'); }
+    return;
+  }
+  const q = saves.quickInfo();
+  if (!q) return addLog('Aucune sauvegarde rapide pour ce personnage (F5 pour en faire une).', 'warn');
+  const at = new Date(q.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  if (!confirm(`Revenir à la sauvegarde rapide de ${at} ? Ce qui s’est passé depuis sera perdu.`)) return;
+  net.local.freeze();
+  saves.quickLoad();
+  try { sessionStorage.setItem('brumeval-reprise', saves.currentId()); } catch { /* ignoré */ }
+  location.reload();
+}
+
 function useKey(key) {
   const c = game.self;
   if (!c) return;
-  const id = key === '9' ? 'potion' : CLASSES[c.cls].abilities[key];
+  const id = key === '9' ? 'potion' : game.bar?.[Number(key) - 1];
   if (!id) return;
   const def = ABILITY_DEFS[id];
   const target = def.ally ? (game.allyTarget ?? null) : (game.scene?.targetId ?? null);
-  net.send({ t: 'ability', key, target });
+  net.send({ t: 'ability', key: id, target });
+  if (id !== 'potion' && !def.ally && !def.instant) say('attack');
 }
 
 // ------------------------------------------------------------------ clavier / chat
@@ -702,10 +825,11 @@ window.addEventListener('keydown', (e) => {
     } else if (e.key === 'Escape') chatInput.blur();
     return;
   }
+  if (e.key === 'F5' || e.key === 'F9') { e.preventDefault(); quick(e.key === 'F5'); return; }
   if (e.key === 'Enter') { chatInput.focus(); e.preventDefault(); return; }
   if (e.key === 'Tab') { e.preventDefault(); game.scene?.setRevealAll(true); return; } // tant qu'elle est maintenue
   if (dialogueKey(e)) return;
-  if (['1', '2', '9'].includes(e.key)) useKey(e.key);
+  if (['1', '2', '3', '4', '9'].includes(e.key)) useKey(e.key);
   if (e.key === 'c' || e.key === 'C') toggleSheet();
   if (e.key === 'i' || e.key === 'I') toggleBag();
   if (e.key === 'n' || e.key === 'N') toggleNotes('fragments');
@@ -951,6 +1075,11 @@ function setToggleLabel(btn, text) {
 }
 setToggleLabel(soundBtn, audio.label());
 soundBtn.addEventListener('click', () => { audio.unlock(); audio.cycleMode(); setToggleLabel(soundBtn, audio.label()); addLog(audio.label(), 'system'); });
+// Répliques du personnage aux ordres (bulle au-dessus de lui), comme les voix de Baldur's Gate.
+const barksBtn = $('#barks-toggle');
+const barksLabel = () => `Répliques : ${barksOn() ? 'oui' : 'non'}`;
+setToggleLabel(barksBtn, barksLabel());
+barksBtn.addEventListener('click', () => { setBarks(!barksOn()); setToggleLabel(barksBtn, barksLabel()); addLog(barksLabel(), 'system'); });
 
 // ------------------------------------------------------------------ pause tactique (voir pause-ui.js)
 const pauseUi = createPauseUi({ send: (m) => net.send(m), scene: () => game.scene, log: addLog, touch: TOUCH });

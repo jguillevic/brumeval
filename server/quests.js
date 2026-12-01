@@ -165,7 +165,14 @@ export class QuestSystem {
         const before = c.hp;
         c.hp = e.heal === 'max' ? p.stats.hpMax : Math.min(p.stats.hpMax, c.hp + e.heal);
         if (c.hp > before) this.zone.fx(p, p, 'heal', c.hp - before, 'Soins');
-      } else if (e.note) { // fragment ajouté sans ouvrir de fenêtre (on est au milieu d'un dialogue)
+      } else if (e.chapter) { // écran de chapitre : [numéro, titre]
+        c.chapter = e.chapter[0];
+        p.send({ t: 'chapter', n: e.chapter[0], title: e.chapter[1] });
+      } else if (e.rest) { // repos long ailleurs qu'à l'église ; cost : prix payé seulement si l'on dort vraiment
+        if (e.cost && c.gold < e.cost) this.zone.log(p, `Il faut ${e.cost} po.`, 'warn');
+        else if (this.zone.longRest(p, e.rest) && e.cost) { c.gold -= e.cost; this.zone.log(p, `−${e.cost} po`, 'loot'); }
+      }
+      else if (e.note) { // fragment ajouté sans ouvrir de fenêtre (on est au milieu d'un dialogue)
         c.notes ??= [];
         const f = fragmentOf(e.note, c);
         if (f && !c.notes.includes(e.note)) { c.notes.push(e.note); this.zone.log(p, `Nouveau fragment : ${f.title}.`, 'level'); }

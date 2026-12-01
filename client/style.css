@@ -222,6 +222,10 @@ h3 small { color: var(--ink-soft); font-weight: normal; font-family: var(--f-tex
 .save-info span { color: var(--ink); font-size: 14.5px; }
 .save-info small { color: var(--ink-soft); font-size: 13px; font-style: italic; }
 .save-del { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--ink-soft); font-size: 15px; cursor: pointer; }
+.save-exp { position: absolute; top: 50%; right: 40px; transform: translateY(-50%); width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--ink-soft); font-size: 16px; cursor: pointer; }
+.save-exp:hover, .save-exp:focus-visible { color: var(--ink); background: rgba(91, 67, 41, 0.15); }
+.save-card { padding-right: 76px; }
+.save-import { display: block; margin: 8px auto 0; }
 .save-del:hover, .save-del:focus-visible { color: var(--ink-red); background: rgba(122, 30, 20, 0.12); }
 #solo-note { color: var(--ink-soft); font-size: 0.95rem; text-align: center; font-style: italic; }
 
@@ -315,6 +319,29 @@ body:not(.touch) #hotbar { padding: 12px 24px 36px; gap: 26px; border-radius: 6p
 .slot.spent .count { background: radial-gradient(circle at 40% 30%, #4a2020, #1a0806 75%); color: #e0a090; }
 .slot:hover { box-shadow: 0 0 0 1px #000, 0 0 12px rgba(240, 200, 110, 0.5), inset 0 2px 8px rgba(0, 0, 0, 0.9); }
 .slot:active { transform: scale(0.94); }
+/* Emplacement vide de la barre (touches 1 à 4) et menu pour y mettre une action */
+.slot.empty { opacity: 0.55; border-style: dashed; }
+.slot.empty .face { inset: 0; display: grid; place-items: center; color: var(--gold); font: 600 22px var(--f-title); filter: none; }
+.bar-menu { position: fixed; z-index: 30; display: flex; flex-direction: column; gap: 2px; min-width: 190px; padding: 8px; border: 1px solid #6a5430; border-radius: 3px; background: linear-gradient(#1c1612, #0e0a08); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.7); }
+.bar-menu small { color: #b8a684; font: italic 13px var(--f-text); padding: 0 6px 4px; }
+.bar-menu button { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid transparent; border-radius: 2px; background: none; color: #e8dcc0; font: 15px var(--f-text); text-align: left; cursor: pointer; }
+.bar-menu button:hover, .bar-menu button:focus-visible { background: rgba(212, 174, 98, 0.16); border-color: rgba(212, 174, 98, 0.3); }
+.bar-menu button.on { color: var(--gold-hi); }
+.bar-menu .face { width: 24px; height: 24px; flex: none; }
+.bar-menu .face svg { width: 100%; height: 100%; }
+/* Infobulle au survol : nom, état de santé, menace */
+#tip { position: fixed; z-index: 25; pointer-events: none; display: flex; flex-direction: column; gap: 1px; max-width: 260px; padding: 6px 10px 7px; border: 1px solid #6a5430; border-radius: 2px; background: rgba(12, 9, 7, 0.92); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6); }
+#tip b { color: var(--gold-hi); font: 600 15px var(--f-title); letter-spacing: 0.03em; }
+#tip span { color: #e0d4b8; font: 14px var(--f-text); }
+#tip .threat.bas { color: #9fc48a; } #tip .threat.moyen { color: #e6c35a; } #tip .threat.haut { color: #ef8a5c; } #tip .threat.tres { color: #ff6a5a; font-weight: 600; }
+body.touch #tip { display: none; }
+/* Écran de chapitre (façon Baldur's Gate) */
+.chapter-card { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(20, 14, 10, 0.92), rgba(0, 0, 0, 0.97)); opacity: 0; transition: opacity 0.9s; cursor: pointer; }
+.chapter-card.in { opacity: 1; }
+.chapter-card .ch-inner { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.chapter-card small { color: #b8a684; font: italic 20px var(--f-text); letter-spacing: 0.2em; text-transform: uppercase; }
+.chapter-card b { color: var(--gold-hi); font: 600 64px var(--f-title); letter-spacing: 0.1em; text-shadow: 0 0 24px rgba(240, 200, 110, 0.35); }
+.chapter-card span { color: #e8dcc0; font: 32px var(--f-title); letter-spacing: 0.08em; }
 .slot.auto { cursor: default; }
 .slot.auto .key { font-size: 11px; }
 

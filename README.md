@@ -50,14 +50,16 @@ Tests : `npm test`.
 |---|---|
 | Se déplacer | Clic sur le sol |
 | Attaquer (auto) | Clic sur un ennemi |
-| Capacités | Touches **1**, **2** ; **9** = potion |
+| Capacités | Touches **1** à **4** (clic droit ou appui long sur un emplacement pour choisir l’action) ; **9** = potion |
+| Sauvegarde et chargement rapides (solo) | **F5** / **F9** |
+| Infobulle (nom, état, menace) | Survol à la souris |
 | Ramasser | Clic sur un butin / une dépouille |
 | Soigner un allié (clerc) | Clic sur l'allié, puis **2** |
 | Fiche de personnage | **C** |
 | Journal des quêtes / Fragments | **K** / **N** |
 | Répondre dans un dialogue | **1**, **2**, **3**… |
 | Parler | **Entrée** |
-| Repos long | Bouton au temple de Cendrefort |
+| Repos long | Bouton au temple de Cendrefort, ou chambre à l’auberge (5 po, auprès d’Ysabeau) |
 | Pause tactique | **Espace** ou bouton « Pause » ; Menu → Pauses pour les pauses automatiques |
 
 **Pause tactique** (comme Baldur's Gate 1) : tout se fige (combats, déplacements, monstres, villageois, horloge, météo, recharges). Les ordres donnés pendant la pause (déplacement, cible, capacité) sont exécutés à la reprise. Pauses automatiques réglables : ennemi en vue, gravement blessé (moins de 25 % des PV), cible tuée, fin de capacité. En ligne, la pause fige toute la partie pour tous les joueurs et le chat dit qui l'a déclenchée ; n'importe quel joueur peut figer ou relancer, sauf si le MJ tape `/pause-droits hote`.

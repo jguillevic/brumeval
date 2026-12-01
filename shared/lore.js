@@ -19,7 +19,7 @@ import { PORTRAITS, portraitOf } from './rules.js';
 // mène au huitième drap, à la fiole et à la fin de la scène (drapeau reveil_fini).
 const REVEIL_FIN = [
   { flag: 'reveil_fini' }, { note: 'registre_reveil' }, { note: 'lettre_regent' }, { give: 'lettre_regent' },
-  { start: 'les_six' }, { start: 'lettre' },
+  { start: 'les_six' }, { start: 'lettre' }, { chapter: ['I', 'Sonnée à rebours'] },
 ];
 const MOTS_DE_LA_FIN = 'Dormez sous la flamme, quand vous en aurez besoin. Je veille. Je n\'ai plus besoin de dormir, moi. … Et si vous voyez une petite fille près du puits… ne lui dites pas que vous m\'avez vue.';
 const REVEIL_FIOLE = {
@@ -145,6 +145,11 @@ export const NPCS = {
     topics: [
       { id: 'rumeurs', label: 'Les rumeurs', rumor: true },
       { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Mélis ? C\'était la fille de la Mère. Morte la septième nuit de la fièvre, la pauvre. Où avez-vous entendu ce nom ? … Vous me faites froid dans le dos.' },
+      { id: 'chambre', label: 'Une chambre pour la nuit (5 po)', cond: (c) => c.gold >= 5,
+        text: "Cinq pièces, la paillasse du fond et une couverture. Pas de chandelle : la dernière, je la garde pour la salle. Dormez, je fais le guet.",
+        does: [{ rest: 'auberge', cost: 5 }] },
+      { id: 'chambre_pauvre', label: 'Une chambre pour la nuit (5 po)', cond: (c) => c.gold < 5,
+        text: "Cinq pièces, mon brave. Je ne fais pas crédit aux revenants : ils ne paient jamais deux fois." },
       { id: 'auberge', label: 'Le nom de l\'auberge', text: 'Le Dernier Glas ? Mon père l\'a appelée comme ça le soir où la cloche s\'est tue. Il disait qu\'on avait entendu sept coups, mais qu\'ils sonnaient… à l\'envers. Il buvait beaucoup, mon père.' },
     ],
     rumors: [
