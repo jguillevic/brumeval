@@ -13,6 +13,7 @@ import { drawPortrait } from './ui-portrait.js';
 import { focusPosition, npcPortraitId, portraitChoices, portraitEntry, portraitFallback, portraitImg, portraitUrl } from './ui-portraits.js';
 import { sheetHtml } from './ui-sheet.js';
 import { audio, themeFor } from './audio.js';
+import { installTitleMusic, installUiSounds } from './ui-sons.js';
 import { installJoystick, installKeyboardMove } from './clavier.js';
 import { createPauseUi } from './pause-ui.js';
 import { startPreload, preloadState } from './preload.js';
@@ -434,6 +435,7 @@ $('#create-form').addEventListener('submit', (e) => {
   if (!PORTRAITS[character.portrait]) delete character.portrait;
   const v = validateCreation(character);
   if (!v.ok) return showError(v.errors.join(' '));
+  audio.unlock(); audio.ui('creation');
   enter({ t: 'create', password: f.get('password') || 'solo', character });
 });
 
@@ -1052,6 +1054,7 @@ function openReading(m) {
     el('div', { className: 'parchment' }, el('h4', { textContent: m.title }), el('div', { className: 'orn-rule', ariaHidden: 'true' }), el('p', { textContent: fr(m.text) }), close),
     el('div', { className: 'rod', ariaHidden: 'true' })));
   box.classList.remove('hidden');
+  audio.ui('parchemin'); // aussi quand un écrit en remplace un autre déjà ouvert
 }
 
 const fragmentText = (id) => fragmentOf(id, game.self);
@@ -1120,6 +1123,21 @@ function setToggleLabel(btn, text) {
 }
 setToggleLabel(soundBtn, audio.label());
 soundBtn.addEventListener('click', () => { audio.unlock(); audio.cycleMode(); setToggleLabel(soundBtn, audio.label()); addLog(audio.label(), 'system'); });
+// Écran titre : sa musique (au premier geste), un petit bouton son, et les bruitages d'interface partout.
+const titleSound = $('#title-sound');
+const showTitleSound = () => {
+  titleSound.title = `${audio.label()} (cliquer pour changer)`;
+  titleSound.ariaLabel = audio.label();
+  titleSound.dataset.mode = audio.mode;
+  titleSound.querySelector('.lbl').textContent = audio.label().split(' : ')[1];
+};
+showTitleSound();
+titleSound.addEventListener('click', () => {
+  audio.unlock(); audio.play('titre'); audio.cycleMode();
+  showTitleSound(); setToggleLabel(soundBtn, audio.label());
+});
+installTitleMusic(audio, () => !game.started && !$('#lobby').classList.contains('hidden'));
+installUiSounds(audio);
 // Répliques du personnage aux ordres (bulle au-dessus de lui), comme les voix de Baldur's Gate.
 const barksBtn = $('#barks-toggle');
 const barksLabel = () => `Répliques : ${barksOn() ? 'oui' : 'non'}`;
