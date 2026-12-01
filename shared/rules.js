@@ -49,7 +49,17 @@ export const FEATS = {
   initie_magicien: { name: 'Initié à la magie (magicien)', desc: 'Lance Projectile magique une fois par repos long sans dépenser d\'emplacement.' },
   vigilant: { name: 'Vigilant', desc: 'Adaptation temps réel : vos actions se rechargent 10 % plus vite.' },
   attaquant_sauvage: { name: 'Attaquant sauvage', desc: 'Lancez deux fois les dégâts de vos attaques d\'arme et gardez le meilleur.' },
+  // Dons généraux, pris au niveau 4 (8, 12…) à la place d'une amélioration de caractéristique (shared/niveaux.js).
+  robuste: { name: 'Robuste', general: true, desc: '+2 points de vie maximum par niveau.' },
+  maitre_armes: { name: 'Maître d’armes', general: true, classes: ['guerrier', 'clerc'], ability: 'for', desc: '+1 en Force (max 20) et +1 aux dégâts de vos attaques d’arme.' },
+  mage_de_guerre: { name: 'Mage de guerre', general: true, classes: ['magicien', 'clerc'], ability: 'primary', desc: '+1 à votre caractéristique d’incantation (max 20) ; vos sorts offensifs portent 2 cases plus loin.' },
 };
+
+// Choix de montée de niveau (shared/niveaux.js), lus ici sans import pour éviter un cycle.
+const levelPicks = (char) => Object.values(char?.levelUps ?? {});
+export const hasLevelFeat = (char, id) => levelPicks(char).some((x) => x.feat === id);
+export const hasLevelTalent = (char, id) => levelPicks(char).some((x) => x.talent === id);
+export const levelSubclass = (char) => levelPicks(char).find((x) => x.subclass)?.subclass ?? null;
 
 // --- Armes (avec maîtrise d'arme, règle 2024) --------------------------------
 export const WEAPONS = {
@@ -115,10 +125,17 @@ export const ITEMS = {
   eclat_cloche: { name: 'Éclat de bronze', desc: 'Un morceau de cloche, froid au toucher. Approché de l\'oreille, il ne fait aucun bruit, ce qui est étrange pour du bronze.' },
   tablier_aubin: { name: 'Tablier de forgeron', quest: true, desc: 'Un tablier de cuir brun, trop grand, brûlé à la poche gauche. Il sent encore la forge, et autre chose, de plus froid.' },
   lettre_regent: { name: 'Lettre scellée du régent', quest: true, readable: true, desc: "Une lettre pliée en quatre, au cachet de cire rouge brisé. On l'a trouvée sur vous, sous la neige du col." },
+  demi_denier: { name: 'Moitié de denier', quest: true, readable: true, desc: "La moitié d'un denier d'argent, coupée au ciseau. Vous la teniez dans la main quand on vous a couché." },
+  lettre_miroir: { name: "Lettre écrite à l'envers", quest: true, readable: true, desc: "Une lettre passée par le col, adressée « au maître qui lit à l'envers ». Les lettres sont retournées, comme dans un miroir." },
+  meche_cousue: { name: 'Mèche cousue', quest: true, readable: true, desc: "Une mèche de cheveux nouée d'un fil rouge, arrachée à la doublure de votre gambison." },
   carnet_anselme: { name: 'Carnet de Frère Anselme', desc: 'Un carnet aux pages collées par la cendre. La dernière phrase s\'arrête au milieu.', readable: true },
+  // Marchandises (shared/commerce.js) : de Fennec le colporteur et de Garin le forgeron.
+  chandelle: { name: 'Chandelle de suif', desc: "Elle fume plus qu'elle n'éclaire. À Cendrefort, on en garde toujours une allumée à la fenêtre, pour que les morts voient qu'il y a quelqu'un." },
+  sel: { name: 'Sachet de sel', desc: "Fennec le vend au poids de l'or, ou presque. Jeté sur un seuil, dit-on, il arrête les morts : ils s'agenouillent pour compter les grains." },
+  pierre_aiguiser: { name: 'Pierre à aiguiser', desc: "Un grès du gué, taillé par Garin. Il en garde une à part, usée en creux, qu'il ne vend pas." },
+  clochette: { name: 'Clochette de fer', usable: 'Sonner',
+    desc: "Garin les forge par sept. Accrochée à une porte, elle ne sonne jamais quand le vent souffle ; seulement quand quelque chose passe. Les squelettes qui l’entendent s’arrêtent, comme pour compter ; elle se fend au premier coup." },
   // Objets utilisables contre le bestiaire (voir USABLES et Zone.useItem).
-  clochette: { name: 'Clochette de procession', usable: 'Sonner',
-    desc: 'Une clochette de bronze au battant de fer. Les squelettes qui l’entendent s’arrêtent, comme pour compter. Elle se fend au premier coup.' },
   pain_benit: { name: 'Pain bénit', usable: 'Jeter',
     desc: 'Un quignon de pain béni, rassis. Jeté à terre, il attire les goules : elles ont gardé la faim, à défaut du visage.' },
 };
@@ -211,6 +228,8 @@ export function hpMaxFor(char) {
   let hp = c.hitDie + conMod;
   hp += (char.level - 1) * (c.hitDie / 2 + 1 + conMod);
   if (char.species === 'nain') hp += char.level;
+  if (hasLevelTalent(char, 'endurci')) hp += char.level;
+  if (hasLevelFeat(char, 'robuste')) hp += 2 * char.level;
   return Math.max(1, hp);
 }
 
@@ -272,13 +291,19 @@ export function deriveStats(char) {
     prof,
     weapon: w,
     weaponAttack: mod(char.scores[abil]) + prof,
-    weaponDmgMod: mod(char.scores[abil]),
+    weaponDmgMod: mod(char.scores[abil]) + (hasLevelFeat(char, 'maitre_armes') ? 1 : 0),
     spellAttack: spellMod(char) + prof,
     spellDC: 8 + prof + spellMod(char),
     maxResources: maxResources(char),
     className: c.name,
     feat: FEATS[BACKGROUNDS[char.background].feat],
     nextXp: XP_TABLE[char.level] ?? null,
+    // Effets des choix de niveau (shared/niveaux.js), appliqués par server/zone.js.
+    subclass: levelSubclass(char),
+    critOn: levelSubclass(char) === 'champion' ? 19 : 20,
+    spellRange: hasLevelFeat(char, 'mage_de_guerre') ? 2 : 0,
+    speedMul: hasLevelTalent(char, 'pied_leger') ? 1.15 : 1,
+    sightMalus: hasLevelTalent(char, 'pas_feutre') ? 1 : 0,
   };
 }
 

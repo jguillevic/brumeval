@@ -3,7 +3,8 @@
 // où ils disparaissent derrière leur porte. Les gardes tiennent la ronde jour et nuit, torche en main.
 // Les chemins A* sont calculés au compte-gouttes (file d'attente) pour garder un tick serveur léger.
 import { findPath, nearestWalkable } from './pathfinding.js';
-import { SPRITES, SPRITE_BASE, LOOKS, METIERS, PRENOMS, SALUTS, METEO, SAISONS, PAR_TYPE, RUMEURS, SUJETS, CAUSERIES } from '../shared/villageois.js';
+import { SPRITES, SPRITE_BASE, LOOKS, METIERS, PRENOMS, SALUTS, METEO, SAISONS, PAR_TYPE, RUMEURS, SUJETS, CAUSERIES, PAR_REPUTATION, AUMONE } from '../shared/villageois.js';
+import { ALMS_COST, ALMS_MAX_REP, reputationOf } from '../shared/commerce.js';
 import { buildingAt } from '../shared/map.js';
 
 const PATHS_PER_TICK = 3;     // calculs de chemin au plus par tick
@@ -191,9 +192,12 @@ export class Villageois {
   }
 
   // Une réplique au hasard, selon l'heure, le temps, la saison et le métier ; parfois une rumeur.
-  line(v, { rumor = 0.1 } = {}) {
+  // rep : réputation du bourg de celui à qui l'on parle (salut plus chaleureux, ou plus froid).
+  line(v, { rumor = 0.1, rep = null } = {}) {
     const ctx = this.context(), r = this.zone.rng;
     const pick = (arr) => arr[Math.floor(r() * arr.length)];
+    if (rep != null && rep >= 15 && v.def.type !== 'mendiant' && r() < 0.35) return pick(PAR_REPUTATION.haute);
+    if (rep != null && rep <= 5 && r() < 0.35) return pick(PAR_REPUTATION.basse);
     if (ctx.period !== 'nuit' && r() < rumor) return pick(RUMEURS);
     const pools = [
       [SALUTS[ctx.period] ?? SALUTS.jour, 3],
@@ -216,7 +220,7 @@ export class Villageois {
         if ((v.greetCd[p.id] ?? -1) > now) continue;
         v.greetCd[p.id] = now + 90 + this.zone.rng() * 60;
         p.vGreetAt = now + 7 + this.zone.rng() * 6;
-        this.sys.bark(v, this.line(v, { rumor: 0.12 }));
+        this.sys.bark(v, this.line(v, { rumor: 0.12, rep: reputationOf(p.char) }));
         break;
       }
     }
@@ -227,12 +231,28 @@ export class Villageois {
     v.path = [];
     const pick = (arr) => arr[Math.floor(this.zone.rng() * arr.length)];
     let text;
-    if (!topicId) text = this.line(v, { rumor: 0 }); // nom et métier sont déjà dans l'en-tête du dialogue
+    const beggar = v.def.type === 'mendiant';
+    if (!topicId) text = this.line(v, { rumor: 0, rep: reputationOf(p.char) }); // nom et métier sont déjà dans l'en-tête du dialogue
     else if (topicId === 'nouvelles') text = this.zone.rng() < 0.5 ? pick(RUMEURS) : pick(SUJETS.nouvelles);
     else if (topicId === 'glas') text = pick(SUJETS.glas);
+    else if (topicId === 'aumone' && beggar) text = this.alms(p, pick);
     else return;
     const topics = [{ id: 'nouvelles', label: 'Les nouvelles' }, { id: 'glas', label: 'Le Glas' }];
+    if (beggar) topics.push({ id: 'aumone', label: `Faire l'aumône (${ALMS_COST} po)` });
     p.send({ t: 'dialogue', id: v.id, name: v.def.name, title: v.def.title, text, topics });
+  }
+
+  // Aumône : une par jour de jeu ; elle fait monter la réputation du bourg, jusqu'à un plafond (shared/commerce.js).
+  alms(p, pick) {
+    const c = p.char, today = this.zone.calendar().totalDays;
+    if (c.almsDay === today) return AUMONE.deja;
+    if (c.gold < ALMS_COST) return AUMONE.pauvre;
+    c.gold -= ALMS_COST;
+    c.almsDay = today;
+    this.zone.log(p, `−${ALMS_COST} po`, 'loot');
+    if (reputationOf(c) < ALMS_MAX_REP) this.zone.addReputation(p, 1, 'aumône');
+    this.zone.sendSelf(p);
+    return pick(AUMONE.merci);
   }
 
   snapshot(night) {

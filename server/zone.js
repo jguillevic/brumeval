@@ -7,9 +7,11 @@ import {
   cantripDice, d20, deriveStats, hpMaxFor, levelForXp, maxResources, mod, resistsCondition, roll, XP_TABLE,
 } from '../shared/rules.js';
 import { regionName } from '../shared/map.js';
+import { applyLevelChoice, choiceLabel, pendingCount, pendingLevel, validateLevelChoice } from '../shared/niveaux.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
 import { NpcSystem } from './npcs.js';
 import { QuestSystem } from './quests.js';
+import { REP_MAX, REP_MIN, SHOPS, SHOP_MIN_REP, SHOP_REACH, buyPrice, reputationLabel, reputationOf, restock, sellPrice, sellRefusal } from '../shared/commerce.js';
 import { COMMUNION, COMMUNION_MAX, FAST_PER_DAY, STAGES, communionStage } from '../shared/communion.js';
 import { Weather } from './weather.js';
 import { DAY, DAYS_PER_SEASON, DISABLED_WEATHERS, SEASONS, WEATHERS, calendarAt, ordinal } from '../shared/calendar.js';
@@ -37,6 +39,7 @@ export const VIVANTS = 29;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // Zone d'une entité : 'dehors' ou l'identifiant du bâtiment où elle se trouve.
 const areaOf = (e) => buildingAt(e.x, e.y) ?? OUTSIDE;
+const NPC_NAME = (n) => n?.def?.name ?? 'Le marchand';
 
 export class Zone {
   constructor(id, world, opts = {}) {
@@ -68,6 +71,7 @@ export class Zone {
       const m = spawn && [...this.monsters.values()].find((x) => x.spawn === spawn && !x.dead);
       if (m && Number.isFinite(r.at)) { m.dead = true; m.hp = 0; m.respawnAt = r.at; }
     }
+    this.shops = opts.world?.shops && typeof opts.world.shops === 'object' ? opts.world.shops : {}; // stocks des marchands
     this.npcs = new NpcSystem(this);
     this.quests = new QuestSystem(this);
   }
@@ -78,6 +82,7 @@ export class Zone {
     this.monsters.clear();
     for (const s of this.world.spawns) for (let i = 0; i < s.count; i++) this.spawnMonster(s);
     this.loot.clear();
+    this.shops = {};
     this.clock = this.startClock;
     this.weather = new Weather(this.rng);
     this.saveAll();
@@ -116,7 +121,7 @@ export class Zone {
       ? char.pos : { ...this.world.respawn };
     const p = {
       id: `p${nextId++}`, kind: 'player', char, send,
-      x: pos.x, y: pos.y, path: [], dir: null, target: null, pendingPickup: null, pendingTalk: null, pendingRead: null, pendingDoor: null, openLoot: null,
+      x: pos.x, y: pos.y, path: [], dir: null, target: null, pendingPickup: null, pendingTalk: null, pendingRead: null, pendingDoor: null, openLoot: null, openShop: null,
       cooldown: 0, inCombatFor: 0, outOfCombat: SHORT_REST_AFTER, repathIn: 0,
       prone: 0, paralyzed: 0, sapped: false, surge: 0, dead: false, etats: {},
     };
@@ -222,6 +227,9 @@ export class Zone {
       case 'take': this.transfer(p, msg, true); break;
       case 'put': this.transfer(p, msg, false); break;
       case 'closeLoot': p.openLoot = null; break;
+      case 'buy': this.trade(p, msg, true); break;
+      case 'sell': this.trade(p, msg, false); break;
+      case 'closeShop': p.openShop = null; break;
       case 'pickup': {
         const l = this.loot.get(msg.id);
         if (!l || this.lootEmpty(l)) return;
@@ -248,6 +256,7 @@ export class Zone {
       case 'ability': this.useAbility(p, String(msg.key), msg.target); break;
       case 'useItem': this.useItem(p, String(msg.item)); break;
       case 'rest': this.longRest(p); break;
+      case 'levelUp': this.levelUp(p, msg); break;
       case 'chat': {
         const text = String(msg.text ?? '').slice(0, 200).trim();
         if (text.startsWith('/')) this.command(p, text);
@@ -440,7 +449,7 @@ export class Zone {
     if (p.dir) {
       // Déplacement au clavier : il prime sur la poursuite. Une cible prise en marchant (sort lancé)
       // n'est pas poursuivie, mais l'attaque automatique part si elle est à portée.
-      this.moveDir(p, PLAYER_SPEED * slow, dt);
+      this.moveDir(p, PLAYER_SPEED * slow * (p.stats.speedMul ?? 1), dt);
       const m = p.target && this.monsters.get(p.target);
       if (p.target && (!m || m.dead)) p.target = null;
       else if (m) {
@@ -464,11 +473,11 @@ export class Zone {
           const dest = nearestWalkable(this.pworld, m.x, m.y, 2);
           p.path = dest ? (findPath(this.pworld, p.x, p.y, dest.x, dest.y) ?? []) : [];
         }
-        this.moveAlong(p, PLAYER_SPEED * slow, dt);
+        this.moveAlong(p, PLAYER_SPEED * slow * (p.stats.speedMul ?? 1), dt);
       }
       return;
     }
-    this.moveAlong(p, PLAYER_SPEED * slow, dt);
+    this.moveAlong(p, PLAYER_SPEED * slow * (p.stats.speedMul ?? 1), dt);
     if (p.pendingTalk) {
       const n = [...this.npcs.npcs.values()].find((x) => x.id === p.pendingTalk);
       if (!n || n.hidden || areaOf(n) !== areaOf(p)) p.pendingTalk = null;
@@ -494,6 +503,8 @@ export class Zone {
       const l = this.loot.get(p.openLoot);
       if (!l || dist(p, l) > LOOT_REACH) this.sendContainer(p, null);
     }
+    // Fenêtre de commerce : elle se ferme si l'on s'éloigne du marchand, ou s'il ferme boutique.
+    if (p.openShop && this.shopRefusal(p, p.openShop)) this.sendShop(p, null);
     if (p.pendingDoor) {
       const b = this.world.doors.find((d) => d.id === p.pendingDoor);
       const inside = areaOf(p) === b.id;
@@ -549,7 +560,7 @@ export class Zone {
       for (const p of this.players.values()) {
         if (p.dead || p.dlgLock || shelter(p) || areaOf(p) !== areaOf(m)) continue;
         const fx = this.weather.effects;
-        const aggro = def.aggro - (p.char.species === 'elfe' ? 2 : 0) + (this.isNight() ? 2 : 0) + fx.aggro + (def.undead ? fx.undeadAggro : 0);
+        const aggro = def.aggro - (p.char.species === 'elfe' ? 2 : 0) - (p.stats.sightMalus ?? 0) + (this.isNight() ? 2 : 0) + fx.aggro + (def.undead ? fx.undeadAggro : 0);
         const d = dist(m, p);
         if (d < aggro && d < bestD) { best = p; bestD = d; }
       }
@@ -672,7 +683,8 @@ export class Zone {
   // ---------------------------------------------------------------- combat
   autoAbility(p) {
     const id = CLASSES[p.char.cls].auto;
-    return { id, ...ABILITY_DEFS[id], range: ABILITY_DEFS[id].range ?? p.stats.weapon.range };
+    const d = ABILITY_DEFS[id];
+    return { id, ...d, range: d.range ? d.range + (p.stats.spellRange ?? 0) : p.stats.weapon.range };
   }
 
   actionCooldown(p) {
@@ -686,19 +698,20 @@ export class Zone {
   enterCombat(p) { p.inCombatFor = COMBAT_TIMEOUT; p.outOfCombat = 0; }
 
   // Jet d'attaque d20 avec avantage/désavantage et inspiration héroïque.
-  attackRoll(bonus, ac, { adv = false, dis = false, inspiration = null } = {}) {
+  // critOn : 19 pour le Champion (Critique amélioré), 20 sinon ; un critique touche toujours.
+  attackRoll(bonus, ac, { adv = false, dis = false, inspiration = null, critOn = 20 } = {}) {
     let r = d20(this.rng);
     if (adv && !dis) r = Math.max(r, d20(this.rng));
     if (dis && !adv) r = Math.min(r, d20(this.rng));
-    let hit = r === 20 || (r !== 1 && r + bonus >= ac);
+    let hit = r >= critOn || (r !== 1 && r + bonus >= ac);
     let inspired = false;
     if (!hit && inspiration && inspiration.char.resources.inspiration > 0) {
       inspiration.char.resources.inspiration--;
       inspired = true;
       r = d20(this.rng);
-      hit = r === 20 || (r !== 1 && r + bonus >= ac);
+      hit = r >= critOn || (r !== 1 && r + bonus >= ac);
     }
-    return { r, total: r + bonus, hit, crit: r === 20, inspired };
+    return { r, total: r + bonus, hit, crit: r >= critOn, inspired };
   }
 
   performAttack(p, m, ab) {
@@ -708,7 +721,7 @@ export class Zone {
     const adv = m.prone > 0 || !!m.etats.etourdi || !!m.lure; // à terre, étourdie ou occupée à dévorer
     if (ab.kind === 'weapon') {
       const w = p.stats.weapon;
-      const res = this.attackRoll(p.stats.weaponAttack, m.def.ac, { adv, inspiration: p });
+      const res = this.attackRoll(p.stats.weaponAttack, m.def.ac, { adv, inspiration: p, critOn: p.stats.critOn ?? 20 });
       if (res.inspired) this.log(p, 'Inspiration héroïque : vous relancez le dé !', 'good');
       if (!res.hit) return this.fx(p, m, 'miss', 0, `${w.name} (${rollText(res, p.stats.weaponAttack, m.def.ac)})`);
       const n = w.dice[0] * (res.crit ? 2 : 1);
@@ -721,7 +734,7 @@ export class Zone {
     } else if (ab.kind === 'spell_attack') {
       const res = this.attackRoll(p.stats.spellAttack, m.def.ac, { adv, inspiration: p });
       if (!res.hit) return this.fx(p, m, 'miss', 0, `${ab.name} (${rollText(res, p.stats.spellAttack, m.def.ac)})`);
-      const dmg = roll(cantripDice(lvl) * ab.dice[0] * (res.crit ? 2 : 1), ab.dice[1], this.rng);
+      const dmg = roll(cantripDice(lvl) * ab.dice[0] * (res.crit ? 2 : 1), ab.dice[1], this.rng) + this.evocation(p);
       this.damageMonster(p, m, dmg, ab.dmgType, res.crit, `${ab.name} (${rollText(res, p.stats.spellAttack, m.def.ac)})`);
     } else if (ab.kind === 'spell_save') {
       const save = d20(this.rng) + mod(m.def.saves?.[ab.save] ?? 10);
@@ -731,8 +744,14 @@ export class Zone {
     } else if (ab.kind === 'auto_hit') {
       let total = 0;
       for (let i = 0; i < ab.darts; i++) total += roll(ab.dice[0], ab.dice[1], this.rng) + ab.bonus;
+      total += this.evocation(p);
       this.damageMonster(p, m, total, ab.dmgType, false, ab.name);
     }
+  }
+
+  // Évocateur (sous-classe du magicien, niveau 3) : + modificateur d'Intelligence aux dégâts de ses sorts.
+  evocation(p) {
+    return p.stats.subclass === 'evocateur' ? Math.max(0, mod(p.char.scores.int)) : 0;
   }
 
   applyMastery(p, m, mastery) {
@@ -891,10 +910,30 @@ export class Zone {
       p.stats = deriveStats(c);
       c.hp = p.stats.hpMax;
       c.resources = { ...maxResources(c), relentless: c.resources.relentless, inspiration: c.resources.inspiration };
-      this.log(p, `Niveau ${c.level} atteint ! PV max : ${p.stats.hpMax}.`, 'level');
+      this.log(p, `Niveau ${c.level} atteint ! PV max : ${p.stats.hpMax}. Touchez l’étoile du portrait pour vos choix.`, 'level');
       this.broadcastChat(null, `${c.name} atteint le niveau ${c.level}.`);
       this.persist(p);
     }
+    this.sendSelf(p);
+  }
+
+  // ---------------------------------------------------------------- montée de niveau (shared/niveaux.js)
+  // Le client envoie { t: 'levelUp', level, choice } pour le premier niveau en attente ; tout le reste est refusé.
+  levelUp(p, msg) {
+    const c = p.char;
+    const level = Number(msg.level);
+    const v = validateLevelChoice(c, level, msg.choice);
+    if (!v.ok) {
+      p.send({ t: 'levelRefused', level: pendingLevel(c), error: v.error });
+      return this.log(p, `Choix refusé : ${v.error}`, 'warn');
+    }
+    const hpMaxBefore = p.stats.hpMax;
+    applyLevelChoice(c, level, v.clean);
+    p.stats = deriveStats(c);
+    c.hp = Math.min(p.stats.hpMax, c.hp + Math.max(0, p.stats.hpMax - hpMaxBefore)); // Endurci, Robuste : PV gagnés tout de suite
+    const left = pendingCount(c);
+    this.log(p, `Progression, niveau ${level} : ${choiceLabel(c, v.clean)}.${left ? ` Encore ${left} niveau${left > 1 ? 'x' : ''} à valider.` : ''}`, 'good');
+    this.persist(p);
     this.sendSelf(p);
   }
 
@@ -955,14 +994,16 @@ export class Zone {
       if (dist(p, ally) > ab.range) return this.log(p, 'Trop loin : approchez-vous pour toucher votre allié.', 'warn');
       if (!payCost()) return;
       p.cooldown = this.actionCooldown(p);
-      this.heal(p, ally, roll(ab.dice[0], ab.dice[1], this.rng) + mod(p.char.scores.sag), ab.name);
+      // Domaine de la Vie (sous-classe du clerc, niveau 3) : Disciple de la Vie, 2 + niveau du sort de plus.
+      const life = p.stats.subclass === 'vie' ? 3 : 0;
+      this.heal(p, ally, roll(ab.dice[0], ab.dice[1], this.rng) + mod(p.char.scores.sag) + life, life ? `${ab.name} (Disciple de la Vie)` : ab.name);
       return this.autoPause(p, 'ability', ab.name);
     }
     // Sorts offensifs.
     const m = this.monsters.get(targetId ?? p.target);
     if (!m || m.dead) return this.log(p, 'Aucune cible.', 'warn');
     if (this.world.inSafeZone(p.x, p.y) && !m.ambush) return;
-    if (dist(p, m) > ab.range) return this.log(p, 'Cible hors de portée.', 'warn');
+    if (dist(p, m) > ab.range + (p.stats.spellRange ?? 0)) return this.log(p, 'Cible hors de portée.', 'warn');
     if (!payCost()) return;
     p.target = m.id;
     this.performAttack(p, m, ab);
@@ -1212,6 +1253,96 @@ export class Zone {
     if (this.lootEmpty(l)) for (const q of this.players.values()) if (q.openLoot === l.id) this.sendContainer(q, null);
   }
 
+  // ---------------------------------------------------------------- commerce et réputation
+  // Réputation du bourg (shared/commerce.js) : de 1 à 20. why : raison affichée dans le journal.
+  addReputation(p, delta, why = null) {
+    const c = p.char;
+    const before = reputationOf(c);
+    c.reputation = Math.max(REP_MIN, Math.min(REP_MAX, before + delta));
+    const d = c.reputation - before;
+    if (!d) return;
+    const label = reputationLabel(c.reputation).name;
+    const was = reputationLabel(before).name;
+    this.log(p, `Réputation du bourg : ${d > 0 ? '+' : '−'}${Math.abs(d)}${why ? ` (${why})` : ''}. ${label !== was ? `Vous voilà « ${label} ».` : `${c.reputation} / ${REP_MAX}`}`, d > 0 ? 'level' : 'bad');
+    if (p.openShop) this.sendShop(p, p.openShop); // les prix changent
+  }
+
+  // Stock d'un marchand, renouvelé selon les jours écoulés depuis la dernière visite.
+  shopStock(key) {
+    this.shops[key] = restock(SHOPS[key], this.shops[key], this.calendar().totalDays);
+    return this.shops[key].stock;
+  }
+
+  // Pourquoi ce joueur ne peut-il pas commercer avec ce marchand maintenant ? (null : il peut)
+  shopRefusal(p, key) {
+    const shop = SHOPS[key];
+    if (!shop) return 'Marchand inconnu.';
+    const n = this.npcs.npcs.get(shop.npc);
+    if (!n || n.hidden) return `${NPC_NAME(n)} n'est pas là.`;
+    if (this.npcs.placeFor(n.def, this.hour()) !== this.world.places[shop.place] || (shop.day && this.isNight())) {
+      return `${n.def.name} ne commerce pas à cette heure-ci.`;
+    }
+    if (dist(n, p) > SHOP_REACH || areaOf(n) !== areaOf(p)) return `Approchez-vous de ${n.def.name}.`;
+    if (reputationOf(p.char) <= SHOP_MIN_REP) return `${n.def.name} ne vous vend rien : votre réputation vous précède.`;
+    return null;
+  }
+
+  openShop(p, key) {
+    const why = this.shopRefusal(p, key);
+    if (why) return this.log(p, why, 'warn');
+    if (p.openLoot) this.sendContainer(p, null);
+    p.openShop = key;
+    this.sendShop(p, key);
+  }
+
+  // Fenêtre de commerce : stock et prix du marchand, prix de rachat de ce que le joueur porte.
+  sendShop(p, key) {
+    if (!key) { p.send({ t: 'shop', id: p.openShop, closed: true }); p.openShop = null; return; }
+    const rep = reputationOf(p.char);
+    const stock = Object.fromEntries(Object.entries(this.shopStock(key)).filter(([, n]) => n > 0)
+      .map(([id, n]) => [id, { n, price: buyPrice(id, rep) }]));
+    const sell = {};
+    for (const [id, n] of Object.entries(p.char.inventory)) {
+      if (n <= 0) continue;
+      const no = sellRefusal(key, id);
+      sell[id] = no ? { no } : { price: sellPrice(id, rep) };
+    }
+    p.send({ t: 'shop', id: key, name: SHOPS[key].name, npc: `n_${SHOPS[key].npc}`, stock, sell, rep, repLabel: reputationLabel(rep).name });
+  }
+
+  // Achat ou vente d'une unité, tout vérifié ici : boutique ouverte, distance, horaires, stock, or.
+  trade(p, msg, buy) {
+    const key = String(msg.shop ?? '');
+    if (p.openShop !== key) return;
+    const why = this.shopRefusal(p, key);
+    if (why) { this.log(p, why, 'warn'); return this.sendShop(p, null); }
+    const item = String(msg.item ?? '');
+    const c = p.char, rep = reputationOf(c), stock = this.shopStock(key);
+    const name = ITEMS[item]?.name ?? item;
+    if (buy) {
+      if (!((stock[item] ?? 0) > 0)) return this.log(p, `${name} : plus en stock.`, 'warn');
+      const price = buyPrice(item, rep);
+      if (price == null) return;
+      if (c.gold < price) return this.log(p, `${name} : il vous faut ${price} po (vous en avez ${c.gold}).`, 'warn');
+      c.gold -= price;
+      stock[item] -= 1;
+      c.inventory[item] = (c.inventory[item] ?? 0) + 1;
+      this.log(p, `Vous achetez : ${name} (−${price} po).`, 'loot');
+    } else {
+      if (!((c.inventory[item] ?? 0) > 0)) return;
+      const no = sellRefusal(key, item);
+      if (no) return this.log(p, no, 'warn');
+      const price = sellPrice(item, rep);
+      c.inventory[item] -= 1;
+      if (c.inventory[item] <= 0) delete c.inventory[item];
+      stock[item] = (stock[item] ?? 0) + 1; // ce qu'on lui vend, il le revend
+      c.gold += price;
+      this.log(p, `Vous vendez : ${name} (+${price} po).`, 'loot');
+    }
+    this.sendSelf(p);
+    this.sendShop(p, key);
+  }
+
   // ---------------------------------------------------------------- pause tactique
   // Tout ce qui touche à la pause est regroupé ici ; la boucle n'a que deux points d'entrée :
   // tick() s'arrête net si la partie est figée, et handle() passe d'abord par handlePause().
@@ -1356,7 +1487,7 @@ export class Zone {
   saveAll() {
     for (const p of this.players.values()) this.persist(p);
     const respawns = [...this.monsters.values()].filter((m) => m.dead).map((m) => ({ s: this.world.spawns.indexOf(m.spawn), at: m.respawnAt }));
-    this.onSaveWorld({ clock: this.clock, weather: this.weather.save(), respawns });
+    this.onSaveWorld({ clock: this.clock, weather: this.weather.save(), respawns, shops: this.shops });
   }
 }
 
