@@ -25,6 +25,8 @@ import urlPas4 from './assets/audio/pas-4.mp3';
 
 // ------------------------------------------------------------------ réglages
 // Volumes (0 à 1, multiplicatifs). C'est ici qu'on dose le mélange.
+// Téléphone ou tablette (écran tactile) : réglages audio plus économes (voir Audio.unlock).
+const MOBILE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 export const VOLUMES = {
   general: 0.8,
   musique: 0.38, // toutes les musiques
@@ -120,6 +122,15 @@ function noiseBuffer(ctx, seconds = 4) {
   const d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   return b;
+}
+// Courbe d'écrêtage doux : identité sur [-0,8 ; 0,8], puis approche de ±1 sans jamais l'atteindre brutalement.
+function softClip(n = 4096, knee = 0.8) {
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1, a = Math.abs(x);
+    curve[i] = a <= knee ? x : Math.sign(x) * (knee + (1 - knee) * Math.tanh((a - knee) / (1 - knee)));
+  }
+  return curve;
 }
 // Réponse impulsionnelle synthétique (salle de pierre) pour la réverbération.
 function impulse(ctx, seconds = 2.8, decay = 3) {
@@ -604,10 +615,17 @@ class SoundEngine {
     if (this.ctx) { this.ctx.resume?.(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    const c = this.ctx = new AC();
+    // Téléphone : tampon audio plus long (« playback », quelques dizaines de ms au lieu de 10). Le son part un peu plus
+    // tard, mais un ralentissement passager du téléphone ne fait plus manquer de paquet (craquements, grésillements).
+    const c = this.ctx = new AC(MOBILE ? { latencyHint: 'playback' } : undefined);
     const gain = (v = 1) => { const g = c.createGain(); g.gain.value = v; return g; };
     const lowpass = (f = 20000) => { const b = c.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = f; b.Q.value = 0.5; return b; };
-    this.master = gain(VOLUMES.general); this.master.connect(c.destination);
+    // Sortie : quand plusieurs bruitages s'empilent (plusieurs ennemis), le total dépassait 1 et saturait net
+    // (grésillement). Écrêtage doux : sans effet jusqu'à 0,8 (le jeu normal reste dessous), il arrondit au-delà.
+    // (Pas de DynamicsCompressor : Chrome lui ajoute un gain automatique qui remonterait tout le mixage.)
+    this.output = c.createWaveShaper(); this.output.curve = softClip();
+    this.output.connect(c.destination);
+    this.master = gain(VOLUMES.general); this.master.connect(this.output);
     // Musique : entrée -> filtre (étouffée à l'intérieur) -> volume -> mode -> général.
     this.musicBus = gain(); this.musicBus.connect(this.master);
     this.musicVol = gain(VOLUMES.musique); this.musicVol.connect(this.musicBus);
@@ -616,7 +634,8 @@ class SoundEngine {
     this.ambBus = gain(VOLUMES.ambiance); this.ambBus.connect(this.master);
     // Dehors (vent, pluie, bêtes) : étouffé quand on est dans un bâtiment.
     this.outGain = gain(); this.outLP = lowpass(); this.outLP.connect(this.outGain).connect(this.ambBus);
-    this.reverb = c.createConvolver(); this.reverb.buffer = impulse(c);
+    // Réverbération : la convolution est le calcul le plus lourd du mixage ; plus courte sur téléphone.
+    this.reverb = c.createConvolver(); this.reverb.buffer = MOBILE ? impulse(c, 1.6, 3) : impulse(c);
     this.reverbIn = gain(VOLUMES.reverb); this.reverbIn.connect(this.reverb);
     this.reverbOut = gain(); this.reverb.connect(this.reverbOut).connect(this.ambBus);
     this.noise = noiseBuffer(c);
@@ -1080,6 +1099,12 @@ class SoundEngine {
   // ---------------------------------------------------------------- bruitages
   sfx(name) {
     if (!this.ctx || this.mode === 'muet') return;
+    // Pas d'empilement : le même bruitage deux fois en 50 ms n'en fait qu'un, et au plus 6 bruitages par 150 ms
+    // (des dizaines de nœuds créés d'un coup, et un total qui sature).
+    const now = this.ctx.currentTime, recent = (this.sfxRecent ??= []);
+    while (recent.length && now - recent[0][1] > 0.15) recent.shift();
+    if (recent.length >= 6 || recent.some(([n, at]) => n === name && now - at < 0.05)) return;
+    recent.push([name, now]);
     const c = this.ctx, t = c.currentTime + 0.005, out = this.sfxBus, nz = this.noise;
     const wet = (v) => { const g = c.createGain(); g.gain.value = v; g.connect(this.reverbIn); return g; };
     const both = (dryOut, w) => { const g = c.createGain(); g.connect(dryOut); g.connect(wet(w)); return g; };
