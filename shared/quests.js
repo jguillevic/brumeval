@@ -30,14 +30,14 @@ export const QUESTS = {
     giver: 'garin',
     steps: {
       chercher: {
-        text: 'Aubin, le fils de Garin le forgeron, est parti chercher du bronze aux ruines du Glas il y a deux hivers. Il portait le vieux tablier de son père, trop grand pour lui. Garin ne veut pas qu\'on lui parle s\'il le voit : seulement qu\'on lui rapporte le tablier.',
+        text: 'Aubin, le fils de Garin le forgeron, est parti chercher du bronze aux ruines du Glas il y a deux hivers. Il portait le vieux tablier de son père, trop grand pour lui. Garin ne veut pas qu\'on lui parle s\'il le voit : seulement qu\'on lui rapporte le tablier. Certaines nuits, depuis la forge, il entend une charrette grincer hors les murs, du côté du chemin de l\'ouest. Il ne sort pas voir.',
         done: { has: 'tablier_aubin' }, next: 'rendre',
       },
       rendre: {
-        text: 'J\'ai trouvé le tablier, brûlé à la poche gauche. Celui qui le portait ne marchait plus comme un vivant. Le rapporter à Garin, à la forge (ou à l\'auberge, le soir).',
+        text: 'La nuit, sur le chemin de l\'ouest, un essieu a grincé dans la brume, tout près, puis s\'est tu. Je n\'ai vu personne. Au pied du gibet, posé sur la borne comme on pose un linge propre, il y avait un tablier de cuir trop grand, brûlé à la poche gauche. Les ornières repartaient vers le sud-ouest. Le rapporter à Garin, à la forge (ou à l\'auberge, le soir).',
       },
     },
-    end: 'Garin a repris le tablier sans un mot. Il l\'a plié en quatre, lentement, puis il est retourné à son enclume. Sept coups.',
+    end: 'Garin a repris le tablier sans un mot. Il l\'a plié en quatre, lentement, puis il est retourné à son enclume. Sept coups. Il ne m\'a pas demandé qui l\'avait laissé là. Je crois qu\'il le sait.',
     reward: { xp: 150, gold: 12 },
   },
   loups: {
@@ -59,9 +59,16 @@ export const QUESTS = {
 
 // Déclencheurs du monde : quand la condition « when » est remplie (et « cond », s'il y en a une),
 // les effets « does » s'appliquent au joueur. Usage unique par personnage, sauf « repeat: true ».
+// Aubin mène la nuit la charrette des morts hors les murs (voir docs/narration/pitch-introduction.md) :
+// on ne le voit jamais ici, on l'entend, et il laisse le tablier pour son père.
+const GIBET = { x: 26.5, y: 64.5, r: 3.5 }; // au bord du chemin de l'ouest, hors les murs
 export const TRIGGERS = [
   { id: 'ruines_tablier', when: { near: { x: 44.5, y: 101.5, r: 5 } }, cond: (c) => c.questAt('tablier', 'chercher'),
-    does: [{ log: 'Les ruines du Glas. Si Aubin est venu chercher du bronze, c\'est ici qu\'il a fini. Les morts y marchent encore.' }] },
+    does: [{ log: 'Devant les ruines, des ornières de charrette creusent la cendre. Elles viennent du chemin de l\'ouest et s\'arrêtent net au pied des murs, comme si la charrette était entrée dans la pierre.' }] },
+  { id: 'gibet_jour', when: { near: GIBET }, cond: (c) => c.questAt('tablier', 'chercher') && !c.night,
+    does: [{ log: 'Au pied du gibet, des ornières fraîches dans la cendre, et rien d\'autre. La charrette ne passe pas le jour.' }] },
+  { id: 'gibet_tablier', when: { near: GIBET }, cond: (c) => c.questAt('tablier', 'chercher') && c.night,
+    does: [{ log: 'Un essieu grince dans la brume, tout près, puis se tait. Personne. Au pied du gibet, sur la borne, quelqu\'un a posé un tablier de cuir, plié comme un linge propre.' }, { give: 'tablier_aubin' }] },
 ];
 
 // Premier identifiant d'étape d'une quête.
@@ -112,12 +119,14 @@ export function sanitizeQuests(raw) {
 
 // Retrouve le nœud de dialogue désigné par un chemin « sujet.réponse.réponse » parmi les sujets d'un PNJ,
 // en vérifiant la condition de chaque nœud. Renvoie null si le chemin n'existe pas ou n'est pas permis.
-export function resolveNode(topics, path, ctx) {
+// trusted : nombre de premiers nœuds déjà ouverts dans cette conversation (le serveur s'en souvient) ;
+// leur condition n'est pas revérifiée, car leurs propres effets ont pu la changer (le tablier rendu…).
+export function resolveNode(topics, path, ctx, trusted = 0) {
   const parts = String(path ?? '').split('.').filter(Boolean);
   if (!parts.length || parts.length > 8) return null;
   let list = topics, node = null;
-  for (const id of parts) {
-    node = (list ?? []).find((x) => x.id === id && (!x.cond || x.cond(ctx)));
+  for (const [i, id] of parts.entries()) {
+    node = (list ?? []).find((x) => x.id === id && (i < trusted || !x.cond || x.cond(ctx)));
     if (!node) return null;
     list = node.replies;
   }

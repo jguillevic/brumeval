@@ -21,7 +21,7 @@ export const MONSTERS = {
     name: 'Zombie', ac: 8, hp: [2, 8, 6], speed: 2.2, xp: 50,
     attack: { name: 'Coup', bonus: 3, dice: [1, 8], dmgBonus: 1, dmgType: 'contondant', range: 1.6 },
     undeadFortitude: true, immune: ['poison'],
-    aggro: 5, leash: 10, gold: [0, 2], drops: [['tablier_aubin', 0.5, { quest: 'tablier', step: 'chercher' }]], color: 0x4a6a4a, shape: 'humanoid', undead: true,
+    aggro: 5, leash: 10, gold: [0, 2], drops: [], color: 0x4a6a4a, shape: 'humanoid', undead: true,
   },
   goule: {
     name: 'Frère sans visage', ac: 12, hp: [5, 8, 0], speed: 3.5, xp: 200, elite: true,

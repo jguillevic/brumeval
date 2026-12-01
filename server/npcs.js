@@ -174,7 +174,11 @@ export class NpcSystem {
       text = this.fill(g.text, ctx);
       c.met[n.key] = true;
     } else {
-      node = resolveNode(n.def.topics, topicId, ctx);
+      // Une réponse n'est valable que sous le nœud que ce joueur a ouvert en dernier avec ce PNJ.
+      const cut = topicId.lastIndexOf('.');
+      const open = p.dlgOpen?.npc === n.id && p.dlgOpen.path === topicId.slice(0, cut);
+      if (cut >= 0 && !open) return;
+      node = resolveNode(n.def.topics, topicId, ctx, cut >= 0 ? topicId.split('.').length - 1 : 0);
       if (!node) return;
       text = node.rumor ? pick(n.def.rumors, this.zone.rng) : this.fill(node.text ?? '', ctx);
       after = node.after;
@@ -186,6 +190,7 @@ export class NpcSystem {
     const ctx2 = { ...this.zone.quests.ctx(p), known: true };
     const replies = (node?.replies ?? []).filter((x) => !x.cond || x.cond(ctx2))
       .map((x) => ({ id: `${topicId}.${x.id}`, label: x.label }));
+    p.dlgOpen = replies.length ? { npc: n.id, path: topicId } : null;
     const topics = replies.length ? [] : n.def.topics.filter((x) => !x.cond || x.cond(ctx2)).map((x) => ({
       id: x.id, label: x.label, heard: !!c.heard?.[`${n.key}:${x.id}`] && !x.rumor && !x.does && !x.replies,
     }));
