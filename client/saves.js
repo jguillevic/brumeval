@@ -12,6 +12,7 @@ const INDEX = 'brumeval-parties';
 const LEGACY = 'brumeval-solo-v1';
 const charKey = (id) => `brumeval-perso-${id}`;
 const worldKey = (id) => `brumeval-monde-${id}`;
+const quickKey = (id) => `brumeval-rapide-${id}`;
 
 // storage : objet à la manière de localStorage (getItem, setItem, removeItem). Toutes les erreurs de stockage
 // (navigation privée, quota, aperçu) sont ignorées : le jeu continue, sans sauvegarde.
@@ -68,9 +69,44 @@ export function createSaves(storage, { now = () => Date.now(), newId } = {}) {
     },
     loadWorld: (id = index().current) => (id ? get(worldKey(id)) : null),
     storeWorld(w, id = index().current) { if (id) set(worldKey(id), w); },
+    // Sauvegarde rapide (F5 / F9, en solo) : une copie du personnage et de son monde, à côté de l'emplacement.
+    quickSave(id = index().current) {
+      const c = get(charKey(id));
+      if (!c) return false;
+      set(quickKey(id), { at: now(), char: c, world: get(worldKey(id)) });
+      return true;
+    },
+    quickInfo: (id = index().current) => { const q = id ? get(quickKey(id)) : null; return q ? { at: q.at, level: q.char?.level } : null; },
+    quickLoad(id = index().current) {
+      const q = get(quickKey(id));
+      if (!q?.char) return false;
+      set(charKey(id), q.char);
+      if (q.world) set(worldKey(id), q.world); else del(worldKey(id));
+      const idx = index();
+      idx.list = idx.list.map((s) => (s.id === id ? { ...summary(id, q.char), updated: s.updated } : s));
+      write(idx);
+      return true;
+    },
+    // Fichier d'un personnage (export) : à garder ailleurs ou à importer dans un autre navigateur.
+    exportSlot(id) {
+      const c = get(charKey(id));
+      return c ? { format: 'brumeval-personnage', v: 1, char: c, world: get(worldKey(id)) } : null;
+    },
+    // Import : validate(char) → { ok, char, errors } (shared/online.js, validateImport). Nouvel emplacement, sans rien écraser.
+    importSlot(data, validate) {
+      if (!data || data.format !== 'brumeval-personnage' || typeof data.char !== 'object') return { ok: false, errors: ['Ce fichier n’est pas un personnage de Brumeval.'] };
+      const v = validate(data.char);
+      if (!v.ok) return v;
+      const id = makeId();
+      const idx = index();
+      idx.current = id; write(idx);
+      this.storeChar(v.char, id);
+      if (data.world && typeof data.world === 'object') set(worldKey(id), data.world);
+      return { ok: true, id, char: v.char };
+    },
     remove(id) {
       const idx = index();
-      del(charKey(id)); del(worldKey(id));
+      del(charKey(id)); del(worldKey(id)); del(quickKey(id));
       idx.list = idx.list.filter((s) => s.id !== id);
       if (idx.current === id) idx.current = idx.list.sort((a, b) => b.updated - a.updated)[0]?.id ?? null;
       write(idx);

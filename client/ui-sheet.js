@@ -88,6 +88,7 @@ export function sheetHtml(c, s, calHtml = '') {
       ${resHtml ? `<h4>Ressources</h4><ul class="sh-res">${resHtml}</ul>` : ''}
       <h4>Don d'origine</h4><p><b>${s.feat.name}</b> — ${s.feat.desc}</p>
       <h4>${SPECIES[c.species].name}</h4><p>${SPECIES[c.species].trait}</p>
+      <h4>Registre des vivants</h4><p>Inscrit par Hugues le Veilleur${c.chapter ? ` · chapitre ${esc(c.chapter)}` : ''}<br><small>${c.deaths ? `En marge : « rendu ${c.deaths} fois ».` : 'Pas encore de note en marge.'}</small></p>
       ${calHtml}
     </div>
   </div></div>`;

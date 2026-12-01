@@ -25,12 +25,13 @@ window.claude?.hot?.snapshot?.(() => ({ char: current ?? loadSave() }));
 // opts.onSaveGuest(char) : en partie hébergée, sauvegarde d'un personnage qui n'est pas celui de l'hôte.
 export function createLocalNet(dispatch, opts = {}) {
   const monde = saves.loadWorld(); // le monde de l'emplacement choisi à l'accueil
+  let frozen = false; // chargement rapide en cours : plus rien n'est écrit avant le rechargement de la page
   const zone = new Zone('solo', buildWorld(), {
     // Seul le personnage de cette page est enregistré ici ; ceux des invités repartent chez eux.
-    onSave: (c) => (player && c !== player.char ? opts.onSaveGuest?.(c) : save(c)),
+    onSave: (c) => (frozen ? null : player && c !== player.char ? opts.onSaveGuest?.(c) : save(c)),
     world: monde, isGM: (p) => !player || p === player, // en solo comme en hébergeant, on est son propre MJ
     solo: !opts.host, // en solo : pause libre et messages au journal ; en hébergeant : pause de partie, annoncée dans le chat
-    onSaveWorld: (w) => saves.storeWorld(w),
+    onSaveWorld: (w) => { if (!frozen) saves.storeWorld(w); },
   });
   if (new URLSearchParams(location.search).has('debug')) window.__zone = zone;
   let player = null;
@@ -63,6 +64,9 @@ export function createLocalNet(dispatch, opts = {}) {
   return {
     zone,
     localPlayer: () => player,
+    // Sauvegarde rapide : tout est écrit maintenant (F5), ou plus rien jusqu'au rechargement (F9).
+    flush: () => zone.saveAll(),
+    freeze: () => { frozen = true; },
     send(msg) {
       if (player) return zone.handle(player, msg);
       let char;

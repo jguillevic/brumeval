@@ -24,6 +24,10 @@ const LOOT_REACH = 2.5;           // distance (cases) jusqu'à laquelle la fenê
 const RESPAWN_DELAY = 7 * DAY;   // un monstre tué revient au bout d'une semaine de jeu (horloge du jeu, ~2 h 48 réelles)
 
 let nextId = 1;
+// Détail d'un jet d'attaque pour le journal, façon Baldur's Gate : « 14 + 5 = 19 contre CA 15 ».
+const rollText = (res, bonus, ac) => `${res.r} ${bonus >= 0 ? '+' : '−'} ${Math.abs(bonus)} = ${res.total} contre CA ${ac}${res.r === 20 ? ', 20 naturel' : res.r === 1 ? ', 1 naturel' : ''}`;
+// Registre des vivants de Hugues : vingt-neuf habitants, plus les Rendus (les joueurs).
+export const VIVANTS = 29;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // Zone d'une entité : 'dehors' ou l'identifiant du bâtiment où elle se trouve.
 const areaOf = (e) => buildingAt(e.x, e.y) ?? OUTSIDE;
@@ -119,7 +123,7 @@ export class Zone {
       this.sendSelf(p);
       this.log(p, `Bienvenue à ${this.world.name}, ${char.name}. Les cendres du Glas tombent encore sur le village.`, 'system');
     }
-    this.broadcastChat(null, `${char.name} entre dans Cendrefort.`);
+    this.broadcastChat(null, `${char.name} entre dans Cendrefort. Registre des vivants : ${VIVANTS + this.players.size}.`);
     return p;
   }
 
@@ -128,7 +132,7 @@ export class Zone {
     this.players.delete(p.id);
     if (!this.players.size) this.pause.state = null; // partie vide : personne ne doit la retrouver figée
     for (const m of this.monsters.values()) if (m.target === p.id) m.target = null;
-    this.broadcastChat(null, `${p.char.name} quitte les terres.`);
+    this.broadcastChat(null, `${p.char.name} quitte les terres. Registre des vivants : ${VIVANTS + this.players.size}.`);
   }
 
   persist(p) {
@@ -523,23 +527,23 @@ export class Zone {
       const w = p.stats.weapon;
       const res = this.attackRoll(p.stats.weaponAttack, m.def.ac, { adv, inspiration: p });
       if (res.inspired) this.log(p, 'Inspiration héroïque : vous relancez le dé !', 'good');
-      if (!res.hit) return this.fx(p, m, 'miss', 0, `${w.name} (${res.r}+${p.stats.weaponAttack}=${res.total} contre CA ${m.def.ac})`);
+      if (!res.hit) return this.fx(p, m, 'miss', 0, `${w.name} (${rollText(res, p.stats.weaponAttack, m.def.ac)})`);
       const n = w.dice[0] * (res.crit ? 2 : 1);
       let dmg = roll(n, w.dice[1], this.rng);
       if (BACKGROUNDS[p.char.background].feat === 'attaquant_sauvage') dmg = Math.max(dmg, roll(n, w.dice[1], this.rng));
       dmg = Math.max(1, dmg + p.stats.weaponDmgMod);
-      this.damageMonster(p, m, dmg, w.dmgType, res.crit, w.name);
+      this.damageMonster(p, m, dmg, w.dmgType, res.crit, `${w.name} (${rollText(res, p.stats.weaponAttack, m.def.ac)})`);
       if (!m.dead) this.applyMastery(p, m, w.mastery);
     } else if (ab.kind === 'spell_attack') {
       const res = this.attackRoll(p.stats.spellAttack, m.def.ac, { adv, inspiration: p });
-      if (!res.hit) return this.fx(p, m, 'miss', 0, `${ab.name} (${res.total} contre CA ${m.def.ac})`);
+      if (!res.hit) return this.fx(p, m, 'miss', 0, `${ab.name} (${rollText(res, p.stats.spellAttack, m.def.ac)})`);
       const dmg = roll(cantripDice(lvl) * ab.dice[0] * (res.crit ? 2 : 1), ab.dice[1], this.rng);
-      this.damageMonster(p, m, dmg, ab.dmgType, res.crit, ab.name);
+      this.damageMonster(p, m, dmg, ab.dmgType, res.crit, `${ab.name} (${rollText(res, p.stats.spellAttack, m.def.ac)})`);
     } else if (ab.kind === 'spell_save') {
       const save = d20(this.rng) + mod(m.def.saves?.[ab.save] ?? 10);
       if (save >= p.stats.spellDC) return this.fx(p, m, 'miss', 0, `${ab.name} : la cible esquive (JS ${save} contre DD ${p.stats.spellDC})`);
       const dmg = roll(cantripDice(lvl) * ab.dice[0], ab.dice[1], this.rng);
-      this.damageMonster(p, m, dmg, ab.dmgType, false, ab.name);
+      this.damageMonster(p, m, dmg, ab.dmgType, false, `${ab.name} (JS ${save} contre DD ${p.stats.spellDC} : raté)`);
     } else if (ab.kind === 'auto_hit') {
       let total = 0;
       for (let i = 0; i < ab.darts; i++) total += roll(ab.dice[0], ab.dice[1], this.rng) + ab.bonus;
@@ -596,10 +600,11 @@ export class Zone {
     this.enterCombat(p);
     const dis = m.sapped; m.sapped = false;
     const res = this.attackRoll(def.attack.bonus, p.stats.ac, { adv: p.prone > 0 || p.paralyzed > 0, dis });
-    if (!res.hit) return this.fx(m, p, 'miss', 0, `${def.name} : ${def.attack.name}${dis ? ' (sapé)' : ''}`);
+    const jet = rollText(res, def.attack.bonus, p.stats.ac);
+    if (!res.hit) return this.fx(m, p, 'miss', 0, `${def.name} : ${def.attack.name}${dis ? ' (sapé)' : ''} (${jet})`);
     let dmg = roll(def.attack.dice[0] * (res.crit ? 2 : 1), def.attack.dice[1], this.rng) + def.attack.dmgBonus;
     if (p.char.species === 'nain' && def.attack.dmgType === 'poison') dmg = Math.floor(dmg / 2);
-    this.fx(m, p, res.crit ? 'crit' : 'hit', dmg, `${def.name} : ${def.attack.name}`);
+    this.fx(m, p, res.crit ? 'crit' : 'hit', dmg, `${def.name} : ${def.attack.name} (${jet})`);
     const para = def.attack.paralyze;
     if (para) {
       const save = d20(this.rng) + mod(p.char.scores[para.save]);
@@ -675,7 +680,9 @@ export class Zone {
   useAbility(p, key, targetId) {
     if (p.paralyzed > 0) return this.log(p, 'Vous êtes paralysé.', 'warn');
     let id;
-    if (key === '9') id = 'potion';
+    const own = Object.values(CLASSES[p.char.cls].abilities);
+    if (key === '9' || key === 'potion') id = 'potion';
+    else if (own.includes(key) || key === 'arme') id = key; // barre de raccourcis configurable : l'action est désignée par son identifiant
     else id = CLASSES[p.char.cls].abilities[key];
     if (!id) return;
     const ab = { id, ...ABILITY_DEFS[id] };
@@ -755,13 +762,17 @@ export class Zone {
     this.sendSelf(p);
   }
 
-  longRest(p) {
+  // where : 'eglise' (bouton près de l'autel) ou 'auberge' (chambre payée à Ysabeau, voir shared/lore.js).
+  longRest(p, where = 'eglise') {
     const t = this.world.temple;
-    if (dist(p, t) > 4) return this.log(p, 'Le repos long se prend à l\'église de Cendrefort.', 'warn');
+    if (where === 'eglise' && dist(p, t) > 4) return this.log(p, 'Le repos long se prend à l\'église de Cendrefort.', 'warn');
     if (p.inCombatFor > 0) return this.log(p, 'Impossible de se reposer en plein combat.', 'warn');
     p.char.hp = p.stats.hpMax;
     p.char.resources = maxResources(p.char);
-    this.log(p, 'Repos long : PV, sorts et capacités restaurés. Les prêtres veillent sur votre sommeil.', 'good');
+    this.log(p, where === 'auberge'
+      ? 'Repos long : PV, sorts et capacités restaurés. Une paillasse, une couverture qui sent la fumée, et le bruit de la salle qui s’éteint.'
+      : 'Repos long : PV, sorts et capacités restaurés. Les prêtres veillent sur votre sommeil.', 'good');
+    return true;
     this.sendSelf(p);
     this.persist(p);
   }
