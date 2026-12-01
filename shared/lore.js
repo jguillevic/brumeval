@@ -50,7 +50,16 @@ export const NPCS = {
     ],
     topics: [
       { id: 'cloche', label: 'Ce que vous forgez', text: 'Une cloche. Petite. Il me manque le bon bronze. Celui de là-haut, à l\'abbaye. Mon fils disait que le bronze du Glas avait de la mémoire.', sets: 'aubin' },
-      { id: 'aubin', label: 'Votre fils', cond: (c) => c.flag('aubin'), text: 'Aubin. Parti aux ruines chercher du bronze, il y a deux hivers. Il portait mon vieux tablier, il était trop grand pour lui. Si vous le voyez… ne lui parlez pas. Rendez-moi le tablier.' },
+      { id: 'aubin', label: 'Votre fils', cond: (c) => c.flag('aubin'), text: 'Aubin. Parti aux ruines chercher du bronze, il y a deux hivers. Il portait mon vieux tablier, il était trop grand pour lui. Si vous le voyez… ne lui parlez pas. Rendez-moi le tablier.',
+        replies: [
+          { id: 'chercher', label: 'J\'irai aux ruines. Je vous rapporterai le tablier.', cond: (c) => !c.quest('tablier'),
+            text: 'Brun. Brûlé à la poche gauche, là où il rangeait sa pierre à aiguiser. … Seulement le tablier. Le reste, laissez-le où il est.', does: [{ start: 'tablier' }] },
+          { id: 'desole', label: 'Je suis désolé pour votre fils.', text: 'Gardez vos « désolé ». J\'ai assez de cendre ici pour en remplir une forge.' },
+          { id: 'mort', label: 'Il est sans doute mort, Garin.', text: '(Le marteau s\'arrête net.) Mort, ici, ça ne veut plus rien dire. Sortez de ma forge.', does: [{ flag: 'garin_vexe' }] },
+        ] },
+      { id: 'tablier_rendre', label: 'Rendre le tablier', cond: (c) => c.active('tablier') && c.has('tablier_aubin'),
+        text: '(Il prend le tablier sans un mot, le plie en quatre, lentement.) … Il était trop grand pour lui. Prenez ça. C\'est ce que j\'avais de mieux sur l\'enclume.',
+        does: [{ take: 'tablier_aubin' }, { finish: 'tablier' }] },
       { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Quelle petite ? Il n\'y a plus d\'enfant à Cendrefort depuis la fièvre. Vous avez trop respiré de cendre.' },
       { id: 'fragment', label: 'L\'éclat de bronze', cond: (c) => c.has('eclat_cloche'), text: 'Montrez ça. … C\'est du bronze du Glas, aucun doute. Il ne vibre plus. Les gobelins en ont plein leurs huttes, à ce qu\'on dit. Allez savoir pourquoi.' },
     ],
@@ -100,6 +109,15 @@ export const NPCS = {
     ],
     topics: [
       { id: 'compte', label: 'Votre compte', text: 'Quarante et un au premier hiver. Vingt-neuf aujourd\'hui. Et chaque matin, il y a des traces de pas dans la cendre qui vont vers les ruines. Jamais dans l\'autre sens.' },
+      { id: 'loups', label: 'Je peux vous aider ?', cond: (c) => !c.quest('loups'),
+        text: 'M\'aider ? … Les loups. Ils descendent de la forêt, au nord, et ils tournent autour de l\'enceinte chaque nuit un peu plus près. Ils ont faim de ce qui reste mort.',
+        replies: [
+          { id: 'oui', label: 'J\'irai en abattre quelques-uns.', text: 'Trois. Abattez-en trois, et je vous compte deux fois dans mon registre.', does: [{ start: 'loups' }] },
+          { id: 'non', label: 'Pas maintenant.', text: 'Personne ne dit jamais « maintenant ». Les loups non plus.' },
+        ] },
+      { id: 'loups_fait', label: 'Trois loups de moins', cond: (c) => c.questAt('loups', 'rapport'),
+        text: '(Il ouvre son registre et trace deux traits.) Deux fois. Comme promis. Et voilà pour la peine, ce n\'est pas grand-chose.',
+        does: [{ finish: 'loups' }] },
       { id: 'cendres', label: 'Les cendres', text: 'Elles tombent du sud-ouest. De l\'abbaye. Plus épaisses la nuit, comme si on secouait un vieux drap là-haut.' },
       { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Pas d\'enfant dans mon compte. Aucun. Si vous voyez une petite près du puits… ne la suivez pas.' },
     ],

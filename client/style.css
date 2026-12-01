@@ -562,6 +562,26 @@ body:not(.touch) #notes .close { display: none; }
 .frag-list summary::before { content: '❧'; font-family: var(--f-text); color: var(--ink-soft); font-size: 18px; transition: transform 0.2s; }
 .frag-list details[open] summary::before { transform: rotate(90deg); }
 .frag-list p { white-space: pre-line; color: var(--ink); font-family: var(--f-hand); font-size: 17px; line-height: 1.5; margin: 4px 0 10px; }
+/* Journal : onglets Quêtes / Fragments, quêtes en cours et terminées */
+.notes-tabs { display: flex; gap: 14px; }
+#notes .notes-tab { background: none; border: 0; padding: 2px 0; cursor: pointer; color: var(--ink-soft); font: 600 18px var(--f-title); letter-spacing: 0.08em; border-bottom: 2px solid transparent; }
+#notes .notes-tab.on { color: var(--ink); border-bottom-color: var(--ink-red); }
+.quest-list summary .q-state { margin-left: auto; color: var(--ink-soft); font: italic 14px var(--f-text); letter-spacing: 0; }
+.quest-list .q-fini summary, .quest-list .q-echec summary { color: var(--ink-soft); }
+.quest-list .q-echec summary { text-decoration: line-through; }
+.quest-list p { opacity: 0.78; }
+.quest-list p.q-current, .quest-list .q-fini p:last-child { opacity: 1; }
+#quests-toggle.news::after { content: ''; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold-hi); box-shadow: 0 0 6px var(--gold-hi); }
+#quests-toggle { position: relative; }
+.k-quest { color: var(--gold-hi); font-family: var(--f-title); } .k-story { color: #dccaa2; font-style: italic; font-family: var(--f-hand); }
+/* Bandeau de quête, au centre en haut, façon « Journal mis à jour » */
+#quest-banners { position: absolute; top: calc(96px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.quest-banner { text-align: center; padding: 8px 26px 10px; background: linear-gradient(90deg, transparent, rgba(10, 8, 6, 0.85) 18%, rgba(10, 8, 6, 0.85) 82%, transparent); transition: opacity 0.8s; animation: quest-in 0.5s ease-out; }
+.quest-banner small { display: block; color: #b8a684; font: italic 14px var(--f-text); letter-spacing: 0.08em; }
+.quest-banner b { color: var(--gold-hi); font: 600 20px var(--f-title); letter-spacing: 0.06em; }
+.quest-banner.k-fail b { color: #ef7a6c; }
+.quest-banner.out { opacity: 0; }
+@keyframes quest-in { from { opacity: 0; transform: translateY(-8px); } }
 .frag-empty { color: var(--ink-soft); font-style: italic; font-family: var(--f-hand); font-size: 17px; }
 
 /* --- Dialogue : plaque du nom, parchemin sombre, réponses numérotées --- */
@@ -591,6 +611,7 @@ body:not(.touch) #notes .close { display: none; }
 .dlg-topics button.heard { color: #9a8c74; }
 .dlg-topics button.heard .num { color: #7d6a48; }
 .dlg-topics button.bye { color: #b8a684; font-style: italic; }
+.dlg-topics button.reply { color: #eadfc4; }
 
 /* --- Lecture : rouleau de parchemin --- */
 #reading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 30; padding: max(16px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom));

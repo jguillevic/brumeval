@@ -5,6 +5,7 @@ import { findPath, nearestWalkable } from './pathfinding.js';
 import { NPCS, NPC_EXCHANGES } from '../shared/lore.js';
 import { SEASONS, periodAt } from '../shared/calendar.js';
 import { Villageois } from './villageois.js';
+import { resolveNode } from '../shared/quests.js';
 
 const SPEED = 1.6;
 const BARK_RANGE = 4.5;
@@ -154,6 +155,9 @@ export class NpcSystem {
   }
 
   // --- Dialogue ---------------------------------------------------------------
+  // topicId : chemin « sujet » ou « sujet.réponse.réponse… » (dialogue à choix, voir shared/quests.js).
+  // Un nœud qui a des réponses permises les propose à la place de la liste des sujets ;
+  // sinon, on revient aux sujets. Les effets (« does ») s'appliquent quand on choisit le nœud.
   talk(p, id, topicId) {
     const n = [...this.npcs.values()].find((x) => x.id === id);
     if (!n || n.hidden) return;
@@ -161,28 +165,31 @@ export class NpcSystem {
     if (n.villager) return this.village.talk(p, n, topicId);
     const c = p.char;
     c.flags ??= {}; c.met ??= {};
-    const ctx = this.context(p);
+    const ctx = this.zone.quests.ctx(p);
     ctx.known = !!c.met[n.key];
     n.speaking = 6; // s'arrête pour vous parler
-    let text, after;
+    let text, after, node = null;
     if (!topicId) {
       const g = n.def.greet.find((x) => !x.cond || x.cond(ctx));
       text = this.fill(g.text, ctx);
       c.met[n.key] = true;
     } else {
-      const t = n.def.topics.find((x) => x.id === topicId && (!x.cond || x.cond(ctx)));
-      if (!t) return;
-      text = t.rumor ? pick(n.def.rumors, this.zone.rng) : this.fill(t.text, ctx);
-      after = t.after;
-      if (t.sets) c.flags[t.sets] = true;
+      node = resolveNode(n.def.topics, topicId, ctx);
+      if (!node) return;
+      text = node.rumor ? pick(n.def.rumors, this.zone.rng) : this.fill(node.text ?? '', ctx);
+      after = node.after;
+      if (node.sets) c.flags[node.sets] = true;
       c.heard ??= {};
-      c.heard[`${n.key}:${t.id}`] = true;
+      if (!topicId.includes('.')) c.heard[`${n.key}:${node.id}`] = true;
+      if (node.does) this.zone.quests.apply(p, node.does);
     }
-    const ctx2 = this.context(p);
-    const topics = n.def.topics.filter((x) => !x.cond || x.cond(ctx2)).map((x) => ({
-      id: x.id, label: x.label, heard: !!c.heard?.[`${n.key}:${x.id}`] && !x.rumor,
+    const ctx2 = { ...this.zone.quests.ctx(p), known: true };
+    const replies = (node?.replies ?? []).filter((x) => !x.cond || x.cond(ctx2))
+      .map((x) => ({ id: `${topicId}.${x.id}`, label: x.label }));
+    const topics = replies.length ? [] : n.def.topics.filter((x) => !x.cond || x.cond(ctx2)).map((x) => ({
+      id: x.id, label: x.label, heard: !!c.heard?.[`${n.key}:${x.id}`] && !x.rumor && !x.does && !x.replies,
     }));
-    p.send({ t: 'dialogue', id: n.id, name: n.def.name, title: n.def.title, text, after, topics });
+    p.send({ t: 'dialogue', id: n.id, name: n.def.name, title: n.def.title, text, after, topics, ...(replies.length ? { replies } : {}) });
   }
 
   snapshot() {
