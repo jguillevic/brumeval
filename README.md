@@ -54,6 +54,8 @@ Tests : `npm test`.
 | Ramasser | Clic sur un butin / une dépouille |
 | Soigner un allié (clerc) | Clic sur l'allié, puis **2** |
 | Fiche de personnage | **C** |
+| Journal des quêtes / Fragments | **K** / **N** |
+| Répondre dans un dialogue | **1**, **2**, **3**… |
 | Parler | **Entrée** |
 | Repos long | Bouton au temple de Cendrefort |
 | Pause tactique | **Espace** ou bouton « Pause » ; Menu → Pauses pour les pauses automatiques |

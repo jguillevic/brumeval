@@ -7,6 +7,7 @@ import {
   ABILITIES, BACKGROUNDS, ITEMS, XP_TABLE, buildCharacter, finalScores, hpMaxFor, levelForXp, maxResources, validateCreation,
 } from './rules.js';
 import { LORE_ITEMS, LORE_OBJECTS } from './lore.js';
+import { TRIGGERS, sanitizeQuests } from './quests.js';
 
 export const MAX_PLAYERS = 16;        // hôte compris
 export const PROTOCOL_VERSION = 1;
@@ -108,6 +109,8 @@ export function validateImport(input) {
   char.flags = boolMap(raw.flags);
   char.met = boolMap(raw.met);
   char.heard = boolMap(raw.heard, 2000);
+  char.quests = sanitizeQuests(raw.quests);
+  char.trig = Object.fromEntries(Object.keys(boolMap(raw.trig)).filter((id) => TRIGGERS.some((t) => t.id === id)).map((id) => [id, true]));
   char.deaths = isInt(raw.deaths) && raw.deaths >= 0 ? raw.deaths : 0;
   const p = raw.pos;
   char.pos = p && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: p.x, y: p.y, v: isInt(p.v) ? p.v : 1 } : null;

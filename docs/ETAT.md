@@ -14,6 +14,7 @@ RPG navigateur isométrique, fantasy sombre, règles D&D SRD 5.2.1, univers orig
 Code : `client/online/`, `shared/online.js`, `client/local-net.js`. Tests : `test/online.test.js`. Reste à vérifier sur le vrai Internet.
 
 ## Fait
+- **Quêtes, dialogues à choix et déclencheurs (décembre 2026)** : données dans `shared/quests.js` (`QUESTS`, `TRIGGERS`, effets `does`, conditions `done` : `kill`/`has`/`flag`/`near`), moteur dans `server/quests.js` (vérification toutes les 0,5 s, compteur de monstres, objets de quête qui ne tombent que pour qui les cherche : `drops` `[objet, chance, { quest, step }]`). Un sujet de PNJ peut avoir des `replies` (chemin `sujet.réponse`), des `does` et des conditions `c.quest/active/questAt/done`. État dans `char.quests` et `char.trig`, filtré à l'import en ligne. Objets `quest: true` gardés à la mort et non déposables. Journal : onglet « Quêtes » (K) à côté de « Fragments » (N), bandeau « Nouvelle quête / Journal mis à jour / Quête accomplie ». Exemples : le tablier d'Aubin (Garin), les loups de la lisière (Hugues). Tests : `test/quetes.test.js`.
 - **Dépouilles et transfert d'inventaire (novembre 2026)** : un monstre tué laisse sa dépouille (sa planche couchée sur une flaque sombre) au lieu du petit coffre ; vide, ce n'est qu'un décor (ni clic, ni contour, ni étiquette). Pleine, un clic y mène et ouvre la fenêtre de transfert (`#loot`) : dépouille et sac côte à côte, toucher un objet le prend ou le dépose, « Tout prendre ». Serveur : `openLoot`, `transfer` (messages `take`, `put`, `closeLoot`, réponse `container`), fenêtre fermée à plus de 2,5 cases. Dépouille d'un joueur : même rendu (sa planche de classe couchée, `cls`), toujours posée même vide, même fenêtre (réservée 60 s au défunt). Tests : `test/depouilles.test.js`.
 - **Réapparition des monstres (novembre 2026)** : une semaine de jeu après leur mort (`RESPAWN_DELAY` dans `server/zone.js`, horloge du jeu, environ 2 h 48 réelles), au lieu de 30 s (90 s pour l'élite) ; les morts en attente sont gardés dans la sauvegarde du monde (`respawns`).
 - **Contours des éléments interactifs (novembre 2026)** : lueur serrée (preFX `addGlow`, WebGL) sur PNJ, monstres, butin, écrits et joueurs, au survol de la souris (curseur main) ; Tab maintenue détoure tout ce qui est à l'écran ; bouton « Révéler » (œil) sur téléphone pendant 5 s. Écrits intégrés au rendu d'un bâtiment : anneau au sol. Couleurs dans `HIGHLIGHT` (`client/scene.js`)..
@@ -55,7 +56,7 @@ Code : `client/online/`, `shared/online.js`, `client/local-net.js`. Tests : `tes
 - Halle du marché ; moulin et ruisseau ; tanneries au bord de l'eau.
 - Donjons : une zone sur une autre grille (même passage `area` que les portes), maisons fermées « verrouillées » cliquables.
 - Attitudes hors combat (assis, au travail...) : abandonnées pour l'instant, trop chères.
-- Quêtes discrètes, marchand (Fennec), équipement, chargement à la demande par zone.
+- Introduction : mise en scène (texte narré, caméra, PNJ qui aborde le joueur), écran de chapitre, départ au temple ; marchand (Fennec), équipement, chargement à la demande par zone.
 
 ## Repères
 - CI (`.github/workflows/ci.yml`) : tests et constructions à chaque envoi et sur chaque PR vers main.

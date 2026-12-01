@@ -9,6 +9,7 @@ import {
 import { regionName } from '../shared/map.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
 import { NpcSystem } from './npcs.js';
+import { QuestSystem } from './quests.js';
 import { Weather } from './weather.js';
 import { DAY, DAYS_PER_SEASON, DISABLED_WEATHERS, SEASONS, WEATHERS, calendarAt, ordinal } from '../shared/calendar.js';
 import { OUTSIDE, buildingAt } from '../shared/map.js';
@@ -57,6 +58,7 @@ export class Zone {
       if (m && Number.isFinite(r.at)) { m.dead = true; m.hp = 0; m.respawnAt = r.at; }
     }
     this.npcs = new NpcSystem(this);
+    this.quests = new QuestSystem(this);
   }
 
   hour() { return (this.clock / 3600) % 24; }
@@ -223,6 +225,7 @@ export class Zone {
     this.clock += dt * GAME_SPEED;
     this.weather.tick(dt * GAME_SPEED, this.calendar().season);
     this.npcs.tick(dt);
+    this.quests.tick(dt);
     for (const l of this.loot.values()) if (this.time > l.expiresAt) { this.refreshContainer(l, true); this.loot.delete(l.id); }
     this.checkEnemySight();
     this.broadcastState();
@@ -531,10 +534,14 @@ export class Zone {
     const near = [...this.players.values()].filter((p) => !p.dead && dist(p, m) < 15);
     const share = Math.max(1, Math.floor(m.def.xp / Math.max(1, near.length)));
     for (const p of near) this.gainXp(p, share);
-    // Butin.
+    this.quests.onKill(near, m.type);
+    // Butin. Un objet de quête ([objet, chance, { quest, step }]) ne tombe que si un joueur proche en a besoin.
     const gold = m.def.gold[1] ? m.def.gold[0] + Math.floor(this.rng() * (m.def.gold[1] - m.def.gold[0] + 1)) : 0;
     const items = {};
-    for (const [item, chance] of m.def.drops) if (this.rng() < chance) items[item] = (items[item] ?? 0) + 1;
+    for (const [item, chance, rule] of m.def.drops) {
+      if (rule && (!this.quests.wanted(near, rule) || near.some((p) => p.char.inventory[item]))) continue;
+      if (this.rng() < chance) items[item] = (items[item] ?? 0) + 1;
+    }
     // Dépouille du monstre, toujours laissée sur place (vide, elle n'est qu'un décor) ; on la fouille par la fenêtre de transfert.
     this.dropLoot(m.x, m.y, gold, items, `Dépouille : ${m.def.name}`, null, DEATH.corpseLifetime, { monster: m.type });
   }
@@ -576,9 +583,11 @@ export class Zone {
     const c = p.char;
     p.dead = true; c.hp = 0; p.path = []; p.target = null; p.dir = null;
     c.deaths = (c.deaths ?? 0) + 1;
-    const items = DEATH.dropInventory ? { ...c.inventory } : {};
+    // Les objets de quête (ITEMS[id].quest) restent sur le défunt : on ne perd pas l'histoire en mourant.
+    const keep = (id) => !!ITEMS[id]?.quest;
+    const items = DEATH.dropInventory ? Object.fromEntries(Object.entries(c.inventory).filter(([id]) => !keep(id))) : {};
     const gold = DEATH.dropGold ? c.gold : 0;
-    if (DEATH.dropInventory) c.inventory = {};
+    if (DEATH.dropInventory) c.inventory = Object.fromEntries(Object.entries(c.inventory).filter(([id]) => keep(id)));
     if (DEATH.dropGold) c.gold = 0;
     // Dépouille du joueur, toujours laissée (comme celle d'un monstre) : vide, ce n'est qu'un décor.
     this.dropLoot(p.x, p.y, gold, items, `Dépouille de ${c.name}`, c.name, DEATH.corpseLifetime, { cls: c.cls });
@@ -826,6 +835,7 @@ export class Zone {
     } else {
       const n = c.inventory[item] ?? 0;
       if (n <= 0 || !ITEMS[item]) return;
+      if (ITEMS[item].quest) return this.log(p, `${ITEMS[item].name} : vous préférez le garder.`, 'warn');
       l.items[item] = (l.items[item] ?? 0) + n;
       delete c.inventory[item];
       this.log(p, `Vous déposez : ${n > 1 ? `${n} × ` : ''}${ITEMS[item].name}.`, 'loot');

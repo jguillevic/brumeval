@@ -3,6 +3,7 @@ import {
   SPECIES, WEAPONS, XP_TABLE, acFor, defaultPortrait, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, validateCreation,
 } from '../shared/rules.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
+import { journalOf } from '../shared/quests.js';
 import { ordinal } from '../shared/calendar.js';
 import { buildingAt } from '../shared/map.js';
 
@@ -442,6 +443,19 @@ net.handlers.bark = (m) => {
   if (!m.ambient) addLog(`${m.name} : « ${m.text} »`, 'npc'); // les causeries entre villageois restent dans les bulles
 };
 net.handlers.dialogue = (m) => openDialogue(m);
+// Quête commencée, avancée ou terminée : bandeau et son ; le journal se met à jour avec la fiche (message self).
+net.handlers.quest = (m) => {
+  const head = { start: 'Nouvelle quête', step: 'Journal mis à jour', done: 'Quête accomplie', fail: 'Quête échouée' }[m.kind] ?? 'Journal';
+  questBanner(head, m.title, m.kind);
+  audio.sfx(m.kind === 'done' ? 'niveau' : 'fragment');
+  if (m.kind === 'start' || m.kind === 'step') $('#quests-toggle').classList.add('news');
+};
+function questBanner(head, title, kind) {
+  const b = el('div', { className: `quest-banner k-${kind}` }, el('small', { textContent: head }), el('b', { textContent: title }));
+  $('#quest-banners').append(b);
+  setTimeout(() => b.classList.add('out'), 3800);
+  setTimeout(() => b.remove(), 4600);
+}
 // Fenêtre de transfert (dépouille ↔ sac) : ouverte, mise à jour ou fermée par le serveur.
 net.handlers.container = (m) => {
   if (m.closed) { if (!game.loot || game.loot.id === m.id) closeLoot(false); return; }
@@ -472,7 +486,8 @@ net.handlers.chat = (m) => {
   }
 };
 
-const TOAST_KINDS = new Set(['crit', 'bad', 'good', 'heal', 'xp', 'level', 'loot', 'warn', 'system']);
+// « quest » n'en fait pas partie : le bandeau de quête (#quest-banners) l'annonce déjà.
+const TOAST_KINDS = new Set(['story', 'crit', 'bad', 'good', 'heal', 'xp', 'level', 'loot', 'warn', 'system']);
 function toast(text, kind) {
   const box = $('#toasts');
   const t = el('div', { className: `k-${kind}`, textContent: text });
@@ -656,7 +671,8 @@ window.addEventListener('keydown', (e) => {
   if (['1', '2', '9'].includes(e.key)) useKey(e.key);
   if (e.key === 'c' || e.key === 'C') toggleSheet();
   if (e.key === 'i' || e.key === 'I') toggleBag();
-  if (e.key === 'n' || e.key === 'N') toggleNotes();
+  if (e.key === 'n' || e.key === 'N') toggleNotes('fragments');
+  if (e.key === 'k' || e.key === 'K') $('#quests-toggle').click();
   if (e.key === 'm' || e.key === 'M') $('#sound-toggle').click();
   if (e.key === 'j' || e.key === 'J') $('#log-toggle').click();
   if (e.key === 'Escape') {
@@ -711,6 +727,7 @@ function closeAllPanels() {
     const p = $(panel);
     if (!p || p.classList.contains('hidden')) continue;
     p.classList.add('hidden'); if (btn) $(btn)?.classList.remove('on');
+    if (panel === '#notes') $('#quests-toggle').classList.remove('on');
     closed = true;
   }
   for (const [panel, btn] of [['#log', '#log-toggle'], ['#chat', '#chat-toggle']]) {
@@ -790,8 +807,12 @@ function openDialogue(m) {
     choices.push(b);
     return b;
   };
-  m.topics.forEach((t, i) => choice(i + 1, t.label, t.heard ? 'heard' : '', () => net.send({ t: 'talk', id: m.id, topic: t.id })));
-  choice(m.topics.length + 1, 'Partir', 'bye', () => box.classList.add('hidden'));
+  // Réponses du joueur (dialogue à choix) : il faut en choisir une, pas de « Partir ».
+  if (m.replies?.length) m.replies.forEach((r, i) => choice(i + 1, r.label, 'reply', () => net.send({ t: 'talk', id: m.id, topic: r.id })));
+  else {
+    m.topics.forEach((t, i) => choice(i + 1, t.label, t.heard ? 'heard' : '', () => net.send({ t: 'talk', id: m.id, topic: t.id })));
+    choice(m.topics.length + 1, 'Partir', 'bye', () => box.classList.add('hidden'));
+  }
   const npc = game.state?.npcs?.find((n) => n.id === m.id) ?? (String(m.id).startsWith('n_') ? { key: String(m.id).slice(2) } : null);
   const pid = npcPortraitId(npc);
   box.classList.add('has-portrait'); // portrait du PNJ, ou repli à son initiale
@@ -834,28 +855,57 @@ function fragmentText(id) {
   return it ? { title: it.title, text: it.text } : null;
 }
 
+// Panneau « Journal » à deux onglets : Quêtes (K) et Fragments (N).
 function renderNotes() {
   const c = game.self;
   if (!c || $('#notes').classList.contains('hidden')) return;
-  const notes = (c.notes ?? []).map(fragmentText).filter(Boolean);
+  const tab = game.notesTab ?? 'fragments';
   const close = el('button', { type: 'button', className: 'close', textContent: 'Fermer' });
-  close.addEventListener('click', toggleNotes);
+  close.addEventListener('click', () => toggleNotes(tab));
+  const tabBtn = (id, label) => {
+    const b = el('button', { type: 'button', className: `notes-tab${tab === id ? ' on' : ''}`, textContent: label });
+    b.addEventListener('click', () => { game.notesTab = id; renderNotes(); });
+    return b;
+  };
   const opened = new Set([...$('#notes').querySelectorAll('details[open] summary')].map((x) => x.textContent));
-  $('#notes').replaceChildren(el('div', { className: 'notes-page' },
-    el('div', { className: 'bag-head' }, el('b', { textContent: 'Fragments' }), el('span', { className: 'count', textContent: `${notes.length} trouvé${notes.length > 1 ? 's' : ''}` }), close),
-    el('div', { className: 'orn-rule', ariaHidden: 'true' }),
-    notes.length
+  let count, body;
+  if (tab === 'quetes') {
+    const quests = journalOf(c);
+    const active = quests.filter((q) => q.state === 'actif').length;
+    count = `${active} en cours`;
+    body = quests.length
+      ? el('div', { className: 'frag-list quest-list' }, ...quests.map((q, i) => el('details', { open: opened.size ? opened.has(q.title) : (q.state === 'actif' && i === 0), className: `q-${q.state}` },
+        el('summary', { textContent: q.title }, el('span', { className: 'q-state', textContent: q.state === 'actif' ? (q.goal ?? '') : q.state === 'fini' ? 'accomplie' : 'échouée' })),
+        ...q.entries.map((t, k) => el('p', { className: k === q.entries.length - 1 && q.state === 'actif' ? 'q-current' : '', textContent: fr(t) })))))
+      : el('p', { className: 'frag-empty', textContent: 'Aucune quête. À Cendrefort, les gens ne demandent rien : il faut leur parler longtemps pour qu’ils avouent ce qui leur manque.' });
+  } else {
+    const notes = (c.notes ?? []).map(fragmentText).filter(Boolean);
+    count = `${notes.length} trouvé${notes.length > 1 ? 's' : ''}`;
+    body = notes.length
       ? el('div', { className: 'frag-list' }, ...notes.map((n) => el('details', { open: opened.has(n.title) }, el('summary', { textContent: n.title }), el('p', { textContent: fr(n.text) }))))
-      : el('p', { className: 'frag-empty', textContent: 'Rien encore. Les murs, les tombes et les morts ont pourtant beaucoup à dire, à qui sait regarder.' }),
+      : el('p', { className: 'frag-empty', textContent: 'Rien encore. Les murs, les tombes et les morts ont pourtant beaucoup à dire, à qui sait regarder.' });
+  }
+  $('#notes').replaceChildren(el('div', { className: 'notes-page' },
+    el('div', { className: 'bag-head' }, el('div', { className: 'notes-tabs', role: 'tablist' }, tabBtn('quetes', 'Quêtes'), tabBtn('fragments', 'Fragments')), el('span', { className: 'count', textContent: count }), close),
+    el('div', { className: 'orn-rule', ariaHidden: 'true' }),
+    body,
   ));
 }
-function toggleNotes() {
-  const open = $('#notes').classList.toggle('hidden') === false;
-  $('#notes-toggle').classList.toggle('on', open);
+// Ouvre le journal sur un onglet ; le referme si on redemande l'onglet déjà affiché.
+function toggleNotes(tab = 'fragments') {
+  const box = $('#notes');
+  const wasOpen = !box.classList.contains('hidden');
+  const open = !(wasOpen && (game.notesTab ?? 'fragments') === tab);
+  game.notesTab = tab;
+  box.classList.toggle('hidden', !open);
+  $('#notes-toggle').classList.toggle('on', open && tab === 'fragments');
+  $('#quests-toggle').classList.toggle('on', open && tab === 'quetes');
   if (open) { $('#bag').classList.add('hidden'); $('#sheet').classList.add('hidden'); $('#bag-toggle').classList.remove('on'); $('#sheet-toggle').classList.remove('on'); }
+  if (open && !wasOpen) box.replaceChildren(); // pas de détails « ouverts » hérités d'un autre onglet
   renderNotes();
 }
-$('#notes-toggle').addEventListener('click', toggleNotes);
+$('#notes-toggle').addEventListener('click', () => toggleNotes('fragments'));
+$('#quests-toggle').addEventListener('click', () => { $('#quests-toggle').classList.remove('news'); toggleNotes('quetes'); });
 
 // ------------------------------------------------------------------ son
 const soundBtn = $('#sound-toggle');
