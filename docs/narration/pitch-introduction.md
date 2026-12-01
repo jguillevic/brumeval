@@ -90,6 +90,7 @@ Brumeval ne déforme qu'un seul point, et tout le reste en découle : **les Mèr
 
 Trois règles complètent le tableau :
 - **Le septième soir.** Ce qu'on a couché se relève au bout de sept jours. Les monstres réapparaissent donc une semaine de jeu après leur mort.
+- **Le sommeil des Rendus.** Un Rendu ne dort pas : il se recouche. Le temps de son sommeil, la cloche fêlée le compte parmi ses morts, et Ossanne appelle alors tous les siens à la fois. Ce que le Rendu avait couché se relève. C'est le prix du repos, comme aux feux de Dark Souls : à chaque repos long (sous la flamme de la Veille ou dans une chambre du Dernier Glas), tous les monstres tués se relèvent, et ceux qui ne se battent pas reviennent à leur place, soignés. Hugues le note dans son registre (« Un Rendu ferme les yeux, et toute la vallée se relève »), Aldegonde le sait (« Vous ne dormez pas. Vous vous recouchez »). En ligne, le sommeil d'un seul Rendu relève les morts pour toute la compagnie.
 - **La Communion.** Les potions, les hosties et le pain bénit coupés de cendre soignent davantage, mais font monter une jauge cachée. Ses effets arrivent dans cet ordre : la faim, puis un malus de Charisme, puis des PNJ qui ne vous reconnaissent plus, puis la goule.
 - **Le Renvoi.** Chaque Mère couche les morts qui sont dans son bronze et ignore les autres. Le Renvoi des morts-vivants des clercs dépend de la cloche la plus proche.
 

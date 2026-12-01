@@ -59,3 +59,35 @@ test('nouvelle partie : les monstres tués dans la précédente sont tous là, l
   assert.equal(next.calendar().day, 1);
   assert.deepEqual(saved.respawns, [], 'la sauvegarde du monde est remise à neuf aussi');
 });
+
+test('le sommeil des Rendus : au repos long, les monstres tués se relèvent et les autres reviennent à leur place', () => {
+  const msgs = [];
+  const zone = new Zone('t', world, { onSave: () => {}, rng: rng(8), startHour: 10 });
+  const p = zone.addPlayer(buildCharacter(input), (m) => msgs.push(m));
+  const total = alive(zone);
+  const zombies = [...zone.monsters.values()].filter((x) => x.type === 'zombie');
+  for (const m of zombies) zone.killMonster(p, m);
+  const loup = [...zone.monsters.values()].find((x) => x.type === 'loup');
+  loup.hp = 1; loup.x += 3; loup.target = null;
+  assert.equal(alive(zone), total - zombies.length);
+  p.x = world.temple.x; p.y = world.temple.y + 1; p.inCombatFor = 0;
+  assert.ok(zone.longRest(p));
+  assert.equal(alive(zone), total, 'tous relevés, sans attendre une semaine');
+  assert.equal(loup.hp, loup.hpMax);
+  assert.deepEqual({ x: loup.x, y: loup.y }, loup.home);
+  assert.ok(p.char.flags.a_dormi);
+  assert.match(msgs.filter((m) => m.t === 'log').map((m) => m.text).join('\n'), /ce que vous aviez couché s’est relevé/);
+  assert.ok(msgs.some((m) => m.t === 'self'), 'la fiche est renvoyée après le repos');
+});
+
+test('le sommeil d’un Rendu n’interrompt pas le combat d’un autre', () => {
+  const zone = new Zone('t', world, { onSave: () => {}, rng: rng(9), startHour: 10 });
+  const a = zone.addPlayer(buildCharacter(input), () => {});
+  const b = zone.addPlayer(buildCharacter(input), () => {});
+  const loup = [...zone.monsters.values()].find((x) => x.type === 'loup');
+  loup.hp = 2; loup.target = b.id; b.inCombatFor = 4;
+  a.x = world.temple.x; a.y = world.temple.y + 1;
+  zone.longRest(a);
+  assert.equal(loup.hp, 2);
+  assert.equal(loup.target, b.id);
+});
