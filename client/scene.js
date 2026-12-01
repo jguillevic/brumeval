@@ -579,7 +579,7 @@ class WorldScene extends Phaser.Scene {
     }
   }
 
-  // Dialogue façon Baldur's Gate : la caméra glisse vers celui qui parle (PNJ ou joueur), puis revient au personnage.
+  // Dialogue façon Baldur's Gate : la caméra glisse vers le PNJ qui parle, puis revient au personnage.
   // id : vue à suivre ; null (ou vue absente) : retour au personnage du joueur.
   // startFollow de Phaser recentre la caméra d'un coup : on fait d'abord un vrai travelling (pan, accéléré puis
   // ralenti), et l'on ne reprend le suivi qu'une fois arrivé, quand le recentrage ne se voit plus.
@@ -610,7 +610,7 @@ class WorldScene extends Phaser.Scene {
 
   // Décalage vertical du suivi (unités du monde ; négatif : la personne suivie monte à l'écran).
   // Sur téléphone, le personnage est placé un peu au-dessus du centre : plus de place pour toucher vers le bas.
-  // Pendant un dialogue, celui qui parle (PNJ, ou le joueur qui répond) est posé au milieu de l'espace libre entre le
+  // Pendant un dialogue, le PNJ qui parle est posé au milieu de l'espace libre entre le
   // haut de l'écran (sous le portrait sur téléphone) et le haut de la fenêtre de dialogue, pour ne pas être caché.
   followOffsetY() {
     const cam = this.cameras.main, h = this.scale.height, z = cam.zoom;
