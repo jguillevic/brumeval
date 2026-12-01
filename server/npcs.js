@@ -56,7 +56,7 @@ export class NpcSystem {
     c.flags ??= {};
     return {
       night: cal.period === 'nuit', period: cal.period, hour, season: cal.season, weather: this.zone.weather.intensity > 0.3 ? this.zone.weather.type : 'clair',
-      hpLow: c.hp < p.stats.hpMax * 0.4, deaths: c.deaths ?? 0, level: c.level, name: c.name, cls: c.cls,
+      hpLow: c.hp < p.stats.hpMax * 0.4, deaths: c.deaths ?? 0, level: c.level, name: c.name, cls: c.cls, background: c.background,
       prologue: !!c.prologue && !c.flags.reveil_fini, // nouveau personnage, scène du réveil pas encore jouée
       communion: communionStage(c), // stade de la Communion (shared/communion.js) : 0 à 4
       has: (item) => (c.inventory[item] ?? 0) > 0, flag: (f) => !!c.flags[f], known: false,
