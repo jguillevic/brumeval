@@ -135,12 +135,13 @@ test('réparer une disposition incohérente : chevauchements, débordements, qua
 test('reprise d’un ancien personnage : sans disposition, son sac est rangé tout seul', () => {
   const c = buildCharacter(input);
   delete c.bag;
-  c.inventory = { ...c.inventory, potion_soins: 6, carnet_anselme: 1, dent_loup: 3 };
+  c.inventory = { ...c.inventory, potion_soins: 6, carnet_anselme: 1, dent_loup: 3, arc_court: 1 };
   const items = disposition(c);
   assert.equal(c.bag, undefined, 'disposition() ne modifie pas le personnage (affichage)');
   sansChevauchement(items);
   assert.equal(total(items, 'potion_soins'), 6);
   assert.equal(total(items, 'arc_court'), 1);
+  assert.equal(total(items, 'epee_longue'), 0, 'l’équipement porté n’est pas dans la grille');
   assert.equal(total(items, 'carnet_anselme'), 0, 'le carnet va dans la besace');
 });
 
@@ -203,7 +204,7 @@ function vitesse(zone, p) {
 test('serveur : la fiche envoyée porte une disposition réparée, et la vitesse suit l’encombrement', () => {
   const { zone, msgs, p } = setup();
   const self = msgs.filter((m) => m.t === 'self').at(-1);
-  assert.ok(Array.isArray(self.char.bag.items) && self.char.bag.items.some((e) => e.id === 'arc_court'));
+  assert.ok(Array.isArray(self.char.bag.items) && self.char.bag.items.some((e) => e.id === 'potion_soins'));
   // Une route droite et libre devant le joueur.
   const y = world.respawn.y;
   let x = Math.floor(world.respawn.x);

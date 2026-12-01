@@ -48,6 +48,29 @@ export const VALUE = {
   eclat_cloche: 12,
   arc_court: 25,        // armes à distance (shared/rules.js) : Fennec vend l’arc, Garin l’arbalète
   arbalete_legere: 35,
+  // Équipement (shared/equipement.js) : d'après les prix du SRD 5.2.1, ramenés à la bourse d'un village ruiné.
+  // Ce qu'on porte ne se vend pas : il faut d'abord le retirer (il retourne au sac).
+  arc_long: 50,
+  epee_longue: 15,
+  masse: 5,
+  baton: 2,
+  dague: 3,
+  rapiere: 25,
+  hache: 12,
+  marteau: 15,
+  robe: 2,
+  armure_cuir: 12,
+  cuir_cloute: 45,
+  chemise_mailles: 50,
+  cotte_mailles: 75,
+  bouclier: 10,
+  chaperon: 2,
+  chapelet: 4,
+  cape: 3,
+  gants_cuir: 3,
+  anneau_fer: 6,
+  ceinture: 2,
+  bottes: 4,
 };
 
 export function buyPrice(item, rep) {
@@ -67,13 +90,13 @@ export function sellPrice(item, rep) {
 export const SHOPS = {
   fennec: {
     npc: 'fennec', place: 'echoppe', name: 'L\'échoppe de Fennec', day: true,
-    stock: { potion_soins: 3, chandelle: 6, sel: 4, arc_court: 1 },
+    stock: { potion_soins: 3, chandelle: 6, sel: 4, arc_court: 1, armure_cuir: 1, cape: 1, bottes: 1 },
     refuses: ['eclat_cloche'],
     refuseText: 'Ça ? Gardez-le. Je ne touche pas au bronze de là-haut.',
   },
   garin: {
     npc: 'garin', place: 'forge', name: 'La forge de Garin',
-    stock: { pierre_aiguiser: 3, clochette: 3, potion_soins: 1, arbalete_legere: 1 },
+    stock: { pierre_aiguiser: 3, clochette: 3, potion_soins: 1, arbalete_legere: 1, dague: 2, hache: 1, marteau: 1, chemise_mailles: 1, bouclier: 1 },
     refuses: ['chandelle', 'sel'],
     refuseText: 'Je suis forgeron, pas épicier.',
   },

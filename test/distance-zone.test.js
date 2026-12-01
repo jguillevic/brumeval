@@ -40,9 +40,11 @@ test('armes : arc et arbalète à la Dextérité, finesse à la meilleure caract
   const m = buildCharacter(magicien); // For 8, Dex 14
   assert.equal(weaponAttackMod(m, 'dague').abil, 'dex', 'finesse : Dextérité quand elle est meilleure');
   assert.deepEqual([weaponStats(c, 'arc_court').attack, weaponStats(c, 'arc_court').dmgMod], [2 + 2, 2]);
-  assert.ok(ABILITY_DEFS.tir_arc.item === 'arc_court' && c.inventory.arc_court === 1, 'le guerrier part avec un arc court');
-  assert.ok(barChoices('guerrier', c.inventory).includes('tir_arc'));
-  assert.ok(!barChoices('guerrier', {}).includes('tir_arc'), 'sans arc dans le sac, pas de tir');
+  // L'arme à distance se porte (shared/equipement.js) : c'est elle, et non le sac, qui donne l'action de tir.
+  assert.ok(ABILITY_DEFS.tir_arc.famille === 'arc' && c.equipment.distance.id === 'arc_court', 'le guerrier part avec un arc court équipé');
+  assert.ok(barChoices('guerrier', c).includes('tir_arc'));
+  assert.ok(!barChoices('guerrier', { ...c, equipment: {} }).includes('tir_arc'), 'sans arc équipé, pas de tir');
+  assert.ok(!barChoices('guerrier', { ...c, equipment: {}, inventory: { arc_court: 1 } }).includes('tir_arc'), 'un arc dans le sac ne suffit plus');
 });
 
 test('tir à l’arc : sans contact, à la Dextérité, avec un projectile', () => {
@@ -76,8 +78,8 @@ test('tir à l’arc : portée normale, longue portée désavantagée, hors de p
   zone.useAbility(p, 'tir_arc', m.id);
   assert.equal(fxs(msgs).length, n, 'pas de tir au-delà de la longue portée');
   assert.match(logs(msgs).at(-1), /hors de portée/);
-  // Sans arc dans le sac, l'action n'existe pas.
-  delete p.char.inventory.arc_court; p.x = m.x - 5; p.cooldown = 0;
+  // Sans arc équipé, l'action n'existe pas.
+  delete p.char.equipment.distance; p.x = m.x - 5; p.cooldown = 0;
   zone.useAbility(p, 'tir_arc', m.id);
   assert.equal(fxs(msgs).length, n);
 });

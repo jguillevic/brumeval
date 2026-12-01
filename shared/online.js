@@ -9,6 +9,7 @@ import {
 import { LORE_ITEMS, LORE_NOTES, LORE_OBJECTS } from './lore.js';
 import { TRIGGERS, sanitizeQuests } from './quests.js';
 import { replayLevelUps } from './niveaux.js';
+import { reprendre, trierEquipement } from './equipement.js';
 
 export const MAX_PLAYERS = 16;        // hôte compris
 export const PROTOCOL_VERSION = 1;
@@ -94,12 +95,25 @@ export function validateImport(input) {
       if (n > 0) inventory[id] = n;
     }
   }
+  // Équipement porté (shared/equipement.js) : chaque objet à une place permise, avec la formation de la classe.
+  // Absent (personnage d'avant le mannequin) : il reçoit le kit de sa classe à la reprise, juste après.
+  let equipment = null;
+  if (raw.equipment != null) {
+    if (typeof raw.equipment !== 'object' || Array.isArray(raw.equipment)) errors.push('Équipement illisible.');
+    else {
+      const { garde, rendus } = trierEquipement(raw.equipment, raw.cls);
+      for (const id of rendus) errors.push(`Équipement impossible : ${ITEMS[id].name}.`);
+      equipment = garde;
+    }
+  }
   if (errors.length) return { ok: false, errors };
 
   char.xp = xp;
   char.level = levelForXp(xp);
   char.gold = gold;
   char.inventory = inventory;
+  char.equipment = equipment ?? undefined;
+  reprendre(char);
   char.scores = finalScores(creation);
   // Choix de montée de niveau rejoués un à un par les règles : un choix illégal et les suivants restent en attente.
   replayLevelUps(char, raw.levelUps);

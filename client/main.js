@@ -14,7 +14,8 @@ import { drawPortrait } from './ui-portrait.js';
 import { focusPosition, npcPortraitId, portraitChoices, portraitEntry, portraitFallback, portraitImg, portraitUrl } from './ui-portraits.js';
 import { sheetHtml } from './ui-sheet.js';
 import { createShopUi } from './ui-commerce.js';
-import { besaceHtml, gabaritTexte, grilleHtml, installBagDrag, jaugeHtml } from './ui-sac.js';
+import { besaceHtml, gabaritTexte, grilleHtml, installBagDrag, jaugeHtml, mannequinHtml } from './ui-sac.js';
+import { EMPLACEMENTS, apercuTexte, avertissements, emplacementPour, equipable, refusEquiper } from '../shared/equipement.js';
 import { disposition, encombrement, gabarit, livres } from '../shared/inventaire.js';
 import { createLevelUi } from './ui-niveau.js';
 import { audio, themeFor } from './audio.js';
@@ -165,7 +166,7 @@ function renderCreation() {
     const cls = CLASSES[creation.cls];
     const w = WEAPONS[cls.weapon];
     $('#summary').innerHTML = `<b>${cls.name} ${SPECIES[creation.species].name.toLowerCase()}, ${BACKGROUNDS[creation.background].name.toLowerCase()}</b> —
-      PV <b>${hpMaxFor(c)}</b> · CA <b>${acFor(c)}</b> (${cls.armor.name}) · Arme : ${w.name} ${w.dice[0]}d${w.dice[1]} (${MASTERIES[w.mastery]})<br>
+      PV <b>${hpMaxFor(c)}</b> · CA <b>${acFor(c)}</b> (${cls.tenue}) · Arme : ${w.name} ${w.dice[0]}d${w.dice[1]} (${MASTERIES[w.mastery]})<br>
       Don d'origine : <b>${FEATS[BACKGROUNDS[creation.background].feat].name}</b> — ${FEATS[BACKGROUNDS[creation.background].feat].desc}<br>
       Capacités : ${[cls.auto, ...Object.values(cls.abilities)].map((id) => ABILITY_DEFS[id].name).join(', ')}`;
   }
@@ -630,7 +631,7 @@ function renderHud() {
   $('#h-level').textContent = `${CLASSES[c.cls].name} niv. ${c.level}`;
   $('#h-lvl').textContent = c.level;
   $('#h-medal').classList.toggle('has-face', drawPortrait(game.scene, $('#h-face'), c));
-  if ($('#h-face-ico').dataset.cls !== c.cls) { $('#h-face-ico').innerHTML = icon(CLASSES[c.cls].weapon); $('#h-face-ico').dataset.cls = c.cls; }
+  if ($('#h-face-ico').dataset.w !== s.weapon.id) { $('#h-face-ico').innerHTML = icon(s.weapon.id); $('#h-face-ico').dataset.w = s.weapon.id; } // l'arme en main
   $('#h-hp').textContent = `${Math.max(0, c.hp)} / ${s.hpMax} PV · CA ${s.ac}`;
   const hpRatio = Math.max(0, c.hp / s.hpMax);
   $('#h-hp-fill').style.width = `${hpRatio * 100}%`;
@@ -704,7 +705,7 @@ function openBarMenu(index, anchor) {
     bar[index] = id;
     saveBar(c, bar); menu.remove(); renderHotbar();
   };
-  for (const id of barChoices(c.cls, c.inventory)) {
+  for (const id of barChoices(c.cls, c)) {
     const b = el('button', { type: 'button', className: game.bar[index] === id ? 'on' : '', role: 'menuitem' });
     b.innerHTML = `<span class="face">${icon(id)}</span><span>${ABILITY_DEFS[id].name}</span>`;
     b.addEventListener('click', () => pick(id));
@@ -753,43 +754,52 @@ function renderSheet() {
 
 // ------------------------------------------------------------------ sac
 // Grille de 10 × 6 cases à la Diablo, poids à la Baldur's Gate (client/ui-sac.js, shared/inventaire.js).
-// game.bagSel : { i, id } pour une pile de la grille, { besace: id } pour un écrit de la besace.
+// game.bagSel : { i, id } pour une pile de la grille, { besace: id } pour un écrit de la besace,
+// { slot, id } pour un objet porté (mannequin).
 function bagSelection(c) {
   const s = game.bagSel;
   if (!s) return null;
   if (s.besace) return c.inventory[s.besace] > 0 ? s : null;
+  if (s.slot) return c.equipment?.[s.slot]?.id ? { slot: s.slot, id: c.equipment[s.slot].id } : null;
   const items = disposition(c);
   if (items[s.i]?.id === s.id) return s;
   const i = items.findIndex((e) => e.id === s.id); // la pile a changé de rang (vente, fusion) : on la suit
   return i >= 0 ? { i, id: s.id } : null;
 }
-function itemDetail(id, extra = '') {
+function itemDetail(id, extra = '', note = '') {
   const it = ITEMS[id] ?? { name: LORE_ITEMS[id]?.title ?? id, desc: '' };
-  return `<div class="detail">${icon(id)}<div><b>${it.name}</b><small class="gab">${gabaritTexte(id)}</small><small>${it.desc}</small></div>${extra}</div>`;
+  return `<div class="detail">${icon(id)}<div><b>${it.name}</b><small class="gab">${gabaritTexte(id)}</small><small>${it.desc}</small>${note}</div>${extra}</div>`;
+}
+// Ce que l'équipement change, pour l'objet choisi : où il irait, l'aperçu de CA et d'attaque, ou pourquoi il ne va pas.
+function equipNote(c, sel, id) {
+  if (sel?.slot) return `<small class="mq-note">Porté (${EMPLACEMENTS[sel.slot].nom.toLowerCase()}). Si vous le retirez : ${apercuTexte(c, sel.slot, null)}.</small>`;
+  if (!id || !equipable(id)) return '';
+  const slot = emplacementPour(c, id);
+  const no = refusEquiper(c, slot, id);
+  if (no) return `<small class="mq-note ko">${no}</small>`;
+  const warn = avertissements(c, id).map((w) => `<small class="mq-note warn">${w}</small>`).join('');
+  return `<small class="mq-note">Équipé (${EMPLACEMENTS[slot].nom.toLowerCase()}) : ${apercuTexte(c, slot, id)}.</small>${warn}`;
 }
 function renderBag() {
   const c = game.self;
   if (!c || $('#bag').classList.contains('hidden')) return;
-  const cls = CLASSES[c.cls];
   game.bagSel = bagSelection(c);
   const sel = game.bagSel, id = sel?.id ?? sel?.besace;
-  const pile = sel?.besace ? null : disposition(c)[sel?.i];
+  const pile = sel?.besace || sel?.slot ? null : disposition(c)[sel?.i];
   const g = id ? gabarit(id) : null;
   const buttons = !id ? '' : [
+    sel.slot ? `<button type="button" class="use" data-unequip="${sel.slot}">Retirer</button>` : '',
+    pile && equipable(id) && !refusEquiper(c, emplacementPour(c, id), id) ? '<button type="button" class="use" data-equip>Équiper</button>' : '',
     id === 'potion_soins' ? '<button type="button" class="use" data-use="9">Boire</button>' : '',
     ITEMS[id]?.usable ? `<button type="button" class="use" data-use-item="${id}">${ITEMS[id].usable}</button>` : '',
     LORE_ITEMS[id] ? `<button type="button" class="use" data-read="${id}">Lire</button>` : '',
     pile && g.w !== g.h ? '<button type="button" class="use" data-turn>Tourner</button>' : '',
   ].join('');
-  const detail = id ? itemDetail(id, buttons)
-    : `<div class="detail hint">${TOUCH ? 'Touchez un objet pour le choisir, puis une case vide pour l’y poser.' : 'Glissez un objet pour le ranger (clic droit ou R : le tourner). Cliquez-le pour le détail.'}</div>`;
-  const armorIcon = cls.armor.base >= 13 ? 'armure' : 'robe';
+  const detail = id ? itemDetail(id, buttons, equipNote(c, sel, id))
+    : `<div class="detail hint">${TOUCH ? 'Touchez un objet pour le choisir, puis une case vide pour l’y poser, ou un emplacement du mannequin pour l’équiper.' : 'Glissez un objet pour le ranger (clic droit ou R : le tourner), ou sur le mannequin pour l’équiper. Double-clic : équiper ou retirer.'}</div>`;
   $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or (50 pièces pèsent une livre)">${icon('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button><button type="button" class="close">Fermer</button></div>
-    <div class="equip">
-      <div class="eq"><span class="eq-slot">${icon(cls.weapon)}</span><span><small>Arme</small>${WEAPONS[cls.weapon].name}</span></div>
-      <div class="eq"><span class="eq-slot">${icon(armorIcon)}</span><span><small>Armure</small>${cls.armor.name}</span></div>
-    </div>
-    ${grilleHtml(c, { sel: sel?.besace ? null : sel?.i })}${jaugeHtml(c)}${besaceHtml(c, sel?.besace)}${detail}
+    <div class="bag-corps"><div class="bag-mq">${mannequinHtml(c, game.stats, { sel: sel?.slot })}</div>
+    <div class="bag-sac">${grilleHtml(c, { sel: sel?.besace || sel?.slot ? null : sel?.i })}${jaugeHtml(c)}${besaceHtml(c, sel?.besace)}</div></div>${detail}
     <p class="warn-death">À votre mort, l'or et le contenu du sac tombent dans votre dépouille. La besace et l'équipement porté restent sur vous.</p>`;
 }
 function toggleBag() {
@@ -804,6 +814,8 @@ installBagDrag({
   net, game,
   onSelectCell: (x, y) => {
     const s = game.bagSel;
+    // Un objet porté choisi, puis une case vide : il retourne au sac, à cette place.
+    if (s?.slot) { net.send({ t: 'unequip', slot: s.slot, at: { x, y } }); game.bagSel = null; return; }
     const p = s && !s.besace ? disposition(game.self)[s.i] : null;
     if (!p) return;
     net.send({ t: 'bagMove', i: s.i, x, y, rot: p.rot });
@@ -827,20 +839,50 @@ $('#bag').addEventListener('click', (e) => {
   }
   const b = e.target.closest('[data-besace]');
   if (b) { game.bagSel = game.bagSel?.besace === b.dataset.besace ? null : { besace: b.dataset.besace }; return renderBag(); }
+  // Mannequin : Équiper / Retirer depuis le détail ; toucher un emplacement avec un objet du sac en main l'y équipe.
+  if (e.target.closest('[data-equip]') && game.bagSel?.id && game.bagSel.i != null) {
+    net.send({ t: 'equip', item: game.bagSel.id, i: game.bagSel.i });
+    game.bagSel = null;
+    return;
+  }
+  const un = e.target.closest('[data-unequip]');
+  if (un) { net.send({ t: 'unequip', slot: un.dataset.unequip }); game.bagSel = null; return; }
+  const slotEl = e.target.closest('[data-slot]');
+  if (slotEl) {
+    const s = game.bagSel, slot = slotEl.dataset.slot;
+    if (s && !s.besace && !s.slot) { // un objet du sac en main : on l'équipe ici (le serveur explique un refus)
+      net.send({ t: 'equip', item: s.id, slot, i: s.i });
+      game.bagSel = null;
+      return;
+    }
+    game.bagSel = slotEl.dataset.id && s?.slot !== slot ? { slot, id: slotEl.dataset.id } : null;
+    return renderBag();
+  }
   const cell = e.target.closest('[data-pile]');
   if (cell) {
     const i = Number(cell.dataset.pile), id = cell.dataset.id;
     const s = game.bagSel;
     // Toucher une autre pile du même objet avec une pile en main : elles se fondent.
-    if (s && !s.besace && s.i !== i && s.id === id) {
+    if (s && !s.besace && !s.slot && s.i !== i && s.id === id) {
       const p = disposition(game.self)[i];
       net.send({ t: 'bagMove', i: s.i, x: p.x, y: p.y, rot: disposition(game.self)[s.i]?.rot });
       game.bagSel = null;
       return;
     }
-    game.bagSel = s && !s.besace && s.i === i ? null : { i, id };
+    game.bagSel = s && !s.besace && !s.slot && s.i === i ? null : { i, id };
     renderBag();
   }
+});
+// Double-clic : équiper un objet du sac (à sa place naturelle), ou ranger un objet porté.
+$('#bag').addEventListener('dblclick', (e) => {
+  const pile = e.target.closest('[data-pile]');
+  if (pile && equipable(pile.dataset.id)) {
+    net.send({ t: 'equip', item: pile.dataset.id, i: Number(pile.dataset.pile) });
+    game.bagSel = null;
+    return;
+  }
+  const slot = e.target.closest('[data-slot][data-id]');
+  if (slot) { net.send({ t: 'unequip', slot: slot.dataset.slot }); game.bagSel = null; }
 });
 
 // Place journal et notifications entre le portrait et les boutons (écrans tactiles).

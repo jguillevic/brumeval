@@ -14,13 +14,13 @@ export const MONSTERS = {
   gobelin: {
     name: 'Gobelin pillard', ac: 15, hp: [3, 6, 0], speed: 3.5, xp: 50,
     attack: { name: 'Cimeterre', bonus: 4, dice: [1, 6], dmgBonus: 2, dmgType: 'tranchant', range: 1.6 },
-    aggro: 6, leash: 12, gold: [1, 8], drops: [['potion_soins', 0.2], ['eclat_cloche', 0.25], ['clochette', 0.2]], color: 0x5a7a2a, shape: 'small',
+    aggro: 6, leash: 12, gold: [1, 8], drops: [['potion_soins', 0.2], ['eclat_cloche', 0.25], ['clochette', 0.2], ['dague', 0.08], ['armure_cuir', 0.04]], color: 0x5a7a2a, shape: 'small',
   },
   squelette: {
     name: 'Squelette', ac: 13, hp: [2, 8, 4], speed: 3, xp: 50,
     attack: { name: 'Épée courte', bonus: 5, dice: [1, 6], dmgBonus: 3, dmgType: 'perforant', range: 1.6 },
     vulnerable: ['contondant'], immune: ['poison'], fearless: true, bloodless: true,
-    aggro: 7, leash: 12, gold: [0, 4], drops: [['os_grave', 0.3], ['clochette', 0.1]], color: 0xd8d0b8, shape: 'humanoid', undead: true,
+    aggro: 7, leash: 12, gold: [0, 4], drops: [['os_grave', 0.3], ['clochette', 0.1], ['anneau_fer', 0.05], ['cuir_cloute', 0.03]], color: 0xd8d0b8, shape: 'humanoid', undead: true,
   },
   zombie: {
     name: 'Levé', ac: 8, hp: [2, 8, 6], speed: 2.2, xp: 50,
@@ -34,7 +34,7 @@ export const MONSTERS = {
     attack: { name: 'Griffes', bonus: 4, dice: [1, 4], dmgBonus: 2, dmgType: 'tranchant', range: 1.6,
       paralyze: { save: 'con', dc: 10, seconds: 2 } },
     immune: ['poison'], lured: true,
-    aggro: 7, leash: 10, gold: [5, 20], drops: [['carnet_anselme', 1], ['potion_soins', 0.6]], color: 0x7a4a6a, shape: 'humanoid', undead: true,
+    aggro: 7, leash: 10, gold: [5, 20], drops: [['carnet_anselme', 1], ['potion_soins', 0.6], ['chapelet', 0.3], ['cotte_mailles', 0.12], ['arc_long', 0.12]], color: 0x7a4a6a, shape: 'humanoid', undead: true,
   },
   // Les pendus du gibet de l'ouest : ils ne touchent jamais le sol. Couper la corde les tue net (voir Zone.cutRope).
   pendu: {
@@ -43,6 +43,6 @@ export const MONSTERS = {
       inflict: { cond: 'etourdi', save: 'con', dc: 11, seconds: 1.5, text: 'La corde se serre sur votre gorge.' } },
     dread: { save: 'sag', dc: 11, seconds: 3, text: 'Le pendu tourne la tête vers vous, sans que son corps bouge.' },
     rope: true, floating: true, sheet: 'zombie', immune: ['poison'], fearless: true, bloodless: true,
-    aggro: 6, leash: 8, gold: [0, 3], drops: [['clochette', 0.15], ['pain_benit', 0.15]], color: 0x5a5a4a, shape: 'humanoid', undead: true,
+    aggro: 6, leash: 8, gold: [0, 3], drops: [['clochette', 0.15], ['pain_benit', 0.15], ['rapiere', 0.06], ['gants_cuir', 0.06]], color: 0x5a5a4a, shape: 'humanoid', undead: true,
   },
 };

@@ -39,8 +39,35 @@ export const ICONS = {
   tir_arbalete: svg('<path d="M12 8v20" stroke="#6a4a2e" stroke-width="3" stroke-linecap="round"/><path d="M3 12c4-4 14-4 18 0" fill="none" stroke="#8a8e96" stroke-width="2.2" stroke-linecap="round"/><path d="M12 13L28 4" stroke="#3a3a3a" stroke-width="1.8"/><path d="M28 4l-5 .5 1.6 2.4z" fill="#d6d9de"/>'),
   mains_brulantes: svg('<path d="M4 26l8-4 0 6z" fill="#d8b89a" stroke="#6a4a2e" stroke-width=".8"/><path d="M10 24C16 12 22 8 30 4c-2 7-4 16-8 22-4 4-9 2-12-2z" fill="#e2541e" opacity=".9"/><path d="M13 23c4-7 8-10 13-13-1 5-3 10-6 13-2 2-5 2-7 0z" fill="#ffc35a"/>'),
   fracassement: svg('<circle cx="16" cy="16" r="13" fill="none" stroke="#bcd4ff" stroke-width="1.4" opacity=".6"/><circle cx="16" cy="16" r="8.5" fill="none" stroke="#dfe9ff" stroke-width="1.8" opacity=".85"/><path d="M16 9l-2 5 4 1-3 6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'),
+
+  // --- Équipement (shared/equipement.js) ---
+  arc_long: svg('<path d="M11 1c12 4 16 17 10 30" fill="none" stroke="#6a4424" stroke-width="2.6" stroke-linecap="round"/><path d="M11 1L21 31" stroke="#d9d2c3" stroke-width=".9"/><path d="M14 13l3 1" stroke="#c9a45c" stroke-width="2"/>'),
+  dague: svg('<path d="M24 4l3 1-1 3-11 11-3-3z" fill="#c8ccd4" stroke="#5a5e66"/><path d="M10 17l5 5" stroke="#c9a45c" stroke-width="2.4" stroke-linecap="round"/><path d="M11 21l-5 5" stroke="#5a3a1e" stroke-width="3" stroke-linecap="round"/><circle cx="5.5" cy="26.5" r="1.8" fill="#c9a45c"/>'),
+  rapiere: svg('<path d="M27 3l2 2-16 16-2-2z" fill="#d6d9de" stroke="#6a6e76" stroke-width=".8"/><path d="M8 17c0 4 3 7 7 7" fill="none" stroke="#c9a45c" stroke-width="1.6"/><path d="M9 16l7 7" stroke="#c9a45c" stroke-width="2"/><path d="M11 21l-5 5" stroke="#4a2e1a" stroke-width="2.8" stroke-linecap="round"/>'),
+  hache: svg('<path d="M9 29L22 5" stroke="#6a4a2e" stroke-width="2.8" stroke-linecap="round"/><path d="M17 6c4-4 11-3 12 1-1 5-5 8-9 7z" fill="#9aa0aa" stroke="#4a4e56" stroke-width="1"/><path d="M19 7c3-2 7-2 8 1" fill="none" stroke="#dde2ea" stroke-width="1"/>'),
+  marteau: svg('<path d="M8 29L20 9" stroke="#6a4a2e" stroke-width="2.8" stroke-linecap="round"/><path d="M13 6l12 7-3 4-12-7z" fill="#8a8e96" stroke="#45484e" stroke-width="1"/><path d="M25 13l4 5-3 1z" fill="#6a6e76"/>'),
+  armure_cuir: svg('<path d="M9 6l4-2h6l4 2 4 5-3 3v13H8V14l-3-3z" fill="#7a4e28" stroke="#3a2210"/><path d="M12 10h8M11 16h10M11 22h10" stroke="#a87444" stroke-width="1.2"/><path d="M16 5v22" stroke="#4a2c14" stroke-width="1"/>'),
+  cuir_cloute: svg('<path d="M9 6l4-2h6l4 2 4 5-3 3v13H8V14l-3-3z" fill="#6a4222" stroke="#2e1a0a"/><g fill="#c8ccd4"><circle cx="12" cy="11" r="1"/><circle cx="16" cy="11" r="1"/><circle cx="20" cy="11" r="1"/><circle cx="12" cy="16" r="1"/><circle cx="16" cy="16" r="1"/><circle cx="20" cy="16" r="1"/><circle cx="12" cy="21" r="1"/><circle cx="16" cy="21" r="1"/><circle cx="20" cy="21" r="1"/></g>'),
+  chemise_mailles: svg('<path d="M9 6l4-2h6l4 2 4 5-3 3v9H8v-9l-3-3z" fill="#7a7e86" stroke="#3a3d42"/><path d="M9 11h14M9 14h14M9 17h14M9 20h14" stroke="#a8acb4" stroke-width=".9" stroke-dasharray="1.2 1"/>'),
+  cotte_mailles: svg('<path d="M9 6l4-2h6l4 2 4 5-3 3v14H8V14l-3-3z" fill="#6a6e76" stroke="#2e3034"/><path d="M9 10h14M9 13h14M9 16h14M9 19h14M9 22h14M9 25h14" stroke="#a8acb4" stroke-width=".9" stroke-dasharray="1.2 1"/><path d="M8 14l-3-3M24 14l3-3" stroke="#3a3d42"/>'),
+  bouclier: svg('<path d="M16 3l10 4v8c0 7-4 12-10 14C10 27 6 22 6 15V7z" fill="#7a4a24" stroke="#2a1608" stroke-width="1.2"/><path d="M16 5.5l8 3.2V15c0 5.6-3.2 9.6-8 11.4z" fill="#9a6a34"/><path d="M16 3v26M6 13h20" stroke="#c9a45c" stroke-width="1.6"/><circle cx="16" cy="13" r="2.4" fill="#e0c070" stroke="#5a3a10" stroke-width=".8"/>'),
+  chaperon: svg('<path d="M8 20c0-9 4-15 9-15 5 0 8 6 8 13l-3 3H11z" fill="#7a2a20" stroke="#3a100a"/><path d="M12 19c0-5 2-8 5-8s5 3 5 8" fill="#1a0e0a"/><path d="M24 18c3 4 4 8 2 11" fill="none" stroke="#7a2a20" stroke-width="2.4" stroke-linecap="round"/>'),
+  chapelet: svg('<g fill="#b8874a" stroke="#5a3a1a" stroke-width=".6"><circle cx="16" cy="5" r="2"/><circle cx="10" cy="7" r="2"/><circle cx="22" cy="7" r="2"/><circle cx="7" cy="12" r="2"/><circle cx="25" cy="12" r="2"/><circle cx="9" cy="17" r="2"/><circle cx="23" cy="17" r="2"/></g><path d="M16 20v9M13 23h6" stroke="#8a6a34" stroke-width="2"/>'),
+  cape: svg('<path d="M11 4h10l2 3 4 21-11-3-11 3 4-21z" fill="#4a3a2a" stroke="#1e160e"/><path d="M11 4c1 3 9 3 10 0" fill="none" stroke="#c9a45c" stroke-width="1.2"/><path d="M14 9l-3 16M18 9l3 16" stroke="#3a2c1e" stroke-width="1"/>'),
+  gants_cuir: svg('<path d="M8 28V15l-2-5 2-1 3 4V5h2v8V4h2v9V5h2v9l1-6h2l-1 10-2 10z" fill="#8a5a30" stroke="#3a2210" stroke-width="1"/><path d="M8 24h11" stroke="#c9a45c" stroke-width="1.4"/>'),
+  anneau_fer: svg('<ellipse cx="16" cy="18" rx="9" ry="8" fill="none" stroke="#5a5e66" stroke-width="3.4"/><ellipse cx="16" cy="18" rx="9" ry="8" fill="none" stroke="#9aa0aa" stroke-width="1.2"/><path d="M13 9l3-4 3 4z" fill="#3a3d42"/>'),
+  ceinture: svg('<path d="M2 13h28v6H2z" fill="#6a4226" stroke="#2e1a0a"/><rect x="12" y="11" width="8" height="10" rx="1" fill="none" stroke="#d9b56a" stroke-width="1.8"/><path d="M16 12v8" stroke="#d9b56a" stroke-width="1.2"/>'),
+  bottes: svg('<path d="M6 4h7v16l7 2c3 1 4 3 4 6H6z" fill="#5a3a22" stroke="#2a180a"/><path d="M6 8h7" stroke="#8a5a30" stroke-width="1.6"/><path d="M6 26h18" stroke="#1a0e06" stroke-width="2"/>'),
+  mains_nues: svg('<path d="M9 28V16l-2-5 2-1 3 4V6h2v8V5h2v9V6h2v9l1-6h2l-1 10-3 9z" fill="#d8b89a" stroke="#6a4a2e" stroke-width="1"/>'),
 };
 ICONS.potion = ICONS.potion_soins;
+
+// Silhouettes pâles des emplacements vides du mannequin (client/ui-sac.js).
+export const SLOT_ICONS = {
+  tete: ICONS.chaperon, cou: ICONS.chapelet, torse: ICONS.armure, cape: ICONS.cape, mains: ICONS.gants_cuir,
+  anneau1: ICONS.anneau_fer, anneau2: ICONS.anneau_fer, ceinture: ICONS.ceinture, bottes: ICONS.bottes,
+  main: ICONS.epee_longue, secondaire: ICONS.bouclier, distance: ICONS.arc_court,
+};
 
 export const icon = (id) => ICONS[id] ?? ICONS.inconnu;
 
