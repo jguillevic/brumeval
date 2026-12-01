@@ -583,11 +583,19 @@ export class Zone {
       }
     }
 
-    // Laisse : trop loin de son repaire, la créature rentre et récupère.
-    if (!m.ambush && dist(m, m.home) > def.leash) {
-      m.target = null; target = null;
-      if (!m.path.length) m.path = findPath(this.pworld, m.x, m.y, m.home.x, m.home.y) ?? [];
-      m.hp = m.hpMax;
+    // Laisse : trop loin de son repaire, la créature lâche prise et rentre. Elle garde ses blessures en chemin
+    // (les coups portés pendant le retour comptent) et ne récupère qu'une fois chez elle. Frappée en route, elle se
+    // retourne et se bat, sauf si elle est vraiment trop loin (au-delà de deux fois sa laisse) : elle rentre quand même.
+    const away = dist(m, m.home);
+    if (!m.ambush && away > def.leash && !m.returning) { m.returning = true; m.returnedAt = this.time; m.target = null; target = null; m.path = []; }
+    if (m.returning) {
+      const struck = (m.provokedAt ?? -1) > m.returnedAt && m.provoker && this.players.get(m.provoker);
+      if (struck && away <= def.leash * 2) { m.returning = false; m.target = m.provoker; target = struck; } // frappée en chemin : elle fait face
+      else {
+        m.target = null; target = null;
+        if (away < 1) { m.returning = false; m.hp = m.hpMax; m.path = []; } // rentrée au repaire : elle récupère
+        else if (!m.path.length) m.path = findPath(this.pworld, m.x, m.y, m.home.x, m.home.y) ?? [];
+      }
     }
 
     if (m.prone > 0) return;
@@ -833,6 +841,7 @@ export class Zone {
     m.hp -= dmg;
     const src = p ?? m;
     if (p && !m.target) m.target = p.id;
+    if (p) { m.provokedAt = this.time; m.provoker = p.id; } // frappée : une créature qui rentrait peut faire face (tickMonster)
     if (p && m.def.pack) this.callPack(m, p);
     if (m.lure && dmg > 0) { m.lure = null; if (p) this.log(p, `${m.def.name} lâche le pain et se retourne.`, 'warn'); }
     if (m.hp <= 0 && m.def.undeadFortitude && !m.fortitudeUsed && dmgType !== 'radiant' && !crit) {

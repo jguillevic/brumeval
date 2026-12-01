@@ -306,3 +306,31 @@ test('auberge, le jour : pas d’embuscade', () => {
   assert.equal([...zone.monsters.values()].filter((m) => m.ambush).length, 0);
   assert.notEqual(buildingAt(p.x, p.y) ?? OUTSIDE, OUTSIDE);
 });
+
+test('un monstre qui rentre au repaire garde ses blessures, se soigne chez lui, et fait face si on le frappe', () => {
+  const zone = new Zone('t', buildWorld(), { onSave: () => {}, rng: () => 0.5, startHour: 10 });
+  const p = zone.addPlayer(buildCharacter({ name: 'Aldric', species: 'nain', cls: 'guerrier', background: 'soldat',
+    scores: { for: 15, dex: 13, con: 14, int: 10, sag: 12, cha: 8 }, bonus: { mode: 'deux', plus2: 'for', plus1: 'con' } }), () => {});
+  const m = [...zone.monsters.values()].find((x) => x.type === 'loup');
+  p.x = 5; p.y = 5; // loin de tout
+  m.x = m.home.x + m.def.leash + 1; m.y = m.home.y; m.path = [];
+  zone.tickMonster(m, 0.1);
+  assert.ok(m.returning, 'trop loin : il rentre');
+  m.hp = m.hpMax - 3;
+  zone.tickMonster(m, 0.1);
+  assert.equal(m.hp, m.hpMax - 3, 'pas de soin en chemin');
+  // Frappé en chemin (pas trop loin) : il fait face.
+  p.x = m.x + 1; p.y = m.y;
+  zone.time += 1; // un peu plus tard sur le chemin du retour
+  zone.damageMonster(p, m, 2, 'tranchant', false, 'Épée');
+  assert.equal(m.hp, m.hpMax - 5, 'les dégâts comptent');
+  zone.tickMonster(m, 0.1);
+  assert.equal(m.returning, false);
+  assert.equal(m.target, p.id);
+  // Rentré chez lui sans être inquiété : il récupère.
+  p.x = 5; p.y = 5; m.target = null;
+  m.returning = true; m.returnedAt = zone.time + 1; m.x = m.home.x + 0.2; m.y = m.home.y;
+  zone.tickMonster(m, 0.1);
+  assert.equal(m.returning, false);
+  assert.equal(m.hp, m.hpMax);
+});
