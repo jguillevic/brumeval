@@ -7,7 +7,7 @@
 // Rien n'est gardé sans raison : `release()` retire une texture de Phaser et oublie l'image (le fichier reste dans le
 // cache du navigateur et du service worker, il revient vite).
 
-const CATALOG = new Map(); // clé -> { url, sheet?: { frameWidth, frameHeight }, frames?: { nom: { x, y, w, h } } }
+const CATALOG = new Map(); // clé -> { url, sheet?: { frameWidth, frameHeight }, frames?: { nom: { x, y, w, h, trim?: { w, h, x, y } } } }
 export function declare(key, url, opts = {}) { if (url) CATALOG.set(key, { url, ...opts }); }
 export const declared = (key) => CATALOG.has(key);
 export const catalogKeys = () => [...CATALOG.keys()];
@@ -99,7 +99,12 @@ export function ensureTexture(scene, key, priority = 10) {
   if (c.sheet) scene.textures.addSpriteSheet(key, img, c.sheet);
   else {
     const tex = scene.textures.addImage(key, img);
-    for (const [name, f] of Object.entries(c.frames ?? {})) tex.add(name, 0, f.x, f.y, f.w, f.h);
+    // Cadre rogné (planche serrée, voir scripts/prerendu-serrer.py) : `trim` replace le recadrage dans sa case d'origine,
+    // l'affichage et l'origine restent ceux de la case entière.
+    for (const [name, f] of Object.entries(c.frames ?? {})) {
+      const fr = tex.add(name, 0, f.x, f.y, f.w, f.h);
+      if (f.trim) fr.setTrim(f.trim.w, f.trim.h, f.trim.x, f.trim.y, f.w, f.h);
+    }
   }
   return true;
 }

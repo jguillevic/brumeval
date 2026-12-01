@@ -37,7 +37,16 @@ const COLS = 16;
 const ANIMS = { idle: [0, 4, 5, -1, true], run: [4, 8, 12, -1, false], swing: [12, 4, 12, 0, false] };
 
 // Planches déclarées au catalogue des textures (chargées à la demande, voir scene.sheetReady).
-for (const [key, url] of Object.entries(URLS)) declare(`pr_${key}`, url, { sheet: { frameWidth: META[key].w, frameHeight: META[key].h } });
+// Planche serrée (META[key].frames, scripts/prerendu-serrer.py) : un cadre rogné par pose, numéroté comme la grille
+// (ligne × 16 + colonne) ; sinon, ancienne grille de cases égales.
+for (const [key, url] of Object.entries(URLS)) declare(`pr_${key}`, url, sheetFrames(META[key]));
+
+export function sheetFrames(m) {
+  if (!m.frames) return { sheet: { frameWidth: m.w, frameHeight: m.h } };
+  const frames = {};
+  m.frames.forEach(([x, y, w, h, dx, dy], i) => { frames[i] = { x, y, w, h, trim: { w: m.w, h: m.h, x: dx, y: dy } }; });
+  return { frames };
+}
 
 // Animations d'une planche (à créer quand sa texture arrive dans Phaser, à retirer avant de la décharger).
 export function createPrerenduAnims(scene, key) {

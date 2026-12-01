@@ -40,6 +40,10 @@ const DOOR_SHAPE = { defaut: { w0: 0.08, w1: 0.92, h: 66, lift: 0 }, eglise: { w
 const TW = 64, TH = 32;
 const AREA_DEPTH = 200010; // aperçu et effet des sorts de zone : au-dessus de l’obscurité (200000), comme un repère de visée
 const FAR = 26; // au-delà (en cases), une entité n'a pas de vue : elle est hors de l'écran
+const FAR_PREFETCH = 42; // jusque-là (en cases), la planche d'une entité lointaine est déjà téléchargée et décodée
+// Délai avant de libérer une texture devenue inutile (ms) : un villageois qui sort de l'écran et revient, ou un bâtiment
+// au bord de la vue, ne repassent pas par un nouveau téléversement (une vingtaine de ms, soit une saccade).
+const HOLD_SHEET = 45000, HOLD_BUILDING = 15000;
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
 const unIso = (sx, sy) => ({ x: (sx / (TW / 2) + sy / (TH / 2)) / 2, y: (sy / (TH / 2) - sx / (TW / 2)) / 2 });
 // Points de test des silhouettes (tableau réutilisé à chaque appel).
@@ -514,9 +518,14 @@ class WorldScene extends Phaser.Scene {
       if (bl.insideBuilt && bl.keys?.int) used.add(bl.keys.int);
     }
     for (const v of this.views.values()) if (v.pr || v.sheet) used.add(`pr_${v.pr ?? v.sheet}`);
+    const lastUse = (this.texLastUse ??= new Map());
     for (const key of this.textures.getTextureKeys()) {
-      if (used.has(key) || !declared(key) || BASE_TEXTURES.includes(key)) continue;
+      if (used.has(key) || !declared(key) || BASE_TEXTURES.includes(key)) { lastUse.delete(key); continue; }
       if (!key.startsWith('bat_') && !key.startsWith('pr_')) continue;
+      // Inutile depuis peu : gardée encore un moment.
+      if (!lastUse.has(key)) lastUse.set(key, time);
+      if (time - lastUse.get(key) < (key.startsWith('pr_') ? HOLD_SHEET : HOLD_BUILDING)) continue;
+      lastUse.delete(key);
       if (key.startsWith('pr_')) removePrerenduAnims(this, key.slice(3));
       else forgetMask(key);
       release(this, key);
@@ -790,8 +799,15 @@ class WorldScene extends Phaser.Scene {
   upsert(id, kind, data) {
     let v = this.views.get(id);
     if (!v) {
-      // Entité lointaine : pas de vue (ni de planche en mémoire) tant qu'elle ne s'approche pas.
-      if (id !== this.myId && this.distance(data) > FAR) return;
+      // Entité lointaine : pas de vue (ni de planche en mémoire graphique) tant qu'elle ne s'approche pas. Un peu avant,
+      // l'image de sa planche est téléchargée et décodée : à son arrivée, il ne reste que le téléversement.
+      if (id !== this.myId && this.distance(data) > FAR) {
+        if (kind !== 'loot' && kind !== 'lore' && this.distance(data) < FAR_PREFETCH) {
+          const pr = prerenduKey(this, kind, data);
+          if (pr) request(`pr_${pr}`, 25).catch(() => {});
+        }
+        return;
+      }
       const pr = kind === 'loot' || kind === 'lore' ? null : this.sheetFor(kind, data);
       if (pr === false) return;
       // Dépouille d'un monstre ou d'un joueur : sa planche (le corps couché) ; repli sur le sac et le crâne si elle manque.
