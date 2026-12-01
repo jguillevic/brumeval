@@ -46,8 +46,8 @@ const MUSIC = {
   exploration: { url: urlExploration, loop: 108.0000, gain: 0.95 },
   ruines: { url: urlRuines, loop: 86.8172, gain: 1 },
   combat: { url: urlCombat, loop: 60.0004, gain: 0.9 },
-  // Écran titre (accueil, création, « Continuer ») : le thème sombre des ruines, qu'on ne réentend qu'au Glas.
-  titre: { url: urlRuines, loop: 86.8172, gain: 0.9 },
+  // Écran titre (accueil, création, « Continuer ») : thème propre, synthétisé hors ligne (voir renderTitleTheme).
+  titre: { synth: () => renderTitleTheme(), gain: 1 },
 };
 const SAMPLES = { vent: urlVent, feu: urlFeu, corbeaux: urlCorbeaux, treuil: urlTreuil, porte: urlPorte, or: urlOr, niveau: urlNiveau, soin: urlSoin, pas1: urlPas1, pas2: urlPas2, pas3: urlPas3, pas4: urlPas4 };
 const LOOPS = { vent: 30, feu: 4 }; // échantillons en boucle : durée exacte
@@ -311,6 +311,274 @@ function babbleBuffer(ctx, seconds = 9, voices = 5) {
   return b;
 }
 
+// ------------------------------------------------------------------ thème de l'écran titre
+// « Les Cloches de Cendre » : composé ici, synthétisé hors ligne (aucun fichier audio) en un tampon stéréo qui boucle
+// sans couture, puis lu comme les autres musiques (fondus, réglage du son). Ré dorien, 60 à la noire, trois sections
+// de 48 s : A, l'appel (glas lointain, bourdon de vielle, le luth entre) ; B, la complainte (l'orgue chante, le luth
+// répond) ; C, les sept coups à rebours (la résonance monte avant l'attaque, le septième se fend), puis un dernier
+// glas qui ne finit pas de résonner. Partout, le bourdon et le souffle de la cendre. Chaque rendu tire ses variantes
+// (ordre des phrases, ornements, rubato, instants des cloches) : d'une visite à l'autre, le thème n'est pas tout à
+// fait le même.
+export const TITLE_LOOP = 144; // durée exacte de la boucle (s)
+const TITLE_RATE = 24000; // fréquence d'échantillonnage du rendu : thème grave et sombre, mémoire divisée par deux
+const TITLE_PEAK = 0.85; // crête visée après normalisation (≈ −1,4 dBFS, comme les pistes de Flare) : jamais de saturation
+const TITLE_RMS = 0.1; // sonie visée (RMS), celle des pistes de Flare (0,098 à 0,101)
+// Hauteurs (Hz) : ré dorien, du ré grave au la aigu.
+const NOTE = {
+  D2: 73.42, F2: 87.31, G2: 98, A2: 110, C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196, A3: 220, B3: 246.94,
+  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392, A4: 440,
+};
+// Phrases du luth (quatre mesures à trois temps) : [temps, note] pour la mélodie, puis la basse pincée.
+const LUTE_PHRASES = {
+  question: { mel: [[0, 'A3'], [1, 'D4'], [2, 'E4'], [3, 'F4'], [5, 'E4'], [6, 'D4'], [7, 'C4'], [8, 'A3'], [9, 'D4']],
+    bass: [[0, 'D3'], [3, 'A2'], [6, 'C3'], [9, 'D3']] },
+  reponse: { mel: [[0, 'F4'], [1, 'G4'], [2, 'A4'], [3, 'G4'], [4, 'F4'], [5, 'E4'], [6, 'F4'], [7.5, 'E4'], [8, 'C4'], [9, 'D4']],
+    bass: [[0, 'D3'], [3, 'C3'], [6, 'F2'], [9, 'D3']] },
+  complainte: { mel: [[0, 'D4'], [1, 'C4'], [2, 'A3'], [3, 'B3'], [4.5, 'A3'], [5, 'G3'], [6, 'F3'], [7, 'E3'], [8, 'F3'], [9, 'D3']],
+    bass: [[0, 'D3'], [3, 'G2'], [6, 'A2'], [9, 'D2']] },
+  attente: { mel: [[0, 'A3'], [1.5, 'C4'], [2, 'D4'], [3, 'E4'], [4, 'D4'], [5, 'C4'], [6, 'A3'], [8, 'G3'], [9, 'A3']],
+    bass: [[0, 'D3'], [3, 'C3'], [6, 'F2'], [9, 'A2']] },
+};
+// Chant de l'orgue (section B) : [début, durée, note], en secondes depuis le début de la section.
+const ORGAN_LINE = [[2, 9, 'A3'], [10, 7, 'G3'], [16, 7, 'F3'], [22, 6, 'E3'], [27, 15, 'D3']];
+// Niveau du bourdon le long de la boucle : [instant (s), niveau] ; même niveau aux deux bouts.
+const DRONE_CURVE = [[0, 0.75], [40, 0.9], [50, 0.95], [92, 0.95], [99, 0.65], [121.5, 0.95], [123, 0.25], [131, 0.35], [144, 0.75]];
+// Souffle de la cendre : plus présent quand le reste se tait.
+const ASH_CURVE = [[0, 0.8], [46, 0.6], [96, 0.6], [122, 0.7], [126, 1.25], [138, 1.1], [144, 0.8]];
+
+// Générateur pseudo-aléatoire à graine (mulberry32) : une graine donne toujours les mêmes choix (phrases, ornements,
+// instants) ; seuls le grain du bruit et les infimes désaccords des cloches changent.
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// Les nappes se répètent toutes les 48 s (un tiers de la boucle) ; leurs niveaux suivent les courbes sur toute la boucle.
+const BED_PERIOD = TITLE_LOOP / 3;
+// Fréquence arrondie à un nombre entier de cycles sur la période : le bourdon reprend exactement en phase.
+const onBed = (f) => Math.max(1, Math.round(f * BED_PERIOD)) / BED_PERIOD;
+function curveAt(curve, m) {
+  m = ((m % TITLE_LOOP) + TITLE_LOOP) % TITLE_LOOP;
+  for (let i = 1; i < curve.length; i++) {
+    const [t1, v1] = curve[i], [t0, v0] = curve[i - 1];
+    if (m <= t1) return v0 + (v1 - v0) * (m - t0) / (t1 - t0);
+  }
+  return curve[0][1];
+}
+async function renderOffline(ctx) {
+  const p = ctx.startRendering();
+  return p?.then ? p : new Promise((ok) => { ctx.oncomplete = (e) => ok(e.renderedBuffer); });
+}
+// Rendu avec des événements créés juste à temps : le rendu s'interrompt toutes les `chunk` secondes (suspend) pour créer
+// les nœuds de la tranche qui vient. Créés tous d'avance, des centaines de nœuds en attente coûteraient du calcul
+// pendant tout le rendu (plusieurs fois plus lent dans Chromium).
+async function renderScheduled(ctx, queue, chunk = 2) {
+  const groups = new Map();
+  for (const [t, fn] of queue) {
+    const c = ctx.suspend ? Math.max(0, Math.floor(t / chunk) * chunk) : 0;
+    if (!groups.has(c)) groups.set(c, []);
+    groups.get(c).push(fn);
+  }
+  for (const [c, fns] of groups) {
+    if (c === 0) fns.forEach((fn) => fn());
+    else ctx.suspend(c).then(() => { fns.forEach((fn) => fn()); ctx.resume(); });
+  }
+  return renderOffline(ctx);
+}
+
+// Nappes continues (bourdon de vielle, orgue grave, souffle de la cendre) : périodiques sur BED_PERIOD (fréquences et
+// oscillations lentes arrondies, bruit de 4 s), rendues une seule fois avec une avance `pre` (filtres établis), puis
+// refermées par un fondu enchaîné de `xf` secondes. Quatre canaux : bourdon (gauche, droite), cendre (gauche, droite),
+// pour que le mixage leur applique séparément leur courbe de niveau. Sans réverbération : elles sont diffuses
+// d’elles-mêmes, et une convolution de plus doublerait le temps de calcul.
+async function renderTitleBeds(OAC, sr, pre, xf) {
+  const len = pre + BED_PERIOD + xf;
+  const ctx = new OAC(4, Math.ceil(len * sr), sr);
+  ctx.destination.channelCount = 4; ctx.destination.channelInterpretation = 'discrete';
+  const merger = ctx.createChannelMerger(4); merger.connect(ctx.destination);
+  const toChannels = (node, first) => {
+    const split = ctx.createChannelSplitter(2); node.connect(split);
+    split.connect(merger, 0, first); split.connect(merger, 1, first + 1);
+  };
+  const osc = (type, f, out, gain, detune = 0) => {
+    const o = ctx.createOscillator(); o.type = type; o.frequency.value = onBed(f) + detune;
+    const g = ctx.createGain(); g.gain.value = gain; o.connect(g).connect(out); o.start(0); return o;
+  };
+  const lfo = (cycles, depth, param) => { // `cycles` oscillations par période
+    const o = ctx.createOscillator(); o.frequency.value = cycles / BED_PERIOD;
+    const g = ctx.createGain(); g.gain.value = depth; o.connect(g).connect(param); o.start(0);
+  };
+  // Vielle à roue : ré et la en dents de scie, désaccordés (battements lents), filtrés ; une pointe nasale.
+  const drone = ctx.createGain(); drone.gain.value = 0.055; drone.channelCount = 2; drone.channelCountMode = 'explicit';
+  // Le timbre respire (une fois toutes les 24 s) : deux filtres fixes, sombre et clair, mélangés par une oscillation
+  // de leurs volumes (moduler la fréquence d'un filtre le recalculerait à chaque échantillon : trop lent).
+  const nasal = ctx.createBiquadFilter(); nasal.type = 'peaking'; nasal.frequency.value = 1050; nasal.Q.value = 2.5; nasal.gain.value = 5;
+  nasal.connect(drone);
+  const vIn = ctx.createGain();
+  for (const [cut, sign] of [[420, 1], [950, -1]]) {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; lp.Q.value = 0.8;
+    const g = ctx.createGain(); g.gain.value = sign > 0 ? 0.6 : 0.4; lfo(2, 0.4 * sign, g.gain);
+    vIn.connect(lp).connect(g).connect(nasal);
+  }
+  const vPan = ctx.createStereoPanner(); vPan.pan.value = -0.12;
+  const vPan2 = ctx.createStereoPanner(); vPan2.pan.value = 0.12;
+  vPan.connect(vIn); vPan2.connect(vIn);
+  osc('sawtooth', NOTE.D2, vPan, 0.5); osc('sawtooth', NOTE.D2, vPan2, 0.45, 7 / BED_PERIOD);
+  osc('sawtooth', NOTE.A2, vPan2, 0.28); osc('sawtooth', NOTE.D3, vPan, 0.12, 5 / BED_PERIOD);
+  // Orgue grave : un ré presque pur, sous la vielle.
+  osc('sine', NOTE.D2 / 2, drone, 0.3); osc('sine', NOTE.D2, drone, 0.35);
+  toChannels(drone, 0);
+  // Souffle de la cendre : bruit filtré qui monte et retombe (trois bandes, chacune avec sa propre lenteur).
+  const noise = noiseBuffer(ctx, 4);
+  const ash = ctx.createGain(); ash.gain.value = 0.05; ash.channelCount = 2; ash.channelCountMode = 'explicit';
+  for (const [freq, q, pan, cycles, offset] of [[480, 0.7, -0.4, 2, 0], [900, 0.6, 0.35, 3, 1.3], [1600, 0.9, 0, 5, 2.6]]) {
+    const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = q;
+    const g = ctx.createGain(); g.gain.value = 0.5; lfo(cycles, 0.45, g.gain);
+    const p = ctx.createStereoPanner(); p.pan.value = pan;
+    s.connect(bp).connect(g).connect(p).connect(ash); s.start(0, offset);
+  }
+  const hiss = ctx.createBufferSource(); hiss.buffer = noise; hiss.loop = true;
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 5200;
+  const hg = ctx.createGain(); hg.gain.value = 0.12; hiss.connect(hp).connect(hg).connect(ash); hiss.start(0, 1);
+  toChannels(ash, 2);
+  return renderOffline(ctx);
+}
+
+// Événements (cloches, luth, orgue, coups à rebours, braises) : placés dans [0, boucle), rendus avec leur queue, que
+// l'on replie ensuite sur le début (la résonance de la fin de boucle sonne par-dessus son commencement).
+async function renderTitleEvents(OAC, sr, tail, rnd, reversed) {
+  const len = TITLE_LOOP + tail;
+  const ctx = new OAC(2, Math.ceil(len * sr), sr);
+  const r = (a, b) => a + rnd() * (b - a);
+  const queue = [], later = (t, fn) => queue.push([t, fn]); // les tirages au sort se font tout de suite, les nœuds plus tard
+  const master = ctx.createGain(); master.connect(ctx.destination);
+  const rev = ctx.createConvolver(); rev.buffer = impulse(ctx, 4.5, 2.2);
+  const revIn = ctx.createGain(); revIn.gain.value = 0.5; revIn.connect(rev).connect(master);
+  const bus = ({ gain = 1, pan = 0, cutoff = 20000, wet = 0 } = {}) => {
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cutoff;
+    const g = ctx.createGain(); g.gain.value = gain;
+    const p = ctx.createStereoPanner(); p.pan.value = pan;
+    f.connect(g).connect(p).connect(master);
+    if (wet) { const w = ctx.createGain(); w.gain.value = wet; p.connect(w).connect(revIn); }
+    return f;
+  };
+  const noise = noiseBuffer(ctx, 2);
+  // Glas lointain : la cloche fêlée du village (sol grave), très loin, longue, noyée dans la réverbération.
+  const glas = bus({ gain: 0.16, pan: -0.25, cutoff: 1300, wet: 1.1 });
+  const toll = (t, length = 1.5, gain = 1) => later(t, () => synthBell(ctx, glas, t, { f: 98, noise, cracked: 0.8, length, gain }));
+  // Luth : cordes pincées, un peu de rubato, parfois un ornement (petite note un ton au-dessus, juste avant).
+  const plucks = new Map(), lute = bus({ gain: 0.42, pan: 0.18, cutoff: 2600, wet: 0.45 });
+  const pluck = (t, name, gain, f = NOTE[name]) => later(t, () => playBuffer(ctx, lute, t, pluckBuffer(ctx, f, plucks), { gain, dur: 2.1 }));
+  const steps = Object.keys(NOTE);
+  const phrase = (t0, key, gain = 1) => {
+    const { mel, bass } = LUTE_PHRASES[key];
+    for (const [beat, name] of mel) {
+      const t = t0 + beat + r(-0.03, 0.04) + (beat === 9 ? r(0.05, 0.2) : 0); // la dernière note s'attarde
+      const v = gain * r(0.62, 0.8) * (beat % 3 === 0 ? 1.1 : 1);
+      if (rnd() < 0.16 && beat > 0) {
+        const up = steps[Math.min(steps.length - 1, steps.indexOf(name) + 1)];
+        pluck(t - 0.11, up, v * 0.5);
+      }
+      pluck(t, name, v);
+    }
+    for (const [beat, name] of bass) {
+      const t = t0 + beat + r(-0.01, 0.01);
+      pluck(t, name, gain * 0.42, NOTE[name] / 2);
+      if (beat === 0) pluck(t + 0.045, name, gain * 0.28); // accord égrené
+    }
+  };
+  // Orgue : un chant tenu, trois sinus par note, vibrato lent ; montée et extinction douces.
+  const organ = bus({ gain: 0.06, pan: -0.1, cutoff: 1900, wet: 0.7 });
+  const pipe = (t, dur, f) => later(t, () => {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 1.8);
+    g.gain.setValueAtTime(1, t + dur - 0.5); g.gain.linearRampToValueAtTime(0, t + dur + 2.2);
+    g.connect(organ);
+    const vib = ctx.createOscillator(); vib.frequency.value = 4.6; const vg = ctx.createGain(); vg.gain.value = f * 0.003;
+    vib.connect(vg); vib.start(t); vib.stop(t + dur + 2.3);
+    for (const [h, a] of [[1, 1], [2, 0.32], [3, 0.12], [4, 0.05]]) {
+      const o = ctx.createOscillator(); o.frequency.value = f * h; vg.connect(o.frequency);
+      const a2 = ctx.createGain(); a2.gain.value = a; o.connect(a2).connect(g); o.start(t); o.stop(t + dur + 2.3);
+    }
+  });
+  // Braises : de rares crépitements, très bas.
+  const embers = bus({ gain: 0.5, pan: 0, cutoff: 9000, wet: 0.2 });
+  for (let t = r(2, 6); t < TITLE_LOOP - 1; t += r(2.5, 7)) {
+    const opts = { type: 'highpass', freq: r(3000, 6000), q: 0.7, peak: r(0.01, 0.025), dur: r(0.008, 0.02) };
+    later(t, () => noiseBurst(ctx, noise, embers, t, opts));
+  }
+
+  // A — l'appel (0–48 s).
+  for (const at of [1, 13, 25, 37]) toll(at + r(-0.4, 0.4));
+  const [a1, a2] = rnd() < 0.5 ? ['question', 'reponse'] : ['question', 'attente'];
+  phrase(15 + r(0, 0.5), a1); phrase(27.5 + r(0, 0.4), a2, 0.95);
+  // B — la complainte (48–96 s).
+  toll(49 + r(-0.3, 0.3), 1.3, 0.85); toll(85 + r(-0.3, 0.3), 1.3, 0.8);
+  for (const [t, dur, name] of ORGAN_LINE) pipe(48 + t, dur, NOTE[name]);
+  const bOrder = rnd() < 0.5 ? ['complainte', 'reponse', 'question'] : ['complainte', 'attente', 'reponse'];
+  bOrder.forEach((k, i) => phrase(51 + i * 12 + r(0, 0.3), k, i === 2 ? 0.85 : 1));
+  // C — les sept coups à rebours (96–144 s) : chaque coup est la cloche retournée, sa résonance monte jusqu'à l'attaque.
+  if (reversed.rebours) {
+    const rb = bus({ gain: 0.36, pan: 0.05, cutoff: 3200, wet: 0.9 });
+    const first = 104 + r(-0.5, 0.5);
+    for (let i = 0; i < 7; i++) {
+      const buf = i === 6 && reversed.fendu ? reversed.fendu : reversed.rebours;
+      const attack = first + i * 2.9;
+      const rate = 1 - i * 0.004; // chaque coup un peu plus grave
+      const start = attack - (buf.duration - 0.03) / rate;
+      later(start, () => playBuffer(ctx, rb, start, buf, { gain: 0.55 + i * 0.07, rate }));
+    }
+  }
+  toll(127 + r(-0.3, 0.3), 2.2, 0.9); // le glas qui ne finit pas de résonner
+  phrase(133 + r(0, 0.3), 'attente', 0.6); // le luth revient, à peine : il rouvre la boucle
+  return renderScheduled(ctx, queue);
+}
+
+// Rend le thème complet : AudioBuffer stéréo d'exactement TITLE_LOOP secondes, prêt à boucler.
+export async function renderTitleTheme({ seed = (Math.random() * 2 ** 32) >>> 0, sampleRate = TITLE_RATE } = {}) {
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OAC) throw new Error('OfflineAudioContext indisponible');
+  const rnd = seeded(seed), sr = sampleRate, pre = 1, xf = 8, tail = 16;
+  const [rebours, fendu] = await Promise.all([renderReversedBell(sr, false), renderReversedBell(sr, true)]);
+  const [beds, events] = await Promise.all([
+    renderTitleBeds(OAC, sr, pre, xf),
+    renderTitleEvents(OAC, sr, tail, rnd, { rebours, fendu }),
+  ]);
+  const n = Math.round(TITLE_LOOP * sr), nb = Math.round(BED_PERIOD * sr), P = Math.round(pre * sr), X = Math.round(xf * sr);
+  // Niveaux du bourdon et de la cendre, lus dans leurs courbes (un point toutes les 10 ms, interpolé).
+  const step = Math.round(sr / 100), lv = (curve) => Float32Array.from({ length: Math.ceil(n / step) + 2 }, (_, j) => curveAt(curve, j * step / sr));
+  const droneLv = lv(DRONE_CURVE), ashLv = lv(ASH_CURVE);
+  const at = (arr, i) => { const j = i / step, j0 = Math.floor(j); return arr[j0] + (arr[j0 + 1] - arr[j0]) * (j - j0); };
+  // Une période de nappes bouclable : fondu enchaîné entre la fin (qui précède le début) et le début.
+  const bedLoop = (ch) => {
+    const b = beds.getChannelData(ch), o = new Float32Array(nb);
+    for (let i = 0; i < nb; i++) o[i] = i < X ? b[P + i] * (i / X) + b[P + nb + i] * (1 - i / X) : b[P + i];
+    return o;
+  };
+  const out = new OAC(2, n, sr).createBuffer(2, n, sr);
+  let peak = 1e-9, sum = 0;
+  for (let ch = 0; ch < 2; ch++) {
+    const dr = bedLoop(ch), as = bedLoop(ch + 2), e = events.getChannelData(ch), o = out.getChannelData(ch);
+    for (let i = 0; i < n; i++) {
+      const k = i % nb;
+      // Événements : la queue qui dépasse la boucle est repliée sur son début.
+      const ev = e[i] + (n + i < e.length ? e[n + i] : 0);
+      const v = o[i] = dr[k] * at(droneLv, i) + as[k] * at(ashLv, i) + ev;
+      peak = Math.max(peak, Math.abs(v)); sum += v * v;
+    }
+  }
+  // Normalisation : la sonie visée, sans jamais dépasser la crête visée.
+  const k = Math.min(TITLE_RMS / Math.sqrt(sum / (2 * n)), TITLE_PEAK / peak);
+  for (let ch = 0; ch < 2; ch++) { const o = out.getChannelData(ch); for (let i = 0; i < n; i++) o[i] *= k; }
+  return out;
+}
+
 // ------------------------------------------------------------------ moteur
 class SoundEngine {
   constructor() {
@@ -394,7 +662,8 @@ class SoundEngine {
   // ---------------------------------------------------------------- musique
   musicBuffer(name) {
     if (!this.musicCache.has(name)) {
-      const p = loadBuffer(this.ctx, MUSIC[name].url);
+      const def = MUSIC[name];
+      const p = def.synth ? def.synth() : loadBuffer(this.ctx, def.url);
       p.catch(() => this.musicCache.delete(name));
       this.musicCache.set(name, p);
       // Mémoire : une piste décodée pèse ~20 Mo ; on garde les trois dernières (une seule, plus celle en fondu,
@@ -407,6 +676,13 @@ class SoundEngine {
       }
     } else { const p = this.musicCache.get(name); this.musicCache.delete(name); this.musicCache.set(name, p); }
     return this.musicCache.get(name);
+  }
+
+  // Prépare une musique synthétisée avant tout geste (un rendu hors ligne n'a pas besoin du contexte audio) :
+  // le thème de l'écran titre est prêt au premier clic. Rien si la musique est coupée.
+  prepare(name) {
+    if (!MUSIC[name]?.synth || this.mode !== 'tout') return;
+    this.musicBuffer(name).catch((e) => console.warn('musique', name, e));
   }
 
   play(name) {
@@ -430,7 +706,8 @@ class SoundEngine {
       this.resumeAt[o.name] = { pos: (t - o.started) % o.loop, at: t };
     }
     // Chromium/Firefox retirent le délai de l'encodeur (durée = boucle) ; sinon on saute le silence de tête.
-    const { start, end, loop } = loopPoints(buf, def.loop);
+    // Thème synthétisé : le tampon est la boucle exacte.
+    const { start, end, loop } = def.synth ? { start: 0, end: buf.duration, loop: buf.duration } : loopPoints(buf, def.loop);
     const src = c.createBufferSource();
     src.buffer = buf; src.loop = true; src.loopStart = start; src.loopEnd = end;
     const g = c.createGain();
@@ -1052,5 +1329,5 @@ export async function renderDemo(seconds = 88, sampleRate = 44100) {
 }
 
 if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug')) {
-  window.__audio = { audio, state: () => audio.debugState(), renderDemo };
+  window.__audio = { audio, state: () => audio.debugState(), renderDemo, renderTitleTheme };
 }

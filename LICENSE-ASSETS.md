@@ -167,7 +167,7 @@ Les fichiers modifiés issus d'œuvres **CC-BY-SA 3.0** restent sous **CC-BY-SA 
 | `musique-village.mp3` (village de jour) | `music/town_theme.ogg` | 23,57 s → 148,22 s (boucle de 124,66 s) | remaxim | CC-BY-SA 3.0 | https://opengameart.org/content/town-theme |
 | `musique-nuit.mp3` (nuit) | `music/safe_room_theme.ogg` | 3,14 s → 93,49 s (90,35 s) | remaxim | CC-BY-SA 3.0 | https://opengameart.org/content/safe-room-theme |
 | `musique-exploration.mp3` (landes, forêt) | `music/forest_theme.ogg` (« Creepy Forest ») | 30,98 s → 138,98 s (108 s) | Brandon Morris (Augmentality) | CC-BY 3.0 | https://opengameart.org/content/creepy-forest-f |
-| `musique-ruines.mp3` (ruines du Glas, et écran titre) | `music/dungeon_theme.ogg` | 15,98 s → 102,79 s (86,82 s) | remaxim | CC-BY-SA 3.0 | https://opengameart.org/content/dungeon-theme |
+| `musique-ruines.mp3` (ruines du Glas) | `music/dungeon_theme.ogg` | 15,98 s → 102,79 s (86,82 s) | remaxim | CC-BY-SA 3.0 | https://opengameart.org/content/dungeon-theme |
 | `musique-combat.mp3` (combat) | `music/battle_theme.ogg` | 29,95 s → 89,95 s (60 s) | remaxim | CC-BY-SA 3.0 | https://opengameart.org/content/battle-theme |
 
 ## Ambiance et bruitages
@@ -189,3 +189,7 @@ Les fichiers modifiés issus d'œuvres **CC-BY-SA 3.0** restent sous **CC-BY-SA 
 Cloche de l'église (partiels inharmoniques désaccordés), marteau sur l'enclume et trempe, chouette, loups, luth (corde pincée Karplus-Strong),
 rumeur de conversations de l'auberge (voix de synthèse à formants), verres, eau du puits, pluie, coups d'arme, chocs, éclats de cloche, tonnerre,
 réverbération : aucune ressource tierce, même licence que le code.
+
+**Musique de l'écran titre** (« Les Cloches de Cendre », `renderTitleTheme`) : composée pour Brumeval et synthétisée dans le navigateur
+(glas lointain, bourdon de vielle et d'orgue, luth, orgue, sept coups de cloche à rebours, souffle de la cendre) ; aucun fichier audio,
+même licence que le code.
