@@ -46,6 +46,8 @@ export const VALUE = {
   dent_loup: 5,
   os_grave: 8,
   eclat_cloche: 12,
+  arc_court: 25,        // armes à distance (shared/rules.js) : Fennec vend l’arc, Garin l’arbalète
+  arbalete_legere: 35,
 };
 
 export function buyPrice(item, rep) {
@@ -65,13 +67,13 @@ export function sellPrice(item, rep) {
 export const SHOPS = {
   fennec: {
     npc: 'fennec', place: 'echoppe', name: 'L\'échoppe de Fennec', day: true,
-    stock: { potion_soins: 3, chandelle: 6, sel: 4 },
+    stock: { potion_soins: 3, chandelle: 6, sel: 4, arc_court: 1 },
     refuses: ['eclat_cloche'],
     refuseText: 'Ça ? Gardez-le. Je ne touche pas au bronze de là-haut.',
   },
   garin: {
     npc: 'garin', place: 'forge', name: 'La forge de Garin',
-    stock: { pierre_aiguiser: 3, clochette: 3, potion_soins: 1 },
+    stock: { pierre_aiguiser: 3, clochette: 3, potion_soins: 1, arbalete_legere: 1 },
     refuses: ['chandelle', 'sel'],
     refuseText: 'Je suis forgeron, pas épicier.',
   },

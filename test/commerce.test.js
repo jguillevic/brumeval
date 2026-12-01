@@ -173,3 +173,10 @@ test('Garin à la forge rachète le bronze du Glas', () => {
   assert.equal(p.char.gold, gold + sellPrice('eclat_cloche', 10));
   assert.equal(p.char.inventory.eclat_cloche, undefined);
 });
+
+test('les armes de jet s’achètent : l’arc chez Fennec, l’arbalète chez Garin', async () => {
+  const { SHOPS, VALUE } = await import('../shared/commerce.js');
+  assert.ok(SHOPS.fennec.stock.arc_court >= 1);
+  assert.ok(SHOPS.garin.stock.arbalete_legere >= 1);
+  assert.ok(VALUE.arc_court > 0 && VALUE.arbalete_legere > 0, 'elles ont un prix (et se revendent)');
+});
