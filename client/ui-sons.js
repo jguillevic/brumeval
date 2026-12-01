@@ -64,7 +64,9 @@ export function installUiSounds(audio) {
 
 // Musique de l'écran titre : le navigateur interdit le son avant un geste, elle démarre donc au premier clic ou à la
 // première touche tant que l'écran titre est affiché ; l'entrée en jeu l'enchaîne en fondu sur la musique du monde.
+// Le thème (synthétisé hors ligne) se calcule dès maintenant, sans attendre ce geste.
 export function installTitleMusic(audio, onTitle) {
+  if (onTitle()) audio.prepare('titre');
   const start = () => {
     if (!onTitle()) return;
     audio.unlock();
