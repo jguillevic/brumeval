@@ -510,6 +510,11 @@ net.handlers.fx = (m) => {
   else if (m.kind === 'heal' && m.dst === game.myId) audio.sfx('soin');
   else if (m.src === game.myId) audio.sfx(m.kind === 'crit' ? 'critique' : m.kind === 'miss' ? 'rate' : 'coup');
 };
+// Sort de zone (Mains brûlantes, Fracassement) : la forme s'embrase ou tremble dans la scène.
+net.handlers.zone = (m) => {
+  game.scene?.showZone(m);
+  audio.sfx(m.fx === 'tonnerre' ? 'tonnerre' : 'coup');
+};
 net.handlers.bark = (m) => {
   game.scene?.showBark(m.id, m.text);
   audio.sfx('parole');
@@ -659,7 +664,7 @@ function openBarMenu(index, anchor) {
     bar[index] = id;
     saveBar(c, bar); menu.remove(); renderHotbar();
   };
-  for (const id of barChoices(c.cls)) {
+  for (const id of barChoices(c.cls, c.inventory)) {
     const b = el('button', { type: 'button', className: game.bar[index] === id ? 'on' : '', role: 'menuitem' });
     b.innerHTML = `<span class="face">${icon(id)}</span><span>${ABILITY_DEFS[id].name}</span>`;
     b.addEventListener('click', () => pick(id));
@@ -810,7 +815,15 @@ function useKey(key) {
   const id = key === '9' ? 'potion' : game.bar?.[Number(key) - 1];
   if (!id) return;
   const def = ABILITY_DEFS[id];
-  const target = def.ally ? (game.allyTarget ?? null) : (game.scene?.targetId ?? null);
+  // Sort de zone : on vise au sol (aperçu du cercle ou du cône sous la souris), Échap ou clic droit pour annuler.
+  if (def.kind === 'area') {
+    if (game.scene?.aim?.id === id) { game.scene.cancelAim(); return; }
+    game.scene?.startAim(id, def, (x, y) => { net.send({ t: 'ability', key: id, x, y }); say('attack'); });
+    addLog(`${def.name} : ${def.shape === 'cone' ? 'choisissez la direction' : 'choisissez où frapper'} (Échap pour annuler).`, 'system');
+    return;
+  }
+  // Ennemi visé : celui sous la souris d'abord (tir à l'arc sans s'approcher), sinon la cible choisie.
+  const target = def.ally ? (game.allyTarget ?? null) : (game.scene?.hoveredMonster() ?? game.scene?.targetId ?? null);
   net.send({ t: 'ability', key: id, target });
   if (id !== 'potion' && !def.ally && !def.instant) say('attack');
 }
@@ -838,6 +851,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'k' || e.key === 'K') $('#quests-toggle').click();
   if (e.key === 'm' || e.key === 'M') $('#sound-toggle').click();
   if (e.key === 'j' || e.key === 'J') $('#log-toggle').click();
+  if (e.key === 'Escape' && game.scene?.aim) { game.scene.cancelAim(); return; } // visée d'un sort de zone
   if (e.key === 'Escape') {
     // Dialogue obligatoire : Échap ne ferme rien et n'ouvre pas le menu, il rappelle seulement qu'il faut répondre.
     if (game.dlgLocked && !$('#dialogue').classList.contains('hidden')) { net.handlers.dlgLocked(); return; }

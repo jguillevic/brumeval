@@ -52,18 +52,21 @@ export function tipContent(info, me, myHpMax) {
 
 // ------------------------------------------------------------------ barre de raccourcis (touches 1 à 4)
 export const BAR_SIZE = 4;
-// Actions qu'on peut mettre dans la barre : capacités de la classe, attaque manuelle, potion.
-export function barChoices(cls) {
+// Actions apportées par un objet du sac (arc court → « Tir à l'arc », arbalète légère → « Tir à l'arbalète »).
+export const itemActions = (inventory = {}) => Object.keys(ABILITY_DEFS).filter((id) => ABILITY_DEFS[id].item && inventory[ABILITY_DEFS[id].item] > 0);
+// Actions qu'on peut mettre dans la barre : capacités de la classe, attaque manuelle, tirs des armes du sac, potion.
+export function barChoices(cls, inventory = {}) {
   const c = CLASSES[cls];
-  return [...new Set([...Object.values(c.abilities), 'arme', 'potion'])].filter((id) => ABILITY_DEFS[id] && id !== c.auto);
+  return [...new Set([...Object.values(c.abilities), 'arme', ...itemActions(inventory), 'potion'])].filter((id) => ABILITY_DEFS[id] && id !== c.auto);
 }
 const barKey = (char) => `brumeval-raccourcis-${char.name}-${char.cls}`;
 export function loadBar(char) {
-  const choices = barChoices(char.cls);
+  const choices = barChoices(char.cls, char.inventory);
   const saved = store.get(barKey(char));
   if (Array.isArray(saved) && saved.length === BAR_SIZE) return saved.map((id) => (choices.includes(id) ? id : null));
   const c = CLASSES[char.cls];
-  return [c.abilities[1] ?? null, c.abilities[2] ?? null, 'potion', null].map((id) => (id && choices.includes(id) ? id : null));
+  return [c.abilities[1] ?? null, c.abilities[2] ?? null, 'potion', c.abilities[3] ?? itemActions(char.inventory)[0] ?? null]
+    .map((id) => (id && choices.includes(id) ? id : null));
 }
 export function saveBar(char, bar) { store.set(barKey(char), bar); }
 

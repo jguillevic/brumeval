@@ -3,8 +3,8 @@
 import { findPath, nearestWalkable } from './pathfinding.js';
 import { MONSTERS } from '../shared/monsters.js';
 import {
-  ABILITY_DEFS, ACTION_COOLDOWN, BACKGROUNDS, CLASSES, DEATH, ITEMS, SPECIES,
-  cantripDice, d20, deriveStats, hpMaxFor, levelForXp, maxResources, mod, roll, XP_TABLE,
+  ABILITY_DEFS, ACTION_COOLDOWN, BACKGROUNDS, CLASSES, CONE_HALF_ANGLE, DEATH, ITEMS, SPECIES,
+  cantripDice, d20, deriveStats, hpMaxFor, levelForXp, maxResources, mod, roll, weaponStats, XP_TABLE,
 } from '../shared/rules.js';
 import { regionName } from '../shared/map.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
@@ -183,6 +183,7 @@ export class Zone {
         if (!m || m.dead) return;
         if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Les armes restent au fourreau dans l\'enceinte de Cendrefort.', 'warn');
         p.target = m.id; p.pendingPickup = null; p.pendingDoor = null; p.path = []; p.dir = null;
+        p.stance = null; // un clic sur un ennemi reprend l'attaque de la classe (fin du tir à l'arc)
         break;
       }
       case 'talk': {
@@ -234,7 +235,11 @@ export class Zone {
         }
         break;
       }
-      case 'ability': this.useAbility(p, String(msg.key), msg.target); break;
+      case 'ability': {
+        const x = Number(msg.x), y = Number(msg.y);
+        this.useAbility(p, String(msg.key), msg.target, Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null);
+        break;
+      }
       case 'rest': this.longRest(p); break;
       case 'chat': {
         const text = String(msg.text ?? '').slice(0, 200).trim();
@@ -339,7 +344,7 @@ export class Zone {
   }
 
   moveAlong(e, speed, dt) {
-    let budget = speed * dt;
+    let budget = speed * dt * (e.slowedUntil > this.time ? 0.5 : 1); // maîtrise Ralentissement (arbalète)
     while (budget > 0 && e.path.length) {
       const wp = e.path[0];
       const d = dist(e, wp);
@@ -548,8 +553,29 @@ export class Zone {
 
   // ---------------------------------------------------------------- combat
   autoAbility(p) {
+    // Tir à l'arc (ou à l'arbalète) lancé depuis la barre : il continue tant que l'arme est dans le sac.
+    if (p.stance && this.hasItemAbility(p, p.stance)) {
+      const ab = ABILITY_DEFS[p.stance];
+      return { id: p.stance, ...ab, range: weaponStats(p.char, ab.weapon).weapon.range };
+    }
+    p.stance = null;
     const id = CLASSES[p.char.cls].auto;
     return { id, ...ABILITY_DEFS[id], range: ABILITY_DEFS[id].range ?? p.stats.weapon.range };
+  }
+
+  // Action apportée par un objet du sac (arc court → Tir à l'arc).
+  hasItemAbility(p, id) {
+    const it = ABILITY_DEFS[id]?.item;
+    return !!it && (p.char.inventory[it] ?? 0) > 0;
+  }
+
+  // Attaque à distance au contact d'un ennemi : désavantage (SRD 5.2.1), s'il est vivant, debout, dans la même zone.
+  enemyAdjacent(p) {
+    const area = areaOf(p);
+    for (const m of this.monsters.values()) {
+      if (!m.dead && m.prone <= 0 && dist(p, m) <= (m.def.attack?.range ?? 1.6) && areaOf(m) === area) return true;
+    }
+    return false;
   }
 
   actionCooldown(p) {
@@ -582,23 +608,37 @@ export class Zone {
     this.enterCombat(p);
     p.cooldown = this.actionCooldown(p);
     const lvl = p.char.level;
-    const adv = m.prone > 0;
+    // Vexation (maîtrise de l'arc court) : la prochaine attaque de ce joueur contre cette cible a l'avantage.
+    const vexed = m.vexedBy === p.id;
+    if (vexed) m.vexedBy = null;
+    const adv = m.prone > 0 || vexed;
     if (ab.kind === 'weapon') {
-      const w = p.stats.weapon;
-      const res = this.attackRoll(p.stats.weaponAttack, m.def.ac, { adv, inspiration: p });
+      const ws = ab.weapon ? weaponStats(p.char, ab.weapon) : { weapon: p.stats.weapon, attack: p.stats.weaponAttack, dmgMod: p.stats.weaponDmgMod };
+      const w = ws.weapon;
+      // Arme à distance : désavantage au contact d'un ennemi, ou au-delà de la portée normale.
+      const far = w.ranged && dist(p, m) > w.range;
+      const dis = w.ranged && (far || this.enemyAdjacent(p));
+      const why = dis ? (far ? ', longue portée' : ', au contact') : '';
+      const label = (res) => `${w.name} (${rollText(res, ws.attack, m.def.ac)}${why})`;
+      const extra = w.proj ? { proj: w.proj } : null;
+      const res = this.attackRoll(ws.attack, m.def.ac, { adv, dis, inspiration: p });
       if (res.inspired) this.log(p, 'Inspiration héroïque : vous relancez le dé !', 'good');
-      if (!res.hit) return this.fx(p, m, 'miss', 0, `${w.name} (${rollText(res, p.stats.weaponAttack, m.def.ac)})`);
+      if (!res.hit) return this.fx(p, m, 'miss', 0, label(res), extra);
       const n = w.dice[0] * (res.crit ? 2 : 1);
       let dmg = roll(n, w.dice[1], this.rng);
       if (BACKGROUNDS[p.char.background].feat === 'attaquant_sauvage') dmg = Math.max(dmg, roll(n, w.dice[1], this.rng));
-      dmg = Math.max(1, dmg + p.stats.weaponDmgMod);
-      this.damageMonster(p, m, dmg, w.dmgType, res.crit, `${w.name} (${rollText(res, p.stats.weaponAttack, m.def.ac)})`);
+      dmg = Math.max(1, dmg + ws.dmgMod);
+      this.damageMonster(p, m, dmg, w.dmgType, res.crit, label(res), extra);
       if (!m.dead) this.applyMastery(p, m, w.mastery);
     } else if (ab.kind === 'spell_attack') {
-      const res = this.attackRoll(p.stats.spellAttack, m.def.ac, { adv, inspiration: p });
-      if (!res.hit) return this.fx(p, m, 'miss', 0, `${ab.name} (${rollText(res, p.stats.spellAttack, m.def.ac)})`);
+      // Attaque de sort à distance : même désavantage au contact d'un ennemi.
+      const dis = ab.range > 2 && this.enemyAdjacent(p);
+      const label = (res) => `${ab.name} (${rollText(res, p.stats.spellAttack, m.def.ac)}${dis ? ', au contact' : ''})`;
+      const extra = ab.dmgType === 'feu' ? { proj: 'feu' } : null;
+      const res = this.attackRoll(p.stats.spellAttack, m.def.ac, { adv, dis, inspiration: p });
+      if (!res.hit) return this.fx(p, m, 'miss', 0, label(res), extra);
       const dmg = roll(cantripDice(lvl) * ab.dice[0] * (res.crit ? 2 : 1), ab.dice[1], this.rng);
-      this.damageMonster(p, m, dmg, ab.dmgType, res.crit, `${ab.name} (${rollText(res, p.stats.spellAttack, m.def.ac)})`);
+      this.damageMonster(p, m, dmg, ab.dmgType, res.crit, label(res), extra);
     } else if (ab.kind === 'spell_save') {
       const save = d20(this.rng) + mod(m.def.saves?.[ab.save] ?? 10);
       if (save >= p.stats.spellDC) return this.fx(p, m, 'miss', 0, `${ab.name} : la cible esquive (JS ${save} contre DD ${p.stats.spellDC})`);
@@ -613,13 +653,15 @@ export class Zone {
 
   applyMastery(p, m, mastery) {
     if (mastery === 'sape') m.sapped = true;
+    if (mastery === 'vexation') m.vexedBy = p.id;
+    if (mastery === 'ralentissement') m.slowedUntil = this.time + 2;
     if (mastery === 'renversement') {
       const save = d20(this.rng) + 1;
       if (save < 8 + p.stats.weaponAttack) { m.prone = 1.5; this.log(p, `${m.def.name} est renversé !`, 'good'); }
     }
   }
 
-  damageMonster(p, m, dmg, dmgType, crit, label) {
+  damageMonster(p, m, dmg, dmgType, crit, label, extra = null) {
     if (m.def.immune?.includes(dmgType)) dmg = 0;
     if (m.def.vulnerable?.includes(dmgType)) dmg *= 2;
     m.hp -= dmg;
@@ -628,8 +670,8 @@ export class Zone {
       const save = d20(this.rng) + 3;
       if (save >= 5 + dmg) { m.hp = 1; m.fortitudeUsed = true; this.log(p, `${m.def.name} se relève dans un craquement d'os…`, 'warn'); }
     }
-    const extra = m.def.vulnerable?.includes(dmgType) ? ' (vulnérable !)' : '';
-    this.fx(p, m, crit ? 'crit' : 'hit', dmg, `${label}${crit ? ' : coup critique' : ''}${extra}`);
+    const vuln = m.def.vulnerable?.includes(dmgType) ? ' (vulnérable !)' : '';
+    this.fx(p, m, crit ? 'crit' : 'hit', dmg, `${label}${crit ? ' : coup critique' : ''}${vuln}`, extra);
     if (m.hp <= 0) this.killMonster(p, m);
   }
 
@@ -737,14 +779,15 @@ export class Zone {
   }
 
   // ---------------------------------------------------------------- capacités
-  useAbility(p, key, targetId) {
+  useAbility(p, key, targetId, point = null) {
     if (p.paralyzed > 0) return this.log(p, 'Vous êtes paralysé.', 'warn');
     let id;
     const own = Object.values(CLASSES[p.char.cls].abilities);
     if (key === '9' || key === 'potion') id = 'potion';
-    else if (own.includes(key) || key === 'arme') id = key; // barre de raccourcis configurable : l'action est désignée par son identifiant
+    // Barre de raccourcis configurable : l'action est désignée par son identifiant (y compris celles d'un objet du sac).
+    else if (own.includes(key) || key === 'arme' || this.hasItemAbility(p, key)) id = key;
     else id = CLASSES[p.char.cls].abilities[key];
-    if (!id) return;
+    if (!id || !ABILITY_DEFS[id]) return;
     const ab = { id, ...ABILITY_DEFS[id] };
     if (id === 'arme') {
       const m = this.monsters.get(targetId ?? p.target);
@@ -753,12 +796,25 @@ export class Zone {
       if (p.cooldown > 0) return;
       return this.performAttack(p, m, { ...ab, kind: 'weapon' });
     }
+    // Tir à l'arc ou à l'arbalète : sans contact, jusqu'à la longue portée ; le tir continue ensuite contre la même cible.
+    if (ab.kind === 'weapon' && ab.weapon) {
+      const m = this.monsters.get(targetId ?? p.target);
+      if (!m || m.dead || areaOf(m) !== areaOf(p)) return this.log(p, 'Aucune cible : touchez d’abord un ennemi.', 'warn');
+      if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Les armes restent au fourreau dans l\'enceinte de Cendrefort.', 'warn');
+      const w = weaponStats(p.char, ab.weapon).weapon;
+      if (dist(p, m) > (w.long ?? w.range)) return this.log(p, 'Cible hors de portée.', 'warn');
+      p.target = m.id; p.stance = id; p.path = []; p.pendingPickup = null; p.pendingDoor = null;
+      if (p.cooldown > 0) return;
+      return this.performAttack(p, m, ab);
+    }
     const r = p.char.resources;
     // Coût.
     const payCost = () => {
       if (ab.cost === 'slot') {
         if (ab.freeFeat && BACKGROUNDS[p.char.background].feat === ab.freeFeat && r.freeSpell > 0) { r.freeSpell--; return true; }
-        if (r.slots > 0) { r.slots--; return true; }
+        const n = ab.slotCost ?? 1;
+        if (r.slots >= n) { r.slots -= n; return true; }
+        if (n > 1 && r.slots > 0) { this.log(p, `${ab.name} demande ${n} emplacements de sort.`, 'warn'); return false; }
         this.log(p, 'Plus d\'emplacement de sort. Reposez-vous à l\'église.', 'warn'); return false;
       }
       if (ab.cost) {
@@ -794,6 +850,7 @@ export class Zone {
       this.heal(p, ally, roll(ab.dice[0], ab.dice[1], this.rng) + mod(p.char.scores.sag), ab.name);
       return this.autoPause(p, 'ability', ab.name);
     }
+    if (ab.kind === 'area') return this.castArea(p, ab, point, payCost);
     // Sorts offensifs.
     const m = this.monsters.get(targetId ?? p.target);
     if (!m || m.dead) return this.log(p, 'Aucune cible.', 'warn');
@@ -803,6 +860,63 @@ export class Zone {
     p.target = m.id;
     this.performAttack(p, m, ab);
     this.autoPause(p, 'ability', ab.name);
+  }
+
+  // Monstres dans la zone d'un sort : cône depuis le lanceur vers le point visé, ou cercle centré sur le point visé.
+  // Une créature compte si son centre est dans la forme, avec une demi-case de marge (sa taille).
+  monstersInArea(p, ab, point) {
+    const area = areaOf(p);
+    const out = [];
+    const dx = point.x - p.x, dy = point.y - p.y;
+    const aim = Math.atan2(dy, dx);
+    for (const m of this.monsters.values()) {
+      if (m.dead || areaOf(m) !== area) continue;
+      if (ab.shape === 'circle') {
+        if (dist(m, point) <= ab.size + 0.4) out.push(m);
+        continue;
+      }
+      const d = dist(p, m);
+      if (d > ab.size + 0.4) continue;
+      let da = Math.abs(Math.atan2(m.y - p.y, m.x - p.x) - aim);
+      if (da > Math.PI) da = 2 * Math.PI - da;
+      // Tout contre le lanceur, la marge de la créature suffit à la mettre dans le cône.
+      if (d <= 0.6 || da <= CONE_HALF_ANGLE + Math.asin(Math.min(1, 0.4 / d))) out.push(m);
+    }
+    return out;
+  }
+
+  // Sort de zone (Mains brûlantes, Fracassement) : un seul jet de dégâts, chaque monstre touché fait son jet
+  // de sauvegarde contre le DD du lanceur, moitié des dégâts s'il le réussit (SRD 5.2.1).
+  castArea(p, ab, point, payCost) {
+    if (!point) return this.log(p, 'Choisissez où lancer le sort.', 'warn');
+    if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Pas de sort de guerre dans l\'enceinte de Cendrefort.', 'warn');
+    if (p.cooldown > 0) return;
+    if (ab.shape === 'cone') {
+      // Le cône part du lanceur : seul compte la direction du point visé.
+      const d = dist(p, point);
+      if (d < 1e-3) return this.log(p, 'Choisissez une direction.', 'warn');
+      point = { x: p.x + ((point.x - p.x) / d) * ab.size, y: p.y + ((point.y - p.y) / d) * ab.size };
+    } else if (dist(p, point) > ab.range) return this.log(p, 'Trop loin : rapprochez le point visé.', 'warn');
+    if (!payCost()) return;
+    this.enterCombat(p);
+    p.cooldown = this.actionCooldown(p);
+    p.path = []; p.dir = null;
+    // Effet visuel pour tous ceux qui voient la scène.
+    const msg = { t: 'zone', src: p.id, shape: ab.shape, fx: ab.fx, size: ab.size, x: +p.x.toFixed(2), y: +p.y.toFixed(2), tx: +point.x.toFixed(2), ty: +point.y.toFixed(2) };
+    const here = areaOf(p);
+    for (const q of this.players.values()) if (dist(q, p) < 25 && areaOf(q) === here) q.send(msg);
+    const hit = this.monstersInArea(p, ab, point);
+    if (!hit.length) this.log(p, `${ab.name} : personne dans la zone.`, 'info');
+    const full = roll(ab.dice[0], ab.dice[1], this.rng);
+    const dc = p.stats.spellDC;
+    for (const m of hit) {
+      const save = d20(this.rng) + mod(m.def.saves?.[ab.save] ?? 10);
+      const ok = save >= dc;
+      const dmg = ok ? Math.floor(full / 2) : full;
+      this.damageMonster(p, m, dmg, ab.dmgType, false, `${ab.name} (JS ${save} contre DD ${dc} : ${ok ? 'réussi, moitié' : 'raté'})`, { aoe: true });
+    }
+    this.autoPause(p, 'ability', ab.name);
+    return hit;
   }
 
   heal(src, dst, amount, label) {
@@ -1074,8 +1188,9 @@ export class Zone {
   }
 
   // ---------------------------------------------------------------- réseau
-  fx(src, dst, kind, amount, label) {
-    const msg = { t: 'fx', kind, src: src.id, dst: dst.id, amount, label };
+  // extra : { proj } (flèche, carreau, feu : le client dessine le projectile), { aoe } (pas de traînée vers le lanceur).
+  fx(src, dst, kind, amount, label, extra = null) {
+    const msg = { t: 'fx', kind, src: src.id, dst: dst.id, amount, label, ...extra };
     const area = areaOf(dst);
     for (const p of this.players.values()) if (dist(p, dst) < 25 && areaOf(p) === area) p.send(msg);
     const text = kind === 'miss' ? `${label} : raté.` : kind === 'heal' ? `${label} : +${amount} PV.` : `${label} : ${amount} dégâts.`;
