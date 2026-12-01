@@ -141,7 +141,7 @@ export const NPCS = {
             text: '(Le tablier se froisse dans son poing.) … Il savait que je ne sortirais pas. (Un temps.) Vous ne lui avez pas parlé ? Ne lui parlez jamais. Il répondrait.', does: [{ flag: 'garin_charrette' }] },
         ] },
       { id: 'commerce', label: 'Ce que vous vendez', cond: (c) => c.hour >= 6 && c.hour < 18 && c.reputation > 3,
-        text: "Des pierres, des clochettes. Pas d'épées : le fer, je le garde pour la cloche. Et je reprends le bronze, si vous en trouvez.",
+        text: "Des pierres, des clochettes, une arbalète de guet que j'ai remise en état. Pas d'épées : le fer, je le garde pour la cloche. Et je reprends le bronze, si vous en trouvez.",
         does: [{ shop: 'garin' }] },
       { id: 'commerce_ferme', label: 'Ce que vous vendez', cond: (c) => (c.hour < 6 || c.hour >= 18) && c.reputation > 3,
         text: 'La forge est froide. Revenez demain, de jour.' },
@@ -326,7 +326,7 @@ export const NPCS = {
     topics: [
       { id: 'col', label: 'Au-delà du col', text: 'Là-bas ? Il pleut, il neige, il fait soleil. Mais pas une cendre. C\'est ici seulement. Votre vallée a un problème, l\'ami, et ce n\'est pas la météo.' },
       { id: 'commerce', label: 'Vos marchandises', cond: (c) => c.hour >= 9 && c.hour < 19 && c.reputation > 3,
-        text: 'Voyez, voyez ! Du sel pour le seuil, du suif pour la fenêtre, et de quoi se recoudre le dedans. Je reprends aussi ce que vous trouvez dehors… presque tout.',
+        text: 'Voyez, voyez ! Du sel pour le seuil, du suif pour la fenêtre, de quoi se recoudre le dedans, et un arc de chasse : son chasseur n’est pas redescendu de la forêt. Je reprends aussi ce que vous trouvez dehors… presque tout.',
         does: [{ shop: 'fennec' }] },
       { id: 'commerce_ferme', label: 'Vos marchandises', cond: (c) => (c.hour < 9 || c.hour >= 19) && c.reputation > 3,
         text: "À cette heure ? Mes caisses dorment à l'échoppe, et moi je ne sors pas la nuit. Demain, au jour." },
