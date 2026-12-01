@@ -19,7 +19,7 @@ import { PORTRAITS, portraitOf } from './rules.js';
 // mène au huitième drap, à la fiole et à la fin de la scène (drapeau reveil_fini).
 const REVEIL_FIN = [
   { flag: 'reveil_fini' }, { note: 'registre_reveil' }, { note: 'lettre_regent' }, { give: 'lettre_regent' },
-  { start: 'les_six' }, { start: 'lettre' }, { chapter: ['I', 'Sonnée à rebours'] },
+  { start: 'les_six' }, { start: 'lettre' }, { start: 'qui_me_pleure' }, { chapter: ['I', 'Sonnée à rebours'] },
 ];
 const MOTS_DE_LA_FIN = 'Dormez sous la flamme, quand vous en aurez besoin. Je veille. Je n\'ai plus besoin de dormir, moi. … Et si vous voyez une petite fille près du puits… ne lui dites pas que vous m\'avez vue.';
 const REVEIL_FIOLE = {
@@ -85,6 +85,10 @@ export const NPCS = {
       { id: 'faim', label: 'Cette faim…', cond: (c) => c.communion >= 1,
         text: "La cendre nourrit ce qui en est fait. Vous en êtes fait, maintenant, un peu. Buvez moins. Jeûnez. Le corps finit par se rappeler qu'il préférait le pain.",
         after: '(Elle ne vous regarde pas. Elle regarde vos mains.)' },
+      { id: 'pleure', label: 'Où prie-t-on, ici ?', cond: (c) => c.background === 'acolyte' && c.questAt('qui_me_pleure', 'acolyte_heures'),
+        text: "Ici, on ne prie plus. On veille. (Un temps.) Un rouleau des morts est passé avant la neige, de couvent en couvent. Le porteur n'a pas voulu repasser le col avec : il l'a laissé sur le lutrin. Les clercs y cherchent toujours leur nom. Ils ont tort. Ils le cherchent quand même.",
+        after: '(Ses lèvres bougent. Elle ne regarde pas le lutrin.)',
+        does: [{ step: ['qui_me_pleure', 'acolyte_rouleau'] }] },
       { id: 'flamme', label: 'La flamme', text: 'Elle brûle depuis sept hivers. Si elle s\'éteint, plus rien ne retiendra ce qui remonte. Je ne dors pas. Je n\'en ai plus besoin.' },
       { id: 'glas', label: 'Le Glas', text: 'Une cloche, rien de plus. Les frères la sonnaient pour coucher les morts. Elle s\'est tue. Les cloches se taisent.' },
       { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Je ne connais pas d\'enfant de ce nom.', after: '(Elle détourne les yeux vers l\'autel, et ses lèvres continuent de bouger.)' },
@@ -140,6 +144,10 @@ export const NPCS = {
         text: 'La forge est froide. Revenez demain, de jour.' },
       { id: 'commerce_refus', label: 'Ce que vous vendez', cond: (c) => c.reputation <= 3,
         text: 'Rien. Pas à vous.' },
+      { id: 'pleure', label: 'La mèche cousue', cond: (c) => c.background === 'soldat' && c.questAt('qui_me_pleure', 'soldat_garin') && c.has('meche_cousue'),
+        text: "(Il s'essuie les mains avant de la prendre, ce qu'il ne fait jamais.) … Chez nous, on coud ça dans la doublure de ceux qui partent. Une mèche, un fil rouge. Celle qui l'a cousue ne l'a pas décousue. Tant qu'on ne découd pas, on attend.",
+        after: '(Il vous la rend.) Gardez-la. Et ne la décousez pas non plus.',
+        does: [{ finish: 'qui_me_pleure' }] },
       { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Quelle petite ? Il n\'y a plus d\'enfant à Cendrefort depuis la fièvre. Vous avez trop respiré de cendre.' },
       { id: 'fragment', label: 'L\'éclat de bronze', cond: (c) => c.has('eclat_cloche'), text: 'Montrez ça. … C\'est du bronze du Glas, aucun doute. Il ne vibre plus. Les gobelins en ont plein leurs huttes, à ce qu\'on dit. Allez savoir pourquoi.' },
     ],
@@ -168,6 +176,10 @@ export const NPCS = {
         does: [{ rest: 'auberge', cost: 5 }] },
       { id: 'chambre_pauvre', label: 'Une chambre pour la nuit (5 po)', cond: (c) => c.gold < 5,
         text: "Cinq pièces, mon brave. Je ne fais pas crédit aux revenants : ils ne paient jamais deux fois." },
+      { id: 'pleure', label: 'La moitié de denier', cond: (c) => c.background === 'criminel' && c.questAt('qui_me_pleure', 'criminel_ysabeau') && c.has('demi_denier'),
+        text: "(Elle tourne la pièce entre ses doigts, et cesse de sourire.) Mon père en a vu passer, des comme ça. Dans les geôles, la veille du gibet, on coupe un denier : une moitié pour celui qui part, une pour celui qui attend. Celui qui part la serre jusqu'au bout. (Elle vous la rend.) Vous, on ne vous a pas pendu. Le régent paie ses sales besognes en lettres de rémission. Mais l'autre moitié, quelqu'un l'a gardée.",
+        after: 'On ne revient pas pour une moitié de denier, mon brave. … Enfin. Vous, si, peut-être.',
+        does: [{ finish: 'qui_me_pleure' }] },
       { id: 'auberge', label: 'Le nom de l\'auberge', text: 'Le Dernier Glas ? Mon père l\'a appelée comme ça le soir où la cloche s\'est tue. Il disait qu\'on avait entendu sept coups, mais qu\'ils sonnaient… à l\'envers. Il buvait beaucoup, mon père.' },
     ],
     rumors: [
@@ -210,6 +222,10 @@ export const NPCS = {
       { id: 'loups_fait', label: 'Trois loups de moins', cond: (c) => c.questAt('loups', 'rapport'),
         text: '(Il ouvre son registre et trace deux traits.) Deux fois. Comme promis. Et voilà pour la peine, ce n\'est pas grand-chose.',
         does: [{ finish: 'loups' }] },
+      { id: 'pleure', label: 'Nos affaires, à nous les sept', cond: (c) => c.background === 'soldat' && c.questAt('qui_me_pleure', 'soldat_hugues'),
+        text: "Vos affaires ? On n'enterre pas le fer. Ni le cuir : ça coûte. Ce qui restait des sept est sous l'appentis de Bertil, contre le mur du cimetière. Sept gambisons. J'ai compté.",
+        after: '(Il regarde vos épaules, comme on prend une mesure.) Le vôtre était le seul raccommodé.',
+        does: [{ step: ['qui_me_pleure', 'soldat_appentis'] }] },
       { id: 'cendres', label: 'Les cendres', text: 'Elles tombent du sud-ouest. De l\'abbaye. Plus épaisses la nuit, comme si on secouait un vieux drap là-haut.' },
       { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Pas d\'enfant dans mon compte. Aucun. Si vous voyez une petite près du puits… ne la suivez pas.' },
     ],
@@ -242,6 +258,29 @@ export const NPCS = {
       { text: 'Quand la cendre tombe, c\'est que maman pense à moi.' },
     ],
   },
+  aubin: {
+    name: 'Le garçon à la charrette', title: '', look: { body: 0x3a3430, head: 0xb8a898, small: true, hood: true },
+    // On ne le voit que la nuit, hors les murs ; le jour, personne ne sait où il est.
+    schedule: [[21, 30, 'ronde'], [6, 21, 'cache']], wander: 0,
+    patrol: ['porte_ouest_dehors', 'gibet_route', 'chemin_ouest', 'ruines_porte', 'porte_sud_dehors'],
+    greet: [
+      { cond: (c) => c.done('tablier'), text: "Il a repris le tablier ? … Bien. Il était trop grand. Tu veux monter ? Il reste de la place." },
+      { text: "Tu veux monter ? Il reste de la place. Il reste toujours de la place." },
+    ],
+    topics: [
+      { id: 'qui', label: 'Qui es-tu ?', text: "Celui qui ramène. Le dernier mort de l'an six. Quand vous tombez, vous autres, c'est moi que vous entendez venir.", sets: 'aubin_parle', does: [{ communion: 5 }],
+        after: "(Sa voix a un goût de cendre. Vous l'avez dans la bouche, maintenant.)" },
+      { id: 'pere', label: 'Ton père t\'attend.', cond: (c) => c.flag('aubin') || c.quest('tablier'),
+        text: "Il ne m'attend pas. Il forge. Il compte ses coups. Dis-lui… non. Ne lui dis rien. Il répondrait, lui aussi.", sets: 'aubin_parle' },
+      { id: 'monter', label: 'Monter dans la charrette', text: "(Il se pousse pour vous faire de la place. Le bois est froid. Les chevaux ne bougent pas, et pourtant la route défile.)",
+        does: [{ die: "La charrette vous ramène, comme tous les autres. Vous rouvrez les yeux sous la flamme." }] },
+    ],
+    barks: [
+      { text: '(L\'essieu grince. Il ne le graisse jamais.)' },
+      { text: 'Hue. Hue donc.' },
+      { cond: (c) => c.hpLow, text: 'Bientôt. Il reste de la place.' },
+    ],
+  },
   bertil: {
     name: 'Vieux Bertil', title: 'ancien fossoyeur', look: { body: 0x4a4436, head: 0xa89a80, bent: true },
     schedule: [[0, 24, 'cimetiere']], wander: 0.5,
@@ -255,6 +294,9 @@ export const NPCS = {
         text: "T'as la couleur de ceux que je couchais en dernier. Ceux qui avaient trop prié. Arrête de boire leur cendre, gamin, ou c'est moi qui te creuse une place pour de bon." },
       { id: 'couche', label: 'Vous m\'avez couché ?', cond: (c) => c.flag('reveil_fini'),
         text: "Je t'ai couché proprement. J'ai même dit les mots. … Ça n'a pas tenu non plus." },
+      { id: 'pleure', label: 'Ma main fermée', cond: (c) => c.background === 'criminel' && c.questAt('qui_me_pleure', 'criminel_main'),
+        text: "Ta main ? Elle serrait si fort que j'ai dû casser la glace autour. Y avait ça dedans. (Il fouille sa poche et vous tend une moitié de pièce.) On n'enterre pas les gens avec la moitié de quelque chose. Ça les fait revenir chercher l'autre.",
+        does: [{ give: 'demi_denier' }, { step: ['qui_me_pleure', 'criminel_denier'] }] },
       { id: 'abbaye', label: 'L\'abbaye', text: 'Fossoyeur des frères, j\'étais. Quarante ans. Je couchais, la cloche bordait. Maintenant je couche, et ils se lèvent. On ne peut plus faire son travail proprement.' },
       { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Je l\'ai couchée moi-même. Petite caisse. Elle pesait rien. … Elle pèse toujours rien, pas vrai ? Elle laisse pas de traces dans la cendre.' },
       { id: 'anselme', label: 'Frère Anselme', cond: (c) => c.flag('lu_carnet'), text: 'Le dernier sonneur. Il est monté au clocher derrière elle, cette nuit-là. Il est jamais redescendu. Enfin, pas sur ses jambes à lui.' },
@@ -287,6 +329,10 @@ export const NPCS = {
         text: "À cette heure ? Mes caisses dorment à l'échoppe, et moi je ne sors pas la nuit. Demain, au jour." },
       { id: 'commerce_refus', label: 'Vos marchandises', cond: (c) => c.reputation <= 3,
         text: "Je n'ai plus rien. (Ses caisses sont pleines.) Plus rien pour vous." },
+      { id: 'pleure', label: 'Des lettres, par le col ?', cond: (c) => c.background === 'sage' && c.questAt('qui_me_pleure', 'sage_lettre'),
+        text: "Des lettres ? J'en porte toujours une ou deux, ça paie le sel. (Il fouille sa besace.) Celle-là court après l'un des sept du régent depuis l'automne. Adressée « au maître qui lit à l'envers ». Personne ici ne lit à l'envers. Vous, vous en avez la tête. Prenez-la, elle me porte malheur.",
+        after: '(Il ne vous demande pas votre nom. Il ne veut pas le savoir.)',
+        does: [{ give: 'lettre_miroir' }, { step: ['qui_me_pleure', 'sage_miroir'] }] },
       { id: 'fragment', label: 'L\'éclat de bronze', cond: (c) => c.has('eclat_cloche'), text: 'Ça ? Je n\'y toucherais pas. Les gobelins m\'en ont proposé contre du sel. Ils disaient que c\'est « un morceau qui chante plus ». Je n\'ai pas voulu savoir.' },
     ],
     barks: [
@@ -312,6 +358,8 @@ export const NPC_EXCHANGES = [
 export const LORE_OBJECTS = [
   { id: 'registre', kind: 'livre', x: 52.5, y: 43.7, title: 'Registre des sépultures', flag: 'lu_registre',
     text: '… Frère Odon, quatre-vingts ans, de vieillesse. — Couché.\nMarthe, lavandière, de la fièvre. — Couchée.\nMélis, fille de Sœur Aldegonde, sept ans, de la fièvre. — Couchée.\n\n(La ligne suivante a été grattée au couteau. On devine un seul mot : « Rouverte ».)' },
+  { id: 'rouleau_morts', kind: 'livre', x: 47.5, y: 43.5, title: 'Rouleau des morts, sur le lutrin', flag: 'lu_rouleau',
+    text: "(Des peaux de parchemin cousues bout à bout. Chaque maison où le porteur s'est arrêté y a écrit son titre, ses morts, et la promesse de prier pour ceux des autres.)\n\nTitre de Saint-Germain : priez pour nos frères Gautier et Robert, de la peste. Nous prions pour les vôtres.\nTitre de Sainte-Marie : priez pour notre sœur Agnès, de la peste. Nous prions pour les vôtres.\nTitre de Saint-Lô : priez pour tous les nôtres. Nous ne savons plus leur nombre.\n\n(Tout en bas, d'une main jeune, sans titre de maison, l'encre encore noire :)\nPriez pour le frère qui est monté au Glas avec les gens du régent. Nous, nous disons son nom chaque soir, à complies. Nous ne cesserons pas." },
   { id: 'stele', kind: 'stele', x: 44.5, y: 101.5, title: 'Stèle à l\'entrée des ruines', flag: 'lu_stele',
     text: 'ICI LA MÈRE-CLOCHE, FONDUE DES CENDRES DE NOS PÈRES.\nSONNÉE À L\'ENDROIT, ELLE COUCHE LES MORTS.\nSONNÉE À REBOURS, ELLE LES APPELLE.\nQUE NUL NE LA SONNE À REBOURS.' },
   { id: 'chasseur', kind: 'note', x: 52.5, y: 24.5, title: 'Carnet de chasseur, détrempé', flag: 'lu_chasseur',
@@ -326,6 +374,12 @@ export const LORE_OBJECTS = [
 export const LORE_ITEMS = {
   carnet_anselme: { title: 'Carnet de Frère Anselme', flag: 'lu_carnet',
     text: 'Elle est montée au clocher à la septième nuit. J\'ai cru qu\'elle allait prier. Elle a pris la corde à rebours, comme on nous l\'interdit depuis la fonte.\nUn coup. J\'ai crié. Deux coups. J\'ai couru. Au sixième, j\'étais derrière elle. Elle avait les yeux de quelqu\'un qui a déjà choisi.\nAu septième, la cloche s\'est fendue, et la cendre de nos pères a commencé à tomber.\nJe l\'entends encore vibrer. Elle ne s\'arrêtera pas tant que l\'enfant marchera.\nJe vais redescendre et' },
+  demi_denier: { title: 'Moitié de denier', flag: 'lu_denier',
+    text: "Un denier d'argent coupé en deux au ciseau, d'un coup net. Le bord coupé est poli, doux comme un galet, à force d'avoir été serré.\nAu revers, gratté à la pointe d'un couteau, la fin d'un mot : « …ENS ».\nLe début est sur l'autre moitié." },
+  lettre_miroir: { title: "Lettre écrite à l'envers", flag: 'lu_miroir',
+    text: "(L'écriture court de droite à gauche, chaque lettre retournée. Il faut la tenir au-dessus de l'eau d'un seau pour la lire.)\n\n« Maître, je fais comme vous m'avez appris : à l'envers, pour que les curieux s'y cassent les yeux. On dit que les gens du régent sont montés au nord, vers une cloche, et qu'il neige là-haut plus qu'ailleurs.\nJe dors peu. Je laisse la chandelle à la fenêtre, tournée vers le col, comme si cela servait à quelque chose. Je la rallumerai chaque soir, jusqu'à ce que vous me disiez d'arrêter.\nVous ne me l'avez pas dit. »\n\n(Pas de signature. Une goutte de cire, en bas, à la place.)" },
+  meche_cousue: { title: 'Mèche cousue', flag: 'lu_meche',
+    text: "Une mèche de cheveux châtains, nouée d'un fil rouge. Quelqu'un l'avait cousue dans la doublure de votre gambison, à petits points serrés, là où elle toucherait le cœur.\nLe fil n'a pas été coupé : on l'a cassé avec les dents.\nCe ne sont pas vos cheveux." },
   lettre_regent: { title: 'Lettre scellée du régent', flag: 'lu_lettre',
     text: "(Le cachet de cire rouge est brisé, et la neige a délavé l'encre.)\n\n« …descendre le bronze du Glas, tout entier, avant que les gens du roi d'Angleterre… »\n\nAu revers, d'une autre main : « …et l'enf… »\nLa suite est illisible." },
 };

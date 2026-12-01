@@ -8,6 +8,7 @@ import {
 } from './rules.js';
 import { LORE_ITEMS, LORE_NOTES, LORE_OBJECTS } from './lore.js';
 import { TRIGGERS, sanitizeQuests } from './quests.js';
+import { replayLevelUps } from './niveaux.js';
 
 export const MAX_PLAYERS = 16;        // hôte compris
 export const PROTOCOL_VERSION = 1;
@@ -100,6 +101,8 @@ export function validateImport(input) {
   char.gold = gold;
   char.inventory = inventory;
   char.scores = finalScores(creation);
+  // Choix de montée de niveau rejoués un à un par les règles : un choix illégal et les suivants restent en attente.
+  replayLevelUps(char, raw.levelUps);
   const hpMax = hpMaxFor(char);
   char.hp = isInt(raw.hp) ? Math.max(1, Math.min(hpMax, raw.hp)) : hpMax;
   const max = maxResources(char);

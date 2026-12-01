@@ -84,6 +84,66 @@ export const QUESTS = {
     end: 'Hugues m\'a compté « deux fois » dans son registre des vivants. Venant de lui, c\'est presque un remerciement.',
     reward: { xp: 100, gold: 15, reputation: 1 },
   },
+  // Quête personnelle, ouverte à la fin du réveil : une piste par historique (BACKGROUNDS de shared/rules.js),
+  // choisie par « first ». Le pitch (docs/narration/pitch-introduction.md) : on revient parce que quelqu'un, quelque part,
+  // vous pleure encore. Chaque piste n'en livre qu'un signe : personne n'est nommé, et la Veille n'est jamais expliquée.
+  //   acolyte  : Aldegonde, le rouleau des morts sur le lutrin de l'église, l'église à complies ;
+  //   criminel : Bertil, la moitié de denier trouvée dans la main fermée, Ysabeau ;
+  //   sage     : Fennec et la lettre en miroir passée par le col, la porte nord la nuit ;
+  //   soldat   : Hugues, l'appentis de Bertil au cimetière (la mèche cousue), Garin.
+  qui_me_pleure: {
+    title: 'Qui me pleure ?',
+    first: (char) => ({ acolyte: 'acolyte_heures', criminel: 'criminel_main', sage: 'sage_lettre', soldat: 'soldat_hugues' })[char.background],
+    steps: {
+      acolyte_heures: {
+        text: "Je ne sais pas qui me pleure. Aldegonde dit que quelqu'un le fait. Mes mains, elles, se souviennent des heures : tout à l'heure, sans y penser, j'ai compté jusqu'à complies. Un clerc a toujours quelqu'un qui prie pour lui, quelque part. Demander à Mère Aldegonde où l'on prie, ici.",
+      },
+      acolyte_rouleau: {
+        text: "Aldegonde dit qu'un rouleau des morts est passé par Cendrefort avant la neige, porté de couvent en couvent, et qu'il attend sur le lutrin de l'église. Chaque maison y ajoute ses morts et ses prières. Le lire.",
+        done: { flag: 'lu_rouleau' }, next: 'acolyte_complies',
+      },
+      acolyte_complies: {
+        text: "Au bas du rouleau, d'une main jeune : on prie pour le frère monté au Glas avec les gens du régent, chaque soir, à complies, et l'on ne cessera pas. Être dans l'église à l'heure de complies, à la tombée de la nuit (entre la vingtième et la vingt-deuxième heure).",
+      },
+      criminel_main: {
+        text: "Je ne sais pas qui me pleure. Aldegonde dit que quelqu'un le fait. Je me suis réveillé le poing serré, comme on tient une chose qu'on a peur de se faire prendre. Il était vide. Bertil, qui nous a couchés, a dû l'ouvrir avant moi. Lui demander, au cimetière.",
+      },
+      criminel_denier: {
+        text: "Bertil m'a rendu ce qu'il avait trouvé dans ma main : la moitié d'un denier, coupée au ciseau. Il l'a gardée « parce qu'on n'enterre pas les gens avec la moitié de quelque chose ». La regarder de près.",
+        done: { flag: 'lu_denier' }, next: 'criminel_ysabeau',
+      },
+      criminel_ysabeau: {
+        text: "Au revers de la moitié de denier, quelqu'un a gratté trois lettres, la fin d'un mot : « …ENS ». Ysabeau a vu passer au Dernier Glas tous les larrons de la route du col. Lui montrer la pièce.",
+      },
+      sage_lettre: {
+        text: "Je ne sais pas qui me pleure. Aldegonde dit que quelqu'un le fait. Je me souviens d'avoir écrit, beaucoup, et d'avoir attendu des réponses. Les lettres passent le col avec les colporteurs. Fennec, à l'échoppe, est le dernier à l'avoir passé.",
+      },
+      sage_miroir: {
+        text: "Fennec portait une lettre qui court après l'un des sept du régent depuis l'automne, adressée « au maître qui lit à l'envers ». Il me l'a donnée sans demander mon nom. La lire.",
+        done: { flag: 'lu_miroir' }, next: 'sage_col',
+      },
+      sage_col: {
+        text: "La lettre est écrite en miroir, comme je l'avais, paraît-il, appris à quelqu'un. Elle finit sur une chandelle laissée à une fenêtre, « tournée vers le col ». Monter à la porte nord, la nuit, et regarder vers le col.",
+      },
+      soldat_hugues: {
+        text: "Je ne sais pas qui me pleure. Aldegonde dit que quelqu'un le fait. Je me souviens du poids d'un gambison, et de l'odeur du cuir mouillé. Hugues le Veilleur compte les vivants ; il sait peut-être ce qu'on a fait de nos affaires.",
+      },
+      soldat_appentis: {
+        text: "Hugues dit qu'on n'enterre pas le fer, ni le cuir : ce qui restait des sept est sous l'appentis de Bertil, contre le mur du cimetière. Y aller.",
+        done: { has: 'meche_cousue' }, next: 'soldat_garin',
+      },
+      soldat_garin: {
+        text: "Dans la doublure de mon gambison, cousue à petits points serrés, il y avait une mèche de cheveux nouée d'un fil rouge. Ce n'est pas ma couleur. Garin, à la forge, a vu partir des hommes à la guerre. Lui montrer la mèche.",
+      },
+    },
+    endBy: {
+      acolyte: "À complies, la flamme de la Veille s'est couchée vers le nord, vers le col, comme sous un souffle que personne n'avait poussé. Puis elle s'est redressée. Quelque part, quelqu'un venait de finir de dire mon nom. Il recommencera demain. Aldegonde ne s'est pas retournée. Ses lèvres bougeaient.",
+      criminel: "Ysabeau dit qu'en prison on coupe un denier la veille du gibet : une moitié pour celui qui part, une pour celui qui attend. « …ENS » : reviens, peut-être. Je n'ai pas été pendu. Le régent paie ses sales besognes en lettres de rémission. L'autre moitié, quelqu'un la tient encore. On ne revient pas pour une moitié de denier, dit Ysabeau. Je crois que si.",
+      sage: "De la porte nord, sur le col, là où il n'y a ni maison ni chemin, une lueur tient dans la nuit. Une seule. Hugues l'a vue aussi ; il ne l'a pas inscrite dans son registre. Une chandelle à une fenêtre, à dix lieues, on ne la voit pas. Je la vois.",
+      soldat: "Garin a tenu la mèche longtemps. « Chez nous, on coud ça dans la doublure de ceux qui partent. Celle qui l'a cousue ne l'a pas décousue. Tant qu'on ne découd pas, on attend. » Il me l'a rendue. Il ne m'a pas demandé à qui elle était. Je ne le sais pas. Elle, si.",
+    },
+    reward: { xp: 100 },
+  },
 };
 
 // Déclencheurs du monde : quand la condition « when » est remplie (et « cond », s'il y en a une),
@@ -98,10 +158,22 @@ export const TRIGGERS = [
     does: [{ log: 'Au pied du gibet, des ornières fraîches dans la cendre, et rien d\'autre. La charrette ne passe pas le jour.' }] },
   { id: 'gibet_tablier', when: { near: GIBET }, cond: (c) => c.questAt('tablier', 'chercher') && c.night,
     does: [{ log: 'Un essieu grince dans la brume, tout près, puis se tait. Personne. Au pied du gibet, sur la borne, quelqu\'un a posé un tablier de cuir, plié comme un linge propre.' }, { give: 'tablier_aubin' }] },
+  // « Qui me pleure ? » (QUESTS.qui_me_pleure) : les lieux des pistes.
+  { id: 'pleure_complies', when: { near: { x: 49.5, y: 45.5, r: 4 } }, // dans l'église, à complies
+    cond: (c) => c.questAt('qui_me_pleure', 'acolyte_complies') && c.hour >= 20 && c.hour < 22,
+    does: [{ log: "Complies. La flamme de la Veille se couche vers le nord, vers le col, comme sous un souffle. Personne n'a ouvert le portail. Elle se redresse. Vous avez entendu votre nom, ou vous l'avez cru." }, { finish: 'qui_me_pleure' }] },
+  { id: 'pleure_appentis', when: { near: { x: 58.5, y: 47.5, r: 3.5 } }, cond: (c) => c.questAt('qui_me_pleure', 'soldat_appentis'),
+    does: [{ log: "Sous l'appentis de Bertil, sept gambisons pliés, raidis par le gel. Le vôtre a gardé la forme de vos épaules. Dans la doublure, une bosse : quelqu'un y a cousu quelque chose, à petits points serrés." }, { give: 'meche_cousue' }] },
+  { id: 'pleure_col', when: { near: { x: 64.5, y: 39.6, r: 3 } }, cond: (c) => c.questAt('qui_me_pleure', 'sage_col') && c.night,
+    does: [{ log: "Au-delà de la forêt, sur le col, une lueur. Une seule, immobile, là où il n'y a ni maison ni chemin. Hugues la regarde aussi, sans rien dire, et ne l'écrit pas." }, { finish: 'qui_me_pleure' }] },
 ];
 
-// Premier identifiant d'étape d'une quête.
-export const firstStep = (id) => Object.keys(QUESTS[id]?.steps ?? {})[0] ?? null;
+// Premier identifiant d'étape d'une quête (« first » : choisi d'après le personnage, comme l'historique).
+export const firstStep = (id, char = {}) => {
+  const def = QUESTS[id];
+  if (def?.first) return def.first(char) ?? null;
+  return Object.keys(def?.steps ?? {})[0] ?? null;
+};
 
 // Fonctions de condition ajoutées au contexte des dialogues et déclencheurs (c.quest, c.active, c.questAt, c.done).
 export function questHelpers(char) {
@@ -121,7 +193,8 @@ export function journalOf(char) {
     const def = QUESTS[id];
     if (!def) continue;
     const entries = (st.j ?? []).map((s) => def.steps[s]?.text).filter(Boolean);
-    if (st.st === 'fini' && def.end) entries.push(def.end);
+    const end = def.endBy?.[char.background] ?? def.end; // fin propre à la piste suivie (historique)
+    if (st.st === 'fini' && end) entries.push(end);
     if (st.st === 'echec' && def.failed) entries.push(def.failed);
     const step = def.steps[st.s];
     const goal = st.st === 'actif' && step?.done?.count ? `${Math.min(st.n ?? 0, step.done.count)} / ${step.done.count}` : null;
