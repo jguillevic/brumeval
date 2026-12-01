@@ -41,8 +41,8 @@ export class Zone {
     this.monsters = new Map();
     this.loot = new Map();
     this.time = 0;
-    // Horloge du jeu en secondes de jeu ; par défaut, 1er jour de la Lune des Brumes (automne), 16 h.
-    this.clock = opts.world?.clock ?? ((opts.startDay ?? 14) * DAY + (opts.startHour ?? 16) * 3600);
+    // Horloge du jeu en secondes de jeu ; par défaut, 1er jour de la Lune du Glas, an 8, 22 h (la nuit du réveil).
+    this.clock = opts.world?.clock ?? ((opts.startDay ?? 21) * DAY + (opts.startHour ?? 22) * 3600);
     this.weather = new Weather(rng, opts.world?.weather);
     this.onSaveWorld = opts.onSaveWorld ?? (() => {});
     this.isGM = opts.isGM ?? (() => false);
@@ -102,8 +102,11 @@ export class Zone {
     char.hp = Math.min(char.hp, p.stats.hpMax);
     this.players.set(p.id, p);
     this.initPausePlayer(p);
-    this.sendSelf(p);
-    this.log(p, `Bienvenue à ${this.world.name}, ${char.name}. Les cendres du Glas tombent encore sur le village.`, 'system');
+    if (this.startPrologue(p)) this.sendSelf(p);
+    else {
+      this.sendSelf(p);
+      this.log(p, `Bienvenue à ${this.world.name}, ${char.name}. Les cendres du Glas tombent encore sur le village.`, 'system');
+    }
     this.broadcastChat(null, `${char.name} entre dans Cendrefort.`);
     return p;
   }
@@ -125,6 +128,13 @@ export class Zone {
   handle(p, msg) {
     if (this.handlePause(p, msg)) return;
     if (p.dead) return;
+    // Réveil : couché dans le linceul, le premier ordre le relève ; il ne bouge pas tant qu'il se relève.
+    if ((p.lying || p.rising) && ['move', 'dir', 'target', 'talk', 'read', 'pickup', 'door', 'ability', 'rest'].includes(msg.t)) {
+      if (msg.t === 'talk' && msg.topic && !p.lying) { /* répondre à Aldegonde pendant qu'on se relève */ } else {
+        if (p.lying) this.rise(p);
+        return;
+      }
+    }
     switch (msg.t) {
       case 'move': {
         const x = Number(msg.x), y = Number(msg.y);
@@ -211,6 +221,28 @@ export class Zone {
         break;
       }
     }
+  }
+
+  // ---------------------------------------------------------------- réveil (nouveau personnage)
+  // Le personnage neuf est couché dans le septième linceul, devant le chœur de l'église ; le premier ordre le relève,
+  // puis Mère Aldegonde lui parle la première (sujet « reveil », shared/lore.js). Rejoué tant que la scène n'est pas finie.
+  startPrologue(p) {
+    const c = p.char;
+    if (!c.prologue || c.flags?.reveil_fini) return false;
+    p.x = this.world.respawn.x; p.y = this.world.respawn.y;
+    p.lying = true;
+    this.log(p, "Vous rouvrez les yeux sur les dalles froides de l'église de Cendrefort.", 'system');
+    this.log(p, 'Il y a de la cendre sur vous, mais pas autour de vous. (Cliquez pour vous relever.)', 'story');
+    return true;
+  }
+
+  rise(p) {
+    p.lying = false; p.rising = true;
+    this.log(p, 'Une main, un genou, debout. La cendre glisse de vos épaules. Six séries de pas partent du chœur vers le portail ; aucune ne revient.', 'story');
+    this.after(1.6, () => {
+      p.rising = false;
+      if (this.players.has(p.id) && !p.char.flags?.reveil_fini) this.npcs.engage(p, 'aldegonde', 'reveil');
+    });
   }
 
   // ---------------------------------------------------------------- simulation
@@ -958,7 +990,7 @@ export class Zone {
     const players = [...this.players.values()].map((p) => ({ area: areaOf(p),
       id: p.id, name: p.char.name, cls: p.char.cls, species: p.char.species, level: p.char.level,
       x: +p.x.toFixed(2), y: +p.y.toFixed(2), hp: p.char.hp, hpMax: p.stats.hpMax, dead: p.dead,
-      prone: p.prone > 0, paralyzed: p.paralyzed > 0, target: p.target,
+      prone: p.prone > 0, lying: !!p.lying, paralyzed: p.paralyzed > 0, target: p.target,
     }));
     const monsters = [...this.monsters.values()].filter((m) => !m.dead).map((m) => ({ area: areaOf(m),
       id: m.id, type: m.type, name: m.def.name, x: +m.x.toFixed(2), y: +m.y.toFixed(2),

@@ -25,6 +25,31 @@
 // Une étape sans « done » s'achève par un effet (le plus souvent une réponse de dialogue).
 
 export const QUESTS = {
+  // Les deux objectifs du réveil (docs/narration/pitch-introduction.md, « Première scène jouable »).
+  les_six: {
+    title: 'Les pas des six',
+    giver: 'aldegonde',
+    steps: {
+      suivre: {
+        text: "Je me suis relevé du septième linceul, dans l'église de la Veille. Les six autres étaient vides. Sur la cendre de la nef, six séries de pas partaient du chœur vers le portail ; aucune ne revenait. Mère Aldegonde dit que les six sont partis avant matines, vers le sud-ouest. Vers les ruines du Glas.",
+        done: { near: { x: 44.5, y: 101.5, r: 6 } }, next: 'ruines',
+      },
+      ruines: {
+        text: "Les pas des six se perdent dans la cendre, devant les ruines du Glas. Les morts y marchent, et ils n'ont pas l'air de m'attendre. Pas encore. Il faudra revenir plus fort, ou mourir pour apprendre.",
+      },
+    },
+  },
+  lettre: {
+    title: 'La lettre du régent',
+    giver: 'aldegonde',
+    steps: {
+      montrer: {
+        text: "On a trouvé sur moi une lettre scellée du régent, au cachet brisé, l'encre délavée par la neige. Il y est question de « descendre le bronze du Glas ». Aldegonde ne l'a pas lue. Le forgeron, Garin, connaît le bronze : le lui montrer, à la forge, au matin.",
+      },
+    },
+    end: "Garin n'a pas lu la lettre. Il a seulement dit que le bronze du Glas avait de la mémoire.",
+    reward: { xp: 50 },
+  },
   tablier: {
     title: 'Le tablier d\'Aubin',
     giver: 'garin',

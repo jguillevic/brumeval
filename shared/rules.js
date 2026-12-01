@@ -114,6 +114,7 @@ export const ITEMS = {
   os_grave: { name: 'Os gravé', desc: 'Sept encoches, puis le même signe répété jusqu\'au bout de l\'os. Les frères du Glas comptaient ainsi les coups de cloche.' },
   eclat_cloche: { name: 'Éclat de bronze', desc: 'Un morceau de cloche, froid au toucher. Approché de l\'oreille, il ne fait aucun bruit, ce qui est étrange pour du bronze.' },
   tablier_aubin: { name: 'Tablier de forgeron', quest: true, desc: 'Un tablier de cuir brun, trop grand, brûlé à la poche gauche. Il sent encore la forge, et autre chose, de plus froid.' },
+  lettre_regent: { name: 'Lettre scellée du régent', quest: true, readable: true, desc: "Une lettre pliée en quatre, au cachet de cire rouge brisé. On l'a trouvée sur vous, sous la neige du col." },
   carnet_anselme: { name: 'Carnet de Frère Anselme', desc: 'Un carnet aux pages collées par la cendre. La dernière phrase s\'arrête au milieu.', readable: true },
 };
 

@@ -55,7 +55,8 @@ export class NpcSystem {
     c.flags ??= {};
     return {
       night: cal.period === 'nuit', period: cal.period, hour, season: cal.season, weather: this.zone.weather.intensity > 0.3 ? this.zone.weather.type : 'clair',
-      hpLow: c.hp < p.stats.hpMax * 0.4, deaths: c.deaths ?? 0, level: c.level, name: c.name,
+      hpLow: c.hp < p.stats.hpMax * 0.4, deaths: c.deaths ?? 0, level: c.level, name: c.name, cls: c.cls,
+      prologue: !!c.prologue && !c.flags.reveil_fini, // nouveau personnage, scène du réveil pas encore jouée
       has: (item) => (c.inventory[item] ?? 0) > 0, flag: (f) => !!c.flags[f], known: false,
     };
   }
@@ -158,10 +159,13 @@ export class NpcSystem {
   // topicId : chemin « sujet » ou « sujet.réponse.réponse… » (dialogue à choix, voir shared/quests.js).
   // Un nœud qui a des réponses permises les propose à la place de la liste des sujets ;
   // sinon, on revient aux sujets. Les effets (« does ») s'appliquent quand on choisit le nœud.
-  talk(p, id, topicId) {
+  // force : le PNJ engage lui-même la conversation (scène), sans que le joueur soit venu à lui.
+  talk(p, id, topicId, force = false) {
     const n = [...this.npcs.values()].find((x) => x.id === id);
     if (!n || n.hidden) return;
-    if (dist(n, p) > 2.6 || !sameSpace(n, p)) return this.zone.log(p, 'Approchez-vous pour parler.', 'warn');
+    // Une réponse dans une conversation déjà ouverte (le PNJ a pu l'engager de loin) n'exige pas d'être à côté.
+    const replying = p.dlgOpen?.npc === n.id && String(topicId ?? '').includes('.');
+    if (!force && !replying && (dist(n, p) > 2.6 || !sameSpace(n, p))) return this.zone.log(p, 'Approchez-vous pour parler.', 'warn');
     if (n.villager) return this.village.talk(p, n, topicId);
     const c = p.char;
     c.flags ??= {}; c.met ??= {};
@@ -183,6 +187,7 @@ export class NpcSystem {
       text = node.rumor ? pick(n.def.rumors, this.zone.rng) : this.fill(node.text ?? '', ctx);
       after = node.after;
       if (node.sets) c.flags[node.sets] = true;
+      c.met[n.key] = true;
       c.heard ??= {};
       if (!topicId.includes('.')) c.heard[`${n.key}:${node.id}`] = true;
       if (node.does) this.zone.quests.apply(p, node.does);
@@ -195,6 +200,13 @@ export class NpcSystem {
       id: x.id, label: x.label, heard: !!c.heard?.[`${n.key}:${x.id}`] && !x.rumor && !x.does && !x.replies,
     }));
     p.send({ t: 'dialogue', id: n.id, name: n.def.name, title: n.def.title, text, after, topics, ...(replies.length ? { replies } : {}) });
+  }
+
+  // Un PNJ aborde le joueur et ouvre directement un sujet (ex. Aldegonde au réveil).
+  engage(p, key, topicId) {
+    const n = this.npcs.get(key);
+    if (!n || n.hidden) return;
+    this.talk(p, n.id, topicId, true);
   }
 
   snapshot() {

@@ -54,7 +54,7 @@ export function createGuestNet(dispatch, conn, { onEnd = () => {} } = {}) {
       if (msg.t === 'create') {
         const v = validateCreation(msg.character ?? {});
         if (!v.ok) return fail(v.errors.join(' '));
-        char = buildCharacter({ ...msg.character, name: v.name });
+        char = { ...buildCharacter({ ...msg.character, name: v.name }), prologue: true }; // il se réveillera dans le linceul
       } else if (msg.t === 'login') {
         char = loadSave();
         if (!char) return fail('Aucun personnage enregistré dans ce navigateur : créez-en un.');

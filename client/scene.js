@@ -774,7 +774,15 @@ class WorldScene extends Phaser.Scene {
         v.bar.fillStyle(kind === 'player' ? 0x6fae5a : 0xb13a2f).fillRect(-w / 2, -v.h - 6, w * ratio, 4);
       }
       v.sprite.setAlpha(data.dead ? 0.25 : 1);
-      v.sprite.setAngle(data.prone ? 80 : 0);
+      // Couché (renversé, ou gisant au réveil) ; au sortir du linceul, il se relève en trois temps : une main, un genou, debout.
+      if (data.lying) { v.wasLying = true; v.sprite.setAngle(80); }
+      else if (v.wasLying) {
+        v.wasLying = false; v.rising = true;
+        [[55, 0], [25, 550], [0, 1100]].forEach(([angle, delay], i) => this.tweens.add({
+          targets: v.sprite, angle, delay, duration: 380, ease: 'Sine.easeOut',
+          onComplete: i === 2 ? () => { v.rising = false; } : undefined,
+        }));
+      } else if (!v.rising) v.sprite.setAngle(data.prone ? 80 : 0);
       v.sprite.setTint(data.paralyzed ? 0x8899ff : 0xffffff);
     }
   }

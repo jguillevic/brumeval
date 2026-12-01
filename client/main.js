@@ -2,7 +2,7 @@ import {
   ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, FEATS, ITEMS, MASTERIES, POINT_BUY_BUDGET, PORTRAITS,
   SPECIES, WEAPONS, XP_TABLE, acFor, defaultPortrait, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, validateCreation,
 } from '../shared/rules.js';
-import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
+import { LORE_ITEMS, fragmentOf } from '../shared/lore.js';
 import { journalOf } from '../shared/quests.js';
 import { ordinal } from '../shared/calendar.js';
 import { buildingAt } from '../shared/map.js';
@@ -848,14 +848,8 @@ function openReading(m) {
   box.classList.remove('hidden');
 }
 
-function fragmentText(id) {
-  const o = LORE_OBJECTS.find((x) => x.id === id);
-  if (o) return { title: o.title, text: o.text };
-  const it = LORE_ITEMS[id];
-  return it ? { title: it.title, text: it.text } : null;
-}
+const fragmentText = (id) => fragmentOf(id, game.self);
 
-// Panneau « Journal » à deux onglets : Quêtes (K) et Fragments (N).
 function renderNotes() {
   const c = game.self;
   if (!c || $('#notes').classList.contains('hidden')) return;

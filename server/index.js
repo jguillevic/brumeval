@@ -75,7 +75,7 @@ wss.on('connection', (ws) => {
         const v = validateCreation(msg.character ?? {});
         if (!v.ok) return fail(v.errors.join(' '));
         if (db.exists(v.name)) return fail('Ce nom est déjà pris.');
-        char = buildCharacter({ ...msg.character, name: v.name });
+        char = { ...buildCharacter({ ...msg.character, name: v.name }), prologue: true }; // il se réveillera dans le linceul
         db.create(char.name, password, char);
       } else {
         char = db.load(name, password);

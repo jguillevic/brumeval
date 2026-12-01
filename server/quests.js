@@ -1,7 +1,7 @@
 // Moteur des quêtes et des déclencheurs (côté serveur, qui fait autorité). Données : shared/quests.js.
 // Chaque quête avance personnage par personnage : en ligne, chacun garde son journal dans sa propre sauvegarde.
 import { ITEMS } from '../shared/rules.js';
-import { LORE_ITEMS } from '../shared/lore.js';
+import { LORE_ITEMS, fragmentOf } from '../shared/lore.js';
 import { QUESTS, TRIGGERS, firstStep, questHelpers } from '../shared/quests.js';
 
 const CHECK_EVERY = 0.5; // secondes entre deux vérifications des étapes et déclencheurs
@@ -161,6 +161,15 @@ export class QuestSystem {
       else if (e.flag) c.flags[e.flag] = true;
       else if (e.unflag) delete c.flags[e.unflag];
       else if (e.log) this.zone.log(p, e.log, 'story');
+      else if (e.heal) { // soins : 'max' ou un nombre de PV
+        const before = c.hp;
+        c.hp = e.heal === 'max' ? p.stats.hpMax : Math.min(p.stats.hpMax, c.hp + e.heal);
+        if (c.hp > before) this.zone.fx(p, p, 'heal', c.hp - before, 'Soins');
+      } else if (e.note) { // fragment ajouté sans ouvrir de fenêtre (on est au milieu d'un dialogue)
+        c.notes ??= [];
+        const f = fragmentOf(e.note, c);
+        if (f && !c.notes.includes(e.note)) { c.notes.push(e.note); this.zone.log(p, `Nouveau fragment : ${f.title}.`, 'level'); }
+      }
     }
     this.zone.sendSelf(p);
   }

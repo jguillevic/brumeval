@@ -11,9 +11,58 @@
 // d'arrêter Aldegonde ; il erre dans les ruines, devenu goule. Les gobelins ramassent les éclats
 // de cloche, car leurs morts dorment près des éclats « qui ne chantent plus ».
 
+import { PORTRAITS, portraitOf } from './rules.js';
+
+// --- Le réveil (première scène jouable, docs/narration/pitch-introduction.md) -------
+// Le nouveau personnage se relève du septième linceul ; Aldegonde lui parle la première (sujet « reveil »).
+// Les questions se posent dans l'ordre qu'on veut, chacune une fois (drapeaux rv_*), puis « (Se taire.) »
+// mène au huitième drap, à la fiole et à la fin de la scène (drapeau reveil_fini).
+const REVEIL_FIN = [
+  { flag: 'reveil_fini' }, { note: 'registre_reveil' }, { note: 'lettre_regent' }, { give: 'lettre_regent' },
+  { start: 'les_six' }, { start: 'lettre' },
+];
+const MOTS_DE_LA_FIN = 'Dormez sous la flamme, quand vous en aurez besoin. Je veille. Je n\'ai plus besoin de dormir, moi. … Et si vous voyez une petite fille près du puits… ne lui dites pas que vous m\'avez vue.';
+const REVEIL_FIOLE = {
+  id: 'fiole', label: '(Prendre la fiole.)',
+  text: 'Buvez. C\'est amer, il y a de la cendre dedans. Elle aide le corps à se souvenir d\'être vivant.',
+  replies: [
+    { id: 'boire', label: '(Boire.)', text: MOTS_DE_LA_FIN,
+      after: '(L\'amertume descend jusqu\'au ventre. Un peu de chaleur revient dans vos mains. Ses lèvres bougent encore un instant, sans un son.)',
+      does: [{ heal: 'max' }, { flag: 'communion' }, ...REVEIL_FIN] },
+    { id: 'refuser', label: '(Refuser.)', text: `Comme vous voudrez. Vous y viendrez. ${MOTS_DE_LA_FIN}`,
+      after: '(Elle rebouche la fiole. Ses lèvres bougent encore un instant, sans un son.)', does: REVEIL_FIN },
+  ],
+};
+const REVEIL_SILENCE = {
+  id: 'silence', label: '(Se taire.)',
+  text: 'Vous avez raison. Ici, on a assez parlé.',
+  after: '(Elle attend avec vous. Longtemps. Puis, au bout de la rangée, dans le noir que la flamme n\'atteint pas, un huitième drap se soulève, comme une poitrine. Elle passe devant vous sans hâte, s\'accroupit et pose la main à plat sur le drap, qui ne bouge plus.) « Pas celui-là. Pas encore. » (Elle revient vers vous, une fiole à la main.)',
+  replies: [REVEIL_FIOLE],
+};
+const REVEIL_QUESTIONS = [];
+const question = (id, label, text, extra = {}) => ({
+  id, label, text, ...extra,
+  cond: (c) => !c.flag(`rv_${id}`) && (!extra.cond || extra.cond(c)),
+  does: [{ flag: `rv_${id}` }],
+  replies: REVEIL_QUESTIONS, // les autres questions, puis le silence (liste partagée, remplie ci-dessous)
+});
+REVEIL_QUESTIONS.push(
+  question('autres', 'Où sont les autres ?', 'On vous a descendus du col à sept. Bertil vous a couchés. La terre ne vous a pas gardés. Six sont partis avant matines, vers le sud-ouest. … Vous, vous êtes resté. Je me demande ce que cela dit de vous.'),
+  question('mort', 'Suis-je mort ?', 'Vous l\'étiez. Ici, ce n\'est plus une condition, c\'est un état. On en guérit mal. La cendre vous a rendu. Ne la remerciez pas.'),
+  question('qui', 'Qui êtes-vous ?', 'Celle qui garde la flamme. Si elle s\'éteint, plus rien ne retiendra ce qui remonte.', { after: '(Ses lèvres continuent de bouger, sans un son.)' }),
+  question('prie', '[Clerc] Vous priez qui, ici ?', 'Ce qui écoute encore.', { cond: (c) => c.cls === 'clerc' }),
+  REVEIL_SILENCE,
+);
+const REVEIL = {
+  id: 'reveil', label: 'Je ne me souviens de rien.', cond: (c) => c.prologue,
+  text: 'Ne secouez pas la cendre sur les dalles. On la balaie le matin. On la rend au cimetière. … Vous ne vous souvenez pas de votre nom. C\'est normal, il revient en premier. Le reste revient après. Ou ne revient pas.',
+  after: '(Elle s\'est retournée. Son visage est calme, ses yeux trop clairs.)',
+  replies: REVEIL_QUESTIONS,
+};
+
 // --- PNJ du village ---------------------------------------------------------------
 // schedule : [heure de début, heure de fin, lieu | 'cache' | 'ronde']
-// Conditions (cond) : fonctions du contexte { night, period, hpLow, deaths, known, level, has(item), flag(f) }.
+// Conditions (cond) : fonctions du contexte { night, period, hpLow, deaths, known, level, cls, prologue, has(item), flag(f) }.
 export const NPCS = {
   aldegonde: {
     name: 'Mère Aldegonde', title: 'prêtresse de la Veille', look: { body: 0xd8d4c8, head: 0xb8a898, hood: true },
@@ -25,6 +74,10 @@ export const NPCS = {
       { text: 'Que la Veille vous garde, {name}.' },
     ],
     topics: [
+      REVEIL,
+      { id: 'charrette', label: 'Ce bruit, dehors ?', cond: (c) => c.flag('reveil_fini') && c.night && !c.flag('rv_charrette'),
+        text: "(Au loin, hors les murs, un essieu grince.) Si vous entendez cela, la nuit, ne parlez pas au garçon qui mène la charrette.",
+        replies: [{ id: 'pourquoi', label: 'Pourquoi ?', text: "Parce qu'il répondrait.", does: [{ flag: 'rv_charrette' }] }] },
       { id: 'flamme', label: 'La flamme', text: 'Elle brûle depuis sept hivers. Si elle s\'éteint, plus rien ne retiendra ce qui remonte. Je ne dors pas. Je n\'en ai plus besoin.' },
       { id: 'glas', label: 'Le Glas', text: 'Une cloche, rien de plus. Les frères la sonnaient pour coucher les morts. Elle s\'est tue. Les cloches se taisent.' },
       { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Je ne connais pas d\'enfant de ce nom.', after: '(Elle détourne les yeux vers l\'autel, et ses lèvres continuent de bouger.)' },
@@ -59,6 +112,10 @@ export const NPCS = {
           { id: 'desole', label: 'Je suis désolé pour votre fils.', text: 'Gardez vos « désolé ». J\'ai assez de cendre ici pour en remplir une forge.' },
           { id: 'mort', label: 'Il est sans doute mort, Garin.', text: '(Le marteau s\'arrête net.) Mort, ici, ça ne veut plus rien dire. Sortez de ma forge.', does: [{ flag: 'garin_vexe' }] },
         ] },
+      { id: 'lettre', label: 'La lettre du régent', cond: (c) => c.active('lettre') && c.has('lettre_regent'),
+        text: 'Le bronze du Glas. Il a de la mémoire, celui-là.',
+        after: '(Il n\'a pas levé les yeux de l\'enclume. Il n\'a pas lu la lettre. Il n\'en a pas eu besoin.)',
+        does: [{ finish: 'lettre' }, { flag: 'aubin' }] },
       { id: 'tablier_rendre', label: 'Rendre le tablier', cond: (c) => c.active('tablier') && c.has('tablier_aubin'),
         text: '(Il prend le tablier sans un mot, le plie en quatre, lentement.) … Il était trop grand pour lui. Prenez ça. C\'est ce que j\'avais de mieux sur l\'enclume.',
         does: [{ take: 'tablier_aubin' }, { finish: 'tablier' }],
@@ -110,6 +167,7 @@ export const NPCS = {
     schedule: [[6, 20, 'ronde'], [20, 30, 'porte_nord']], wander: 0.5,
     patrol: ['place', 'porte_est', 'cimetiere_porte', 'porte_nord', 'porte_ouest', 'marche', 'porte_sud'],
     greet: [
+      { cond: (c) => !c.known && c.flag('reveil_fini'), text: "Vingt-neuf. … Trente ? … Je ne sais pas encore dans quelle colonne on vous met. (Il regarde vers la porte du sud-ouest, où des silhouettes se tiennent debout dans la brume, sans bouger.) Rien à signaler. Rien, à part les morts." },
       { cond: (c) => !c.known, text: 'Halte. … Vous respirez, c\'est déjà ça. Pas d\'armes tirées dans l\'enceinte.' },
       { cond: (c) => c.night, text: 'Je compte les vivants chaque nuit. Vous êtes dans le compte. Pour l\'instant.' },
       { text: 'Rien à signaler. Rien, à part les morts.' },
@@ -159,10 +217,13 @@ export const NPCS = {
     name: 'Vieux Bertil', title: 'ancien fossoyeur', look: { body: 0x4a4436, head: 0xa89a80, bent: true },
     schedule: [[0, 24, 'cimetiere']], wander: 0.5,
     greet: [
+      { cond: (c) => !c.known && c.flag('reveil_fini'), text: "Tiens. Toi, je t'ai couché. Je me souviens de la terre que j'ai mise. Elle était bonne, cette terre." },
       { cond: (c) => !c.known, text: 'J\'ai creusé ta place aussi, va. Il y a de la place pour tout le monde, en bas.' },
       { text: 'Sept coups, sept hivers, sept fois rien.' },
     ],
     topics: [
+      { id: 'couche', label: 'Vous m\'avez couché ?', cond: (c) => c.flag('reveil_fini'),
+        text: "Je t'ai couché proprement. J'ai même dit les mots. … Ça n'a pas tenu non plus." },
       { id: 'abbaye', label: 'L\'abbaye', text: 'Fossoyeur des frères, j\'étais. Quarante ans. Je couchais, la cloche bordait. Maintenant je couche, et ils se lèvent. On ne peut plus faire son travail proprement.' },
       { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Je l\'ai couchée moi-même. Petite caisse. Elle pesait rien. … Elle pèse toujours rien, pas vrai ? Elle laisse pas de traces dans la cendre.' },
       { id: 'anselme', label: 'Frère Anselme', cond: (c) => c.flag('lu_carnet'), text: 'Le dernier sonneur. Il est monté au clocher derrière elle, cette nuit-là. Il est jamais redescendu. Enfin, pas sur ses jambes à lui.' },
@@ -223,4 +284,22 @@ export const LORE_OBJECTS = [
 export const LORE_ITEMS = {
   carnet_anselme: { title: 'Carnet de Frère Anselme', flag: 'lu_carnet',
     text: 'Elle est montée au clocher à la septième nuit. J\'ai cru qu\'elle allait prier. Elle a pris la corde à rebours, comme on nous l\'interdit depuis la fonte.\nUn coup. J\'ai crié. Deux coups. J\'ai couru. Au sixième, j\'étais derrière elle. Elle avait les yeux de quelqu\'un qui a déjà choisi.\nAu septième, la cloche s\'est fendue, et la cendre de nos pères a commencé à tomber.\nJe l\'entends encore vibrer. Elle ne s\'arrêtera pas tant que l\'enfant marchera.\nJe vais redescendre et' },
+  lettre_regent: { title: 'Lettre scellée du régent', flag: 'lu_lettre',
+    text: "(Le cachet de cire rouge est brisé, et la neige a délavé l'encre.)\n\n« …descendre le bronze du Glas, tout entier, avant que les gens du roi d'Angleterre… »\n\nAu revers, d'une autre main : « …et l'enf… »\nLa suite est illisible." },
 };
+
+// Fragments sans objet ni lieu (reçus pendant une scène). {name} et {e} (« e » si le personnage est une femme)
+// sont remplacés à l'affichage, d'après le personnage.
+export const LORE_NOTES = {
+  registre_reveil: { title: 'Page du registre des sépultures',
+    text: "Les noms sont écrits d'encres différentes, de mains différentes.\n\n… Six hommes du col, sans nom, trouvés sous la neige. — Inhumés.\n{name}, trouvé{e} sous la neige au col de Brumeval, le 3e jour de la Lune des Brumes, an 8. — ~~Inhumé{e}~~\n\n(Le mot est barré d'un trait qui tremble. Au-dessus, de la même main : « Rouvert{e} ». Vous ne reconnaissez pas la date.)" },
+};
+
+// Titre et texte d'un fragment (écrit du monde, objet lisible ou note de scène), adaptés au personnage.
+export function fragmentOf(id, char) {
+  const f = LORE_OBJECTS.find((x) => x.id === id) ?? LORE_ITEMS[id] ?? LORE_NOTES[id];
+  if (!f) return null;
+  const fem = PORTRAITS[portraitOf(char)]?.gender === 'f';
+  const text = f.text.replaceAll('{name}', char?.name ?? '…').replaceAll('{e}', fem ? 'e' : '').replace(/~~(.+?)~~/g, '$1');
+  return { title: f.title, text };
+}
