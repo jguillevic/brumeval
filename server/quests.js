@@ -82,8 +82,9 @@ export class QuestSystem {
     const c = p.char;
     const def = QUESTS[id];
     if (!def || c.quests?.[id]) return;
+    const s = firstStep(id, c);
+    if (!s) return; // pas de piste pour ce personnage (historique inconnu)
     c.quests ??= {};
-    const s = firstStep(id);
     c.quests[id] = { s, st: 'actif', n: 0, j: [s] };
     this.zone.log(p, `Nouvelle quête : ${def.title}.`, 'quest');
     this.notify(p, id, 'start');
