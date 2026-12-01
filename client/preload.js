@@ -38,6 +38,9 @@ export function startPreload(save, onProgress) {
   });
   // Ensuite, sans bloquer l'entrée en jeu (hors barre de progression) : planches des PNJ et des villageois, qu'on croise
   // en marchant dans le bourg. Téléchargées et décodées d'avance, elles n'attendent plus que leur téléversement.
+  // Pas sur un appareil modeste ou en données économes : environ 40 Mo gardés en mémoire et 3 Mo à télécharger ;
+  // il reste le préchargement à l'approche (scene.upsert, FAR_PREFETCH).
+  if (frugal()) return current;
   current.promise.then(() => {
     for (const k of catalogKeys()) if (k.startsWith('pr_npc_') || k.startsWith('pr_villageois_')) request(k, 30).catch(() => {});
   });
@@ -45,3 +48,10 @@ export function startPreload(save, onProgress) {
 }
 
 export const preloadState = () => current;
+
+// Peu de mémoire (2 Go ou moins, si le navigateur le dit), économiseur de données ou réseau lent.
+export function frugal() {
+  if (typeof navigator === 'undefined') return false;
+  const c = navigator.connection;
+  return (navigator.deviceMemory ?? 8) <= 2 || !!c?.saveData || ['slow-2g', '2g', '3g'].includes(c?.effectiveType);
+}

@@ -46,10 +46,11 @@
   ]
  ],
  "ombre": {
-  "left": -256.0,
-  "top": 376.0,
-  "width": 920,
-  "height": 800
+  "left": -222.0,
+  "top": 758.0,
+  "width": 886,
+  "height": 378,
+  "echelle": 0.5
  },
  "origine": {
   "x0": 28,

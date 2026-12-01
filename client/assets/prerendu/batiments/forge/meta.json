@@ -13,10 +13,11 @@
   "height": 426
  },
  "ombre": {
-  "left": -27.0,
-  "top": 927.0,
-  "width": 638,
-  "height": 426
+  "left": -3.0,
+  "top": 995.0,
+  "width": 614,
+  "height": 358,
+  "echelle": 0.5
  },
  "origine": {
   "x0": 39,
