@@ -62,16 +62,36 @@ export const hasLevelTalent = (char, id) => levelPicks(char).some((x) => x.talen
 export const levelSubclass = (char) => levelPicks(char).find((x) => x.subclass)?.subclass ?? null;
 
 // --- Armes (avec maîtrise d'arme, règle 2024) --------------------------------
+// Portées en cases (1 case ≈ 1,5 m) : celles des armes à distance sont réduites par rapport au SRD (80/320 pieds)
+// pour tenir dans l'écran ; au-delà de range et jusqu'à long, l'attaque est désavantagée.
+// props : finesse (Force ou Dextérité, la meilleure), munitions et chargement (arme à distance, Dextérité).
+// proj : projectile dessiné par le client (client/scene.js).
 export const WEAPONS = {
   epee_longue: { name: 'Épée longue', dice: [1, 8], dmgType: 'tranchant', mastery: 'sape', range: 1.6 },
   masse: { name: 'Masse d\'armes', dice: [1, 6], dmgType: 'contondant', mastery: 'sape', range: 1.6 },
   baton: { name: 'Bâton', dice: [1, 6], dmgType: 'contondant', mastery: 'renversement', range: 1.6 },
+  dague: { name: 'Dague', dice: [1, 4], dmgType: 'perforant', mastery: 'entaille', range: 1.6, props: ['finesse', 'legere'] },
+  rapiere: { name: 'Rapière', dice: [1, 8], dmgType: 'perforant', mastery: 'vexation', range: 1.6, props: ['finesse'] },
+  arc_court: { name: 'Arc court', dice: [1, 6], dmgType: 'perforant', mastery: 'vexation', range: 10, long: 16,
+    props: ['munitions', 'deux_mains'], ranged: true, proj: 'fleche' },
+  arbalete_legere: { name: 'Arbalète légère', dice: [1, 8], dmgType: 'perforant', mastery: 'ralentissement', range: 10, long: 16,
+    props: ['munitions', 'chargement', 'deux_mains'], ranged: true, proj: 'carreau' },
 };
 
 export const MASTERIES = {
   sape: 'Sape : la prochaine attaque de la cible est désavantagée.',
   renversement: 'Renversement : la cible doit réussir un jet de Constitution ou tomber à terre (1,5 s).',
+  vexation: 'Vexation : votre prochaine attaque contre la même cible a l’avantage.',
+  ralentissement: 'Ralentissement : la cible avance moins vite pendant 2 s.',
+  entaille: 'Entaille : sans effet en temps réel (l’attaque supplémentaire est déjà comprise dans le rythme).',
 };
+
+// Arme à distance (SRD 5.2.1) : attaque à la Dextérité. Finesse : la meilleure de Force et Dextérité.
+export function weaponAbility(char, w) {
+  if (w.ranged) return 'dex';
+  if (w.props?.includes('finesse')) return mod(char.scores.dex) > mod(char.scores.for) ? 'dex' : 'for';
+  return 'for';
+}
 
 // --- Classes -----------------------------------------------------------------
 // Emplacements de sorts des lanceurs complets, niveaux 1 à 5 (simplifiés en réserve unique).
@@ -90,7 +110,7 @@ export const CLASSES = {
     name: 'Magicien', hitDie: 6, primary: 'int',
     armor: { name: 'Robe', base: 10, dexMax: 99, shield: 0 },
     weapon: 'baton', auto: 'trait_de_feu',
-    abilities: { 1: 'projectile_magique', 2: 'arme' },
+    abilities: { 1: 'projectile_magique', 2: 'mains_brulantes', 3: 'fracassement', 4: 'arme' },
     slots: (lvl) => FULL_CASTER_SLOTS[lvl - 1],
     desc: 'Lanceur de sorts fragile qui frappe à distance. Dégâts élevés.',
   },
@@ -105,10 +125,20 @@ export const CLASSES = {
 };
 
 // --- Capacités ---------------------------------------------------------------
-// kind : weapon | spell_attack | spell_save | auto_hit | heal | self_heal | surge
+// kind : weapon | spell_attack | spell_save | auto_hit | heal | self_heal | surge | area
+// Une action d'arme avec item (tir à l'arc…) n'est proposée que si l'objet est dans le sac ; elle tire une fois
+// et devient l'attaque automatique contre cette cible, jusqu'au prochain clic sur un ennemi.
+// area : sort de zone ciblé au sol ; shape cone (size = longueur, depuis le lanceur, vers le point visé)
+// ou circle (size = rayon, centré sur le point visé, à range cases au plus). Jet de sauvegarde, moitié si réussi.
 export const ACTION_COOLDOWN = 2.0; // secondes, équivalent temps réel d'un round de 6 s
+export const CONE_HALF_ANGLE = Math.atan(0.5); // cône du SRD : aussi large au bout que long
 export const ABILITY_DEFS = {
   arme: { name: 'Attaque', kind: 'weapon' },
+  tir_arc: { name: 'Tir à l\'arc', kind: 'weapon', weapon: 'arc_court', item: 'arc_court' },
+  tir_arbalete: { name: 'Tir à l\'arbalète', kind: 'weapon', weapon: 'arbalete_legere', item: 'arbalete_legere' },
+  mains_brulantes: { name: 'Mains brûlantes', kind: 'area', shape: 'cone', size: 3, save: 'dex', dice: [3, 6], dmgType: 'feu', cost: 'slot', fx: 'feu' },
+  fracassement: { name: 'Fracassement', kind: 'area', shape: 'circle', size: 2, range: 12, save: 'con', dice: [3, 8], dmgType: 'tonnerre',
+    cost: 'slot', slotCost: 2, fx: 'tonnerre', desc: 'Sort du 2e niveau : coûte deux emplacements de la réserve.' },
   trait_de_feu: { name: 'Trait de feu', kind: 'spell_attack', dice: [1, 10], dmgType: 'feu', range: 10, cantrip: true },
   flamme_sacree: { name: 'Flamme sacrée', kind: 'spell_save', save: 'dex', dice: [1, 8], dmgType: 'radiant', range: 10, cantrip: true },
   projectile_magique: { name: 'Projectile magique', kind: 'auto_hit', darts: 3, dice: [1, 4], bonus: 1, dmgType: 'force', range: 10, cost: 'slot', freeFeat: 'initie_magicien' },
@@ -129,6 +159,8 @@ export const ITEMS = {
   lettre_miroir: { name: "Lettre écrite à l'envers", quest: true, readable: true, desc: "Une lettre passée par le col, adressée « au maître qui lit à l'envers ». Les lettres sont retournées, comme dans un miroir." },
   meche_cousue: { name: 'Mèche cousue', quest: true, readable: true, desc: "Une mèche de cheveux nouée d'un fil rouge, arrachée à la doublure de votre gambison." },
   carnet_anselme: { name: 'Carnet de Frère Anselme', desc: 'Un carnet aux pages collées par la cendre. La dernière phrase s\'arrête au milieu.', readable: true },
+  arc_court: { name: 'Arc court', weapon: 'arc_court', desc: 'Arc de chasse en if, corde graissée. Dans le sac, il ajoute l’action « Tir à l’arc » (1d6 perforant, Dextérité). On ramasse ses flèches après le combat.' },
+  arbalete_legere: { name: 'Arbalète légère', weapon: 'arbalete_legere', desc: 'Une arbalète de guet, au cric usé. Dans le sac, elle ajoute l’action « Tir à l’arbalète » (1d8 perforant, Dextérité, ralentit la cible).' },
   // Marchandises (shared/commerce.js) : de Fennec le colporteur et de Garin le forgeron.
   chandelle: { name: 'Chandelle de suif', desc: "Elle fume plus qu'elle n'éclaire. À Cendrefort, on en garde toujours une allumée à la fenêtre, pour que les morts voient qu'il y a quelqu'un." },
   sel: { name: 'Sachet de sel', desc: "Fennec le vend au poids de l'or, ou presque. Jeté sur un seuil, dit-on, il arrête les morts : ils s'agenouillent pour compter les grains." },
@@ -139,6 +171,10 @@ export const ITEMS = {
   pain_benit: { name: 'Pain bénit', usable: 'Jeter',
     desc: 'Un quignon de pain béni, rassis. Jeté à terre, il attire les goules : elles ont gardé la faim, à défaut du visage.' },
 };
+
+// Arme à distance de départ, selon la classe (le magicien a ses sorts).
+const START_RANGED = { guerrier: 'arc_court', clerc: 'arbalete_legere' };
+
 
 // Effet des objets utilisables (consommés à l'usage). radius : en cases autour du joueur.
 export const USABLES = {
@@ -238,10 +274,17 @@ export function acFor(char) {
   return a.base + Math.min(a.dexMax, mod(char.scores.dex)) + a.shield;
 }
 
-export function weaponAttackMod(char) {
-  const w = WEAPONS[CLASSES[char.cls].weapon];
-  // Armes de corps à corps : Force (la finesse viendra avec d'autres armes).
-  return { w, abil: 'for' };
+// Arme de la classe, ou une autre (wid) : arme à distance à la Dextérité, finesse à la meilleure des deux.
+export function weaponAttackMod(char, wid = CLASSES[char.cls].weapon) {
+  const w = WEAPONS[wid];
+  return { w, abil: weaponAbility(char, w) };
+}
+
+// Bonus d'attaque et de dégâts d'une arme pour ce personnage.
+export function weaponStats(char, wid) {
+  const { w, abil } = weaponAttackMod(char, wid);
+  const m = mod(char.scores[abil]);
+  return { weapon: w, abil, attack: m + profBonus(char.level), dmgMod: m };
 }
 
 export function spellMod(char) {
@@ -272,7 +315,7 @@ export function buildCharacter(input) {
     level: 1,
     xp: 0,
     gold: 10,
-    inventory: { potion_soins: 2 },
+    inventory: { potion_soins: 2, ...(START_RANGED[input.cls] ? { [START_RANGED[input.cls]]: 1 } : {}) },
     pos: null,
   };
   char.hp = hpMaxFor(char);
