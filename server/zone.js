@@ -1713,11 +1713,12 @@ export class Zone {
     const area = areaOf(dst);
     for (const p of this.players.values()) if (dist(p, dst) < 25 && areaOf(p) === area) p.send(msg);
     const text = kind === 'miss' ? `${label} : raté.` : kind === 'heal' ? `${label} : +${amount} PV.` : `${label} : ${amount} dégâts.`;
-    if (src.kind === 'player') this.log(src, text, src === dst && kind !== 'heal' ? 'bad' : kind); // poison, saignement : on se blesse « soi-même »
-    if (dst.kind === 'player' && dst !== src) this.log(dst, text, kind === 'heal' ? 'heal' : 'bad');
+    // fx : ces lignes vont au journal seulement ; sur téléphone, le chiffre flottant au-dessus de la cible suffit (pas de notification).
+    if (src.kind === 'player') this.log(src, text, src === dst && kind !== 'heal' ? 'bad' : kind, true); // poison, saignement : on se blesse « soi-même »
+    if (dst.kind === 'player' && dst !== src) this.log(dst, text, kind === 'heal' ? 'heal' : 'bad', true);
   }
 
-  log(p, text, kind = 'info') { p.send({ t: 'log', text, kind }); }
+  log(p, text, kind = 'info', fx = false) { p.send(fx ? { t: 'log', text, kind, fx } : { t: 'log', text, kind }); }
 
   broadcastChat(from, text) {
     for (const p of this.players.values()) p.send({ t: 'chat', from, text });

@@ -845,6 +845,7 @@ body.touch .bar span { font-size: 11.5px; line-height: 16px; }
 body.touch .region { font-size: 13px; }
 body.touch #h-res { display: none; }
 body.touch #toasts { display: flex; top: calc(var(--hud-top, 130px) + var(--maj-h, 0px)); }
+body.touch #toasts div { font-size: 14px; padding: 3px 18px; }
 body.touch #log, body.touch #chat { display: none; }
 body.touch #log.open {
   display: block; top: calc(var(--hud-top, 130px) + var(--maj-h, 0px)); bottom: auto; left: calc(12px + env(safe-area-inset-left, 0px)); right: calc(12px + env(safe-area-inset-right, 0px));
