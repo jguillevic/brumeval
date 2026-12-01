@@ -821,9 +821,11 @@ export class Zone {
   }
 
   // p : le joueur qui frappe (null pour un saignement dont l'auteur est parti). opts.dot : dégâts d'un état.
-  // opts.proj : projectile à dessiner (flèche, carreau, feu), transmis à fx.
+  // opts.dot : dégâts d’un état ; les autres champs (proj, aoe) sont des extras visuels transmis à fx.
   damageMonster(p, m, dmg, dmgType, crit, label, opts) {
     opts ??= {};
+    const { dot: _dot, ...vis } = opts; // extras visuels transmis à fx : projectile, sort de zone…
+    const visual = Object.keys(vis).length ? vis : null;
     if (m.def.immune?.includes(dmgType)) dmg = 0;
     if (m.def.vulnerable?.includes(dmgType)) dmg *= 2;
     const rope = !opts.dot && dmg > 0 && this.cutsRope(m, dmg, dmgType, crit);
@@ -838,7 +840,7 @@ export class Zone {
       if (save >= 5 + dmg) { m.hp = 1; m.fortitudeUsed = true; if (p) this.log(p, `${m.def.name} se relève dans un craquement d'os…`, 'warn'); }
     }
     const extra = m.def.vulnerable?.includes(dmgType) && dmg > 0 ? (dmgType === 'feu' ? ' (le feu le dévore !)' : ' (vulnérable !)') : '';
-    this.fx(src, m, crit ? 'crit' : 'hit', dmg, `${label}${crit ? ' : coup critique' : ''}${extra}`, opts.proj ? { proj: opts.proj } : null);
+    this.fx(src, m, crit ? 'crit' : 'hit', dmg, `${label}${crit ? ' : coup critique' : ''}${extra}`, visual);
     if (rope && p) this.log(p, 'La corde cède. Le pendu tombe enfin à terre, et n’en bouge plus.', 'good');
     if (m.hp <= 0) return this.killMonster(p, m);
     // Très blessée, une créature vivante prend la fuite (jamais les morts-vivants).
