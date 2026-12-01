@@ -26,6 +26,7 @@ import { startPreload, preloadState } from './preload.js';
 import { barChoices, barksOn, loadBar, orderBark, saveBar, setBarks, showChapter, tipContent } from './ui-jeu.js';
 import { saves } from './saves.js';
 import { installCursors } from './curseurs.js';
+import { installTooltips } from './ui-bulle.js';
 import { catalogKeys, urlOf, warm } from './textures.js';
 import { createMapPanel } from './carte.js';
 
@@ -70,6 +71,7 @@ const net = {
   },
 };
 
+installTooltips(); // infobulles de l’interface dans le style du jeu (client/ui-bulle.js)
 installCursors(); // gantelet doré façon Baldur's Gate (sur ordinateur), dès l'écran titre
 const game = { started: false, self: null, stats: null, scene: null, state: null, mode: 'solo' };
 
