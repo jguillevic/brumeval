@@ -3,6 +3,7 @@
 import { ITEMS } from '../shared/rules.js';
 import { LORE_ITEMS, fragmentOf } from '../shared/lore.js';
 import { QUESTS, TRIGGERS, firstStep, questHelpers } from '../shared/quests.js';
+import { COMMUNION } from '../shared/communion.js';
 
 const CHECK_EVERY = 0.5; // secondes entre deux vérifications des étapes et déclencheurs
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -168,6 +169,8 @@ export class QuestSystem {
       } else if (e.chapter) { // écran de chapitre : [numéro, titre]
         c.chapter = e.chapter[0];
         p.send({ t: 'chapter', n: e.chapter[0], title: e.chapter[1] });
+      } else if (e.communion) { // gorgée coupée de cendre : nombre, ou clé de shared/communion.js (COMMUNION)
+        this.zone.addCommunion(p, typeof e.communion === 'number' ? e.communion : (COMMUNION[e.communion] ?? 0));
       } else if (e.rest) { // repos long ailleurs qu'à l'église ; cost : prix payé seulement si l'on dort vraiment
         if (e.cost && c.gold < e.cost) this.zone.log(p, `Il faut ${e.cost} po.`, 'warn');
         else if (this.zone.longRest(p, e.rest) && e.cost) { c.gold -= e.cost; this.zone.log(p, `−${e.cost} po`, 'loot'); }

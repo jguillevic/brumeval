@@ -10,6 +10,7 @@ import { regionName } from '../shared/map.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
 import { NpcSystem } from './npcs.js';
 import { QuestSystem } from './quests.js';
+import { COMMUNION, COMMUNION_MAX, FAST_PER_DAY, STAGES, communionStage } from '../shared/communion.js';
 import { Weather } from './weather.js';
 import { DAY, DAYS_PER_SEASON, DISABLED_WEATHERS, SEASONS, WEATHERS, calendarAt, ordinal } from '../shared/calendar.js';
 import { OUTSIDE, buildingAt } from '../shared/map.js';
@@ -244,6 +245,52 @@ export class Zone {
     }
   }
 
+  // ---------------------------------------------------------------- Communion (shared/communion.js)
+  // Chaque gorgée coupée de cendre fait monter la jauge cachée ; on l'annonce seulement par ses signes.
+  addCommunion(p, amount) {
+    const c = p.char;
+    const before = communionStage(c);
+    c.communion = Math.min(COMMUNION_MAX, (c.communion ?? 0) + amount);
+    c.communionDay = this.calendar().totalDays; // pas de jeûne aujourd'hui
+    const after = communionStage(c);
+    if (after > before) {
+      const st = STAGES[after];
+      this.log(p, st.sign, 'story');
+      if (after === STAGES.length - 1) return this.ghoul(p);
+    }
+    this.sendSelf(p);
+  }
+
+  // Au bout de la Communion, la goule : le visage se défait, on tombe. On se relève sous la flamme, la faim un peu calmée.
+  ghoul(p) {
+    const c = p.char;
+    this.log(p, 'Vos traits se dérobent sous vos doigts. Vous n\u2019avez plus faim de pain, plus du tout. Le monde se couche.', 'bad');
+    c.flags = { ...c.flags, presque_goule: true };
+    this.killPlayer(p);
+    c.communion = STAGES[3].at - 5; // l'oubli reste tout proche
+  }
+
+  tickCommunion(p, dt) {
+    const c = p.char;
+    if (!c.communion) return;
+    const today = this.calendar().totalDays;
+    c.communionDay ??= today;
+    if (today > c.communionDay) { // un jour (ou plus) sans cendre : le jeûne fait redescendre la jauge
+      const before = communionStage(c);
+      c.communion = Math.max(0, c.communion - FAST_PER_DAY * (today - c.communionDay));
+      c.communionDay = today;
+      if (communionStage(c) < before) this.log(p, 'Une journée sans cendre. La faim desserre un peu les dents.', 'story');
+    }
+    if (communionStage(c) >= 1 && p.inCombatFor === 0) {
+      p.hungerIn = (p.hungerIn ?? 120 + this.rng() * 120) - dt;
+      if (p.hungerIn <= 0) {
+        p.hungerIn = 180 + this.rng() * 180;
+        const lines = ['Votre ventre gronde. Ce n\u2019est pas du pain qu\u2019il réclame.', 'Vous vous surprenez à regarder une tombe avec envie.', 'Une odeur de cendre chaude vous met l\u2019eau à la bouche.'];
+        this.log(p, lines[Math.floor(this.rng() * lines.length)], 'story');
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- réveil (nouveau personnage)
   // Le personnage neuf est couché dans le septième linceul, devant le chœur de l'église ; le premier ordre le relève,
   // puis Mère Aldegonde lui parle la première (sujet « reveil », shared/lore.js). Rejoué tant que la scène n'est pas finie.
@@ -352,6 +399,7 @@ export class Zone {
 
   tickPlayer(p, dt) {
     if (p.dead) return;
+    this.tickCommunion(p, dt);
     p.cooldown = Math.max(0, p.cooldown - dt);
     p.prone = Math.max(0, p.prone - dt);
     p.paralyzed = Math.max(0, p.paralyzed - dt);
@@ -723,7 +771,8 @@ export class Zone {
       if (!p.char.inventory.potion_soins) return this.log(p, 'Plus de potion de soins.', 'warn');
       p.char.inventory.potion_soins--;
       if (!p.char.inventory.potion_soins) delete p.char.inventory.potion_soins;
-      return this.heal(p, p, roll(ab.dice[0], ab.dice[1], this.rng) + ab.bonus, ab.name);
+      this.heal(p, p, roll(ab.dice[0], ab.dice[1], this.rng) + ab.bonus, ab.name);
+      return this.addCommunion(p, COMMUNION.potion_soins);
     }
     if (ab.kind === 'self_heal') {
       if (!payCost()) return;
@@ -767,10 +816,11 @@ export class Zone {
   shortRest(p) {
     const c = p.char, max = maxResources(c);
     const before = c.hp;
-    c.hp = Math.min(p.stats.hpMax, c.hp + Math.ceil(p.stats.hpMax / 2));
+    const hungry = communionStage(c) >= 1; // la faim de la Communion : on récupère moitié moins
+    c.hp = Math.min(p.stats.hpMax, c.hp + Math.ceil(p.stats.hpMax / (hungry ? 4 : 2)));
     if (c.resources.secondWind < max.secondWind) c.resources.secondWind++;
     c.resources.actionSurge = max.actionSurge;
-    if (c.hp > before || p.char.cls === 'guerrier') this.log(p, `Repos court : vous reprenez votre souffle (+${c.hp - before} PV).`, 'system');
+    if (c.hp > before || p.char.cls === 'guerrier') this.log(p, `Repos court : vous reprenez votre souffle (+${c.hp - before} PV)${hungry ? ', mal : la faim vous tient éveillé' : ''}.`, 'system');
     this.sendSelf(p);
   }
 

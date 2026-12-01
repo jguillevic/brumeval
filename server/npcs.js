@@ -6,6 +6,7 @@ import { NPCS, NPC_EXCHANGES } from '../shared/lore.js';
 import { SEASONS, periodAt } from '../shared/calendar.js';
 import { Villageois } from './villageois.js';
 import { resolveNode } from '../shared/quests.js';
+import { communionStage } from '../shared/communion.js';
 
 const SPEED = 1.6;
 const BARK_RANGE = 4.5;
@@ -57,6 +58,7 @@ export class NpcSystem {
       night: cal.period === 'nuit', period: cal.period, hour, season: cal.season, weather: this.zone.weather.intensity > 0.3 ? this.zone.weather.type : 'clair',
       hpLow: c.hp < p.stats.hpMax * 0.4, deaths: c.deaths ?? 0, level: c.level, name: c.name, cls: c.cls,
       prologue: !!c.prologue && !c.flags.reveil_fini, // nouveau personnage, scène du réveil pas encore jouée
+      communion: communionStage(c), // stade de la Communion (shared/communion.js) : 0 à 4
       has: (item) => (c.inventory[item] ?? 0) > 0, flag: (f) => !!c.flags[f], known: false,
     };
   }
@@ -172,11 +174,13 @@ export class NpcSystem {
     c.flags ??= {}; c.met ??= {};
     const ctx = this.zone.quests.ctx(p);
     ctx.known = !!c.met[n.key];
+    const forgotten = ctx.communion >= 3 && !['aldegonde', 'bertil', 'melis'].includes(n.key); // l'oubli de la Communion
+    if (forgotten) ctx.known = false;
     n.speaking = 6; // s'arrête pour vous parler
     let text, after, node = null;
     if (!topicId) {
       const g = n.def.greet.find((x) => !x.cond || x.cond(ctx));
-      text = this.fill(g.text, ctx);
+      text = forgotten ? `(${n.def.name} vous dévisage longuement.) On se connaît ? … Non. Je m'en souviendrais.` : this.fill(g.text, ctx);
       c.met[n.key] = true;
     } else {
       // Une réponse n'est valable que sous le nœud que ce joueur a ouvert en dernier avec ce PNJ.

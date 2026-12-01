@@ -110,6 +110,8 @@ export function validateImport(input) {
   char.met = boolMap(raw.met);
   char.heard = boolMap(raw.heard, 2000);
   char.quests = sanitizeQuests(raw.quests);
+  char.communion = Number.isInteger(raw.communion) ? Math.max(0, Math.min(100, raw.communion)) : 0;
+  char.communionDay = Number.isInteger(raw.communionDay) ? raw.communionDay : undefined;
   char.prologue = raw.prologue === true; // personnage créé à l'instant (création) : il se réveillera dans le linceul
   char.trig = Object.fromEntries(Object.keys(boolMap(raw.trig)).filter((id) => TRIGGERS.some((t) => t.id === id)).map((id) => [id, true]));
   char.deaths = isInt(raw.deaths) && raw.deaths >= 0 ? raw.deaths : 0;
