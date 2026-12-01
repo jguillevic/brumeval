@@ -1075,7 +1075,172 @@ html.curseurs canvas[data-cur=fouiller] { cursor: var(--cur-fouiller) !important
 html.curseurs canvas[data-cur=lire] { cursor: var(--cur-lire) !important; }
 html.curseurs canvas[data-cur=porte] { cursor: var(--cur-porte) !important; }
 
-/* ===================================================================   Carte de zone (L, solo) : client/carte.js
+/* ==========================================================================
+   Prologue (client/prologue.js) : planches d'un livre d'heures, cartons, cendre en surimpression
+   ========================================================================== */
+.pro { position: fixed; inset: 0; z-index: 2000; background: #050403; overflow: hidden; cursor: pointer; outline: none; transition: opacity 1.2s ease; }
+.pro.fin { opacity: 0; pointer-events: none; }
+.pro-defs { position: absolute; width: 0; height: 0; }
+.pro-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pro-stage { position: absolute; inset: 0; }
+.pro-stage > * { position: absolute; inset: 0; margin: auto; opacity: 0; transition: opacity 0.9s ease; }
+.pro-stage > .in { opacity: 1; }
+.pro-stage > .out { opacity: 0; transition-duration: 0.7s; }
+.pro-ash { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+.pro-flash { position: absolute; inset: 0; pointer-events: none; z-index: 4; background: #8e8a84; opacity: 0; transition: opacity 1.8s ease; }
+.pro-flash.blanc { background: #f6f3ec; opacity: 1; transition: opacity 0.06s; }
+.pro-flash.gris { opacity: 0.6; transition: opacity 1.4s ease, background 0.6s ease; }
+.pro-hint {
+  position: absolute; left: 18px; bottom: 14px; margin: 0; z-index: 5; pointer-events: none;
+  font: italic 14px/1.3 var(--f-hand); color: #8a7c62; transition: opacity 1.5s ease;
+}
+.pro-hint.vu { opacity: 0; }
+.pro-skip {
+  position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 5;
+  font-family: var(--f-title); font-weight: 600; font-size: 13px; letter-spacing: 0.06em; color: #cdb98a;
+  background: rgba(20, 15, 10, 0.72); border: 1px solid #5e4620; border-radius: 3px; padding: 7px 14px; opacity: 0.75;
+}
+.pro-skip:hover, .pro-skip:focus-visible { opacity: 1; color: #fff0c8; border-color: var(--gold-hi); }
+
+/* --- Cartons (lieux et dates) ------------------------------------------- */
+.pro-carton { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 8vw; color: #d8c79c; }
+.pro-carton p { margin: 0; }
+.pro-carton-lieu { font: italic clamp(21px, 2.7vw, 36px)/1.35 var(--f-hand); max-width: 26em; }
+.pro-carton-date { margin-top: 0.7em !important; font: 500 clamp(13px, 1.3vw, 17px)/1.3 var(--f-title); letter-spacing: 0.22em; color: #a98b52; }
+.pro-carton-orn { width: min(240px, 60vw); height: 16px; margin: 22px 0; background: var(--sep-gold) center / contain no-repeat; opacity: 0.7; }
+.pro-carton-fin .pro-carton-lieu { font-size: clamp(19px, 2.2vw, 29px); color: #cfc4aa; letter-spacing: 0.02em; }
+.pro-carton-fin .pro-carton-orn { opacity: 0.35; }
+.pro-comptine p { margin: 0; max-width: 24em; font: italic clamp(18px, 2vw, 26px)/1.7 var(--f-hand); color: #aaa293; }
+.pro-comptine span span { display: inline-block; transform: translateY(var(--y)) rotate(var(--r)); }
+.pro-noir { background: #050403; }
+
+/* --- La page : parchemin, double filet d'or terni, marges ---------------- */
+.pro-page {
+  container-type: inline-size;
+  width: min(1180px, 95vw, 152vh); aspect-ratio: 16 / 10; max-height: 94vh; box-sizing: border-box;
+  display: grid; grid-template-columns: 1.42fr 1fr; gap: 3.4%; align-items: center;
+  padding: 5.6% 4.6% 7.4% 8%;
+  color: var(--ink);
+  background: var(--grain), var(--parch-stains),
+    radial-gradient(circle at 92% 88%, rgba(90, 50, 10, 0.16), transparent 18%),
+    radial-gradient(130% 95% at 50% 40%, #eedfb8 0%, #dfc898 58%, #c2a067 100%);
+  box-shadow: inset 0 0 60px rgba(90, 55, 15, 0.45), inset 0 0 8px rgba(60, 35, 10, 0.5), 0 0 0 1px #000, 0 20px 60px rgba(0, 0, 0, 0.85);
+}
+.pro-page::before, .pro-page::after { content: ''; position: absolute; pointer-events: none; }
+.pro-page::before { inset: 2.4%; border: 2px solid rgba(150, 115, 52, 0.9); }
+.pro-page::after { inset: calc(2.4% + 6px); border: 1px solid rgba(150, 115, 52, 0.7); }
+.pro-marge-g { position: absolute; left: 3.1%; top: 7%; width: 3.6%; height: 84%; overflow: hidden; }
+.pro-marge-h { position: absolute; left: 8%; top: 3.4%; height: 2.4%; width: 87.4%; overflow: hidden; opacity: 0.9; }
+.pro-marge-b { position: absolute; left: 8%; bottom: 2.9%; width: 87.4%; height: 5.6%; }
+.pro-mini {
+  margin: 0; position: relative; aspect-ratio: 4 / 3; align-self: center; padding: 7px; box-sizing: border-box;
+  background: linear-gradient(135deg, #7d6130, #dcc078 28%, #9c7a3c 52%, #e9cf88 74%, #6f5428);
+  box-shadow: 0 0 0 1px var(--ink), 0 6px 16px rgba(70, 40, 10, 0.35);
+}
+.pro-art { display: block; width: 100%; height: 100%; outline: 1px solid var(--ink); }
+.pro-col { display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+.pro-folio {
+  font: 600 clamp(11px, 1.25cqi, 17px)/1 var(--f-title); letter-spacing: 0.3em; text-transform: uppercase; color: var(--ink-red); text-align: center;
+}
+.pro-folio::after { content: ''; display: block; height: 16px; margin: 0.5em auto 0; width: 70%; background: var(--sep-ink) center / contain no-repeat; }
+.pro-orateur { margin: 0.6em 0 0.9em; font: italic clamp(12px, 1.3cqi, 17px)/1.2 var(--f-hand); color: var(--ink-soft); text-align: center; }
+.pro-text {
+  margin: 0; font: clamp(14px, 1.95cqi, 26px)/1.5 var(--f-hand); text-align: left; color: var(--ink);
+}
+.pro-lettrine {
+  float: left; margin: 0.08em 0.14em 0 0; padding: 0.08em 0.16em 0.02em; font: 700 3.1em/0.9 var(--f-title); color: #ecd28a;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Ccircle cx='5' cy='5' r='.9' fill='%23c9a24f'/%3E%3C/svg%3E"), #2b3956;
+  border: 2px solid #b08d4a; outline: 1px solid var(--ink); text-shadow: 0 1px 0 #1a1208;
+}
+.pro-coda { margin: 1em 0 0; font: italic clamp(12px, 1.4cqi, 18px)/1.4 var(--f-hand); color: var(--ink-soft); text-align: center; opacity: 0; animation: pro-apparait 1.6s ease 6.5s forwards; }
+@keyframes pro-apparait { to { opacity: 1; } }
+
+/* --- Planche V : les sept coups ----------------------------------------- */
+.pro-coups { display: flex; justify-content: center; gap: 4%; margin: 0.4em 0 1em; }
+.pro-coup {
+  width: 9%; aspect-ratio: 1; background: #8d7a5a; opacity: 0.3; transition: opacity 0.4s, background 0.4s;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 32'%3E%3Cpath d='M14 2Q4 2 4 15V24L0 29H28L24 24V15Q24 2 14 2ZM11 29Q14 33 17 29Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 32'%3E%3Cpath d='M14 2Q4 2 4 15V24L0 29H28L24 24V15Q24 2 14 2ZM11 29Q14 33 17 29Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.pro-coup.on { opacity: 1; background: var(--ink-red); }
+.pro-later { opacity: 0; transition: opacity 1.6s ease; }
+.fini .pro-later { opacity: 1; }
+.pro-medaillon {
+  position: absolute; left: 50%; top: 50%; width: 38%; aspect-ratio: 1; transform: translate(-50%, -50%) scale(0.96);
+  border-radius: 50%; overflow: hidden; opacity: 0; transition: opacity 0.9s ease, transform 0.9s ease;
+  box-shadow: 0 0 0 3px #c9a24f, 0 0 0 4px var(--ink), 0 0 0 8px #e3cf9a, 0 0 0 9px var(--ink), 0 0 30px rgba(0, 0, 0, 0.6);
+}
+.pro-medaillon svg { display: block; width: 100%; height: 100%; }
+.pro-medaillon.on { opacity: 1; transform: translate(-50%, -50%) scale(1); transition-duration: 0.25s; }
+.pro-mini.frappe .pro-art { animation: pro-frappe 1.2s ease; }
+@keyframes pro-frappe { 0% { filter: brightness(1.18) contrast(1.08); } 100% { filter: none; } }
+.fini .pro-art { filter: saturate(0.55) brightness(0.92); transition: filter 3s ease; }
+
+/* --- Planche VIII : le registre des sépultures sur le lutrin ------------- */
+.pro-page-registre { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; gap: 0; padding: 5.4% 5% 7.6% 8.6%; align-items: stretch; }
+.pro-folio-registre { align-self: end; }
+.pro-livre {
+  display: grid; grid-template-columns: 1fr 1fr; margin: 1.2% 1% 0; align-self: end; position: relative;
+  background: linear-gradient(90deg, #e9d8ab 0%, #f2e5c2 40%, #d4bd88 49.4%, #a58a58 50%, #d4bd88 50.6%, #f2e5c2 60%, #e6d3a3 100%);
+  box-shadow: 0 0 0 1px var(--ink), 0 2px 0 3px #6b4728, 0 2px 0 4px var(--ink), 0 14px 22px rgba(60, 30, 5, 0.45);
+  transform: perspective(1600px) rotateX(12deg); transform-origin: 50% 100%;
+}
+.pro-feuillet { padding: 5% 7% 6%; font-family: var(--f-hand); color: var(--ink); min-height: 0; }
+.r-titre { margin: 0; font: 600 clamp(14px, 2.3cqi, 30px)/1.2 var(--f-title); letter-spacing: 0.08em; color: var(--ink-red); text-align: center; }
+.r-lieu { margin: 0.3em 0 0.8em; font: italic clamp(11px, 1.5cqi, 20px)/1.3 var(--f-hand); text-align: center; color: var(--ink-soft); }
+.r-liste { list-style: none; margin: 0; padding: 0; font-size: clamp(13px, 1.95cqi, 26px); }
+.r-liste li { display: grid; grid-template-columns: 1fr auto; column-gap: 0.8em; padding: 0.42em 0 0.36em; border-bottom: 1px solid rgba(91, 67, 41, 0.28); }
+.r-date { grid-column: 1; font-style: italic; font-size: 0.78em; opacity: 0.85; }
+.r-mot { grid-column: 2; grid-row: 1 / span 2; align-self: center; position: relative; font-style: italic; }
+.r-a { color: #3b2a1a; }
+.r-b { color: #5e4a38; transform: rotate(-0.6deg); }
+.r-c { color: #2d2c3c; transform: rotate(0.4deg); }
+.r-d { color: #6b4a2a; transform: rotate(-0.3deg); }
+.r-moi { position: relative; z-index: 0; margin-top: 1.2em; color: #22160b; border-bottom: none !important; padding-top: 0.8em !important; }
+.r-moi .r-nom { font-size: 1.18em; transition: text-shadow 1.6s ease, color 1.6s ease; }
+.r-moi::before {
+  content: ''; position: absolute; inset: -6% -5%; z-index: -1; border-radius: 40%; opacity: 0; transition: opacity 1.8s ease;
+  background: radial-gradient(closest-side, rgba(255, 214, 120, 0.75), rgba(255, 214, 120, 0));
+}
+.eclaire .r-moi::before { opacity: 1; }
+.eclaire .r-moi .r-nom { color: #000; text-shadow: 0 0 10px rgba(255, 220, 140, 0.9); }
+.r-moi del { text-decoration: none; position: relative; display: inline-block; }
+.r-moi del::after {
+  content: ''; position: absolute; left: -6%; top: 52%; height: 2px; width: 0; background: #1a0f06; transform: rotate(-4deg);
+  border-radius: 2px; transition: width 0.9s cubic-bezier(0.5, 0, 0.6, 1);
+}
+.barre .r-moi del::after { width: 112%; }
+.r-moi ins {
+  position: absolute; left: -12%; bottom: 1.05em; text-decoration: none; white-space: nowrap; color: #8e1e16; font-size: 1.3em;
+  transform: rotate(-5deg); clip-path: inset(0 100% 0 0); transition: clip-path 1.7s steps(14, end);
+}
+.ecrit .r-moi ins { clip-path: inset(0 -5% 0 0); }
+.vite .r-moi::before, .vite .r-moi .r-nom, .vite .r-moi del::after, .vite .r-moi ins { transition: none; }
+.pro-lutrin { display: block; width: 100%; height: auto; max-height: 15cqi; align-self: start; }
+
+/* --- Écrans étroits : la vignette au-dessus du texte --------------------- */
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
+  .pro-page { aspect-ratio: auto; width: 94vw; max-height: 92vh; grid-template-columns: 1fr; gap: 14px; padding: 12vw 6vw 14vw 11vw; overflow: auto; }
+  .pro-marge-g { left: 2.6%; width: 6%; }
+  .pro-marge-h { top: 3.2vw; height: 4vw; }
+  .pro-marge-b { bottom: 2.6vw; height: 8vw; }
+  .pro-text { font-size: clamp(15px, 4.2vw, 19px); }
+  .pro-folio { font-size: 12px; }
+  .pro-orateur { font-size: 13px; }
+  .pro-coda { font-size: 14px; }
+  .pro-page-registre { grid-template-rows: auto auto auto; }
+  .pro-livre { grid-template-columns: 1fr; transform: none; background: linear-gradient(180deg, #f2e5c2, #e6d3a3); }
+  .pro-feuillet + .pro-feuillet { padding-top: 0; }
+  .r-titre { font-size: 16px; }
+  .r-lieu { font-size: 13px; }
+  .r-liste { font-size: 14px; }
+  .pro-hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pro-mini.frappe .pro-art { animation-duration: 0.01s; }
+}
+/* ==========================================================================
+   Carte de zone (L, solo) : client/carte.js
    ========================================================================== */
 #carte { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 30;
   padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
@@ -1102,7 +1267,6 @@ body.touch .carte-parchemin { padding: 8px 8px 8px; gap: 4px; }
 body.touch .carte-parchemin h4 { font-size: 1rem; }
 body.touch .carte-outils button { width: 42px; height: 42px; }
 @media (max-height: 480px) { .carte-legende, .carte-lieu { display: none; } .carte-parchemin h4 { font-size: 0.95rem; } }
-=======
 /* --- Fiche : réputation du bourg --- */
 .sheet-page .sh-rep-bar { display: block; height: 6px; margin: 4px 0 3px; border-radius: 3px; background: rgba(91, 67, 41, 0.25); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4); overflow: hidden; }
 .sheet-page .sh-rep-bar i { display: block; height: 100%; background: linear-gradient(90deg, #7a2a1e, #b98a35 50%, #e0c070); }
