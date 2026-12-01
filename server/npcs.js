@@ -163,6 +163,7 @@ export class NpcSystem {
   talk(p, id, topicId, force = false) {
     const n = [...this.npcs.values()].find((x) => x.id === id);
     if (!n || n.hidden) return;
+    if (p.dlgLock && p.dlgLock !== n.id) return;
     // Une réponse dans une conversation déjà ouverte (le PNJ a pu l'engager de loin) n'exige pas d'être à côté.
     const replying = p.dlgOpen?.npc === n.id && String(topicId ?? '').includes('.');
     if (!force && !replying && (dist(n, p) > 2.6 || !sameSpace(n, p))) return this.zone.log(p, 'Approchez-vous pour parler.', 'warn');
@@ -192,14 +193,18 @@ export class NpcSystem {
       if (!topicId.includes('.')) c.heard[`${n.key}:${node.id}`] = true;
       if (node.does) this.zone.quests.apply(p, node.does);
     }
+    // Dialogue obligatoire (sujet racine « lock », comme le réveil) : tant qu'une réponse est attendue, le joueur est
+    // retenu dans la conversation (server/zone.js : pas de déplacement, monstres qui l'ignorent, monde figé en solo).
+    const root = topicId ? n.def.topics.find((x) => x.id === topicId.split('.')[0]) : null;
     const ctx2 = { ...this.zone.quests.ctx(p), known: true };
     const replies = (node?.replies ?? []).filter((x) => !x.cond || x.cond(ctx2))
       .map((x) => ({ id: `${topicId}.${x.id}`, label: x.label }));
     p.dlgOpen = replies.length ? { npc: n.id, path: topicId } : null;
+    p.dlgLock = replies.length && root?.lock ? n.id : null;
     const topics = replies.length ? [] : n.def.topics.filter((x) => !x.cond || x.cond(ctx2)).map((x) => ({
       id: x.id, label: x.label, heard: !!c.heard?.[`${n.key}:${x.id}`] && !x.rumor && !x.does && !x.replies,
     }));
-    p.send({ t: 'dialogue', id: n.id, name: n.def.name, title: n.def.title, text, after, topics, ...(replies.length ? { replies } : {}) });
+    p.send({ t: 'dialogue', id: n.id, name: n.def.name, title: n.def.title, text, after, topics, ...(replies.length ? { replies } : {}), ...(p.dlgLock ? { locked: true } : {}) });
   }
 
   // Un PNJ aborde le joueur et ouvre directement un sujet (ex. Aldegonde au réveil).
