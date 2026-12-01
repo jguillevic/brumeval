@@ -1,5 +1,6 @@
 // Fiche de personnage façon Baldur's Gate : grand portrait peint, caractéristiques, sauvegardes, combat,
 // ressources, équipement porté (« poupée ») et or. Une colonne sur téléphone, deux sur grand écran.
+import { STAGES, communionStage } from '../shared/communion.js';
 import {
   ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, MASTERIES, SPECIES, XP_TABLE, cantripDice, fmtMod, mod, portraitOf,
 } from '../shared/rules.js';
@@ -88,6 +89,7 @@ export function sheetHtml(c, s, calHtml = '') {
       ${resHtml ? `<h4>Ressources</h4><ul class="sh-res">${resHtml}</ul>` : ''}
       <h4>Don d'origine</h4><p><b>${s.feat.name}</b> — ${s.feat.desc}</p>
       <h4>${SPECIES[c.species].name}</h4><p>${SPECIES[c.species].trait}</p>
+      ${communionStage(c) ? `<h4>Communion</h4><p>${STAGES.slice(1, communionStage(c) + 1).map((st) => `<b>${st.name}</b> — ${st.sign}`).join("<br>")}</p>` : ""}
       <h4>Registre des vivants</h4><p>Inscrit par Hugues le Veilleur${c.chapter ? ` · chapitre ${esc(c.chapter)}` : ''}<br><small>${c.deaths ? `En marge : « rendu ${c.deaths} fois ».` : 'Pas encore de note en marge.'}</small></p>
       ${calHtml}
     </div>

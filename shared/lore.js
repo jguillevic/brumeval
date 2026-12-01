@@ -28,7 +28,7 @@ const REVEIL_FIOLE = {
   replies: [
     { id: 'boire', label: '(Boire.)', text: MOTS_DE_LA_FIN,
       after: '(L\'amertume descend jusqu\'au ventre. Un peu de chaleur revient dans vos mains. Ses lèvres bougent encore un instant, sans un son.)',
-      does: [{ heal: 'max' }, { flag: 'communion' }, ...REVEIL_FIN] },
+      does: [{ heal: 'max' }, { flag: 'communion' }, { communion: 'fiole' }, ...REVEIL_FIN] },
     { id: 'refuser', label: '(Refuser.)', text: `Comme vous voudrez. Vous y viendrez. ${MOTS_DE_LA_FIN}`,
       after: '(Elle rebouche la fiole. Ses lèvres bougent encore un instant, sans un son.)', does: REVEIL_FIN },
   ],
@@ -81,6 +81,9 @@ export const NPCS = {
       { id: 'sommeil', label: 'Ceux qui se relèvent quand je dors', cond: (c) => c.flag('a_dormi') && !c.prologue,
         text: "Vous ne dormez pas. Vous vous recouchez. Et la cloche compte tout ce qui se couche, sans faire de différence : vous, eux. Quand vous fermez les yeux, elle appelle tous les siens à la fois.",
         after: "(Ses lèvres continuent de bouger. On jurerait qu'elle compte jusqu'à sept.)" },
+      { id: 'faim', label: 'Cette faim…', cond: (c) => c.communion >= 1,
+        text: "La cendre nourrit ce qui en est fait. Vous en êtes fait, maintenant, un peu. Buvez moins. Jeûnez. Le corps finit par se rappeler qu'il préférait le pain.",
+        after: '(Elle ne vous regarde pas. Elle regarde vos mains.)' },
       { id: 'flamme', label: 'La flamme', text: 'Elle brûle depuis sept hivers. Si elle s\'éteint, plus rien ne retiendra ce qui remonte. Je ne dors pas. Je n\'en ai plus besoin.' },
       { id: 'glas', label: 'Le Glas', text: 'Une cloche, rien de plus. Les frères la sonnaient pour coucher les morts. Elle s\'est tue. Les cloches se taisent.' },
       { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Je ne connais pas d\'enfant de ce nom.', after: '(Elle détourne les yeux vers l\'autel, et ses lèvres continuent de bouger.)' },
@@ -232,6 +235,8 @@ export const NPCS = {
       { text: 'Sept coups, sept hivers, sept fois rien.' },
     ],
     topics: [
+      { id: 'cendre', label: 'Ma peau…', cond: (c) => c.communion >= 2,
+        text: "T'as la couleur de ceux que je couchais en dernier. Ceux qui avaient trop prié. Arrête de boire leur cendre, gamin, ou c'est moi qui te creuse une place pour de bon." },
       { id: 'couche', label: 'Vous m\'avez couché ?', cond: (c) => c.flag('reveil_fini'),
         text: "Je t'ai couché proprement. J'ai même dit les mots. … Ça n'a pas tenu non plus." },
       { id: 'abbaye', label: 'L\'abbaye', text: 'Fossoyeur des frères, j\'étais. Quarante ans. Je couchais, la cloche bordait. Maintenant je couche, et ils se lèvent. On ne peut plus faire son travail proprement.' },
