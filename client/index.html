@@ -15,6 +15,7 @@
 
   <!-- Écran d'accueil : connexion / création -->
   <section id="lobby" class="panel-screen">
+    <button type="button" id="title-sound" class="title-sound"><i data-ico="son"></i><span class="lbl"></span></button>
     <div class="lobby-card">
       <header class="title-block">
         <div class="title-crest" aria-hidden="true"></div>
@@ -101,6 +102,7 @@
         <div class="vial"><div class="bar hp"><div id="h-hp-fill"></div><span id="h-hp"></span></div></div>
         <div class="bar xp"><div id="h-xp-fill"></div><span id="h-xp"></span></div>
         <div id="h-res" class="res"></div>
+        <div id="h-etats" class="etats" aria-live="polite"></div>
         <div id="h-region" class="region"></div>
       </div>
     </div>
@@ -125,6 +127,7 @@
     <div id="sheet" class="hidden"></div>
     <div id="bag" class="hidden"></div>
     <div id="loot" class="hidden" role="dialog" aria-label="Fouiller la dépouille"></div>
+    <div id="shop" class="hidden" role="dialog" aria-label="Commerce"></div>
     <div id="notes" class="hidden"></div>
     <div id="dialogue" class="hidden"></div>
     <div id="reading" class="hidden"></div>

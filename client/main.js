@@ -1,5 +1,5 @@
 import {
-  ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, FEATS, ITEMS, MASTERIES, POINT_BUY_BUDGET, PORTRAITS,
+  ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, CONDITIONS, FEATS, ITEMS, MASTERIES, POINT_BUY_BUDGET, PORTRAITS,
   SPECIES, WEAPONS, XP_TABLE, acFor, defaultPortrait, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, validateCreation,
 } from '../shared/rules.js';
 import { LORE_ITEMS, fragmentOf } from '../shared/lore.js';
@@ -12,7 +12,10 @@ import { icon, uiIcon } from './icons.js';
 import { drawPortrait } from './ui-portrait.js';
 import { focusPosition, npcPortraitId, portraitChoices, portraitEntry, portraitFallback, portraitImg, portraitUrl } from './ui-portraits.js';
 import { sheetHtml } from './ui-sheet.js';
+import { createShopUi } from './ui-commerce.js';
+import { createLevelUi } from './ui-niveau.js';
 import { audio, themeFor } from './audio.js';
+import { installTitleMusic, installUiSounds } from './ui-sons.js';
 import { installJoystick, installKeyboardMove } from './clavier.js';
 import { createPauseUi } from './pause-ui.js';
 import { startPreload, preloadState } from './preload.js';
@@ -434,6 +437,7 @@ $('#create-form').addEventListener('submit', (e) => {
   if (!PORTRAITS[character.portrait]) delete character.portrait;
   const v = validateCreation(character);
   if (!v.ok) return showError(v.errors.join(' '));
+  audio.unlock(); audio.ui('creation');
   enter({ t: 'create', password: f.get('password') || 'solo', character });
 });
 
@@ -485,6 +489,7 @@ net.handlers.self = (m) => {
   $('#death').classList.toggle('hidden', !m.dead);
   renderHud();
   renderLoot(); // le sac change : la fenêtre de transfert aussi
+  shopUi.render(); // et celle du commerce
 };
 net.handlers.state = (m) => {
   game.state = m;
@@ -501,6 +506,14 @@ net.handlers.state = (m) => {
   const temps = m.meteo && m.meteo.intensity > 0.2 ? `, ${m.meteo.name}` : '';
   $('#h-region').textContent = `${m.me.region} · ${h}h, ${periodName}${temps}${m.me.inCombat ? ' · en combat' : ''}`;
   $('#rest-btn').classList.toggle('hidden', !m.me.nearTemple);
+  // États du joueur (poison, saignement, peur, étourdi), redessinés seulement s'ils changent.
+  const etats = [...(me?.paralyzed ? ['paralyse'] : []), ...(me?.etats ?? []).filter((id) => CONDITIONS[id])];
+  const etatsKey = etats.join(',');
+  if ($('#h-etats').dataset.k !== etatsKey) {
+    $('#h-etats').dataset.k = etatsKey;
+    $('#h-etats').innerHTML = etats.map((id) => id === 'paralyse' ? '<span style="color:#8899ff">Paralysé</span>'
+      : `<span style="color:${CONDITIONS[id].css}">${CONDITIONS[id].name}</span>`).join('');
+  }
   const cd = Math.min(1, Math.max(0, (m.me.cooldown ?? 0) / 2));
   for (const s of document.querySelectorAll('#hotbar .slot.timed')) s.style.setProperty('--cd', cd.toFixed(3));
 };
@@ -543,6 +556,9 @@ net.handlers.container = (m) => {
   $('#loot').classList.remove('hidden');
   renderLoot();
 };
+// Fenêtre de commerce (Fennec, Garin) : client/ui-commerce.js.
+const shopUi = createShopUi({ net, game, $ });
+net.handlers.shop = (m) => { if (!m.closed && game.loot) closeLoot(true); shopUi.onMessage(m); };
 // Porte franchie : fondu au noir, la nouvelle zone apparaît (le serveur n'envoie plus que ce qui s'y trouve).
 net.handlers.area = () => { closePanels(); game.scene?.enterArea(); };
 net.handlers.reading = (m) => { if (m.isNew) audio.sfx('fragment'); openReading(m); };
@@ -597,6 +613,7 @@ function renderHud() {
   const hpRatio = Math.max(0, c.hp / s.hpMax);
   $('#h-hp-fill').style.width = `${hpRatio * 100}%`;
   $('#portrait').classList.toggle('low', hpRatio > 0 && hpRatio <= 0.3);
+  audio.setDanger(hpRatio > 0 && hpRatio < 0.25); // l'essieu de la charrette d'Aubin se rapproche
   const lo = XP_TABLE[c.level - 1], hi = XP_TABLE[c.level] ?? lo;
   $('#h-xp-fill').style.width = `${hi > lo ? ((c.xp - lo) / (hi - lo)) * 100 : 100}%`;
   $('#portrait .bar.xp').title = `Expérience : ${c.xp}${s.nextXp ? ` / ${s.nextXp}` : ''}`;
@@ -607,6 +624,7 @@ function renderHud() {
   if (mr.inspiration) parts.push(`Inspiration <b>${r.inspiration}</b>`);
   if (mr.relentless) parts.push(`Endurance <b>${r.relentless}</b>`);
   $('#h-res').innerHTML = parts.join(' · ');
+  levelUi.update(c);
   renderHotbar();
   if (!$('#sheet').classList.contains('hidden')) renderSheet();
   renderBag();
@@ -728,7 +746,7 @@ function renderBag() {
   }
   const sel = game.bagSel && ITEMS[game.bagSel];
   const detail = sel
-    ? `<div class="detail">${icon(game.bagSel)}<div><b>${sel.name}</b><small>${sel.desc}</small></div>${game.bagSel === 'potion_soins' ? '<button type="button" class="use" data-use="9">Boire</button>' : ''}${LORE_ITEMS[game.bagSel] ? `<button type="button" class="use" data-read="${game.bagSel}">Lire</button>` : ''}</div>`
+    ? `<div class="detail">${icon(game.bagSel)}<div><b>${sel.name}</b><small>${sel.desc}</small></div>${game.bagSel === 'potion_soins' ? '<button type="button" class="use" data-use="9">Boire</button>' : ''}${sel.usable ? `<button type="button" class="use" data-use-item="${game.bagSel}">${sel.usable}</button>` : ''}${LORE_ITEMS[game.bagSel] ? `<button type="button" class="use" data-read="${game.bagSel}">Lire</button>` : ''}</div>`
     : '<div class="detail hint">Touchez un objet pour le détail.</div>';
   const armorIcon = cls.armor.base >= 13 ? 'armure' : 'robe';
   $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or">${icon('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="close">Fermer</button></div>
@@ -750,6 +768,8 @@ $('#bag').addEventListener('click', (e) => {
   if (e.target.closest('.close')) return toggleBag();
   const rd = e.target.closest('[data-read]');
   if (rd) return net.send({ t: 'readItem', item: rd.dataset.read });
+  const useItem = e.target.closest('[data-use-item]');
+  if (useItem) return net.send({ t: 'useItem', item: useItem.dataset.useItem });
   const use = e.target.closest('[data-use]');
   if (use) return useKey(use.dataset.use);
   const cell = e.target.closest('[data-item]');
@@ -902,6 +922,7 @@ $('#toggles').addEventListener('click', (e) => {
 function closeAllPanels() {
   let closed = false;
   if (game.loot) { closeLoot(true); closed = true; }
+  if (game.shop) { shopUi.close(true); closed = true; }
   for (const [panel, btn] of [['#sheet', '#sheet-toggle'], ['#bag', '#bag-toggle'], ['#notes', '#notes-toggle'], ['#dialogue'], ['#reading'], ['#pause-opts', '#pause-opts-toggle']]) {
     const p = $(panel);
     if (!p || p.classList.contains('hidden')) continue;
@@ -971,6 +992,7 @@ function closeLoot(tellServer) {
 
 function closePanels() {
   if (game.loot) closeLoot(true);
+  if (game.shop) shopUi.close(true);
   hideDialogue();
   $('#reading').classList.add('hidden');
   setMenu(false);
@@ -1065,6 +1087,7 @@ function openReading(m) {
     el('div', { className: 'parchment' }, el('h4', { textContent: m.title }), el('div', { className: 'orn-rule', ariaHidden: 'true' }), el('p', { textContent: fr(m.text) }), close),
     el('div', { className: 'rod', ariaHidden: 'true' })));
   box.classList.remove('hidden');
+  audio.ui('parchemin'); // aussi quand un écrit en remplace un autre déjà ouvert
 }
 
 const fragmentText = (id) => fragmentOf(id, game.self);
@@ -1133,6 +1156,21 @@ function setToggleLabel(btn, text) {
 }
 setToggleLabel(soundBtn, audio.label());
 soundBtn.addEventListener('click', () => { audio.unlock(); audio.cycleMode(); setToggleLabel(soundBtn, audio.label()); addLog(audio.label(), 'system'); });
+// Écran titre : sa musique (au premier geste), un petit bouton son, et les bruitages d'interface partout.
+const titleSound = $('#title-sound');
+const showTitleSound = () => {
+  titleSound.title = `${audio.label()} (cliquer pour changer)`;
+  titleSound.ariaLabel = audio.label();
+  titleSound.dataset.mode = audio.mode;
+  titleSound.querySelector('.lbl').textContent = audio.label().split(' : ')[1];
+};
+showTitleSound();
+titleSound.addEventListener('click', () => {
+  audio.unlock(); audio.play('titre'); audio.cycleMode();
+  showTitleSound(); setToggleLabel(soundBtn, audio.label());
+});
+installTitleMusic(audio, () => !game.started && !$('#lobby').classList.contains('hidden'));
+installUiSounds(audio);
 // Répliques du personnage aux ordres (bulle au-dessus de lui), comme les voix de Baldur's Gate.
 const barksBtn = $('#barks-toggle');
 const barksLabel = () => `Répliques : ${barksOn() ? 'oui' : 'non'}`;
@@ -1146,3 +1184,7 @@ for (const [t, extra] of [['welcome', (m) => pauseUi.start(m.solo)], ['state', (
   net.handlers[t] = (m) => { base(m); extra(m); };
 }
 net.handlers.pause = (m) => pauseUi.onPause(m);
+
+// ------------------------------------------------------------------ montée de niveau (voir ui-niveau.js)
+const levelUi = createLevelUi({ send: (m) => net.send(m), onOpen: () => closePanels() });
+net.handlers.levelRefused = (m) => levelUi.onRefused(m);
