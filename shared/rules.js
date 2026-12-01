@@ -125,6 +125,9 @@ export const ITEMS = {
   eclat_cloche: { name: 'Éclat de bronze', desc: 'Un morceau de cloche, froid au toucher. Approché de l\'oreille, il ne fait aucun bruit, ce qui est étrange pour du bronze.' },
   tablier_aubin: { name: 'Tablier de forgeron', quest: true, desc: 'Un tablier de cuir brun, trop grand, brûlé à la poche gauche. Il sent encore la forge, et autre chose, de plus froid.' },
   lettre_regent: { name: 'Lettre scellée du régent', quest: true, readable: true, desc: "Une lettre pliée en quatre, au cachet de cire rouge brisé. On l'a trouvée sur vous, sous la neige du col." },
+  demi_denier: { name: 'Moitié de denier', quest: true, readable: true, desc: "La moitié d'un denier d'argent, coupée au ciseau. Vous la teniez dans la main quand on vous a couché." },
+  lettre_miroir: { name: "Lettre écrite à l'envers", quest: true, readable: true, desc: "Une lettre passée par le col, adressée « au maître qui lit à l'envers ». Les lettres sont retournées, comme dans un miroir." },
+  meche_cousue: { name: 'Mèche cousue', quest: true, readable: true, desc: "Une mèche de cheveux nouée d'un fil rouge, arrachée à la doublure de votre gambison." },
   carnet_anselme: { name: 'Carnet de Frère Anselme', desc: 'Un carnet aux pages collées par la cendre. La dernière phrase s\'arrête au milieu.', readable: true },
 };
 

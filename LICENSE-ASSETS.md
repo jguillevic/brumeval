@@ -167,7 +167,7 @@ Les fichiers modifiés issus d'œuvres **CC-BY-SA 3.0** restent sous **CC-BY-SA 
 | `musique-village.mp3` (village de jour) | `music/town_theme.ogg` | 23,57 s → 148,22 s (boucle de 124,66 s) | remaxim | CC-BY-SA 3.0 | https://opengameart.org/content/town-theme |
 | `musique-nuit.mp3` (nuit) | `music/safe_room_theme.ogg` | 3,14 s → 93,49 s (90,35 s) | remaxim | CC-BY-SA 3.0 | https://opengameart.org/content/safe-room-theme |
 | `musique-exploration.mp3` (landes, forêt) | `music/forest_theme.ogg` (« Creepy Forest ») | 30,98 s → 138,98 s (108 s) | Brandon Morris (Augmentality) | CC-BY 3.0 | https://opengameart.org/content/creepy-forest-f |
-| `musique-ruines.mp3` (ruines du Glas) | `music/dungeon_theme.ogg` | 15,98 s → 102,79 s (86,82 s) | remaxim | CC-BY-SA 3.0 | https://opengameart.org/content/dungeon-theme |
+| `musique-ruines.mp3` (ruines du Glas, et écran titre) | `music/dungeon_theme.ogg` | 15,98 s → 102,79 s (86,82 s) | remaxim | CC-BY-SA 3.0 | https://opengameart.org/content/dungeon-theme |
 | `musique-combat.mp3` (combat) | `music/battle_theme.ogg` | 29,95 s → 89,95 s (60 s) | remaxim | CC-BY-SA 3.0 | https://opengameart.org/content/battle-theme |
 
 ## Ambiance et bruitages
