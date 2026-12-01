@@ -57,6 +57,7 @@ Tests : `npm test`.
 | Soigner un allié (clerc) | Clic sur l'allié, puis **2** |
 | Fiche de personnage | **C** |
 | Journal des quêtes / Fragments | **K** / **N** |
+| Carte de zone (solo) : clic sur un lieu découvert pour s’y rendre | **L** ou Menu → Carte |
 | Répondre dans un dialogue | **1**, **2**, **3**… |
 | Parler | **Entrée** |
 | Repos long | Bouton au temple de Cendrefort, ou chambre à l’auberge (5 po, auprès d’Ysabeau). Comme dans Dark Souls, les monstres tués se relèvent à chaque repos (« le sommeil des Rendus ») |
