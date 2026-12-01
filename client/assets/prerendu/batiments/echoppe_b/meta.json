@@ -15,10 +15,11 @@
   "y0": 0
  },
  "exterieur": {
-  "left": -199.0,
-  "top": -332.0,
-  "width": 694,
-  "height": 498
+  "left": -195.0,
+  "top": -296.0,
+  "width": 389,
+  "height": 458,
+  "rogne": true
  },
  "ombre": {
   "left": -161.0,
@@ -28,10 +29,11 @@
   "echelle": 0.5
  },
  "interieur": {
-  "left": -199.0,
-  "top": -332.0,
-  "width": 694,
-  "height": 498
+  "left": -162.0,
+  "top": -94.0,
+  "width": 324,
+  "height": 257,
+  "rogne": true
  },
  "meubles": [
   {

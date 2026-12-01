@@ -1,10 +1,11 @@
 {
  "id": "maison_2",
  "exterieur": {
-  "left": -827.0,
-  "top": 772.0,
-  "width": 474,
-  "height": 322
+  "left": -823.0,
+  "top": 801.0,
+  "width": 302,
+  "height": 289,
+  "rogne": true
  },
  "ombre": {
   "left": -801.0,

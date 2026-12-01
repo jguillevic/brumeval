@@ -234,7 +234,7 @@ export function shadowImage(scene, render) {
     tex.add('v', 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
   }
   const f = tex.get('v');
-  // Ombre stockée en réduction (meta.ombre.echelle, scripts/ombres-reduire.py) : agrandie d'autant à l'affichage.
+  // Ombre stockée en réduction (meta.ombre.echelle, scripts/batiments-alleger.py) : agrandie d'autant à l'affichage.
   const k = 1 / (render.meta.ombre.echelle ?? 1);
   return scene.add.image(m.left + f.cutX * k, m.top + f.cutY * k, key, 'v').setOrigin(0).setScale(k).setDepth(-900);
 }

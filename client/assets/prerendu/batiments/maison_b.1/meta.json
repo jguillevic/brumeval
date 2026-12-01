@@ -15,10 +15,11 @@
   "y0": 0
  },
  "exterieur": {
-  "left": -199.0,
-  "top": -291.0,
-  "width": 624,
-  "height": 444
+  "left": -195.0,
+  "top": -251.0,
+  "width": 358,
+  "height": 397,
+  "rogne": true
  },
  "ombre": {
   "left": -163.0,
