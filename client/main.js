@@ -1,5 +1,5 @@
 import {
-  ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, FEATS, ITEMS, MASTERIES, POINT_BUY_BUDGET, PORTRAITS,
+  ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, CONDITIONS, FEATS, ITEMS, MASTERIES, POINT_BUY_BUDGET, PORTRAITS,
   SPECIES, WEAPONS, XP_TABLE, acFor, defaultPortrait, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, validateCreation,
 } from '../shared/rules.js';
 import { LORE_ITEMS, fragmentOf } from '../shared/lore.js';
@@ -501,6 +501,14 @@ net.handlers.state = (m) => {
   const temps = m.meteo && m.meteo.intensity > 0.2 ? `, ${m.meteo.name}` : '';
   $('#h-region').textContent = `${m.me.region} · ${h}h, ${periodName}${temps}${m.me.inCombat ? ' · en combat' : ''}`;
   $('#rest-btn').classList.toggle('hidden', !m.me.nearTemple);
+  // États du joueur (poison, saignement, peur, étourdi), redessinés seulement s'ils changent.
+  const etats = [...(me?.paralyzed ? ['paralyse'] : []), ...(me?.etats ?? []).filter((id) => CONDITIONS[id])];
+  const etatsKey = etats.join(',');
+  if ($('#h-etats').dataset.k !== etatsKey) {
+    $('#h-etats').dataset.k = etatsKey;
+    $('#h-etats').innerHTML = etats.map((id) => id === 'paralyse' ? '<span style="color:#8899ff">Paralysé</span>'
+      : `<span style="color:${CONDITIONS[id].css}">${CONDITIONS[id].name}</span>`).join('');
+  }
   const cd = Math.min(1, Math.max(0, (m.me.cooldown ?? 0) / 2));
   for (const s of document.querySelectorAll('#hotbar .slot.timed')) s.style.setProperty('--cd', cd.toFixed(3));
 };
@@ -723,7 +731,7 @@ function renderBag() {
   }
   const sel = game.bagSel && ITEMS[game.bagSel];
   const detail = sel
-    ? `<div class="detail">${icon(game.bagSel)}<div><b>${sel.name}</b><small>${sel.desc}</small></div>${game.bagSel === 'potion_soins' ? '<button type="button" class="use" data-use="9">Boire</button>' : ''}${LORE_ITEMS[game.bagSel] ? `<button type="button" class="use" data-read="${game.bagSel}">Lire</button>` : ''}</div>`
+    ? `<div class="detail">${icon(game.bagSel)}<div><b>${sel.name}</b><small>${sel.desc}</small></div>${game.bagSel === 'potion_soins' ? '<button type="button" class="use" data-use="9">Boire</button>' : ''}${sel.usable ? `<button type="button" class="use" data-use-item="${game.bagSel}">${sel.usable}</button>` : ''}${LORE_ITEMS[game.bagSel] ? `<button type="button" class="use" data-read="${game.bagSel}">Lire</button>` : ''}</div>`
     : '<div class="detail hint">Touchez un objet pour le détail.</div>';
   const armorIcon = cls.armor.base >= 13 ? 'armure' : 'robe';
   $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or">${icon('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="close">Fermer</button></div>
@@ -745,6 +753,8 @@ $('#bag').addEventListener('click', (e) => {
   if (e.target.closest('.close')) return toggleBag();
   const rd = e.target.closest('[data-read]');
   if (rd) return net.send({ t: 'readItem', item: rd.dataset.read });
+  const useItem = e.target.closest('[data-use-item]');
+  if (useItem) return net.send({ t: 'useItem', item: useItem.dataset.useItem });
   const use = e.target.closest('[data-use]');
   if (use) return useKey(use.dataset.use);
   const cell = e.target.closest('[data-item]');

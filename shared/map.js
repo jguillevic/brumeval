@@ -425,8 +425,11 @@ export function buildWorld(seed = 1337) {
     { type: 'squelette', x: 27, y: 105, count: 5, radius: 4 },
     { type: 'zombie', x: 36, y: 115, count: 4, radius: 4 },
     { type: 'goule', x: 19, y: 118, count: 1, radius: 1 },
+    // Les pendus du gibet de l'ouest (toujours en dernier : les morts en attente sont sauvegardés par indice).
+    { type: 'pendu', x: 25, y: 62, count: 2, radius: 2 }, // au pied du gibet (26, 63)
   ];
   for (const s of spawns) {
+    if (s.type === 'pendu') continue; // le gibet reste tel quel : pas de clairière autour
     for (let y = s.y - s.radius; y <= s.y + s.radius; y++) for (let x = s.x - s.radius; x <= s.x + s.radius; x++) {
       if (x > 0 && y > 0 && x < W - 1 && y < H - 1 && BLOCKING.has(get(x, y)) && get(x, y) !== T.WATER) {
         set(x, y, s.type === 'loup' ? T.GRASS : s.type === 'gobelin' ? T.DIRT : T.DEAD);

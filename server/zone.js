@@ -3,8 +3,8 @@
 import { findPath, nearestWalkable } from './pathfinding.js';
 import { MONSTERS } from '../shared/monsters.js';
 import {
-  ABILITY_DEFS, ACTION_COOLDOWN, BACKGROUNDS, CLASSES, DEATH, ITEMS, SPECIES,
-  cantripDice, d20, deriveStats, hpMaxFor, levelForXp, maxResources, mod, roll, XP_TABLE,
+  ABILITY_DEFS, ACTION_COOLDOWN, BACKGROUNDS, CLASSES, CONDITIONS, CONDITION_ORDER, DEATH, ITEMS, REST_AMBUSH, SPECIES, USABLES,
+  cantripDice, d20, deriveStats, hpMaxFor, levelForXp, maxResources, mod, resistsCondition, roll, XP_TABLE,
 } from '../shared/rules.js';
 import { regionName } from '../shared/map.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
@@ -23,6 +23,11 @@ const COMBAT_TIMEOUT = 6;        // secondes sans coup donné/reçu pour sortir 
 const GAME_SPEED = 60;           // 1 seconde réelle = 1 minute de jeu (une journée = 24 min)
 const LOOT_REACH = 2.5;           // distance (cases) jusqu'à laquelle la fenêtre de transfert reste ouverte
 const RESPAWN_DELAY = 7 * DAY;   // un monstre tué revient au bout d'une semaine de jeu (horloge du jeu, ~2 h 48 réelles)
+const FLEE_RATIO = 0.25;         // sous ce quart de ses PV, une créature vivante prend la fuite (une fois)
+const FLEE_SECONDS = 5;
+const PACK_RADIUS = 10;          // une bête de meute entraîne celles de son groupe à moins de 10 cases
+const CRIT_BLEED = 6;            // coup critique tranchant ou perforant : la cible saigne (secondes)
+const CRIT_STUN = 1.5;           // coup critique contondant : la cible est étourdie (secondes)
 
 let nextId = 1;
 // Détail d'un jet d'attaque pour le journal, façon Baldur's Gate : « 14 + 5 = 19 contre CA 15 ».
@@ -98,7 +103,7 @@ export class Zone {
       x: pos.x, y: pos.y, home: { ...pos }, hp, hpMax: hp,
       target: null, path: [], cooldown: 0, wanderIn: this.rng() * 5, repathIn: 0,
       prone: 0, sapped: false, paralyzedTarget: null, dead: false, respawnAt: 0,
-      fortitudeUsed: false,
+      fortitudeUsed: false, etats: {}, fled: false, lure: null, dreaded: new Set(),
     };
     this.monsters.set(m.id, m);
     return m;
@@ -113,7 +118,7 @@ export class Zone {
       id: `p${nextId++}`, kind: 'player', char, send,
       x: pos.x, y: pos.y, path: [], dir: null, target: null, pendingPickup: null, pendingTalk: null, pendingRead: null, pendingDoor: null, openLoot: null,
       cooldown: 0, inCombatFor: 0, outOfCombat: SHORT_REST_AFTER, repathIn: 0,
-      prone: 0, paralyzed: 0, sapped: false, surge: 0, dead: false,
+      prone: 0, paralyzed: 0, sapped: false, surge: 0, dead: false, etats: {},
     };
     p.stats = deriveStats(char);
     char.hp = Math.min(char.hp, p.stats.hpMax);
@@ -146,17 +151,23 @@ export class Zone {
     if (this.handlePause(p, msg)) return;
     if (p.dead) return;
     // Dialogue obligatoire : il faut répondre avant de faire quoi que ce soit d'autre.
-    if (p.dlgLock && ['move', 'dir', 'target', 'read', 'pickup', 'door', 'ability', 'rest'].includes(msg.t)) {
+    if (p.dlgLock && ['move', 'dir', 'target', 'read', 'pickup', 'door', 'ability', 'rest', 'useItem'].includes(msg.t)) {
       if (msg.t !== 'dir') p.send({ t: 'dlgLocked' });
       return;
     }
     // Réveil : couché dans le linceul, le premier ordre le relève ; il ne bouge pas tant qu'il se relève.
-    if ((p.lying || p.rising) && ['move', 'dir', 'target', 'talk', 'read', 'pickup', 'door', 'ability', 'rest'].includes(msg.t)) {
+    if ((p.lying || p.rising) && ['move', 'dir', 'target', 'talk', 'read', 'pickup', 'door', 'ability', 'rest', 'useItem'].includes(msg.t)) {
       if (msg.t === 'talk' && msg.topic && !p.lying) { /* répondre à Aldegonde pendant qu'on se relève */ } else {
         if (p.lying) this.rise(p);
         return;
       }
     }
+    // Étourdi : on ne fait rien. Effrayé : on fuit, sans frapper ni lancer de sort.
+    if (p.etats.etourdi && ['move', 'dir', 'target', 'pickup', 'door', 'ability', 'rest', 'useItem'].includes(msg.t)) {
+      if (msg.t !== 'dir') this.log(p, 'Vous êtes étourdi.', 'warn');
+      return;
+    }
+    if (p.etats.peur && ['target', 'rest'].includes(msg.t)) return this.log(p, 'La peur vous tient : vous ne pensez qu’à fuir.', 'warn');
     switch (msg.t) {
       case 'move': {
         const x = Number(msg.x), y = Number(msg.y);
@@ -181,7 +192,7 @@ export class Zone {
       case 'target': {
         const m = this.monsters.get(msg.id);
         if (!m || m.dead) return;
-        if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Les armes restent au fourreau dans l\'enceinte de Cendrefort.', 'warn');
+        if (this.world.inSafeZone(p.x, p.y) && !m.ambush) return this.log(p, 'Les armes restent au fourreau dans l\'enceinte de Cendrefort.', 'warn');
         p.target = m.id; p.pendingPickup = null; p.pendingDoor = null; p.path = []; p.dir = null;
         break;
       }
@@ -235,6 +246,7 @@ export class Zone {
         break;
       }
       case 'ability': this.useAbility(p, String(msg.key), msg.target); break;
+      case 'useItem': this.useItem(p, String(msg.item)); break;
       case 'rest': this.longRest(p); break;
       case 'chat': {
         const text = String(msg.text ?? '').slice(0, 200).trim();
@@ -408,9 +420,23 @@ export class Zone {
       p.outOfCombat += dt;
       if (p.outOfCombat >= SHORT_REST_AFTER && p.outOfCombat - dt < SHORT_REST_AFTER) this.shortRest(p);
     }
-    if (p.paralyzed > 0) return;
+    this.tickEtats(p, dt);
+    if (p.dead) return;
+    if (p.paralyzed > 0 || p.etats.etourdi) return;
 
     const slow = (p.prone > 0 ? 0.3 : 1) * (buildingAt(p.x, p.y) ? 1 : this.weather.effects.speed);
+    if (p.etats.peur) { // effrayé : on tourne le dos à ce qui fait peur, quoi qu'on ait demandé
+      const from = this.monsters.get(p.etats.peur.src);
+      p.target = null; p.path = [];
+      if (from && !from.dead) {
+        const d = dist(p, from) || 1;
+        const keep = p.dir;
+        p.dir = { x: (p.x - from.x) / d, y: (p.y - from.y) / d };
+        this.moveDir(p, PLAYER_SPEED * slow, dt);
+        p.dir = keep;
+      }
+      return;
+    }
     if (p.dir) {
       // Déplacement au clavier : il prime sur la poursuite. Une cible prise en marchant (sort lancé)
       // n'est pas poursuivie, mais l'attaque automatique part si elle est à portée.
@@ -493,15 +519,35 @@ export class Zone {
     m.cooldown = Math.max(0, m.cooldown - dt);
     m.prone = Math.max(0, m.prone - dt);
     const def = m.def;
+    this.tickEtats(m, dt);
+    if (m.dead) return;
+    // Embuscade (repos interrompu) : ces créatures-là entrent dans l'enceinte et frappent même sous la flamme.
+    const shelter = (p) => !m.ambush && this.world.inSafeZone(p.x, p.y);
+
+    // Appât (pain bénit) : la goule va au pain et le dévore, sourde à tout le reste.
+    if (m.lure) {
+      m.lure.t -= dt;
+      if (m.lure.t <= 0) m.lure = null;
+      else {
+        m.target = null;
+        if (dist(m, m.lure) > 0.8) {
+          if (!m.path.length) m.path = findPath(this.pworld, m.x, m.y, m.lure.x, m.lure.y, 800) ?? [];
+          this.moveAlong(m, def.speed, dt);
+        } else m.path = [];
+        return;
+      }
+    }
+    if (m.etats.etourdi) { m.path = []; return; }
+    if (m.etats.peur) return this.flee(m, dt);
 
     // Choix de la cible.
     let target = m.target ? this.players.get(m.target) : null;
     // Pas de poursuite ni de coup d'une zone à l'autre (un joueur rentré dans un bâtiment est à l'abri).
-    if (target && (target.dead || target.dlgLock || this.world.inSafeZone(target.x, target.y) || areaOf(target) !== areaOf(m))) target = null;
+    if (target && (target.dead || target.dlgLock || shelter(target) || areaOf(target) !== areaOf(m))) target = null;
     if (!target) {
       let best = null, bestD = Infinity;
       for (const p of this.players.values()) {
-        if (p.dead || p.dlgLock || this.world.inSafeZone(p.x, p.y) || areaOf(p) !== areaOf(m)) continue;
+        if (p.dead || p.dlgLock || shelter(p) || areaOf(p) !== areaOf(m)) continue;
         const fx = this.weather.effects;
         const aggro = def.aggro - (p.char.species === 'elfe' ? 2 : 0) + (this.isNight() ? 2 : 0) + fx.aggro + (def.undead ? fx.undeadAggro : 0);
         const d = dist(m, p);
@@ -510,9 +556,19 @@ export class Zone {
       target = best;
     }
     m.target = target?.id ?? null;
+    if (target) {
+      if (def.pack) this.callPack(m, target);
+      // Effroi (pendu) : la première fois qu'il remarque quelqu'un, jet de Sagesse ou la peur.
+      if (def.dread && !m.dreaded.has(target.id)) {
+        m.dreaded.add(target.id);
+        this.log(target, def.dread.text, 'story');
+        const save = d20(this.rng) + mod(target.char.scores[def.dread.save]);
+        if (save < def.dread.dc && this.inflict(target, 'peur', def.dread.seconds, m)) this.log(target, `Vous êtes effrayé (JS ${save} contre DD ${def.dread.dc}).`, 'bad');
+      }
+    }
 
     // Laisse : trop loin de son repaire, la créature rentre et récupère.
-    if (dist(m, m.home) > def.leash) {
+    if (!m.ambush && dist(m, m.home) > def.leash) {
       m.target = null; target = null;
       if (!m.path.length) m.path = findPath(this.pworld, m.x, m.y, m.home.x, m.home.y) ?? [];
       m.hp = m.hpMax;
@@ -534,17 +590,84 @@ export class Zone {
       }
       return;
     }
-    // Errance.
+    // Errance. En meute, on suit le chef (la première bête vivante du groupe) au lieu de son propre repaire.
     m.wanderIn -= dt;
     if (m.wanderIn <= 0 && !m.path.length) {
       m.wanderIn = 3 + this.rng() * 6;
-      const x = m.home.x + (this.rng() * 2 - 1) * m.spawn.radius;
-      const y = m.home.y + (this.rng() * 2 - 1) * m.spawn.radius;
+      const leader = def.pack ? this.packOf(m)[0] : null;
+      const near = leader && leader !== m && dist(leader, m.home) <= def.leash ? leader : null;
+      const c = near ?? m.home, r = near ? 2 : m.spawn.radius;
+      const x = c.x + (this.rng() * 2 - 1) * r;
+      const y = c.y + (this.rng() * 2 - 1) * r;
       const dest = nearestWalkable(this.pworld, x, y, 1);
       if (dest) m.path = findPath(this.pworld, m.x, m.y, dest.x, dest.y, 400) ?? [];
     }
     this.moveAlong(m, def.speed * 0.5, dt);
   }
+
+  // ---------------------------------------------------------------- meute et fuite
+  // Bêtes vivantes du même groupe d'apparition (le chef en premier).
+  packOf(m) { return [...this.monsters.values()].filter((o) => o.spawn === m.spawn && !o.dead); }
+
+  // Un loup qui prend une proie entraîne ceux de son groupe : ils la chassent ensemble.
+  callPack(m, target) {
+    for (const o of this.packOf(m)) {
+      if (o === m || o.target || o.lure || o.etats.peur || dist(o, m) > PACK_RADIUS) continue;
+      o.target = target.id; o.repathIn = 0;
+    }
+  }
+
+  // Effrayée, la créature tourne le dos à ce qui lui fait peur (ou à sa cible) et court.
+  flee(m, dt) {
+    const from = this.players.get(m.etats.peur.src) ?? this.players.get(m.target);
+    m.repathIn -= dt;
+    if (from && (m.repathIn <= 0 || !m.path.length)) {
+      m.repathIn = 0.5;
+      const d = dist(m, from) || 1;
+      const dest = nearestWalkable(this.pworld, m.x + ((m.x - from.x) / d) * 5, m.y + ((m.y - from.y) / d) * 5, 2);
+      m.path = dest ? (findPath(this.pworld, m.x, m.y, dest.x, dest.y, 600) ?? []) : [];
+    }
+    this.moveAlong(m, m.def.speed, dt);
+  }
+
+  // ---------------------------------------------------------------- états (shared/rules.js, CONDITIONS)
+  // Pose un état (joueur ou monstre) ; renvoie false si la créature n'y est pas sujette. Une durée plus longue remplace.
+  inflict(e, id, seconds, src = null) {
+    if (e.dead || !CONDITIONS[id]) return false;
+    if (e.kind === 'monster' && resistsCondition(e.def, id)) return false;
+    const cur = e.etats[id];
+    e.etats[id] = { t: Math.max(cur?.t ?? 0, seconds), src: src?.id ?? cur?.src ?? null, acc: cur?.acc ?? 0 };
+    if (id === 'etourdi' || id === 'peur') { e.path = []; if (e.kind === 'monster') e.lure = null; }
+    return true;
+  }
+
+  // Écoule les états ; le poison et le saignement font leurs dégâts toutes les `every` secondes.
+  tickEtats(e, dt) {
+    for (const [id, st] of Object.entries(e.etats)) {
+      const def = CONDITIONS[id];
+      const step = Math.min(dt, st.t);
+      st.t -= dt;
+      if (def.dice) {
+        st.acc += step;
+        while (st.acc >= def.every - 1e-9 && !e.dead) {
+          st.acc -= def.every;
+          let dmg = roll(def.dice[0], def.dice[1], this.rng);
+          if (e.kind === 'player') {
+            if (id === 'poison' && e.char.species === 'nain') dmg = Math.max(1, Math.floor(dmg / 2));
+            this.fx(e, e, 'hit', dmg, def.name);
+            this.damagePlayer(e, dmg);
+          } else {
+            const src = this.players.get(st.src) ?? null;
+            this.damageMonster(src, e, dmg, def.dmgType, false, def.name, { dot: true });
+          }
+        }
+      }
+      if (st.t <= 0 && e.etats[id] === st) delete e.etats[id];
+    }
+  }
+
+  // Liste envoyée au client (dans l'ordre d'affichage).
+  etatsOf(e) { return CONDITION_ORDER.filter((id) => e.etats[id]); }
 
   // ---------------------------------------------------------------- combat
   autoAbility(p) {
@@ -582,7 +705,7 @@ export class Zone {
     this.enterCombat(p);
     p.cooldown = this.actionCooldown(p);
     const lvl = p.char.level;
-    const adv = m.prone > 0;
+    const adv = m.prone > 0 || !!m.etats.etourdi || !!m.lure; // à terre, étourdie ou occupée à dévorer
     if (ab.kind === 'weapon') {
       const w = p.stats.weapon;
       const res = this.attackRoll(p.stats.weaponAttack, m.def.ac, { adv, inspiration: p });
@@ -594,6 +717,7 @@ export class Zone {
       dmg = Math.max(1, dmg + p.stats.weaponDmgMod);
       this.damageMonster(p, m, dmg, w.dmgType, res.crit, `${w.name} (${rollText(res, p.stats.weaponAttack, m.def.ac)})`);
       if (!m.dead) this.applyMastery(p, m, w.mastery);
+      if (!m.dead && res.crit) this.critEffect(p, m, w.dmgType);
     } else if (ab.kind === 'spell_attack') {
       const res = this.attackRoll(p.stats.spellAttack, m.def.ac, { adv, inspiration: p });
       if (!res.hit) return this.fx(p, m, 'miss', 0, `${ab.name} (${rollText(res, p.stats.spellAttack, m.def.ac)})`);
@@ -619,25 +743,56 @@ export class Zone {
     }
   }
 
-  damageMonster(p, m, dmg, dmgType, crit, label) {
+  // Coup critique d'arme : une lame ou une pointe fait saigner, un coup sourd étourdit.
+  critEffect(p, m, dmgType) {
+    if (dmgType === 'contondant') {
+      if (this.inflict(m, 'etourdi', CRIT_STUN, p)) this.log(p, `${m.def.name} est étourdi par le choc.`, 'good');
+    } else if ((dmgType === 'tranchant' || dmgType === 'perforant') && this.inflict(m, 'saignement', CRIT_BLEED, p)) {
+      this.log(p, `${m.def.name} saigne.`, 'good');
+    }
+  }
+
+  // Couper la corde d'un pendu : un coup critique, ou une lame (ou le feu) quand il ne tient plus qu'à un fil
+  // (moitié de ses PV ou moins après le coup). Il tombe, et ne se relève pas.
+  cutsRope(m, dmg, dmgType, crit) {
+    if (!m.def.rope) return false;
+    return crit || ((dmgType === 'tranchant' || dmgType === 'feu') && m.hp - dmg <= m.hpMax / 2);
+  }
+
+  // p : le joueur qui frappe (null pour un saignement dont l'auteur est parti). opts.dot : dégâts d'un état.
+  damageMonster(p, m, dmg, dmgType, crit, label, opts = {}) {
     if (m.def.immune?.includes(dmgType)) dmg = 0;
     if (m.def.vulnerable?.includes(dmgType)) dmg *= 2;
+    const rope = !opts.dot && dmg > 0 && this.cutsRope(m, dmg, dmgType, crit);
+    if (rope) dmg = Math.max(dmg, m.hp);
     m.hp -= dmg;
-    if (!m.target) m.target = p.id;
+    const src = p ?? m;
+    if (p && !m.target) m.target = p.id;
+    if (p && m.def.pack) this.callPack(m, p);
+    if (m.lure && dmg > 0) { m.lure = null; if (p) this.log(p, `${m.def.name} lâche le pain et se retourne.`, 'warn'); }
     if (m.hp <= 0 && m.def.undeadFortitude && !m.fortitudeUsed && dmgType !== 'radiant' && !crit) {
       const save = d20(this.rng) + 3;
-      if (save >= 5 + dmg) { m.hp = 1; m.fortitudeUsed = true; this.log(p, `${m.def.name} se relève dans un craquement d'os…`, 'warn'); }
+      if (save >= 5 + dmg) { m.hp = 1; m.fortitudeUsed = true; if (p) this.log(p, `${m.def.name} se relève dans un craquement d'os…`, 'warn'); }
     }
-    const extra = m.def.vulnerable?.includes(dmgType) ? ' (vulnérable !)' : '';
-    this.fx(p, m, crit ? 'crit' : 'hit', dmg, `${label}${crit ? ' : coup critique' : ''}${extra}`);
-    if (m.hp <= 0) this.killMonster(p, m);
+    const extra = m.def.vulnerable?.includes(dmgType) && dmg > 0 ? (dmgType === 'feu' ? ' (le feu le dévore !)' : ' (vulnérable !)') : '';
+    this.fx(src, m, crit ? 'crit' : 'hit', dmg, `${label}${crit ? ' : coup critique' : ''}${extra}`);
+    if (rope && p) this.log(p, 'La corde cède. Le pendu tombe enfin à terre, et n’en bouge plus.', 'good');
+    if (m.hp <= 0) return this.killMonster(p, m);
+    // Très blessée, une créature vivante prend la fuite (jamais les morts-vivants).
+    if (!m.def.undead && !m.fled && m.hp <= m.hpMax * FLEE_RATIO && this.inflict(m, 'peur', FLEE_SECONDS, p)) {
+      m.fled = true;
+      if (p) this.log(p, `${m.def.name} prend la fuite.`, 'good');
+    }
   }
 
   killMonster(killer, m) {
-    m.dead = true; m.hp = 0; m.path = []; m.target = null;
+    m.dead = true; m.hp = 0; m.path = []; m.target = null; m.etats = {}; m.lure = null;
     m.respawnAt = this.clock + RESPAWN_DELAY;
+    if (m.ambush) this.monsters.delete(m.id); // venus d'ailleurs pour l'embuscade : ils ne reviennent pas
+    // Sans auteur (un saignement dont l'auteur est parti), on prend le joueur le plus proche.
+    killer ??= [...this.players.values()].filter((p) => !p.dead).sort((a, b) => dist(a, m) - dist(b, m))[0] ?? m;
     // Expérience partagée entre les joueurs proches (les groupes viendront ensuite).
-    this.log(killer, `${m.def.name} s'effondre.`, 'good');
+    if (killer.kind === 'player') this.log(killer, `${m.def.name} s'effondre.`, 'good');
     if (killer.kind === 'player') this.autoPause(killer, 'kill', m.def.name);
     const near = [...this.players.values()].filter((p) => !p.dead && dist(p, m) < 15);
     const share = Math.max(1, Math.floor(m.def.xp / Math.max(1, near.length)));
@@ -659,7 +814,7 @@ export class Zone {
     m.cooldown = ACTION_COOLDOWN;
     this.enterCombat(p);
     const dis = m.sapped; m.sapped = false;
-    const res = this.attackRoll(def.attack.bonus, p.stats.ac, { adv: p.prone > 0 || p.paralyzed > 0, dis });
+    const res = this.attackRoll(def.attack.bonus, p.stats.ac, { adv: p.prone > 0 || p.paralyzed > 0 || !!p.etats.etourdi, dis });
     const jet = rollText(res, def.attack.bonus, p.stats.ac);
     if (!res.hit) return this.fx(m, p, 'miss', 0, `${def.name} : ${def.attack.name}${dis ? ' (sapé)' : ''} (${jet})`);
     let dmg = roll(def.attack.dice[0] * (res.crit ? 2 : 1), def.attack.dice[1], this.rng) + def.attack.dmgBonus;
@@ -669,6 +824,13 @@ export class Zone {
     if (para) {
       const save = d20(this.rng) + mod(p.char.scores[para.save]);
       if (save < para.dc && !p.paralyzed) { p.paralyzed = para.seconds; this.log(p, 'Vous êtes paralysé par les griffes de la goule !', 'bad'); }
+    }
+    const inf = def.attack.inflict;
+    if (inf) {
+      const save = d20(this.rng) + mod(p.char.scores[inf.save]);
+      if (save < inf.dc && this.inflict(p, inf.cond, inf.seconds, m)) {
+        this.log(p, `${inf.text ? `${inf.text} ` : ''}${CONDITIONS[inf.cond].name} (JS ${save} contre DD ${inf.dc}).`, 'bad');
+      }
     }
     this.damagePlayer(p, dmg);
   }
@@ -690,7 +852,7 @@ export class Zone {
   // Mort lourde : l'or et le sac tombent dans une dépouille, perte d'XP, retour à l'église.
   killPlayer(p) {
     const c = p.char;
-    p.dead = true; c.hp = 0; p.path = []; p.target = null; p.dir = null;
+    p.dead = true; c.hp = 0; p.path = []; p.target = null; p.dir = null; p.etats = {};
     c.deaths = (c.deaths ?? 0) + 1;
     // Les objets de quête (ITEMS[id].quest) restent sur le défunt : on ne perd pas l'histoire en mourant.
     const keep = (id) => !!ITEMS[id]?.quest;
@@ -739,6 +901,8 @@ export class Zone {
   // ---------------------------------------------------------------- capacités
   useAbility(p, key, targetId) {
     if (p.paralyzed > 0) return this.log(p, 'Vous êtes paralysé.', 'warn');
+    if (p.etats.etourdi) return this.log(p, 'Vous êtes étourdi.', 'warn');
+    if (p.etats.peur && key !== '9' && key !== 'potion') return this.log(p, 'La peur vous tient : vous ne pensez qu’à fuir.', 'warn');
     let id;
     const own = Object.values(CLASSES[p.char.cls].abilities);
     if (key === '9' || key === 'potion') id = 'potion';
@@ -797,7 +961,7 @@ export class Zone {
     // Sorts offensifs.
     const m = this.monsters.get(targetId ?? p.target);
     if (!m || m.dead) return this.log(p, 'Aucune cible.', 'warn');
-    if (this.world.inSafeZone(p.x, p.y)) return;
+    if (this.world.inSafeZone(p.x, p.y) && !m.ambush) return;
     if (dist(p, m) > ab.range) return this.log(p, 'Cible hors de portée.', 'warn');
     if (!payCost()) return;
     p.target = m.id;
@@ -811,6 +975,33 @@ export class Zone {
     this.fx(src, dst, 'heal', dst.char.hp - before, label);
     this.sendSelf(src);
     if (dst !== src) this.sendSelf(dst);
+  }
+
+  // Objets utilisables contre le bestiaire (USABLES dans shared/rules.js), consommés à l'usage.
+  // Clochette : la sonnerie fige les squelettes alentour. Pain bénit : jeté à terre, il attire les goules.
+  useItem(p, item) {
+    const use = USABLES[item];
+    if (!use || !(p.char.inventory[item] > 0)) return;
+    const inv = p.char.inventory;
+    if (--inv[item] <= 0) delete inv[item];
+    const near = [...this.monsters.values()].filter((m) => !m.dead && m.type === use.affects && dist(m, p) <= use.radius && areaOf(m) === areaOf(p));
+    if (use.kind === 'sonnerie') {
+      for (const m of near) this.inflict(m, 'etourdi', use.seconds, p);
+      this.log(p, near.length
+        ? `Vous sonnez la clochette. ${near.length > 1 ? 'Les squelettes s’arrêtent net' : 'Le squelette s’arrête net'}, la mâchoire entrouverte, comme pour compter. La clochette se fend.`
+        : 'Vous sonnez la clochette. Le son s’en va dans la brume, et personne ne s’arrête pour l’écouter. Elle se fend.', near.length ? 'good' : 'system');
+    } else if (use.kind === 'appat') {
+      // Le pain tombe à deux pas devant soi (côté goule s'il y en a une).
+      const g = near[0];
+      const d = g ? dist(p, g) || 1 : 1;
+      const cell = nearestWalkable(this.pworld, g ? p.x + ((g.x - p.x) / d) * 2 : p.x + 1.5, g ? p.y + ((g.y - p.y) / d) * 2 : p.y, 2);
+      const at = cell ? { x: cell.x + 0.5, y: cell.y + 0.5 } : { x: p.x, y: p.y };
+      for (const m of near) { m.lure = { x: at.x, y: at.y, t: use.seconds }; m.target = null; m.path = []; }
+      this.log(p, near.length
+        ? 'Vous jetez le pain bénit. La goule se détourne de vous et rampe vers lui, les mains d’abord.'
+        : 'Vous jetez le pain bénit dans la cendre. Rien ne vient le prendre.', near.length ? 'good' : 'system');
+    }
+    this.sendSelf(p);
   }
 
   shortRest(p) {
@@ -829,15 +1020,49 @@ export class Zone {
     const t = this.world.temple;
     if (where === 'eglise' && dist(p, t) > 4) return this.log(p, 'Le repos long se prend à l\'église de Cendrefort.', 'warn');
     if (p.inCombatFor > 0) return this.log(p, 'Impossible de se reposer en plein combat.', 'warn');
-    p.char.hp = p.stats.hpMax;
-    p.char.resources = maxResources(p.char);
-    this.log(p, where === 'auberge'
-      ? 'Repos long : PV, sorts et capacités restaurés. Une paillasse, une couverture qui sent la fumée, et le bruit de la salle qui s’éteint.'
-      : 'Repos long : PV, sorts et capacités restaurés. Les prêtres veillent sur votre sommeil.', 'good');
-    this.wakeTheDead(p);
+    // La nuit, le sommeil peut être interrompu (REST_AMBUSH) : jamais sous la flamme de la Veille, rarement à l'auberge.
+    const ambush = this.isNight() && this.rng() < (REST_AMBUSH[where] ?? 0);
+    p.etats = {};
+    if (ambush) {
+      // Sommeil écourté : la moitié des PV manquants, ni sorts ni capacités (seulement ce qu'un repos court rend).
+      const c = p.char, max = maxResources(c);
+      c.hp = Math.min(p.stats.hpMax, c.hp + Math.ceil((p.stats.hpMax - c.hp) / 2));
+      if (c.resources.secondWind < max.secondWind) c.resources.secondWind++;
+      c.resources.actionSurge = max.actionSurge;
+      this.log(p, 'Repos long interrompu : vous n’avez dormi qu’une heure ou deux. PV en partie rendus, ni sorts ni capacités.', 'warn');
+    } else {
+      p.char.hp = p.stats.hpMax;
+      p.char.resources = maxResources(p.char);
+      this.log(p, where === 'auberge'
+        ? 'Repos long : PV, sorts et capacités restaurés. Une paillasse, une couverture qui sent la fumée, et le bruit de la salle qui s’éteint.'
+        : 'Repos long : PV, sorts et capacités restaurés. Les prêtres veillent sur votre sommeil.', 'good');
+    }
+    this.wakeTheDead(p); // même écourté, le sommeil d'un Rendu relève les morts
+    if (ambush) this.ambush(p);
     this.sendSelf(p);
     this.persist(p);
     return true;
+  }
+
+  // Embuscade nocturne : deux Levés ont passé l'enceinte et trouvé le dormeur. Ils frappent même sous un toit
+  // de Cendrefort (m.ambush) et ne reviennent pas une fois couchés.
+  ambush(p, type = 'zombie', count = 2) {
+    const found = [];
+    for (let i = 0; i < count; i++) {
+      const a = i * 2.4 + this.rng();
+      const cell = nearestWalkable(this.pworld, p.x + Math.cos(a) * 2, p.y + Math.sin(a) * 2, 3);
+      if (!cell) continue;
+      const spawn = { type, x: cell.x, y: cell.y, count: 1, radius: 0, ambush: true };
+      const m = this.spawnMonster(spawn);
+      m.x = cell.x + 0.5; m.y = cell.y + 0.5; m.home = { x: m.x, y: m.y };
+      if (areaOf(m) !== areaOf(p)) { this.monsters.delete(m.id); continue; }
+      m.ambush = true; m.target = p.id; m.dreaded.add(p.id);
+      found.push(m);
+    }
+    this.enterCombat(p);
+    this.log(p, 'Un raclement dans le noir vous réveille. Il y a quelqu’un dans la pièce, et ce quelqu’un ne respire pas.', 'bad');
+    this.autoPause(p, 'enemy', MONSTERS[type].name);
+    return found;
   }
 
   // Le sommeil des Rendus (docs/narration/pitch-introduction.md) : un Rendu ne dort pas, il se recouche ; le temps
@@ -848,11 +1073,13 @@ export class Zone {
     (sleeper.char.flags ??= {}).a_dormi = true; // Hugues et Aldegonde en parlent ensuite (shared/lore.js)
     let risen = 0;
     for (const m of [...this.monsters.values()]) {
-      if (m.dead) { this.monsters.delete(m.id); this.spawnMonster(m.spawn); risen++; continue; }
+      if (m.dead) { this.monsters.delete(m.id); if (!m.ambush) { this.spawnMonster(m.spawn); risen++; } continue; }
       const busy = m.target && this.players.get(m.target)?.inCombatFor > 0; // en ligne : on n'interrompt pas le combat d'un autre
       if (busy) continue;
+      if (m.ambush) { this.monsters.delete(m.id); continue; } // une embuscade d'une autre nuit ne s'éternise pas
       m.hp = m.hpMax; m.x = m.home.x; m.y = m.home.y; m.path = []; m.target = null;
       m.prone = 0; m.sapped = false; m.fortitudeUsed = false;
+      m.etats = {}; m.fled = false; m.lure = null; m.dreaded.clear();
     }
     this.log(sleeper, risen
       ? 'Pendant votre sommeil, la cendre est tombée plus épaisse. Au réveil, on entend marcher hors les murs : ce que vous aviez couché s’est relevé.'
@@ -1013,7 +1240,7 @@ export class Zone {
     if (msg.t === 'autopause') { p.autoPause = sanitizeAutoPause(msg.prefs); return true; }
     // Actions instantanées : pendant la pause, on les note sans les résoudre (pas d'attaque ni de soin gratuits).
     // Déplacements et cibles, eux, ne font que poser une intention que tick() exécutera à la reprise.
-    if (this.pause.paused && (msg.t === 'ability' || msg.t === 'rest') && !p.dead) {
+    if (this.pause.paused && (msg.t === 'ability' || msg.t === 'rest' || msg.t === 'useItem') && !p.dead) {
       if (p.orders.length >= 4) p.orders.shift();
       p.orders.push({ ...msg });
       this.log(p, 'Ordre noté : il sera exécuté à la reprise.', 'system');
@@ -1079,7 +1306,7 @@ export class Zone {
     const area = areaOf(dst);
     for (const p of this.players.values()) if (dist(p, dst) < 25 && areaOf(p) === area) p.send(msg);
     const text = kind === 'miss' ? `${label} : raté.` : kind === 'heal' ? `${label} : +${amount} PV.` : `${label} : ${amount} dégâts.`;
-    if (src.kind === 'player') this.log(src, text, kind);
+    if (src.kind === 'player') this.log(src, text, src === dst && kind !== 'heal' ? 'bad' : kind); // poison, saignement : on se blesse « soi-même »
     if (dst.kind === 'player' && dst !== src) this.log(dst, text, kind === 'heal' ? 'heal' : 'bad');
   }
 
@@ -1097,11 +1324,11 @@ export class Zone {
     const players = [...this.players.values()].map((p) => ({ area: areaOf(p),
       id: p.id, name: p.char.name, cls: p.char.cls, species: p.char.species, level: p.char.level,
       x: +p.x.toFixed(2), y: +p.y.toFixed(2), hp: p.char.hp, hpMax: p.stats.hpMax, dead: p.dead,
-      prone: p.prone > 0, lying: !!p.lying, paralyzed: p.paralyzed > 0, target: p.target,
+      prone: p.prone > 0, lying: !!p.lying, paralyzed: p.paralyzed > 0, target: p.target, etats: this.etatsOf(p),
     }));
     const monsters = [...this.monsters.values()].filter((m) => !m.dead).map((m) => ({ area: areaOf(m),
       id: m.id, type: m.type, name: m.def.name, x: +m.x.toFixed(2), y: +m.y.toFixed(2),
-      hp: m.hp, hpMax: m.hpMax, prone: m.prone > 0, elite: !!m.def.elite,
+      hp: m.hp, hpMax: m.hpMax, prone: m.prone > 0, elite: !!m.def.elite, etats: this.etatsOf(m),
     }));
     const loot = [...this.loot.values()].map((l) => ({ area: areaOf(l),
       id: l.id, x: l.x, y: l.y, label: l.label, corpse: l.corpse, owner: l.owner, monster: l.monster, cls: l.cls, empty: this.lootEmpty(l),
