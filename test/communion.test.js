@@ -83,3 +83,14 @@ test('import en ligne : la jauge reste dans ses bornes', () => {
   assert.equal(validateImport({ ...buildCharacter(input), communion: 500 }).char.communion, 100);
   assert.equal(validateImport({ ...buildCharacter(input), communion: 'x' }).char.communion, 0);
 });
+
+test('la foi corrompt : dormir sous la flamme fait monter la jauge, la chambre payée non', () => {
+  const { zone, msgs, p } = setup();
+  p.x = world.temple.x; p.y = world.temple.y + 1; p.inCombatFor = 0;
+  zone.clock = Math.floor(zone.clock / DAY) * DAY + 12 * 3600; // de jour : pas d'embuscade
+  assert.ok(zone.longRest(p, 'eglise'));
+  assert.equal(p.char.communion, COMMUNION.veille);
+  assert.match(stories(msgs).join('\n'), /prié en dormant/);
+  assert.ok(zone.longRest(p, 'auberge'));
+  assert.equal(p.char.communion, COMMUNION.veille, 'la paillasse ne coûte que de l’or');
+});

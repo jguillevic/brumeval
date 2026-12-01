@@ -1197,6 +1197,10 @@ export class Zone {
         : 'Repos long : PV, sorts et capacités restaurés. Les prêtres veillent sur votre sommeil.', 'good');
     }
     this.wakeTheDead(p); // même écourté, le sommeil d'un Rendu relève les morts
+    if (where === 'eglise') { // la foi corrompt : sous la flamme, on dort dans sa cendre (shared/communion.js)
+      this.log(p, 'Au réveil, vous avez sur la langue le goût de la flamme. Vous avez prié en dormant, sans savoir qui.', 'story');
+      this.addCommunion(p, COMMUNION.veille);
+    }
     if (ambush) this.ambush(p);
     this.sendSelf(p);
     this.persist(p);
