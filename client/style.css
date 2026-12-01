@@ -1020,3 +1020,16 @@ body.touch .sheet-page .close { z-index: 2; }
   background: var(--grain), radial-gradient(circle at 50% 38%, #3a3127 0%, #18130e 70%, #0c0907 100%);
   border: 2px solid #1a1008; outline: 2px solid #8a6a30; outline-offset: -5px; box-shadow: 0 0 0 1px #000, 0 4px 12px rgba(0, 0, 0, 0.8);
 }
+
+/* Curseurs du jeu (client/curseurs.js) : gantelet doré par défaut, gantelet qui luit sur ce qui se clique,
+   et dans la scène un curseur selon ce que l'on survole. La classe n'est posée que si les images sont prêtes. */
+html.curseurs, html.curseurs * { cursor: var(--cur-defaut) !important; }
+html.curseurs :is(a[href], button:not(:disabled), [role=button], [role=option], [role=menuitem], [role=tab], summary, label, select,
+  .choice, .slot, .save-card, .notes-tab, .chapter-card, .bag-cell, .loot-cell) { cursor: var(--cur-main) !important; }
+html.curseurs :is(input:not([type]), input[type=text], input[type=password], input[type=search], textarea) { cursor: text !important; }
+html.curseurs canvas[data-cur=main] { cursor: var(--cur-main) !important; }
+html.curseurs canvas[data-cur=attaque] { cursor: var(--cur-attaque) !important; }
+html.curseurs canvas[data-cur=parler] { cursor: var(--cur-parler) !important; }
+html.curseurs canvas[data-cur=fouiller] { cursor: var(--cur-fouiller) !important; }
+html.curseurs canvas[data-cur=lire] { cursor: var(--cur-lire) !important; }
+html.curseurs canvas[data-cur=porte] { cursor: var(--cur-porte) !important; }

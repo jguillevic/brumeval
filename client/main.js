@@ -18,6 +18,7 @@ import { createPauseUi } from './pause-ui.js';
 import { startPreload, preloadState } from './preload.js';
 import { barChoices, barksOn, loadBar, orderBark, saveBar, setBarks, showChapter, tipContent } from './ui-jeu.js';
 import { saves } from './saves.js';
+import { installCursors } from './curseurs.js';
 import { catalogKeys, urlOf, warm } from './textures.js';
 
 const $ = (s) => document.querySelector(s);
@@ -61,6 +62,7 @@ const net = {
   },
 };
 
+installCursors(); // gantelet doré façon Baldur's Gate (sur ordinateur), dès l'écran titre
 const game = { started: false, self: null, stats: null, scene: null, state: null, mode: 'solo' };
 
 // Icônes de l'interface (boutons du menu).
