@@ -15,6 +15,7 @@
 
   <!-- Écran d'accueil : connexion / création -->
   <section id="lobby" class="panel-screen">
+    <button type="button" id="title-sound" class="title-sound"><i data-ico="son"></i><span class="lbl"></span></button>
     <div class="lobby-card">
       <header class="title-block">
         <div class="title-crest" aria-hidden="true"></div>
@@ -101,6 +102,7 @@
         <div class="vial"><div class="bar hp"><div id="h-hp-fill"></div><span id="h-hp"></span></div></div>
         <div class="bar xp"><div id="h-xp-fill"></div><span id="h-xp"></span></div>
         <div id="h-res" class="res"></div>
+        <div id="h-etats" class="etats" aria-live="polite"></div>
         <div id="h-region" class="region"></div>
       </div>
     </div>
@@ -113,6 +115,7 @@
       <button id="bag-toggle" type="button" title="Sac (I)"><i data-ico="sac"></i><span class="lbl">Sac</span><kbd>I</kbd></button>
       <button id="quests-toggle" type="button" title="Quêtes (K)"><i data-ico="quetes"></i><span class="lbl">Quêtes</span><kbd>K</kbd></button>
       <button id="notes-toggle" type="button" title="Fragments (N)"><i data-ico="fragments"></i><span class="lbl">Fragments</span><kbd>N</kbd></button>
+      <button id="map-toggle" type="button" class="hidden" title="Carte (L)"><i data-ico="carte"></i><span class="lbl">Carte</span><kbd>L</kbd></button>
       <button id="log-toggle" type="button" title="Journal (J)"><i data-ico="journal"></i><span class="lbl">Journal</span><kbd>J</kbd></button>
       <button id="chat-toggle" type="button" title="Discussion"><i data-ico="chat"></i><span class="lbl">Chat</span><span id="chat-badge" class="hidden"></span></button>
       <button id="party-toggle" type="button" class="hidden" title="Partie en ligne"><i data-ico="partie"></i><span class="lbl">Partie</span></button>
@@ -125,9 +128,11 @@
     <div id="sheet" class="hidden"></div>
     <div id="bag" class="hidden"></div>
     <div id="loot" class="hidden" role="dialog" aria-label="Fouiller la dépouille"></div>
+    <div id="shop" class="hidden" role="dialog" aria-label="Commerce"></div>
     <div id="notes" class="hidden"></div>
     <div id="dialogue" class="hidden"></div>
     <div id="reading" class="hidden"></div>
+    <div id="carte" class="hidden" data-modal role="dialog" aria-label="Carte de la région"></div>
     <div id="toasts"></div>
     <div id="quest-banners" aria-live="polite"></div>
     <div id="log"></div>

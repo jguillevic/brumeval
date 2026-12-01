@@ -1,18 +1,22 @@
 import {
-  ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, FEATS, ITEMS, MASTERIES, POINT_BUY_BUDGET, PORTRAITS,
+  ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, CONDITIONS, FEATS, ITEMS, MASTERIES, POINT_BUY_BUDGET, PORTRAITS,
   SPECIES, WEAPONS, XP_TABLE, acFor, defaultPortrait, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, validateCreation,
 } from '../shared/rules.js';
 import { LORE_ITEMS, fragmentOf } from '../shared/lore.js';
 import { journalOf } from '../shared/quests.js';
 import { ordinal } from '../shared/calendar.js';
 import { buildingAt } from '../shared/map.js';
+import { decodeFog, encodeFog } from '../shared/brouillard.js';
 
 import { startGame } from './scene.js';
 import { icon, uiIcon } from './icons.js';
 import { drawPortrait } from './ui-portrait.js';
 import { focusPosition, npcPortraitId, portraitChoices, portraitEntry, portraitFallback, portraitImg, portraitUrl } from './ui-portraits.js';
 import { sheetHtml } from './ui-sheet.js';
+import { createShopUi } from './ui-commerce.js';
+import { createLevelUi } from './ui-niveau.js';
 import { audio, themeFor } from './audio.js';
+import { installTitleMusic, installUiSounds } from './ui-sons.js';
 import { installJoystick, installKeyboardMove } from './clavier.js';
 import { createPauseUi } from './pause-ui.js';
 import { startPreload, preloadState } from './preload.js';
@@ -20,6 +24,7 @@ import { barChoices, barksOn, loadBar, orderBark, saveBar, setBarks, showChapter
 import { saves } from './saves.js';
 import { installCursors } from './curseurs.js';
 import { catalogKeys, urlOf, warm } from './textures.js';
+import { createMapPanel } from './carte.js';
 
 const $ = (s) => document.querySelector(s);
 // Typographie française : espaces insécables avant « ; : ! ? » et à l'intérieur des guillemets.
@@ -436,6 +441,7 @@ $('#create-form').addEventListener('submit', async (e) => {
   if (!PORTRAITS[character.portrait]) delete character.portrait;
   const v = validateCreation(character);
   if (!v.ok) return showError(v.errors.join(' '));
+  audio.unlock(); audio.ui('creation');
   // Partie solo : le prologue (planches du livre d'heures) avant le réveil dans le linceul.
   // Le monde n'est créé qu'ensuite : rien ne tourne pendant qu'on le regarde. Le jeu en ligne n'en a pas.
   if (SOLO && game.mode === 'solo') {
@@ -481,6 +487,7 @@ net.handlers.welcome = async () => {
     onClickDoor: (id) => { closePanels(); keyboard.forget(); net.send({ t: 'door', id }); },
   });
   if (game.myId) game.scene.setMyId(game.myId, game.self?.name);
+  if (SOLO && game.mode === 'solo') startFog();
   setTimeout(showGame, 20000); // filet de sécurité : un fichier qui ne vient pas ne bloque pas l'entrée en jeu
   if (game.state) game.scene.applyState(game.state);
   if (!TOUCH) addLog('Déplacement : clic, ou ZQSD (WASD en QWERTY) et les flèches. Deux touches pour les diagonales. Tab maintenue : révèle ce qui est interactif.', 'system');
@@ -498,6 +505,7 @@ net.handlers.self = (m) => {
   $('#death').classList.toggle('hidden', !m.dead);
   renderHud();
   renderLoot(); // le sac change : la fenêtre de transfert aussi
+  shopUi.render(); // et celle du commerce
 };
 net.handlers.state = (m) => {
   game.state = m;
@@ -514,14 +522,28 @@ net.handlers.state = (m) => {
   const temps = m.meteo && m.meteo.intensity > 0.2 ? `, ${m.meteo.name}` : '';
   $('#h-region').textContent = `${m.me.region} · ${h}h, ${periodName}${temps}${m.me.inCombat ? ' · en combat' : ''}`;
   $('#rest-btn').classList.toggle('hidden', !m.me.nearTemple);
+  // États du joueur (poison, saignement, peur, étourdi), redessinés seulement s'ils changent.
+  const etats = [...(me?.paralyzed ? ['paralyse'] : []), ...(me?.etats ?? []).filter((id) => CONDITIONS[id])];
+  const etatsKey = etats.join(',');
+  if ($('#h-etats').dataset.k !== etatsKey) {
+    $('#h-etats').dataset.k = etatsKey;
+    $('#h-etats').innerHTML = etats.map((id) => id === 'paralyse' ? '<span style="color:#8899ff">Paralysé</span>'
+      : `<span style="color:${CONDITIONS[id].css}">${CONDITIONS[id].name}</span>`).join('');
+  }
   const cd = Math.min(1, Math.max(0, (m.me.cooldown ?? 0) / 2));
   for (const s of document.querySelectorAll('#hotbar .slot.timed')) s.style.setProperty('--cd', cd.toFixed(3));
+  if (game.map?.isOpen()) game.map.refresh();
 };
 net.handlers.fx = (m) => {
   game.scene?.showFx(m);
   if (m.dst === game.myId && m.kind !== 'heal' && m.kind !== 'miss') audio.sfx('blesse');
   else if (m.kind === 'heal' && m.dst === game.myId) audio.sfx('soin');
   else if (m.src === game.myId) audio.sfx(m.kind === 'crit' ? 'critique' : m.kind === 'miss' ? 'rate' : 'coup');
+};
+// Sort de zone (Mains brûlantes, Fracassement) : la forme s'embrase ou tremble dans la scène.
+net.handlers.zone = (m) => {
+  game.scene?.showZone(m);
+  audio.sfx(m.fx === 'tonnerre' ? 'tonnerre' : 'coup');
 };
 net.handlers.bark = (m) => {
   game.scene?.showBark(m.id, m.text);
@@ -551,6 +573,9 @@ net.handlers.container = (m) => {
   $('#loot').classList.remove('hidden');
   renderLoot();
 };
+// Fenêtre de commerce (Fennec, Garin) : client/ui-commerce.js.
+const shopUi = createShopUi({ net, game, $ });
+net.handlers.shop = (m) => { if (!m.closed && game.loot) closeLoot(true); shopUi.onMessage(m); };
 // Porte franchie : fondu au noir, la nouvelle zone apparaît (le serveur n'envoie plus que ce qui s'y trouve).
 net.handlers.area = () => { closePanels(); game.scene?.enterArea(); };
 net.handlers.reading = (m) => { if (m.isNew) audio.sfx('fragment'); openReading(m); };
@@ -605,6 +630,7 @@ function renderHud() {
   const hpRatio = Math.max(0, c.hp / s.hpMax);
   $('#h-hp-fill').style.width = `${hpRatio * 100}%`;
   $('#portrait').classList.toggle('low', hpRatio > 0 && hpRatio <= 0.3);
+  audio.setDanger(hpRatio > 0 && hpRatio < 0.25); // l'essieu de la charrette d'Aubin se rapproche
   const lo = XP_TABLE[c.level - 1], hi = XP_TABLE[c.level] ?? lo;
   $('#h-xp-fill').style.width = `${hi > lo ? ((c.xp - lo) / (hi - lo)) * 100 : 100}%`;
   $('#portrait .bar.xp').title = `Expérience : ${c.xp}${s.nextXp ? ` / ${s.nextXp}` : ''}`;
@@ -615,6 +641,7 @@ function renderHud() {
   if (mr.inspiration) parts.push(`Inspiration <b>${r.inspiration}</b>`);
   if (mr.relentless) parts.push(`Endurance <b>${r.relentless}</b>`);
   $('#h-res').innerHTML = parts.join(' · ');
+  levelUi.update(c);
   renderHotbar();
   if (!$('#sheet').classList.contains('hidden')) renderSheet();
   renderBag();
@@ -672,7 +699,7 @@ function openBarMenu(index, anchor) {
     bar[index] = id;
     saveBar(c, bar); menu.remove(); renderHotbar();
   };
-  for (const id of barChoices(c.cls)) {
+  for (const id of barChoices(c.cls, c.inventory)) {
     const b = el('button', { type: 'button', className: game.bar[index] === id ? 'on' : '', role: 'menuitem' });
     b.innerHTML = `<span class="face">${icon(id)}</span><span>${ABILITY_DEFS[id].name}</span>`;
     b.addEventListener('click', () => pick(id));
@@ -736,7 +763,7 @@ function renderBag() {
   }
   const sel = game.bagSel && ITEMS[game.bagSel];
   const detail = sel
-    ? `<div class="detail">${icon(game.bagSel)}<div><b>${sel.name}</b><small>${sel.desc}</small></div>${game.bagSel === 'potion_soins' ? '<button type="button" class="use" data-use="9">Boire</button>' : ''}${LORE_ITEMS[game.bagSel] ? `<button type="button" class="use" data-read="${game.bagSel}">Lire</button>` : ''}</div>`
+    ? `<div class="detail">${icon(game.bagSel)}<div><b>${sel.name}</b><small>${sel.desc}</small></div>${game.bagSel === 'potion_soins' ? '<button type="button" class="use" data-use="9">Boire</button>' : ''}${sel.usable ? `<button type="button" class="use" data-use-item="${game.bagSel}">${sel.usable}</button>` : ''}${LORE_ITEMS[game.bagSel] ? `<button type="button" class="use" data-read="${game.bagSel}">Lire</button>` : ''}</div>`
     : '<div class="detail hint">Touchez un objet pour le détail.</div>';
   const armorIcon = cls.armor.base >= 13 ? 'armure' : 'robe';
   $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or">${icon('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="close">Fermer</button></div>
@@ -758,6 +785,8 @@ $('#bag').addEventListener('click', (e) => {
   if (e.target.closest('.close')) return toggleBag();
   const rd = e.target.closest('[data-read]');
   if (rd) return net.send({ t: 'readItem', item: rd.dataset.read });
+  const useItem = e.target.closest('[data-use-item]');
+  if (useItem) return net.send({ t: 'useItem', item: useItem.dataset.useItem });
   const use = e.target.closest('[data-use]');
   if (use) return useKey(use.dataset.use);
   const cell = e.target.closest('[data-item]');
@@ -804,6 +833,7 @@ function quick(saving) {
   if (saving) {
     if (game.self?.prologue && !game.self.flags?.reveil_fini) return addLog('Pas de sauvegarde rapide pendant le réveil.', 'warn');
     net.local.flush();
+    game.saveFog?.();
     if (saves.quickSave()) { addLog('Sauvegarde rapide (F9 pour y revenir).', 'level'); audio.sfx('fragment'); }
     return;
   }
@@ -812,6 +842,7 @@ function quick(saving) {
   const at = new Date(q.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   if (!confirm(`Revenir à la sauvegarde rapide de ${at} ? Ce qui s’est passé depuis sera perdu.`)) return;
   net.local.freeze();
+  game.fogFrozen = true;
   saves.quickLoad();
   try { sessionStorage.setItem('brumeval-reprise', saves.currentId()); } catch { /* ignoré */ }
   location.reload();
@@ -823,7 +854,15 @@ function useKey(key) {
   const id = key === '9' ? 'potion' : game.bar?.[Number(key) - 1];
   if (!id) return;
   const def = ABILITY_DEFS[id];
-  const target = def.ally ? (game.allyTarget ?? null) : (game.scene?.targetId ?? null);
+  // Sort de zone : on vise au sol (aperçu du cercle ou du cône sous la souris), Échap ou clic droit pour annuler.
+  if (def.kind === 'area') {
+    if (game.scene?.aim?.id === id) { game.scene.cancelAim(); return; }
+    game.scene?.startAim(id, def, (x, y) => { net.send({ t: 'ability', key: id, x, y }); say('attack'); });
+    addLog(`${def.name} : ${def.shape === 'cone' ? 'choisissez la direction' : 'choisissez où frapper'} (Échap pour annuler).`, 'system');
+    return;
+  }
+  // Ennemi visé : celui sous la souris d'abord (tir à l'arc sans s'approcher), sinon la cible choisie.
+  const target = def.ally ? (game.allyTarget ?? null) : (game.scene?.hoveredMonster() ?? game.scene?.targetId ?? null);
   net.send({ t: 'ability', key: id, target });
   if (id !== 'potion' && !def.ally && !def.instant) say('attack');
 }
@@ -851,6 +890,8 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'k' || e.key === 'K') $('#quests-toggle').click();
   if (e.key === 'm' || e.key === 'M') $('#sound-toggle').click();
   if (e.key === 'j' || e.key === 'J') $('#log-toggle').click();
+  if (e.key === 'l' || e.key === 'L') toggleMap();
+  if (e.key === 'Escape' && game.scene?.aim) { game.scene.cancelAim(); return; } // visée d'un sort de zone
   if (e.key === 'Escape') {
     // Dialogue obligatoire : Échap ne ferme rien et n'ouvre pas le menu, il rappelle seulement qu'il faut répondre.
     if (game.dlgLocked && !$('#dialogue').classList.contains('hidden')) { net.handlers.dlgLocked(); return; }
@@ -901,6 +942,8 @@ $('#toggles').addEventListener('click', (e) => {
 function closeAllPanels() {
   let closed = false;
   if (game.loot) { closeLoot(true); closed = true; }
+  if (game.map?.hide()) closed = true;
+  if (game.shop) { shopUi.close(true); closed = true; }
   for (const [panel, btn] of [['#sheet', '#sheet-toggle'], ['#bag', '#bag-toggle'], ['#notes', '#notes-toggle'], ['#dialogue'], ['#reading'], ['#pause-opts', '#pause-opts-toggle']]) {
     const p = $(panel);
     if (!p || p.classList.contains('hidden')) continue;
@@ -970,6 +1013,8 @@ function closeLoot(tellServer) {
 
 function closePanels() {
   if (game.loot) closeLoot(true);
+  game.map?.hide();
+  if (game.shop) shopUi.close(true);
   hideDialogue();
   $('#reading').classList.add('hidden');
   setMenu(false);
@@ -1064,6 +1109,7 @@ function openReading(m) {
     el('div', { className: 'parchment' }, el('h4', { textContent: m.title }), el('div', { className: 'orn-rule', ariaHidden: 'true' }), el('p', { textContent: fr(m.text) }), close),
     el('div', { className: 'rod', ariaHidden: 'true' })));
   box.classList.remove('hidden');
+  audio.ui('parchemin'); // aussi quand un écrit en remplace un autre déjà ouvert
 }
 
 const fragmentText = (id) => fragmentOf(id, game.self);
@@ -1132,6 +1178,21 @@ function setToggleLabel(btn, text) {
 }
 setToggleLabel(soundBtn, audio.label());
 soundBtn.addEventListener('click', () => { audio.unlock(); audio.cycleMode(); setToggleLabel(soundBtn, audio.label()); addLog(audio.label(), 'system'); });
+// Écran titre : sa musique (au premier geste), un petit bouton son, et les bruitages d'interface partout.
+const titleSound = $('#title-sound');
+const showTitleSound = () => {
+  titleSound.title = `${audio.label()} (cliquer pour changer)`;
+  titleSound.ariaLabel = audio.label();
+  titleSound.dataset.mode = audio.mode;
+  titleSound.querySelector('.lbl').textContent = audio.label().split(' : ')[1];
+};
+showTitleSound();
+titleSound.addEventListener('click', () => {
+  audio.unlock(); audio.play('titre'); audio.cycleMode();
+  showTitleSound(); setToggleLabel(soundBtn, audio.label());
+});
+installTitleMusic(audio, () => !game.started && !$('#lobby').classList.contains('hidden'));
+installUiSounds(audio);
 // Répliques du personnage aux ordres (bulle au-dessus de lui), comme les voix de Baldur's Gate.
 const barksBtn = $('#barks-toggle');
 const barksLabel = () => `Répliques : ${barksOn() ? 'oui' : 'non'}`;
@@ -1145,3 +1206,46 @@ for (const [t, extra] of [['welcome', (m) => pauseUi.start(m.solo)], ['state', (
   net.handlers[t] = (m) => { base(m); extra(m); };
 }
 net.handlers.pause = (m) => pauseUi.onPause(m);
+
+// ------------------------------------------------------------------ brouillard de guerre et carte (solo)
+// Ce que le personnage a vu (shared/brouillard.js) : voile dans la scène, carte de zone (L), rangé avec sa partie.
+function startFog() {
+  const world = game.scene.world;
+  game.fog = decodeFog(saves.loadFog(), world.W, world.H);
+  let dirty = false;
+  game.saveFog = () => {
+    if (!dirty || game.fogFrozen) return;
+    dirty = false;
+    saves.storeFog(encodeFog(game.fog));
+  };
+  game.scene.setFog(game.fog, { onReveal: () => { dirty = true; } });
+  setInterval(game.saveFog, 5000);
+  addEventListener('pagehide', game.saveFog);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) game.saveFog(); });
+  game.map = createMapPanel({
+    root: $('#carte'), button: $('#map-toggle'), world,
+    getFog: () => game.fog,
+    getChar: () => game.self,
+    getPos: () => { const me = game.state?.players?.find((p) => p.id === game.myId); return me ? { x: me.x, y: me.y } : null; },
+    onTravel: (x, y) => {
+      if (game.scene?.space) { addLog('Sortez d’abord : la carte ne montre que les chemins du dehors.', 'warn'); return false; }
+      if (game.dlgLocked) { net.handlers.dlgLocked?.(); return false; }
+      keyboard.forget();
+      net.send({ t: 'move', x, y });
+      say('move');
+      return true;
+    },
+    log: addLog,
+  });
+  $('#map-toggle').classList.remove('hidden');
+  if (new URLSearchParams(location.search).has('debug')) window.__carte = game.map;
+}
+function toggleMap() {
+  if (!game.map) return addLog('La carte de zone : en solo seulement.', 'warn');
+  if (!game.map.isOpen()) closeAllPanels();
+  game.map.toggle();
+}
+$('#map-toggle').addEventListener('click', () => toggleMap());
+// ------------------------------------------------------------------ montée de niveau (voir ui-niveau.js)
+const levelUi = createLevelUi({ send: (m) => net.send(m), onOpen: () => closePanels() });
+net.handlers.levelRefused = (m) => levelUi.onRefused(m);

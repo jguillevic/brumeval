@@ -257,6 +257,9 @@ const PLACES = {
   marche: { x: 62.5, y: 70.5 }, place: { x: 65.5, y: 70.8 }, echoppe: { x: 70.5, y: 61.5 },
   porte_nord: { x: 64.5, y: 39.6 }, porte_sud: { x: 64.5, y: 92.5 }, porte_est: { x: 95.5, y: 65.5 }, porte_ouest: { x: 34.6, y: 65.5 },
   fontaine: { x: 65.8, y: 72.5 }, parvis: { x: 55.5, y: 60.5 },
+  // Tournée de nuit de la charrette d'Aubin, hors les murs (porte ouest, gibet, ruines du Glas, porte sud).
+  porte_ouest_dehors: { x: 31.5, y: 65.5 }, gibet_route: { x: 27.5, y: 66.5 }, chemin_ouest: { x: 21.5, y: 66.5 },
+  ruines_porte: { x: 42.5, y: 101.5 }, porte_sud_dehors: { x: 64.5, y: 96.5 },
 };
 // Rondes des gardes (points de passage, cases franchissables).
 const PATROLS = [
@@ -425,8 +428,11 @@ export function buildWorld(seed = 1337) {
     { type: 'squelette', x: 27, y: 105, count: 5, radius: 4 },
     { type: 'zombie', x: 36, y: 115, count: 4, radius: 4 },
     { type: 'goule', x: 19, y: 118, count: 1, radius: 1 },
+    // Les pendus du gibet de l'ouest (toujours en dernier : les morts en attente sont sauvegardés par indice).
+    { type: 'pendu', x: 25, y: 62, count: 2, radius: 2 }, // au pied du gibet (26, 63)
   ];
   for (const s of spawns) {
+    if (s.type === 'pendu') continue; // le gibet reste tel quel : pas de clairière autour
     for (let y = s.y - s.radius; y <= s.y + s.radius; y++) for (let x = s.x - s.radius; x <= s.x + s.radius; x++) {
       if (x > 0 && y > 0 && x < W - 1 && y < H - 1 && BLOCKING.has(get(x, y)) && get(x, y) !== T.WATER) {
         set(x, y, s.type === 'loup' ? T.GRASS : s.type === 'gobelin' ? T.DIRT : T.DEAD);

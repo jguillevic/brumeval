@@ -57,6 +57,7 @@ Tests : `npm test`.
 | Soigner un allié (clerc) | Clic sur l'allié, puis **2** |
 | Fiche de personnage | **C** |
 | Journal des quêtes / Fragments | **K** / **N** |
+| Carte de zone (solo) : clic sur un lieu découvert pour s’y rendre | **L** ou Menu → Carte |
 | Répondre dans un dialogue | **1**, **2**, **3**… |
 | Parler | **Entrée** |
 | Repos long | Bouton au temple de Cendrefort, ou chambre à l’auberge (5 po, auprès d’Ysabeau). Comme dans Dark Souls, les monstres tués se relèvent à chaque repos (« le sommeil des Rendus ») |
@@ -128,10 +129,12 @@ Une `Zone` simule un espace de jeu ; les **donjons instanciés** seront de nouve
 
 ## Son
 
-`client/audio.js` (Web Audio). Menu → **Son** (ou **M**) : musique et effets / effets seuls / muet. Le son se coupe quand l'onglet est caché.
+`client/audio.js` (Web Audio). Menu → **Son** (ou **M**), ou le bouton son de l’écran titre : musique et effets / effets seuls / muet. Le son se coupe quand l'onglet est caché.
 
 - **Musiques** tirées de la bande originale de [Flare](https://github.com/flareteam/flare-game) (remaxim, Brandon Morris) : village de jour, nuit, exploration (landes et forêt), ruines du Glas, combat. Extraits bouclés sans couture, fondus enchaînés de 3,5 s ; à l'intérieur d'un bâtiment, la musique est étouffée.
 - **Ambiance spatialisée** autour du joueur (volume et stéréo selon la distance, son assourdi à travers les murs) : marteau de Garin à la forge le jour (par séries de sept, puis la trempe), crépitement des feux et braseros, cloche fêlée de l'église à chaque heure (l'angélus à 6 h, midi et 18 h ; sept coups à minuit), treuil du puits, rumeur, verres et luth à l'auberge (surtout le soir), vent, pluie, corbeaux le jour, chouettes et loups la nuit, portes, pas.
+- **Écran titre** : une musique d’accueil (le thème des ruines) démarre au premier clic ou à la première touche (règle des navigateurs) et s’enchaîne en fondu sur celle du jeu ; bouton son en haut à droite de l’accueil.
+- **Interface** : bruitages discrets synthétisés (`audio.ui`, branchés dans `client/ui-sons.js`) pour le survol et le clic des boutons, les onglets, les choix de création, les panneaux, les répliques, le transfert d’objets, la barre de raccourcis et les écrits ; accord de cloches à la création du personnage. Survol à la souris seulement, jamais en rafale.
 - **Bruitages** : chocs métalliques, coups reçus, soins, butin, niveau, mort (tambour et glas), éclats de cloche, tonnerre, murmures des PNJ.
 - Les sons qui ne sont pas des échantillons de Flare (cloche, enclume, bêtes, luth, voix…) sont synthétisés. Volumes : objet `VOLUMES` en tête de `client/audio.js`.
 - Fichiers : `client/assets/audio/` (≈ 3 Mo, MP3 mono), régénérés par `scripts/audio-flare.py` depuis un clone de flare-game. Licences (CC-BY-SA 3.0, CC-BY 3.0, CC0) : [LICENSE-ASSETS.md](LICENSE-ASSETS.md).
