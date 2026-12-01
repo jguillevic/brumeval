@@ -576,6 +576,26 @@ class WorldScene extends Phaser.Scene {
     }
   }
 
+  // Dialogue façon Baldur's Gate : la caméra glisse vers celui qui parle (PNJ ou joueur), puis revient au personnage.
+  // id : vue à suivre ; null (ou vue absente) : retour au personnage du joueur.
+  // startFollow de Phaser recentre la caméra d'un coup : on fait d'abord un vrai travelling (pan, accéléré puis
+  // ralenti), et l'on ne reprend le suivi qu'une fois arrivé, quand le recentrage ne se voit plus.
+  focusOn(id) {
+    const v = (id && this.views.get(id)) || this.views.get(this.myId);
+    if (!v || !this.followed || this.focusId === (v === this.views.get(this.myId) ? null : id)) return;
+    this.focusId = v === this.views.get(this.myId) ? null : id;
+    const cam = this.cameras.main;
+    this.applyFollowOffset();
+    const off = cam.followOffset;
+    const x = v.container.x - off.x, y = v.container.y - off.y;
+    const d = Math.hypot(x - cam.midPoint.x, y - cam.midPoint.y);
+    cam.stopFollow();
+    const follow = () => { if (v.container.active) cam.startFollow(v.container, true, 0.12, 0.12); };
+    if (d < 4) return follow();
+    const ms = Math.min(1100, 450 + d * 1.2); // plus c'est loin, plus le glissement dure (sans traîner)
+    cam.pan(x, y, ms, 'Sine.easeInOut', true, (_c, k) => { if (k === 1) follow(); });
+  }
+
   // Sur téléphone, le personnage est placé un peu au-dessus du centre : plus de place pour toucher vers le bas.
   applyFollowOffset() {
     const touch = this.sys.game.device.input.touch;
@@ -676,6 +696,7 @@ class WorldScene extends Phaser.Scene {
   distance(d) { return this.focus && d ? Math.hypot(d.x - this.focus.x, d.y - this.focus.y) : 0; }
 
   dropView(id, v) {
+    if (this.focusId === id) this.focusOn(null); // la caméra ne suit pas une vue qui disparaît
     this.tweens.killTweensOf(v.container.list); // halo, rebond, lueur : tweens infinis, arrêtés avec la vue
     v.container.destroy(); v.bubble?.destroy(); v.ghost?.destroy(); v.ghostLabel?.destroy(); this.views.delete(id); }
 

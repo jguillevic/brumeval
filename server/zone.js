@@ -144,6 +144,11 @@ export class Zone {
   handle(p, msg) {
     if (this.handlePause(p, msg)) return;
     if (p.dead) return;
+    // Dialogue obligatoire : il faut répondre avant de faire quoi que ce soit d'autre.
+    if (p.dlgLock && ['move', 'dir', 'target', 'read', 'pickup', 'door', 'ability', 'rest'].includes(msg.t)) {
+      if (msg.t !== 'dir') p.send({ t: 'dlgLocked' });
+      return;
+    }
     // Réveil : couché dans le linceul, le premier ordre le relève ; il ne bouge pas tant qu'il se relève.
     if ((p.lying || p.rising) && ['move', 'dir', 'target', 'talk', 'read', 'pickup', 'door', 'ability', 'rest'].includes(msg.t)) {
       if (msg.t === 'talk' && msg.topic && !p.lying) { /* répondre à Aldegonde pendant qu'on se relève */ } else {
@@ -246,6 +251,11 @@ export class Zone {
     const c = p.char;
     if (!c.prologue || c.flags?.reveil_fini) return false;
     p.x = this.world.respawn.x; p.y = this.world.respawn.y;
+    if (c.flags?.reveil_leve) { // parti au milieu de la scène : on la reprend où on l'avait laissée, debout
+      this.log(p, "Vous êtes de nouveau devant le chœur. Mère Aldegonde n'a pas bougé.", 'story');
+      this.after(1.2, () => { if (this.players.has(p.id) && !c.flags.reveil_fini) this.npcs.engage(p, 'aldegonde', 'reveil'); });
+      return true;
+    }
     p.lying = true;
     this.log(p, "Vous rouvrez les yeux sur les dalles froides de l'église de Cendrefort.", 'system');
     this.log(p, 'Il y a de la cendre sur vous, mais pas autour de vous. (Cliquez pour vous relever.)', 'story');
@@ -254,6 +264,7 @@ export class Zone {
 
   rise(p) {
     p.lying = false; p.rising = true;
+    (p.char.flags ??= {}).reveil_leve = true;
     this.log(p, 'Une main, un genou, debout. La cendre glisse de vos épaules. Six séries de pas partent du chœur vers le portail ; aucune ne revient.', 'story');
     this.after(1.6, () => {
       p.rising = false;
@@ -266,6 +277,7 @@ export class Zone {
     // Pause : rien n'avance (ni this.time, ni l'horloge, ni la météo) ; dt est simplement oublié,
     // si bien que la reprise ne rattrape rien.
     if (this.pause.paused) return this.broadcastState();
+    if (this.solo && [...this.players.values()].some((p) => p.dlgLock)) return this.broadcastState();
     this.time += dt;
     this.tickTimers();
     for (const p of this.players.values()) this.tickPlayer(p, dt);
@@ -437,11 +449,11 @@ export class Zone {
     // Choix de la cible.
     let target = m.target ? this.players.get(m.target) : null;
     // Pas de poursuite ni de coup d'une zone à l'autre (un joueur rentré dans un bâtiment est à l'abri).
-    if (target && (target.dead || this.world.inSafeZone(target.x, target.y) || areaOf(target) !== areaOf(m))) target = null;
+    if (target && (target.dead || target.dlgLock || this.world.inSafeZone(target.x, target.y) || areaOf(target) !== areaOf(m))) target = null;
     if (!target) {
       let best = null, bestD = Infinity;
       for (const p of this.players.values()) {
-        if (p.dead || this.world.inSafeZone(p.x, p.y) || areaOf(p) !== areaOf(m)) continue;
+        if (p.dead || p.dlgLock || this.world.inSafeZone(p.x, p.y) || areaOf(p) !== areaOf(m)) continue;
         const fx = this.weather.effects;
         const aggro = def.aggro - (p.char.species === 'elfe' ? 2 : 0) + (this.isNight() ? 2 : 0) + fx.aggro + (def.undead ? fx.undeadAggro : 0);
         const d = dist(m, p);

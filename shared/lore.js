@@ -54,7 +54,7 @@ REVEIL_QUESTIONS.push(
   REVEIL_SILENCE,
 );
 const REVEIL = {
-  id: 'reveil', label: 'Je ne me souviens de rien.', cond: (c) => c.prologue,
+  id: 'reveil', label: 'Je ne me souviens de rien.', cond: (c) => c.prologue, lock: true,
   text: 'Ne secouez pas la cendre sur les dalles. On la balaie le matin. On la rend au cimetière. … Vous ne vous souvenez pas de votre nom. C\'est normal, il revient en premier. Le reste revient après. Ou ne revient pas.',
   after: '(Elle s\'est retournée. Son visage est calme, ses yeux trop clairs.)',
   replies: REVEIL_QUESTIONS,

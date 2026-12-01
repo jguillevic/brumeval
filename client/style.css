@@ -627,6 +627,11 @@ body:not(.touch) #notes .close { display: none; }
 .frag-empty { color: var(--ink-soft); font-style: italic; font-family: var(--f-hand); font-size: 17px; }
 
 /* --- Dialogue : plaque du nom, parchemin sombre, réponses numérotées --- */
+/* Dialogue obligatoire : on ne peut pas le fermer ; un ordre refusé le fait vibrer un instant */
+#dialogue.locked .dlg-head::after { content: "Répondez pour continuer"; margin-left: auto; color: #b8a684; font: italic 13px var(--f-text); }
+#dialogue.nudge { animation: dlg-nudge 0.35s; }
+@keyframes dlg-nudge { 25% { transform: translateX(calc(-50% - 6px)); } 75% { transform: translateX(calc(-50% + 6px)); } }
+.dlg-topics button:disabled { opacity: 0.5; cursor: default; }
 #dialogue {
   position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(150px + env(safe-area-inset-bottom, 0px));
   width: min(620px, calc(100% - 24px)); max-height: 58%; overflow-y: auto; padding: 22px 16px 12px; border-radius: 3px; z-index: 8; margin-top: 16px;

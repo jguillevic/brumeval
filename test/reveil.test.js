@@ -121,3 +121,65 @@ test('la page du registre porte le nom du personnage, accordé', () => {
   assert.match(f.text, /Ysolde, trouvée sous la neige/);
   assert.match(f.text, /Rouverte/);
 });
+
+test('dialogue obligatoire : impossible de bouger, d’agir ou de parler à un autre avant d’avoir répondu', () => {
+  const { zone, msgs, p } = setup();
+  zone.handle(p, { t: 'move', x: p.x, y: p.y });
+  for (let i = 0; i < 20; i++) zone.tick(0.1);
+  assert.equal(last(msgs, 'dialogue').locked, true);
+  assert.equal(p.dlgLock, 'n_aldegonde');
+  const before = { x: p.x, y: p.y };
+  zone.handle(p, { t: 'move', x: p.x + 4, y: p.y });
+  zone.handle(p, { t: 'dir', x: 1, y: 0 });
+  for (let i = 0; i < 10; i++) zone.tick(0.1);
+  assert.deepEqual({ x: p.x, y: p.y }, before, 'il ne bouge pas');
+  assert.ok(msgs.some((m) => m.t === 'dlgLocked'), 'le client est prévenu');
+  const n = zone.npcs.npcs.get('hugues'); n.hidden = false;
+  const count = msgs.filter((m) => m.t === 'dialogue').length;
+  zone.npcs.talk(p, n.id);
+  assert.equal(msgs.filter((m) => m.t === 'dialogue').length, count, 'pas d’autre conversation');
+  // Fin de la scène : plus de réponse attendue, il est libre.
+  say(zone, p, 'reveil.silence'); say(zone, p, 'reveil.silence.fiole'); say(zone, p, 'reveil.silence.fiole.refuser');
+  assert.equal(p.dlgLock, null);
+  assert.equal(last(msgs, 'dialogue').locked, undefined);
+});
+
+test('dialogue obligatoire : les monstres l’ignorent, et en solo le monde se fige', () => {
+  const zone = new Zone('t', world, { onSave: () => {}, rng: rng(3), solo: true });
+  const p = zone.addPlayer({ ...buildCharacter(input), prologue: true }, () => {});
+  zone.handle(p, { t: 'move', x: p.x, y: p.y });
+  for (let i = 0; i < 20; i++) zone.tick(0.1);
+  assert.ok(p.dlgLock);
+  const clock = zone.clock, time = zone.time;
+  for (let i = 0; i < 10; i++) zone.tick(0.1);
+  assert.equal(zone.clock, clock, 'l’horloge du jeu ne tourne pas');
+  assert.equal(zone.time, time);
+  // Un monstre à côté ne le prend pas pour cible.
+  const m = [...zone.monsters.values()].find((x) => x.type === 'loup');
+  p.x = m.x + 1; p.y = m.y; p.dlgLock = 'n_aldegonde';
+  const z2 = new Zone('t', world, { onSave: () => {}, rng: rng(4) });
+  const q = z2.addPlayer(buildCharacter(input), () => {});
+  const w = [...z2.monsters.values()].find((x) => x.type === 'loup');
+  q.x = w.x + 1; q.y = w.y; q.dlgLock = 'n_aldegonde';
+  z2.tickMonster(w, 0.1);
+  assert.equal(w.target, null);
+  q.dlgLock = null;
+  z2.tickMonster(w, 0.1);
+  assert.equal(w.target, q.id, 'libre, il redevient une proie');
+});
+
+test('parti au milieu du réveil : au retour, il est debout et Aldegonde reprend', () => {
+  const { zone, msgs, p } = setup();
+  zone.handle(p, { t: 'move', x: p.x, y: p.y });
+  for (let i = 0; i < 20; i++) zone.tick(0.1);
+  say(zone, p, 'reveil.mort');
+  const c = p.char;
+  zone.removePlayer(p); // onglet fermé au milieu de la scène
+  const again = setup(c);
+  assert.equal(again.p.lying, undefined, 'pas recouché');
+  for (let i = 0; i < 15; i++) again.zone.tick(0.1);
+  const d = last(again.msgs, 'dialogue');
+  assert.match(d.text, /Ne secouez pas la cendre/);
+  assert.ok(!d.replies.some((r) => r.id === 'reveil.mort'), 'la question déjà posée ne revient pas');
+  assert.ok(d.locked);
+});

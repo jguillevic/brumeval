@@ -839,6 +839,8 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'm' || e.key === 'M') $('#sound-toggle').click();
   if (e.key === 'j' || e.key === 'J') $('#log-toggle').click();
   if (e.key === 'Escape') {
+    // Dialogue obligatoire : Échap ne ferme rien et n'ouvre pas le menu, il rappelle seulement qu'il faut répondre.
+    if (game.dlgLocked && !$('#dialogue').classList.contains('hidden')) { net.handlers.dlgLocked(); return; }
     // Échap : ferme d'abord ce qui est ouvert (menu, panneaux, dialogue), sinon ouvre le menu.
     game.allyTarget = null; game.scene?.clearTarget();
     if (menuOpen()) setMenu(false);
@@ -889,6 +891,7 @@ function closeAllPanels() {
   for (const [panel, btn] of [['#sheet', '#sheet-toggle'], ['#bag', '#bag-toggle'], ['#notes', '#notes-toggle'], ['#dialogue'], ['#reading'], ['#pause-opts', '#pause-opts-toggle']]) {
     const p = $(panel);
     if (!p || p.classList.contains('hidden')) continue;
+    if (panel === '#dialogue') { if (hideDialogue()) closed = true; continue; }
     p.classList.add('hidden'); if (btn) $(btn)?.classList.remove('on');
     if (panel === '#notes') $('#quests-toggle').classList.remove('on');
     closed = true;
@@ -954,14 +957,42 @@ function closeLoot(tellServer) {
 
 function closePanels() {
   if (game.loot) closeLoot(true);
-  $('#dialogue').classList.add('hidden');
+  hideDialogue();
   $('#reading').classList.add('hidden');
   setMenu(false);
 }
 
 // ------------------------------------------------------------------ dialogues
+// Comme dans Baldur's Gate : la caméra se pose sur celui qui parle. Le PNJ parle (caméra sur lui) ; le joueur choisit
+// une réplique, qu'il dit en bulle (caméra sur lui), puis le PNJ répond (retour sur le PNJ) ; à la fin, retour au joueur.
+// Dialogue obligatoire (m.locked, ex. le réveil) : on ne peut ni le fermer ni bouger tant qu'il attend une réponse.
+const SPEAK_DELAY = 850; // ms pendant lesquels on voit le joueur dire sa réplique avant la réponse du PNJ
+function hideDialogue() {
+  const box = $('#dialogue');
+  if (box.classList.contains('hidden') || game.dlgLocked) return false;
+  box.classList.add('hidden');
+  box.removeAttribute('data-modal');
+  game.scene?.focusOn(null);
+  return true;
+}
+function speak(label, send) {
+  const box = $('#dialogue');
+  box.querySelectorAll('.dlg-topics button').forEach((b) => { b.disabled = true; });
+  game.scene?.focusOn(null);
+  if (!/^[([]/.test(label)) game.scene?.showBark(game.myId, label); // une action entre parenthèses ne se dit pas
+  game.spokeAt = performance.now();
+  send();
+}
 function openDialogue(m) {
+  // La réplique du joueur reste un instant à l'écran avant la réponse du PNJ.
+  const wait = game.spokeAt ? Math.max(0, SPEAK_DELAY - (performance.now() - game.spokeAt)) : 0;
+  game.spokeAt = 0;
+  if (wait > 0) { clearTimeout(game.dlgTimer); game.dlgTimer = setTimeout(() => renderDialogue(m), wait); return; }
+  renderDialogue(m);
+}
+function renderDialogue(m) {
   game.dialogueNpc = m.id;
+  game.dlgLocked = !!m.locked;
   const box = $('#dialogue');
   const choices = [];
   const choice = (n, label, cls, onPick) => {
@@ -971,14 +1002,16 @@ function openDialogue(m) {
     return b;
   };
   // Réponses du joueur (dialogue à choix) : il faut en choisir une, pas de « Partir ».
-  if (m.replies?.length) m.replies.forEach((r, i) => choice(i + 1, r.label, 'reply', () => net.send({ t: 'talk', id: m.id, topic: r.id })));
+  if (m.replies?.length) m.replies.forEach((r, i) => choice(i + 1, r.label, 'reply', () => speak(r.label, () => net.send({ t: 'talk', id: m.id, topic: r.id }))));
   else {
-    m.topics.forEach((t, i) => choice(i + 1, t.label, t.heard ? 'heard' : '', () => net.send({ t: 'talk', id: m.id, topic: t.id })));
-    choice(m.topics.length + 1, 'Partir', 'bye', () => box.classList.add('hidden'));
+    m.topics.forEach((t, i) => choice(i + 1, t.label, t.heard ? 'heard' : '', () => speak(t.label, () => net.send({ t: 'talk', id: m.id, topic: t.id }))));
+    choice(m.topics.length + 1, 'Partir', 'bye', () => hideDialogue());
   }
   const npc = game.state?.npcs?.find((n) => n.id === m.id) ?? (String(m.id).startsWith('n_') ? { key: String(m.id).slice(2) } : null);
   const pid = npcPortraitId(npc);
   box.classList.add('has-portrait'); // portrait du PNJ, ou repli à son initiale
+  box.classList.toggle('locked', game.dlgLocked);
+  box.toggleAttribute('data-modal', game.dlgLocked); // pas de déplacement au clavier pendant un dialogue obligatoire
   box.replaceChildren(
     el('figure', { className: `dlg-portrait${pid ? '' : ' none'}` }, pid ? portraitImg(pid, portraitEntry(pid)?.name ?? '') : portraitFallback(m.name)),
     el('div', { className: 'dlg-head' }, el('b', { textContent: m.name }), el('span', { textContent: m.title ? m.title : '' })),
@@ -988,7 +1021,17 @@ function openDialogue(m) {
     el('div', { className: 'dlg-topics' }, ...choices),
   );
   box.classList.remove('hidden');
+  game.scene?.focusOn(m.id);
 }
+// Ordre refusé pendant un dialogue obligatoire : on le rappelle, sans insister.
+net.handlers.dlgLocked = () => {
+  const box = $('#dialogue');
+  box.classList.remove('nudge'); void box.offsetWidth; box.classList.add('nudge');
+  if (performance.now() - (game.lockWarnAt ?? -1e9) > 4000) {
+    game.lockWarnAt = performance.now();
+    addLog(`Répondez d'abord à ${box.querySelector('.dlg-head b')?.textContent ?? 'votre interlocuteur'}.`, 'warn');
+  }
+};
 // Choix au clavier (1, 2, 3…) tant que le dialogue est ouvert.
 function dialogueKey(e) {
   const box = $('#dialogue');
