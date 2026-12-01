@@ -21,10 +21,11 @@
   "height": 494
  },
  "ombre": {
-  "left": -197.0,
+  "left": -163.0,
   "top": -319.0,
-  "width": 688,
-  "height": 494
+  "width": 654,
+  "height": 490,
+  "echelle": 0.5
  },
  "interieur": {
   "left": -197.0,

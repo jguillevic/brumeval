@@ -7,10 +7,11 @@
   "height": 332
  },
  "ombre": {
-  "left": -539.0,
+  "left": -515.0,
   "top": 877.0,
-  "width": 464,
-  "height": 332
+  "width": 440,
+  "height": 326,
+  "echelle": 0.5
  },
  "origine": {
   "x0": 28,
