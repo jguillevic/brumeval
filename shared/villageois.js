@@ -108,6 +108,33 @@ export const PAR_TYPE = {
   apprenti: ['Maître Garin ne parle pas beaucoup. Il frappe.', 'Sept coups, une pause. Toujours.'],
 };
 
+// Saluts selon la réputation du bourg (shared/commerce.js) de celui qui passe : haute (15 et plus), basse (5 et moins).
+export const PAR_REPUTATION = {
+  haute: [
+    'C’est vous, pour les loups ? Bonjour à vous, alors. Bonjour.',
+    'Que la Veille vous garde. Vraiment, je veux dire.',
+    'Mon fils dit qu’il veut devenir comme vous. Je lui ai dit de rester vivant d’abord.',
+    'Hugues vous compte deux fois, à ce qu’on dit. Moi je vous compte trois.',
+  ],
+  basse: [
+    'Pas si près. Je sais qui vous êtes.',
+    '(Il crache par terre, juste assez loin de vos bottes.)',
+    'Rentre, Mahaut. Rentre, je te dis.',
+    'Les Rendus. Tous pareils. Ça revient, ça se sert, ça repart.',
+  ],
+};
+
+// Aumône au mendiant du parvis : répliques selon que l'on donne ou non.
+export const AUMONE = {
+  merci: [
+    'Que la Veille vous le rende. Elle rend tout, ici. Même ce qu’on ne veut pas.',
+    'Deux pièces… Je boirai à votre santé. Elle en a besoin, votre santé, ça se voit.',
+    'Vous êtes bon. On le dira. Je le dirai, moi, et on m’écoute plus qu’on croit.',
+  ],
+  deja: 'Vous m’avez déjà donné aujourd’hui. Gardez-en pour demain : je serai encore là. Je suis toujours là.',
+  pauvre: 'Vous n’avez rien non plus ? Asseyez-vous donc. On sera deux.',
+};
+
 // Rumeurs : rares, en passant ou dans « Les nouvelles ». Jamais la vérité d'un bloc.
 export const RUMEURS = [
   'On dit qu\'il ne reste qu\'une cloche dans toute la vallée, là-haut, et qu\'elle est fendue.',

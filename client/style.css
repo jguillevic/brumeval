@@ -559,14 +559,32 @@ body.touch #loot .xfer { grid-template-columns: 1fr; }
 body.touch #loot { position: fixed; inset: 0; transform: none; width: auto; max-height: none; z-index: 20; border-radius: 0;
   padding: calc(12px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 
+/* --- Commerce : même disposition que la fouille (stock du marchand, sac), prix sur chaque objet --- */
+#shop {
+  position: absolute; z-index: 9; top: calc(90px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  max-height: calc(100% - 260px); overflow-y: auto;
+}
+#shop .xfer { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+#shop h5 { margin: 0 0 6px; font: 600 14px/1.2 var(--f-title); letter-spacing: 0.06em; color: #f0d690; }
+#shop .xfer-hint { margin: 10px 2px 0; font: italic 13px/1.3 var(--f-text); color: #c8b48a; }
+#shop .xfer-hint b { color: #f0d690; font-style: normal; }
+#shop .cell .pr { position: absolute; left: 2px; top: 1px; font: 700 12px var(--f-title); color: #f0d690; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 1px #000; }
+#shop .cell.no svg { opacity: 0.45; filter: grayscale(0.8); }
+#shop .cell.no .pr { color: #c06050; }
+#shop .detail .short { color: var(--ink-red); font-style: italic; }
+#shop .detail .use:disabled { opacity: 0.45; cursor: default; }
+body.touch #shop .xfer { grid-template-columns: 1fr; }
+body.touch #shop { position: fixed; inset: 0; transform: none; width: auto; max-height: none; z-index: 20; border-radius: 0;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+
 /* --- Sac : cuir surpiqué, grille d'emplacements --- */
-#bag, #loot {
+#bag, #loot, #shop {
   width: 372px; padding: 14px; border-radius: 6px; color: var(--text);
   background: var(--grain), var(--leather);
   outline: 1px dashed rgba(214, 170, 100, 0.4); outline-offset: -7px;
   box-shadow: 0 0 0 1px #000, 0 0 0 3px #5e4620, 0 0 0 4px #120a04, inset 0 0 30px rgba(0, 0, 0, 0.6), 0 10px 26px rgba(0, 0, 0, 0.75);
 }
-#loot { width: min(700px, calc(100% - 24px)); } /* plus large que le sac : deux grilles */
+#loot, #shop { width: min(700px, calc(100% - 24px)); } /* plus large que le sac : deux grilles */
 .bag-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; min-height: 44px; }
 .bag-head > b {
   font: 700 15px/1 var(--f-title); letter-spacing: 0.14em; text-transform: uppercase; color: #2a1a08; padding: 7px 16px 6px;
@@ -1054,6 +1072,9 @@ html.curseurs canvas[data-cur=fouiller] { cursor: var(--cur-fouiller) !important
 html.curseurs canvas[data-cur=lire] { cursor: var(--cur-lire) !important; }
 html.curseurs canvas[data-cur=porte] { cursor: var(--cur-porte) !important; }
 
+/* --- Fiche : réputation du bourg --- */
+.sheet-page .sh-rep-bar { display: block; height: 6px; margin: 4px 0 3px; border-radius: 3px; background: rgba(91, 67, 41, 0.25); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4); overflow: hidden; }
+.sheet-page .sh-rep-bar i { display: block; height: 100%; background: linear-gradient(90deg, #7a2a1e, #b98a35 50%, #e0c070); }
 /* ==========================================================================
    Montée de niveau (client/ui-niveau.js) : étoile qui luit sur le médaillon, fenêtre « Niveau N » en parchemin
    ========================================================================== */

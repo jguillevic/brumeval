@@ -117,6 +117,7 @@ export class QuestSystem {
     this.notify(p, id, 'done');
     const r = def.reward ?? {};
     if (r.gold) this.apply(p, [{ gold: r.gold }]);
+    if (r.reputation) this.zone.addReputation(p, r.reputation, def.title);
     if (r.items) for (const [it, n] of Object.entries(r.items)) this.apply(p, [{ give: it, n }]);
     if (r.xp) this.zone.gainXp(p, r.xp); // gainXp envoie la fiche et sauvegarde au passage de niveau
     this.zone.persist(p);
@@ -163,6 +164,12 @@ export class QuestSystem {
       else if (e.flag) c.flags[e.flag] = true;
       else if (e.unflag) delete c.flags[e.unflag];
       else if (e.log) this.zone.log(p, e.log, 'story');
+      else if (e.rep) { // réputation du bourg ; once : ne compte qu'une fois par personnage ; why : raison affichée
+        c.repDone ??= {};
+        if (e.once && c.repDone[e.once]) continue;
+        if (e.once) c.repDone[e.once] = true;
+        this.zone.addReputation(p, e.rep, e.why ?? null);
+      } else if (e.shop) p.pendingShop = e.shop; // la fenêtre de commerce s'ouvre après la réplique (server/npcs.js)
       else if (e.heal) { // soins : 'max' ou un nombre de PV
         const before = c.hp;
         c.hp = e.heal === 'max' ? p.stats.hpMax : Math.min(p.stats.hpMax, c.hp + e.heal);

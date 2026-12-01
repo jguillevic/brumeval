@@ -1,6 +1,7 @@
 // Fiche de personnage façon Baldur's Gate : grand portrait peint, caractéristiques, sauvegardes, combat,
 // ressources, équipement porté (« poupée ») et or. Une colonne sur téléphone, deux sur grand écran.
 import { STAGES, communionStage } from '../shared/communion.js';
+import { REP_MAX, reputationLabel, reputationOf } from '../shared/commerce.js';
 import {
   ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, MASTERIES, SPECIES, XP_TABLE, cantripDice, fmtMod, mod, portraitOf,
 } from '../shared/rules.js';
@@ -28,6 +29,7 @@ export function sheetHtml(c, s, calHtml = '') {
   const prog = ups.map(([l, x]) => `<li><span>Niveau ${l}</span><b>${esc(choiceLabel(c, x))}</b></li>`).join('')
     + (pend ? `<li class="pending"><span>Niveau ${pend}</span><b>à valider : touchez l’étoile du portrait</b></li>` : '');
   const r = c.resources ?? {}, mr = s.maxResources;
+  const repVal = reputationOf(c), rep = reputationLabel(repVal); // réputation du bourg (shared/commerce.js)
 
   const stats = ABILITIES.map((a) => `<div class="stat" title="${ABILITY_LABELS[a]}"><span class="ab">${ABBR[a]}</span><span class="full">${ABILITY_LABELS[a]}</span><b class="mod">${fmtMod(mod(c.scores[a]))}</b><span class="sc">${c.scores[a]}</span></div>`).join('');
   const saveRows = ABILITIES.map((a) => {
@@ -98,6 +100,7 @@ export function sheetHtml(c, s, calHtml = '') {
       <h4>Don d'origine</h4><p><b>${s.feat.name}</b> — ${s.feat.desc}</p>
       <h4>${SPECIES[c.species].name}</h4><p>${SPECIES[c.species].trait}</p>
       ${communionStage(c) ? `<h4>Communion</h4><p>${STAGES.slice(1, communionStage(c) + 1).map((st) => `<b>${st.name}</b> — ${st.sign}`).join("<br>")}</p>` : ""}
+      <h4>Réputation du bourg</h4><p class="sh-rep"><b>${rep.name}</b> <small>(${repVal} / ${REP_MAX})</small><span class="sh-rep-bar" aria-hidden="true"><i style="width:${((repVal / REP_MAX) * 100).toFixed(0)}%"></i></span><small>${rep.desc}</small></p>
       <h4>Registre des vivants</h4><p>Inscrit par Hugues le Veilleur${c.chapter ? ` · chapitre ${esc(c.chapter)}` : ''}<br><small>${c.deaths ? `En marge : « rendu ${c.deaths} fois ».` : 'Pas encore de note en marge.'}</small></p>
       ${calHtml}
     </div>
