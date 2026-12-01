@@ -1,6 +1,7 @@
 // Rendu isométrique avec Phaser 3. Le client n'a aucune autorité : il affiche
 // l'état envoyé par le serveur et transmet les clics.
 import Phaser from 'phaser';
+import { sceneCursor } from './curseurs.js';
 import { buildWorld, T } from '../shared/map.js';
 import { MONSTERS } from '../shared/monsters.js';
 import { NPCS } from '../shared/lore.js';
@@ -1112,6 +1113,8 @@ class WorldScene extends Phaser.Scene {
     const best = this.pickView(pointer.worldX, pointer.worldY);
     this.hoverId = best ? best[0] : null;
     this.game.canvas.style.cursor = best ? 'pointer' : '';
+    // Curseurs du jeu (client/curseurs.js) : épée sur un ennemi, bulle sur un PNJ, bourse, parchemin, porte…
+    if (best) this.game.canvas.dataset.cur = sceneCursor(best[1].kind); else delete this.game.canvas.dataset.cur;
     // Infobulle (client/main.js) : ce qu'on survole, et où est la souris à l'écran.
     const v = best?.[1];
     this.cb.onHover?.(v && best[0] !== this.myId ? { kind: v.kind, data: v.data ?? null, door: v.door ?? null } : null, pointer.event?.clientX, pointer.event?.clientY);
@@ -1125,7 +1128,7 @@ class WorldScene extends Phaser.Scene {
       const want = id !== this.myId && !v.data?.dead && !(v.kind === 'loot' && v.data?.empty) && v.container.visible && (this.revealAll || this.hoverId === id);
       if (!!v.lit !== want) this.setHighlight(v, want);
     }
-    if (this.hoverId && !this.views.has(this.hoverId) && !String(this.hoverId).startsWith('porte:')) { this.hoverId = null; this.game.canvas.style.cursor = ''; }
+    if (this.hoverId && !this.views.has(this.hoverId) && !String(this.hoverId).startsWith('porte:')) { this.hoverId = null; this.game.canvas.style.cursor = ''; delete this.game.canvas.dataset.cur; }
     for (const b of this.world.doors ?? []) {
       const want = this.doorVisible(b) && (this.revealAll || this.hoverId === `porte:${b.id}`);
       const g = this.doorMarks?.get(b.id);
