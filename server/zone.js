@@ -42,7 +42,8 @@ export class Zone {
     this.loot = new Map();
     this.time = 0;
     // Horloge du jeu en secondes de jeu ; par défaut, 1er jour de la Lune du Glas, an 8, 22 h (la nuit du réveil).
-    this.clock = opts.world?.clock ?? ((opts.startDay ?? 21) * DAY + (opts.startHour ?? 22) * 3600);
+    this.startClock = (opts.startDay ?? 21) * DAY + (opts.startHour ?? 22) * 3600;
+    this.clock = opts.world?.clock ?? this.startClock;
     this.weather = new Weather(rng, opts.world?.weather);
     this.onSaveWorld = opts.onSaveWorld ?? (() => {});
     this.isGM = opts.isGM ?? (() => false);
@@ -59,6 +60,17 @@ export class Zone {
     }
     this.npcs = new NpcSystem(this);
     this.quests = new QuestSystem(this);
+  }
+
+  // Nouvelle partie (solo ou hébergée, à la création d'un personnage) : le monde repart à neuf, sans les morts
+  // en attente de retour, l'heure, la météo ni les dépouilles de la partie précédente, puis il est enregistré.
+  resetWorld() {
+    this.monsters.clear();
+    for (const s of this.world.spawns) for (let i = 0; i < s.count; i++) this.spawnMonster(s);
+    this.loot.clear();
+    this.clock = this.startClock;
+    this.weather = new Weather(this.rng);
+    this.saveAll();
   }
 
   hour() { return (this.clock / 3600) % 24; }
