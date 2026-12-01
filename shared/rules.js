@@ -64,19 +64,45 @@ export const levelSubclass = (char) => levelPicks(char).find((x) => x.subclass)?
 // --- Armes (avec maîtrise d'arme, règle 2024) --------------------------------
 // Portées en cases (1 case ≈ 1,5 m) : celles des armes à distance sont réduites par rapport au SRD (80/320 pieds)
 // pour tenir dans l'écran ; au-delà de range et jusqu'à long, l'attaque est désavantagée.
-// props : finesse (Force ou Dextérité, la meilleure), munitions et chargement (arme à distance, Dextérité).
+// cat : simple ou guerre (maîtrise par classe, voir CLASSES[…].training) ; sans maîtrise, pas de bonus de maîtrise à
+// l'attaque (SRD 5.2.1). props : finesse (Force ou Dextérité, la meilleure), legere (seconde arme en main secondaire),
+// polyvalente (versatile : dé plus gros quand la main secondaire est libre), deux_mains, munitions et chargement
+// (arme à distance, Dextérité). famille : arc ou arbalete, l'action de tir qu'elle donne une fois équipée.
 // proj : projectile dessiné par le client (client/scene.js).
 export const WEAPONS = {
-  epee_longue: { name: 'Épée longue', dice: [1, 8], dmgType: 'tranchant', mastery: 'sape', range: 1.6 },
-  masse: { name: 'Masse d\'armes', dice: [1, 6], dmgType: 'contondant', mastery: 'sape', range: 1.6 },
-  baton: { name: 'Bâton', dice: [1, 6], dmgType: 'contondant', mastery: 'renversement', range: 1.6 },
-  dague: { name: 'Dague', dice: [1, 4], dmgType: 'perforant', mastery: 'entaille', range: 1.6, props: ['finesse', 'legere'] },
-  rapiere: { name: 'Rapière', dice: [1, 8], dmgType: 'perforant', mastery: 'vexation', range: 1.6, props: ['finesse'] },
-  arc_court: { name: 'Arc court', dice: [1, 6], dmgType: 'perforant', mastery: 'vexation', range: 10, long: 16,
-    props: ['munitions', 'deux_mains'], ranged: true, proj: 'fleche' },
-  arbalete_legere: { name: 'Arbalète légère', dice: [1, 8], dmgType: 'perforant', mastery: 'ralentissement', range: 10, long: 16,
-    props: ['munitions', 'chargement', 'deux_mains'], ranged: true, proj: 'carreau' },
+  // À mains nues (SRD 5.2.1) : 1 + modificateur de Force, contondant ; tout le monde sait cogner.
+  mains_nues: { name: 'Mains nues', cat: 'simple', dice: [1, 1], dmgType: 'contondant', range: 1.6, unarmed: true },
+  epee_longue: { name: 'Épée longue', cat: 'guerre', dice: [1, 8], versatile: [1, 10], dmgType: 'tranchant', mastery: 'sape', range: 1.6, props: ['polyvalente'] },
+  masse: { name: "Masse d'armes", cat: 'simple', dice: [1, 6], dmgType: 'contondant', mastery: 'sape', range: 1.6 },
+  baton: { name: 'Bâton', cat: 'simple', dice: [1, 6], versatile: [1, 8], dmgType: 'contondant', mastery: 'renversement', range: 1.6, props: ['polyvalente'] },
+  dague: { name: 'Dague', cat: 'simple', dice: [1, 4], dmgType: 'perforant', mastery: 'entaille', range: 1.6, props: ['finesse', 'legere'] },
+  rapiere: { name: 'Rapière', cat: 'guerre', dice: [1, 8], dmgType: 'perforant', mastery: 'vexation', range: 1.6, props: ['finesse'] },
+  hache: { name: "Hache d'armes", cat: 'guerre', dice: [1, 8], versatile: [1, 10], dmgType: 'tranchant', mastery: 'renversement', range: 1.6, props: ['polyvalente'] },
+  marteau: { name: 'Marteau de guerre', cat: 'guerre', dice: [1, 8], versatile: [1, 10], dmgType: 'contondant', mastery: 'repoussement', range: 1.6, props: ['polyvalente'] },
+  arc_court: { name: 'Arc court', cat: 'simple', dice: [1, 6], dmgType: 'perforant', mastery: 'vexation', range: 10, long: 16,
+    props: ['munitions', 'deux_mains'], ranged: true, famille: 'arc', proj: 'fleche' },
+  arc_long: { name: 'Arc long', cat: 'guerre', dice: [1, 8], dmgType: 'perforant', mastery: 'ralentissement', range: 12, long: 19,
+    props: ['munitions', 'deux_mains', 'lourde'], ranged: true, famille: 'arc', proj: 'fleche' },
+  arbalete_legere: { name: 'Arbalète légère', cat: 'simple', dice: [1, 8], dmgType: 'perforant', mastery: 'ralentissement', range: 10, long: 16,
+    props: ['munitions', 'chargement', 'deux_mains'], ranged: true, famille: 'arbalete', proj: 'carreau' },
 };
+export const WEAPON_CATS = { simple: 'armes courantes', guerre: 'armes de guerre' };
+export const WEAPON_PROPS = { finesse: 'finesse', legere: 'légère', polyvalente: 'polyvalente', deux_mains: 'à deux mains', munitions: 'munitions', chargement: 'chargement', lourde: 'lourde' };
+
+// --- Armures (SRD 5.2.1) -------------------------------------------------------------
+// base : CA ; dexMax : plafond du modificateur de Dextérité ajouté ; force : Force minimale (sinon −3 m de vitesse) ;
+// discretion : désavantage en Discrétion (affiché seulement : la discrétion n'existe pas encore en jeu).
+// Sans armure : 10 + Dextérité. Une robe ne protège pas mieux, mais elle se porte et pèse.
+export const ARMORS = {
+  robe: { cat: 'vetement', base: 10, dexMax: 99 },
+  armure_cuir: { cat: 'legere', base: 11, dexMax: 99 },
+  cuir_cloute: { cat: 'legere', base: 12, dexMax: 99 },
+  chemise_mailles: { cat: 'intermediaire', base: 13, dexMax: 2 },
+  cotte_mailles: { cat: 'lourde', base: 16, dexMax: 0, force: 13, discretion: true },
+  bouclier: { cat: 'bouclier', bonus: 2 },
+};
+export const ARMOR_CATS = { vetement: 'vêtement', legere: 'armure légère', intermediaire: 'armure intermédiaire', lourde: 'armure lourde', bouclier: 'bouclier' };
+const SANS_ARMURE = { cat: 'vetement', base: 10, dexMax: 99 };
 
 export const MASTERIES = {
   sape: 'Sape : la prochaine attaque de la cible est désavantagée.',
@@ -84,12 +110,13 @@ export const MASTERIES = {
   vexation: 'Vexation : votre prochaine attaque contre la même cible a l’avantage.',
   ralentissement: 'Ralentissement : la cible avance moins vite pendant 2 s.',
   entaille: 'Entaille : sans effet en temps réel (l’attaque supplémentaire est déjà comprise dans le rythme).',
+  repoussement: 'Repoussement : la cible est repoussée de 3 m.',
 };
 
 // Arme à distance (SRD 5.2.1) : attaque à la Dextérité. Finesse : la meilleure de Force et Dextérité.
 export function weaponAbility(char, w) {
   if (w.ranged) return 'dex';
-  if (w.props?.includes('finesse')) return mod(char.scores.dex) > mod(char.scores.for) ? 'dex' : 'for';
+  if (w.props?.includes('finesse')) return mod(scoreOf(char, 'dex')) > mod(scoreOf(char, 'for')) ? 'dex' : 'for';
   return 'for';
 }
 
@@ -97,10 +124,14 @@ export function weaponAbility(char, w) {
 // Emplacements de sorts des lanceurs complets, niveaux 1 à 5 (simplifiés en réserve unique).
 const FULL_CASTER_SLOTS = [2, 3, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22];
 
+// kit : équipement de départ, par emplacement (shared/equipement.js) ; training : maîtrises d'armures et d'armes
+// (SRD 5.2.1). weapon : l'arme de départ, aussi l'emblème de la classe dans l'interface.
 export const CLASSES = {
   guerrier: {
     name: 'Guerrier', hitDie: 10, primary: 'for',
-    armor: { name: 'Cotte de mailles + bouclier', base: 16, dexMax: 0, shield: 2 },
+    tenue: 'Cotte de mailles + bouclier',
+    kit: { torse: 'cotte_mailles', secondaire: 'bouclier', main: 'epee_longue', distance: 'arc_court' },
+    training: { armures: ['legere', 'intermediaire', 'lourde', 'bouclier'], armes: ['simple', 'guerre'] },
     weapon: 'epee_longue', auto: 'arme',
     abilities: { 1: 'second_souffle', 2: 'fougue' },
     slots: () => 0,
@@ -108,7 +139,9 @@ export const CLASSES = {
   },
   magicien: {
     name: 'Magicien', hitDie: 6, primary: 'int',
-    armor: { name: 'Robe', base: 10, dexMax: 99, shield: 0 },
+    tenue: 'Robe',
+    kit: { torse: 'robe', main: 'baton' },
+    training: { armures: [], armes: ['simple'] },
     weapon: 'baton', auto: 'trait_de_feu',
     abilities: { 1: 'projectile_magique', 2: 'mains_brulantes', 3: 'fracassement', 4: 'arme' },
     slots: (lvl) => FULL_CASTER_SLOTS[lvl - 1],
@@ -116,7 +149,9 @@ export const CLASSES = {
   },
   clerc: {
     name: 'Clerc', hitDie: 8, primary: 'sag',
-    armor: { name: 'Chemise de mailles + bouclier', base: 13, dexMax: 2, shield: 2 },
+    tenue: 'Chemise de mailles + bouclier',
+    kit: { torse: 'chemise_mailles', secondaire: 'bouclier', main: 'masse', distance: 'arbalete_legere' },
+    training: { armures: ['legere', 'intermediaire', 'bouclier'], armes: ['simple'] },
     weapon: 'masse', auto: 'arme',
     abilities: { 1: 'flamme_sacree', 2: 'soins' },
     slots: (lvl) => FULL_CASTER_SLOTS[lvl - 1],
@@ -126,16 +161,17 @@ export const CLASSES = {
 
 // --- Capacités ---------------------------------------------------------------
 // kind : weapon | spell_attack | spell_save | auto_hit | heal | self_heal | surge | area
-// Une action d'arme avec item (tir à l'arc…) n'est proposée que si l'objet est dans le sac ; elle tire une fois
-// et devient l'attaque automatique contre cette cible, jusqu'au prochain clic sur un ennemi.
+// Une action de tir (famille arc ou arbalete) n'est proposée que si une arme de cette famille est équipée à
+// l'emplacement « arme à distance » ; elle tire avec cette arme-là (arc court ou arc long…), une fois, et devient
+// l'attaque automatique contre cette cible, jusqu'au prochain clic sur un ennemi.
 // area : sort de zone ciblé au sol ; shape cone (size = longueur, depuis le lanceur, vers le point visé)
 // ou circle (size = rayon, centré sur le point visé, à range cases au plus). Jet de sauvegarde, moitié si réussi.
 export const ACTION_COOLDOWN = 2.0; // secondes, équivalent temps réel d'un round de 6 s
 export const CONE_HALF_ANGLE = Math.atan(0.5); // cône du SRD : aussi large au bout que long
 export const ABILITY_DEFS = {
   arme: { name: 'Attaque', kind: 'weapon' },
-  tir_arc: { name: 'Tir à l\'arc', kind: 'weapon', weapon: 'arc_court', item: 'arc_court' },
-  tir_arbalete: { name: 'Tir à l\'arbalète', kind: 'weapon', weapon: 'arbalete_legere', item: 'arbalete_legere' },
+  tir_arc: { name: "Tir à l'arc", kind: 'weapon', weapon: 'arc_court', famille: 'arc' },
+  tir_arbalete: { name: "Tir à l'arbalète", kind: 'weapon', weapon: 'arbalete_legere', famille: 'arbalete' },
   mains_brulantes: { name: 'Mains brûlantes', kind: 'area', shape: 'cone', size: 3, save: 'dex', dice: [3, 6], dmgType: 'feu', cost: 'slot', fx: 'feu' },
   fracassement: { name: 'Fracassement', kind: 'area', shape: 'circle', size: 2, range: 12, save: 'con', dice: [3, 8], dmgType: 'tonnerre',
     cost: 'slot', slotCost: 2, fx: 'tonnerre', desc: 'Sort du 2e niveau : coûte deux emplacements de la réserve.' },
@@ -159,8 +195,31 @@ export const ITEMS = {
   lettre_miroir: { name: "Lettre écrite à l'envers", quest: true, readable: true, desc: "Une lettre passée par le col, adressée « au maître qui lit à l'envers ». Les lettres sont retournées, comme dans un miroir." },
   meche_cousue: { name: 'Mèche cousue', quest: true, readable: true, desc: "Une mèche de cheveux nouée d'un fil rouge, arrachée à la doublure de votre gambison." },
   carnet_anselme: { name: 'Carnet de Frère Anselme', desc: 'Un carnet aux pages collées par la cendre. La dernière phrase s\'arrête au milieu.', readable: true },
-  arc_court: { name: 'Arc court', weapon: 'arc_court', desc: 'Arc de chasse en if, corde graissée. Dans le sac, il ajoute l’action « Tir à l’arc » (1d6 perforant, Dextérité). On ramasse ses flèches après le combat.' },
-  arbalete_legere: { name: 'Arbalète légère', weapon: 'arbalete_legere', desc: 'Une arbalète de guet, au cric usé. Dans le sac, elle ajoute l’action « Tir à l’arbalète » (1d8 perforant, Dextérité, ralentit la cible).' },
+  // Équipement (shared/equipement.js) : weapon → WEAPONS, armor → ARMORS, slot → emplacement d'un accessoire.
+  // bonus (pour le butin à raretés à venir) : { ca, attaque, degats, for, dex, … } ajoutés tant que l'objet est porté.
+  arc_court: { name: 'Arc court', weapon: 'arc_court', desc: 'Arc de chasse en if, corde graissée. Porté en arme à distance, il donne l’action « Tir à l’arc » (1d6 perforant, Dextérité). On ramasse ses flèches après le combat.' },
+  arbalete_legere: { name: 'Arbalète légère', weapon: 'arbalete_legere', desc: 'Une arbalète de guet, au cric usé. Portée en arme à distance, elle donne l’action « Tir à l’arbalète » (1d8 perforant, Dextérité, ralentit la cible).' },
+  arc_long: { name: 'Arc long', weapon: 'arc_long', desc: 'Un arc anglais, plus haut qu’un homme, pris sur un archer de la chevauchée. Arme de guerre : il faut l’avoir appris pour bien s’en servir.' },
+  epee_longue: { name: 'Épée longue', weapon: 'epee_longue', desc: 'Une lame de Bordeaux, réaffûtée tant de fois qu’elle a perdu un doigt de large. À deux mains, elle frappe plus fort.' },
+  masse: { name: "Masse d'armes", weapon: 'masse', desc: 'Les clercs de la Veille la préfèrent à la lame : elle fait moins couler le sang, et brise mieux les os qui se relèvent.' },
+  baton: { name: 'Bâton', weapon: 'baton', desc: 'Du frêne ferré aux deux bouts. Il soutient la marche autant que le combat.' },
+  dague: { name: 'Dague', weapon: 'dague', desc: 'Légère et fine : elle se tient en main secondaire, avec une autre arme légère.' },
+  rapiere: { name: 'Rapière', weapon: 'rapiere', desc: 'Une lame mince venue d’Italie, plus faite pour la cour que pour la boue. Finesse : la Dextérité suffit.' },
+  hache: { name: "Hache d'armes", weapon: 'hache', desc: 'Le fer d’une hache de bûcheron, emmanché long par Garin. Elle renverse ce qu’elle ne fend pas.' },
+  marteau: { name: 'Marteau de guerre', weapon: 'marteau', desc: 'Un marteau à bec, pour les plates des chevaliers et les crânes des morts. Chaque coup repousse.' },
+  robe: { name: 'Robe', armor: 'robe', desc: 'Une robe de laine épaisse, aux manches tachées d’encre. Elle ne protège de rien, mais on y range des grimoires.' },
+  armure_cuir: { name: 'Armure de cuir', armor: 'armure_cuir', desc: 'Un pourpoint de cuir bouilli. Armure légère : CA 11 + Dextérité.' },
+  cuir_cloute: { name: 'Cuir clouté', armor: 'cuir_cloute', desc: 'Du cuir renforcé de rivets de fer. Armure légère : CA 12 + Dextérité.' },
+  chemise_mailles: { name: 'Chemise de mailles', armor: 'chemise_mailles', desc: 'Des anneaux d’acier sous une cotte de toile. Armure intermédiaire : CA 13 + Dextérité (2 au plus).' },
+  cotte_mailles: { name: 'Cotte de mailles', armor: 'cotte_mailles', desc: 'Mailles du cou aux genoux, sur un gambison. Armure lourde : CA 16 ; Force 13 pour bien la porter ; on l’entend venir.' },
+  bouclier: { name: 'Bouclier', armor: 'bouclier', desc: 'Un écu de bois cerclé de fer, aux couleurs effacées. +2 à la CA, en main secondaire.' },
+  chaperon: { name: 'Chaperon de laine', slot: 'tete', desc: 'Une capuche à longue queue, qu’on enroule autour du cou quand la cendre tombe.' },
+  chapelet: { name: 'Chapelet de buis', slot: 'cou', desc: 'Sept grains, un par coup du Glas. Les veuves de Cendrefort les égrènent la nuit.' },
+  cape: { name: 'Cape de voyage', slot: 'cape', desc: 'Une cape de bure, doublée de feutre, qui sent le feu de camp.' },
+  gants_cuir: { name: 'Gants de cuir', slot: 'mains', desc: 'Des gants de fauconnier, épais. On touche les morts sans les sentir.' },
+  anneau_fer: { name: 'Anneau de fer', slot: 'anneau', desc: 'Un anneau tout simple, noirci. Il était au doigt d’un squelette, qui ne l’a pas réclamé.' },
+  ceinture: { name: 'Ceinture de cuir', slot: 'ceinture', desc: 'Une ceinture à boucle de laiton, percée de trous à toutes les tailles de la faim.' },
+  bottes: { name: 'Bottes de marche', slot: 'bottes', desc: 'Des bottes ferrées, ressemelées deux fois. La boue du gué ne passe pas.' },
   // Marchandises (shared/commerce.js) : de Fennec le colporteur et de Garin le forgeron.
   chandelle: { name: 'Chandelle de suif', desc: "Elle fume plus qu'elle n'éclaire. À Cendrefort, on en garde toujours une allumée à la fenêtre, pour que les morts voient qu'il y a quelqu'un." },
   sel: { name: 'Sachet de sel', desc: "Fennec le vend au poids de l'or, ou presque. Jeté sur un seuil, dit-on, il arrête les morts : ils s'agenouillent pour compter les grains." },
@@ -171,9 +230,6 @@ export const ITEMS = {
   pain_benit: { name: 'Pain bénit', usable: 'Jeter',
     desc: 'Un quignon de pain béni, rassis. Jeté à terre, il attire les goules : elles ont gardé la faim, à défaut du visage.' },
 };
-
-// Arme à distance de départ, selon la classe (le magicien a ses sorts).
-const START_RANGED = { guerrier: 'arc_court', clerc: 'arbalete_legere' };
 
 
 // Effet des objets utilisables (consommés à l'usage). radius : en cases autour du joueur.
@@ -269,22 +325,121 @@ export function hpMaxFor(char) {
   return Math.max(1, hp);
 }
 
-export function acFor(char) {
-  const a = CLASSES[char.cls].armor;
-  return a.base + Math.min(a.dexMax, mod(char.scores.dex)) + a.shield;
+// --- Équipement porté -----------------------------------------------------------------
+// char.equipment = { emplacement: { id } } (emplacements et règles de pose : shared/equipement.js). Une entrée est un
+// objet pour qu'on puisse y ajouter plus tard des propriétés propres (rareté, bonus aléatoires : entry.bonus).
+// Un personnage sans char.equipment (aperçu de création, très ancienne sauvegarde pas encore reprise) porte le kit
+// de sa classe : ses statistiques restent celles d'avant le mannequin.
+export function kitOf(cls, { distance = true } = {}) {
+  const kit = CLASSES[cls]?.kit ?? {};
+  return Object.fromEntries(Object.entries(kit).filter(([slot]) => distance || slot !== 'distance').map(([slot, id]) => [slot, { id }]));
+}
+export function equipmentOf(char) {
+  const e = char?.equipment;
+  return e && typeof e === 'object' && !Array.isArray(e) ? e : kitOf(char?.cls);
+}
+// Objet porté à cet emplacement (identifiant), ou null.
+export function worn(char, slot) {
+  const id = equipmentOf(char)[slot]?.id;
+  return typeof id === 'string' && Object.hasOwn(ITEMS, id) ? id : null;
 }
 
-// Arme de la classe, ou une autre (wid) : arme à distance à la Dextérité, finesse à la meilleure des deux.
-export function weaponAttackMod(char, wid = CLASSES[char.cls].weapon) {
+// Somme des bonus de l'équipement porté : ceux de l'objet (ITEMS[id].bonus) et ceux de l'exemplaire (entry.bonus).
+// ca, attaque, degats, et un bonus par caractéristique (for, dex…). Rien ne s'en sert encore : c'est la porte du butin
+// à raretés.
+export const BONUS_KEYS = ['ca', 'attaque', 'degats', ...ABILITIES];
+export function equipmentBonus(char) {
+  const b = Object.fromEntries(BONUS_KEYS.map((k) => [k, 0]));
+  for (const e of Object.values(equipmentOf(char))) {
+    if (!e || !Object.hasOwn(ITEMS, e.id)) continue;
+    for (const src of [ITEMS[e.id].bonus, e.bonus]) {
+      if (!src || typeof src !== 'object') continue;
+      for (const k of BONUS_KEYS) if (Number.isInteger(src[k])) b[k] += src[k];
+    }
+  }
+  return b;
+}
+// Score de caractéristique avec les bonus de l'équipement (20 au plus, comme les améliorations ; 30 pour la magie).
+export const scoreOf = (char, a) => {
+  const base = char.scores[a];
+  const b = char.equipment ? equipmentBonus(char)[a] : 0;
+  return b ? Math.min(30, base + b) : base;
+};
+
+// Maîtrises (SRD 5.2.1). Vêtements : tout le monde. Mains nues : tout le monde.
+export function armorTrained(cls, armorId) {
+  const a = ARMORS[armorId];
+  if (!a) return false;
+  return a.cat === 'vetement' || !!CLASSES[cls]?.training.armures.includes(a.cat);
+}
+export function weaponProficient(cls, wid) {
+  const w = WEAPONS[wid];
+  return !!w && (w.unarmed || !!CLASSES[cls]?.training.armes.includes(w.cat));
+}
+
+// Arme tenue en main principale (identifiant de WEAPONS), mains nues si rien.
+export function mainWeaponId(char) {
+  const id = worn(char, 'main');
+  return (id && ITEMS[id].weapon && !WEAPONS[ITEMS[id].weapon].ranged) ? ITEMS[id].weapon : 'mains_nues';
+}
+// Arme de la main secondaire (seconde arme légère), ou null (bouclier, rien).
+export function offhandWeaponId(char) {
+  const id = worn(char, 'secondaire');
+  return id && ITEMS[id].weapon ? ITEMS[id].weapon : null;
+}
+// Arme à distance équipée (identifiant de WEAPONS), ou null.
+export function rangedWeaponId(char) {
+  const id = worn(char, 'distance');
+  return id && WEAPONS[ITEMS[id].weapon]?.ranged ? ITEMS[id].weapon : null;
+}
+// Arme avec laquelle tire cette action (tir_arc avec un arc long équipé : l'arc long), ou null si rien ne convient.
+export function shotWeapon(char, abilityId) {
+  const fam = ABILITY_DEFS[abilityId]?.famille;
+  const w = rangedWeaponId(char);
+  return fam && w && WEAPONS[w].famille === fam ? w : null;
+}
+// Actions de tir offertes par l'arme à distance équipée (pour la barre de raccourcis).
+export const shotActions = (char) => Object.keys(ABILITY_DEFS).filter((id) => shotWeapon(char, id));
+
+// Armure du torse (ARMORS), sans armure si rien.
+export function bodyArmor(char) {
+  const id = worn(char, 'torse');
+  return (id && ARMORS[ITEMS[id].armor]?.cat !== 'bouclier' && ARMORS[ITEMS[id].armor]) || SANS_ARMURE;
+}
+
+// CA : armure (base + Dextérité plafonnée), bouclier maîtrisé (+2), bonus de l'équipement.
+// La Dextérité est plafonnée par min(dexMax, mod) comme avant le mannequin (une Dextérité négative compte encore
+// sous une armure lourde) : la CA d'un personnage existant ne change pas.
+export function acFor(char) {
+  const a = bodyArmor(char);
+  let ac = a.base + Math.min(a.dexMax, mod(scoreOf(char, 'dex')));
+  const sh = worn(char, 'secondaire');
+  const s = sh && ARMORS[ITEMS[sh].armor];
+  if (s?.cat === 'bouclier' && armorTrained(char.cls, ITEMS[sh].armor)) ac += s.bonus;
+  return ac + (char.equipment ? equipmentBonus(char).ca : 0);
+}
+
+// Arme tenue (ou une autre, wid) : arme à distance à la Dextérité, finesse à la meilleure des deux.
+export function weaponAttackMod(char, wid = mainWeaponId(char)) {
   const w = WEAPONS[wid];
   return { w, abil: weaponAbility(char, w) };
 }
 
-// Bonus d'attaque et de dégâts d'une arme pour ce personnage.
+// Bonus d'attaque et de dégâts d'une arme pour ce personnage : maîtrise seulement si la classe sait s'en servir.
 export function weaponStats(char, wid) {
   const { w, abil } = weaponAttackMod(char, wid);
-  const m = mod(char.scores[abil]);
-  return { weapon: w, abil, attack: m + profBonus(char.level), dmgMod: m };
+  const m = mod(scoreOf(char, abil));
+  const b = char.equipment ? equipmentBonus(char) : { attaque: 0, degats: 0 };
+  const proficient = weaponProficient(char.cls, wid);
+  return { weapon: w, abil, attack: m + (proficient ? profBonus(char.level) : 0) + b.attaque, dmgMod: m + b.degats, proficient };
+}
+
+// Arme principale telle qu'on la tient : polyvalente à deux mains (dé plus gros) si la main secondaire est libre.
+export function heldWeapon(char) {
+  const id = mainWeaponId(char);
+  const w = WEAPONS[id];
+  const twoHands = !!w.versatile && !worn(char, 'secondaire');
+  return { ...w, id, dice: twoHands ? w.versatile : w.dice, twoHands };
 }
 
 export function spellMod(char) {
@@ -315,7 +470,8 @@ export function buildCharacter(input) {
     level: 1,
     xp: 0,
     gold: 10,
-    inventory: { potion_soins: 2, ...(START_RANGED[input.cls] ? { [START_RANGED[input.cls]]: 1 } : {}) },
+    inventory: { potion_soins: 2 },
+    equipment: kitOf(input.cls), // dont l'arme à distance de départ (arc court du guerrier, arbalète du clerc)
     pos: null,
   };
   char.hp = hpMaxFor(char);
@@ -327,14 +483,27 @@ export function buildCharacter(input) {
 export function deriveStats(char) {
   const c = CLASSES[char.cls];
   const prof = profBonus(char.level);
-  const { w, abil } = weaponAttackMod(char);
+  const w = heldWeapon(char);
+  const ws = weaponStats(char, w.id);
+  // Seconde arme légère (SRD 5.2.1) : une attaque de plus, sans le modificateur de caractéristique aux dégâts (sauf s'il
+  // est négatif). En temps réel : elle frappe à chaque attaque de l'arme principale.
+  const off = offhandWeaponId(char);
+  const os = off ? weaponStats(char, off) : null;
+  const armor = bodyArmor(char);
+  const heavy = !!armor.force && char.scores.for < armor.force;
+  const rid = rangedWeaponId(char);
   return {
     hpMax: hpMaxFor(char),
     ac: acFor(char),
     prof,
     weapon: w,
-    weaponAttack: mod(char.scores[abil]) + prof,
-    weaponDmgMod: mod(char.scores[abil]) + (hasLevelFeat(char, 'maitre_armes') ? 1 : 0),
+    weaponAttack: ws.attack,
+    weaponDmgMod: ws.dmgMod + (hasLevelFeat(char, 'maitre_armes') ? 1 : 0),
+    weaponProficient: ws.proficient,
+    offhand: os ? { weapon: { ...os.weapon, id: off }, attack: os.attack, dmgMod: Math.min(0, os.dmgMod) } : null,
+    ranged: rid ? { weapon: { ...WEAPONS[rid], id: rid }, ...(({ attack, dmgMod, proficient }) => ({ attack, dmgMod, proficient }))(weaponStats(char, rid)) } : null,
+    // Armure : catégorie, Force insuffisante pour une armure lourde (−3 m de vitesse), désavantage en Discrétion.
+    armor: { cat: armor.cat, heavy, stealthDis: !!armor.discretion },
     spellAttack: spellMod(char) + prof,
     spellDC: 8 + prof + spellMod(char),
     maxResources: maxResources(char),
@@ -345,7 +514,7 @@ export function deriveStats(char) {
     subclass: levelSubclass(char),
     critOn: levelSubclass(char) === 'champion' ? 19 : 20,
     spellRange: hasLevelFeat(char, 'mage_de_guerre') ? 2 : 0,
-    speedMul: hasLevelTalent(char, 'pied_leger') ? 1.15 : 1,
+    speedMul: (hasLevelTalent(char, 'pied_leger') ? 1.15 : 1) * (heavy ? 2 / 3 : 1), // armure lourde trop lourde : 20 pieds sur 30
     sightMalus: hasLevelTalent(char, 'pas_feutre') ? 1 : 0,
   };
 }

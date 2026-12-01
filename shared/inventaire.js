@@ -8,8 +8,9 @@
 // disparaît, ce qui manque est rangé à la première place libre. Un ancien personnage (sans char.bag) est rangé ainsi.
 // Les écrits et objets de quête légers vont dans la besace : hors grille et sans poids, pour ne pas bloquer l'histoire.
 //
-// Pour la suite (mannequin d'équipement, butin à raretés) : une entrée de la grille est un objet, on pourra y ajouter
-// un identifiant unique et des propriétés (rareté, affixes) ; gabarit() se lit sur l'objet de base.
+// Pour la suite (butin à raretés) : une entrée de la grille est un objet, on pourra y ajouter un identifiant unique et
+// des propriétés (rareté, affixes) ; gabarit() se lit sur l'objet de base. Ce qui est porté (char.equipment,
+// shared/equipement.js) n'est pas dans la grille, mais pèse.
 import { ITEMS } from './rules.js';
 
 export const SAC_L = 10;               // largeur de la grille, en cases
@@ -31,6 +32,28 @@ export const GABARITS = {
   pierre_aiguiser: { w: 1, h: 1, lb: 1, pile: 5 },
   clochette: { w: 1, h: 1, lb: 0.5, pile: 5 },
   pain_benit: { w: 1, h: 1, lb: 0.5, pile: 5 },
+  // Équipement (shared/equipement.js) : poids du SRD 5.2.1, taille à la Diablo.
+  arc_long: { w: 1, h: 4, lb: 2, pile: 1 },
+  epee_longue: { w: 1, h: 3, lb: 3, pile: 1 },
+  masse: { w: 1, h: 3, lb: 4, pile: 1 },
+  baton: { w: 1, h: 4, lb: 4, pile: 1 },
+  dague: { w: 1, h: 2, lb: 1, pile: 1 },
+  rapiere: { w: 1, h: 3, lb: 2, pile: 1 },
+  hache: { w: 2, h: 3, lb: 4, pile: 1 },
+  marteau: { w: 2, h: 3, lb: 5, pile: 1 },
+  robe: { w: 2, h: 3, lb: 4, pile: 1 },
+  armure_cuir: { w: 2, h: 3, lb: 10, pile: 1 },
+  cuir_cloute: { w: 2, h: 3, lb: 13, pile: 1 },
+  chemise_mailles: { w: 2, h: 3, lb: 20, pile: 1 },
+  cotte_mailles: { w: 2, h: 3, lb: 55, pile: 1 },
+  bouclier: { w: 2, h: 2, lb: 6, pile: 1 },
+  chaperon: { w: 2, h: 2, lb: 1, pile: 1 },
+  chapelet: { w: 1, h: 1, lb: 0.2, pile: 1 },
+  cape: { w: 2, h: 2, lb: 1, pile: 1 },
+  gants_cuir: { w: 2, h: 2, lb: 0.5, pile: 1 },
+  anneau_fer: { w: 1, h: 1, lb: 0.1, pile: 1 },
+  ceinture: { w: 2, h: 1, lb: 0.5, pile: 1 },
+  bottes: { w: 2, h: 2, lb: 3, pile: 1 },
   // Écrits : dans la besace.
   lettre_regent: { w: 1, h: 1, lb: 0, pile: 1, besace: true },
   demi_denier: { w: 1, h: 1, lb: 0, pile: 1, besace: true },
@@ -263,8 +286,7 @@ export const besace = (char) => Object.fromEntries(Object.entries(char?.inventor
 // ------------------------------------------------------------------ poids et encombrement (SRD 5.2.1)
 // Capacité de charge : Force × 15 lb. Au-delà du tiers, encombré ; au-delà des deux tiers, lourdement encombré
 // (règle d'encombrement détaillée : −10 puis −20 pieds sur 30, et désavantage aux attaques physiques). Au-delà de la
-// capacité (une récompense de quête, de l'or), surchargé : on avance à peine. L'équipement porté n'est pas encore
-// compté : il le sera avec le mannequin.
+// capacité (une récompense de quête, de l'or), surchargé : on avance à peine. L'équipement porté compte aussi.
 export const ENCOMBREMENT = {
   leger: { nom: 'Léger', vitesse: 1, desavantage: false },
   encombre: { nom: 'Encombré', vitesse: 2 / 3, desavantage: false },
@@ -276,9 +298,17 @@ export const capacite = (char) => (Number.isFinite(char?.scores?.for) ? char.sco
 export const poidsObjet = (id) => (enBesace(id) ? 0 : gabarit(id).lb);
 export const poidsOr = (gold) => Math.max(0, gold ?? 0) / PIECES_PAR_LIVRE;
 
+// Poids de l'équipement porté (char.equipment : { emplacement: { id } }).
+export function poidsPorte(char) {
+  const eq = char?.equipment;
+  if (!eq || typeof eq !== 'object') return 0;
+  return Object.values(eq).reduce((s, e) => s + (e && Object.hasOwn(ITEMS, e.id) ? poidsObjet(e.id) : 0), 0);
+}
+
 export function poids(char) {
   let lb = poidsOr(char?.gold);
   for (const [id, n] of Object.entries(char?.inventory ?? {})) if (n > 0) lb += n * poidsObjet(id);
+  lb += poidsPorte(char);
   return Math.round(lb * 100) / 100;
 }
 

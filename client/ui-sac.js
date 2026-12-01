@@ -6,9 +6,16 @@
 //   - glisser un objet (souris ou doigt) pour le ranger ailleurs, le vendre, le déposer ou le prendre ;
 //     pendant le glissement, clic droit ou touche R : un quart de tour ;
 //   - toucher pour prendre, toucher pour poser : un objet touché est choisi (détail), une case vide touchée le reçoit.
-import { ITEMS } from '../shared/rules.js';
+//
+// Mannequin (shared/equipement.js) : les emplacements autour d'une silhouette, à côté de la grille.
+//   - glisser du sac vers un emplacement pour équiper (le cadre dit tout de suite si l'objet va là, et ce que deviennent
+//     CA et attaque), d'un emplacement vers le sac pour retirer ;
+//   - double-clic : équiper (à la place naturelle de l'objet) ou retirer ;
+//   - sur téléphone : toucher un objet puis un emplacement, ou un emplacement puis une case vide.
+import { ITEMS, fmtMod } from '../shared/rules.js';
 import { SAC_H, SAC_L, besace, deplacer, dims, disposition, encombrement, gabarit, livres, placeLibre } from '../shared/inventaire.js';
-import { icon } from './icons.js';
+import { EMPLACEMENTS, apercuTexte, refusEquiper } from '../shared/equipement.js';
+import { SLOT_ICONS, icon } from './icons.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const nameOf = (id) => ITEMS[id]?.name ?? id;
@@ -39,6 +46,30 @@ export function grilleHtml(char, opts = {}) {
   return `<div class="sac-grille" data-drop="sac" style="--l:${SAC_L};--h:${SAC_H}">${cases.join('')}${piles.join('')}</div>`;
 }
 
+// Silhouette du mannequin (dessinée au centre, les emplacements autour).
+const SILHOUETTE = `<svg class="mq-sil" viewBox="0 0 60 150" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+  <defs><linearGradient id="mq-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a3c2c"/><stop offset="1" stop-color="#1e1812"/></linearGradient></defs>
+  <g fill="url(#mq-g)" stroke="#8a6a30" stroke-width="1" stroke-opacity=".55">
+    <circle cx="30" cy="15" r="10"/>
+    <path d="M24 26h12l2 4 10 4 4 32-5 1-5-26-1 30 3 46h-9l-5-44-5 44h-9l3-46-1-30-5 26-5-1 4-32 10-4z"/>
+  </g></svg>`;
+
+// Mannequin : la silhouette et ses douze emplacements. opts.sel : emplacement choisi (toucher).
+export function mannequinHtml(char, stats, opts = {}) {
+  const eq = char.equipment ?? {};
+  const slots = Object.entries(EMPLACEMENTS).map(([slot, e]) => {
+    const id = eq[slot]?.id;
+    const it = id && ITEMS[id];
+    return `<button type="button" class="mq-slot${it ? ' plein' : ''}${opts.sel === slot ? ' sel' : ''}" data-slot="${slot}"${it ? ` data-id="${id}"` : ''}`
+      + ` style="grid-area:${slot}" title="${esc(e.nom)}${it ? ` : ${esc(it.name)}` : ' (vide)'}">`
+      + `<span class="ico">${it ? icon(id) : SLOT_ICONS[slot]}</span></button>`;
+  }).join('');
+  const w = stats.weapon;
+  const tir = stats.ranged ? ` · tir ${fmtMod(stats.ranged.attack)}` : '';
+  return `<div class="mannequin" data-drop="mannequin">${slots}<div class="mq-corps" style="grid-area:sil">${SILHOUETTE}</div></div>
+    <div class="mq-stats"><span title="Classe d’armure"><b>CA ${stats.ac}</b></span><span title="${esc(w.name)}">Attaque <b>${fmtMod(stats.weaponAttack)}</b> · ${w.dice[0]}d${w.dice[1]}${stats.weaponDmgMod ? fmtMod(stats.weaponDmgMod) : ''}${tir}</span></div>`;
+}
+
 // Jauge de poids : capacité = Force × 15 lb ; repères au tiers (encombré) et aux deux tiers (lourdement encombré).
 export function jaugeHtml(char) {
   const e = encombrement(char);
@@ -65,22 +96,26 @@ export function gabaritTexte(id) {
 }
 
 // ------------------------------------------------------------------ glisser-déposer
-// sources : [data-pile] (une pile du sac), [data-take] (un objet de la dépouille), [data-buy] (le stock du marchand).
-// cibles : .sac-grille (ranger, prendre, acheter), [data-drop=loot] (déposer), [data-drop=shop] (vendre).
+// sources : [data-pile] (une pile du sac), [data-take] (un objet de la dépouille), [data-buy] (le stock du marchand),
+// [data-slot] (un objet porté, sur le mannequin).
+// cibles : .sac-grille (ranger, prendre, acheter, retirer), [data-drop=loot] (déposer), [data-drop=shop] (vendre),
+// [data-slot] (équiper). Ce qu'on porte ne se vend ni ne se dépose : il faut d'abord le ranger dans le sac.
 export function installBagDrag({ net, game, onSelectCell }) {
   let d = null; // glissement en cours
 
-  const source = (t) => t.closest?.('[data-pile], [data-take], [data-buy]');
+  const source = (t) => t.closest?.('[data-pile], [data-take], [data-buy], [data-slot][data-id]');
+  let hint = null; // bulle sous le fantôme : pourquoi l'objet ne va pas là, ou ce que deviennent CA et attaque
   function begin(ev, el) {
     const pile = el.dataset.pile != null ? disposition(game.self)[Number(el.dataset.pile)] : null;
-    const id = pile?.id ?? el.dataset.take ?? el.dataset.buy;
+    const slot = el.dataset.slot ?? null;
+    const id = pile?.id ?? el.dataset.take ?? el.dataset.buy ?? (slot && el.dataset.id);
     if (!id || id === 'or') return null;
     const g = gabarit(id);
     if (g.besace && !pile) return null; // un écrit se prend d'un toucher : il va dans la besace
     const r = el.getBoundingClientRect();
     const fp = pile ? dims(pile) : { w: 1, h: 1 };
     return {
-      el, id, from: pile ? 'sac' : el.dataset.take ? 'loot' : 'shop', i: pile ? Number(el.dataset.pile) : -1,
+      el, id, slot, from: pile ? 'sac' : slot ? 'slot' : el.dataset.take ? 'loot' : 'shop', i: pile ? Number(el.dataset.pile) : -1,
       rot: pile?.rot ?? false, n: pile?.n ?? 1, x0: ev.clientX, y0: ev.clientY, pointer: ev.pointerId,
       cell: Math.max(18, Math.min(r.width / fp.w, r.height / fp.h)), started: false, target: null,
     };
@@ -114,11 +149,21 @@ export function installBagDrag({ net, game, onSelectCell }) {
     d.ghost.style.left = `${x}px`; d.ghost.style.top = `${y}px`;
     document.querySelectorAll('.sac-cible').forEach((n) => n.remove());
     document.querySelectorAll('.drop-on').forEach((n) => n.classList.remove('drop-on'));
+    document.querySelectorAll('.mq-slot.ok, .mq-slot.ko').forEach((n) => n.classList.remove('ok', 'ko'));
     const under = document.elementFromPoint(x, y);
     const grid = under?.closest('.sac-grille');
     const zone = under?.closest('[data-drop]');
+    const slotEl = d.from === 'sac' ? under?.closest('#bag [data-slot]') : null;
     d.target = null;
-    if (grid) {
+    showHint(null);
+    if (slotEl) {
+      // Aperçu côté client (le serveur tranchera) : l'objet va-t-il là, et que deviennent CA et attaque ?
+      const slot = slotEl.dataset.slot;
+      const raison = refusEquiper(game.self, slot, d.id);
+      d.target = { kind: 'slot', slot, ok: !raison };
+      slotEl.classList.add(raison ? 'ko' : 'ok');
+      showHint(raison ?? apercuTexte(game.self, slot, d.id), !raison, x, y);
+    } else if (grid) {
       const r = grid.getBoundingClientRect();
       const cw = r.width / SAC_L, ch = r.height / SAC_H;
       // Au-dessus d'une grille, le fantôme prend la taille de ses cases (il vient peut-être d'une dépouille).
@@ -150,8 +195,19 @@ export function installBagDrag({ net, game, onSelectCell }) {
     return !!sur && sur.n < gabarit(d.id).pile;
   }
 
+  function showHint(text, ok = true, x = 0, y = 0) {
+    if (!text) { hint?.remove(); hint = null; return; }
+    if (!hint) { hint = document.createElement('div'); hint.className = 'mq-hint'; document.body.append(hint); }
+    hint.className = `mq-hint ${ok ? 'ok' : 'ko'}`;
+    hint.textContent = text;
+    hint.style.left = `${Math.max(8, Math.min(innerWidth - hint.offsetWidth - 8, x - hint.offsetWidth / 2))}px`;
+    hint.style.top = `${Math.min(innerHeight - hint.offsetHeight - 8, y + d.cell * ghostSize().h / 2 + 10)}px`;
+  }
+
   function finish(cancel) {
     const t = d.target;
+    showHint(null);
+    document.querySelectorAll('.mq-slot.ok, .mq-slot.ko').forEach((n) => n.classList.remove('ok', 'ko'));
     d.ghost?.remove();
     document.querySelectorAll('.sac-cible').forEach((n) => n.remove());
     document.querySelectorAll('.drop-on').forEach((n) => n.classList.remove('drop-on'));
@@ -163,6 +219,11 @@ export function installBagDrag({ net, game, onSelectCell }) {
     const at = t.kind === 'sac' ? { x: t.x, y: t.y, rot: was.rot } : null;
     if (was.from === 'sac' && t.kind === 'sac') {
       if (t.ok) net.send({ t: 'bagMove', i: was.i, ...at });
+    } else if (was.from === 'sac' && t.kind === 'slot') {
+      // Même refusé, l'ordre part : le serveur explique le refus dans le journal.
+      net.send({ t: 'equip', item: was.id, slot: t.slot, i: was.i });
+    } else if (was.from === 'slot' && t.kind === 'sac') {
+      if (t.ok) net.send({ t: 'unequip', slot: was.slot, at });
     } else if (was.from === 'sac' && t.kind === 'loot' && game.loot) net.send({ t: 'put', id: game.loot.id, item: was.id, i: was.i });
     else if (was.from === 'sac' && t.kind === 'shop' && game.shop) net.send({ t: 'sell', shop: game.shop.id, item: was.id, i: was.i });
     else if (was.from === 'loot' && t.kind === 'sac' && game.loot) net.send({ t: 'take', id: game.loot.id, item: was.id, at });
@@ -181,6 +242,7 @@ export function installBagDrag({ net, game, onSelectCell }) {
     if (d || ev.button !== 0) return;
     const el = source(ev.target);
     if (!el || !el.closest('#bag, #loot, #shop')) return;
+    if (el.dataset.slot && !el.closest('#bag')) return;
     d = begin(ev, el);
   });
   document.addEventListener('pointermove', (ev) => {

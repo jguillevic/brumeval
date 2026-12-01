@@ -4,8 +4,9 @@ import { findPath, nearestWalkable } from './pathfinding.js';
 import { MONSTERS } from '../shared/monsters.js';
 import {
   ABILITY_DEFS, ACTION_COOLDOWN, BACKGROUNDS, CLASSES, CONDITIONS, CONDITION_ORDER, CONE_HALF_ANGLE, DEATH, ITEMS, REST_AMBUSH, SPECIES, USABLES,
-  cantripDice, d20, deriveStats, hpMaxFor, levelForXp, maxResources, mod, resistsCondition, roll, weaponStats, XP_TABLE,
+  cantripDice, d20, deriveStats, hpMaxFor, levelForXp, maxResources, mod, resistsCondition, roll, shotWeapon, weaponStats, XP_TABLE,
 } from '../shared/rules.js';
+import { EMPLACEMENTS, emplacementPour, equiper, genre, oter, reprendre } from '../shared/equipement.js';
 import { regionName } from '../shared/map.js';
 import { applyLevelChoice, choiceLabel, pendingCount, pendingLevel, validateLevelChoice } from '../shared/niveaux.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
@@ -122,6 +123,8 @@ export class Zone {
     // Position sauvegardée, si elle date de la carte actuelle (sinon retour au temple).
     const pos = char.pos && (char.pos.v ?? 1) === (this.world.version ?? 1) && this.pworld.walkable(Math.floor(char.pos.x), Math.floor(char.pos.y))
       ? char.pos : { ...this.world.respawn };
+    // Équipement porté (shared/equipement.js) : un personnage d'avant le mannequin reçoit le kit de sa classe, à l'identique.
+    reprendre(char);
     const p = {
       id: `p${nextId++}`, kind: 'player', char, send,
       x: pos.x, y: pos.y, path: [], dir: null, target: null, pendingPickup: null, pendingTalk: null, pendingRead: null, pendingDoor: null, openLoot: null, openShop: null,
@@ -243,6 +246,9 @@ export class Zone {
         this.refreshOpenWindows(p);
         break;
       }
+      // Mannequin (shared/equipement.js) : équiper depuis le sac, ou retirer vers le sac. Tout est vérifié ici.
+      case 'equip': this.equip(p, msg); break;
+      case 'unequip': this.unequip(p, msg); break;
       case 'bagSort': {
         if (!trier(p.char)) this.log(p, 'Impossible de tout ranger mieux : le sac reste tel quel.', 'warn');
         this.sendSelf(p);
@@ -714,21 +720,18 @@ export class Zone {
 
   // ---------------------------------------------------------------- combat
   autoAbility(p) {
-    // Tir à l'arc (ou à l'arbalète) lancé depuis la barre : il continue tant que l'arme est dans le sac.
-    if (p.stance && this.hasItemAbility(p, p.stance)) {
-      const ab = ABILITY_DEFS[p.stance];
-      return { id: p.stance, ...ab, range: weaponStats(p.char, ab.weapon).weapon.range };
-    }
+    // Tir à l'arc (ou à l'arbalète) lancé depuis la barre : il continue tant que l'arme est équipée.
+    const wid = p.stance && shotWeapon(p.char, p.stance);
+    if (wid) return { id: p.stance, ...ABILITY_DEFS[p.stance], weapon: wid, range: weaponStats(p.char, wid).weapon.range };
     p.stance = null;
     const id = CLASSES[p.char.cls].auto;
     const d = ABILITY_DEFS[id];
     return { id, ...d, range: d.range ? d.range + (p.stats.spellRange ?? 0) : p.stats.weapon.range };
   }
 
-  // Action apportée par un objet du sac (arc court → Tir à l'arc).
+  // Action apportée par l'arme à distance équipée (arc court ou arc long → Tir à l'arc).
   hasItemAbility(p, id) {
-    const it = ABILITY_DEFS[id]?.item;
-    return !!it && (p.char.inventory[it] ?? 0) > 0;
+    return !!shotWeapon(p.char, id);
   }
 
   // Attaque à distance au contact d'un ennemi : désavantage (SRD 5.2.1), s'il est vivant, debout, dans la même zone.
@@ -767,6 +770,23 @@ export class Zone {
     return { r, total: r + bonus, hit, crit: r >= critOn, inspired };
   }
 
+  // Un coup d'arme : jet d'attaque, dégâts, maîtrise d'arme et effet de critique.
+  weaponStrike(p, m, ws, { adv, dis, why = '', inspiration = false, mastery = false, label: suffix = '' }) {
+    const w = ws.weapon;
+    const label = (res) => `${w.name}${suffix} (${rollText(res, ws.attack, m.def.ac)}${why})`;
+    const extra = w.proj ? { proj: w.proj } : null;
+    const res = this.attackRoll(ws.attack, m.def.ac, { adv, dis, inspiration: inspiration ? p : null, critOn: p.stats.critOn ?? 20 });
+    if (res.inspired) this.log(p, 'Inspiration héroïque : vous relancez le dé !', 'good');
+    if (!res.hit) return this.fx(p, m, 'miss', 0, label(res), extra);
+    const n = w.dice[0] * (res.crit ? 2 : 1);
+    let dmg = roll(n, w.dice[1], this.rng);
+    if (BACKGROUNDS[p.char.background].feat === 'attaquant_sauvage') dmg = Math.max(dmg, roll(n, w.dice[1], this.rng));
+    dmg = Math.max(1, dmg + ws.dmgMod);
+    this.damageMonster(p, m, dmg, w.dmgType, res.crit, label(res), extra);
+    if (!m.dead && mastery && w.mastery) this.applyMastery(p, m, w.mastery);
+    if (!m.dead && res.crit) this.critEffect(p, m, w.dmgType);
+  }
+
   performAttack(p, m, ab) {
     this.enterCombat(p);
     p.cooldown = this.actionCooldown(p);
@@ -785,18 +805,10 @@ export class Zone {
       const lourd = encombrement(p.char).desavantage;
       const dis = far || adj || lourd;
       const why = [far && 'longue portée', adj && 'au contact', lourd && 'encombré'].filter(Boolean).map((t) => `, ${t}`).join('');
-      const label = (res) => `${w.name} (${rollText(res, ws.attack, m.def.ac)}${why})`;
-      const extra = w.proj ? { proj: w.proj } : null;
-      const res = this.attackRoll(ws.attack, m.def.ac, { adv, dis, inspiration: p, critOn: p.stats.critOn ?? 20 });
-      if (res.inspired) this.log(p, 'Inspiration héroïque : vous relancez le dé !', 'good');
-      if (!res.hit) return this.fx(p, m, 'miss', 0, label(res), extra);
-      const n = w.dice[0] * (res.crit ? 2 : 1);
-      let dmg = roll(n, w.dice[1], this.rng);
-      if (BACKGROUNDS[p.char.background].feat === 'attaquant_sauvage') dmg = Math.max(dmg, roll(n, w.dice[1], this.rng));
-      dmg = Math.max(1, dmg + ws.dmgMod);
-      this.damageMonster(p, m, dmg, w.dmgType, res.crit, label(res), extra);
-      if (!m.dead) this.applyMastery(p, m, w.mastery);
-      if (!m.dead && res.crit) this.critEffect(p, m, w.dmgType);
+      this.weaponStrike(p, m, ws, { adv, dis, why, inspiration: true, mastery: true });
+      // Seconde arme légère en main secondaire (shared/equipement.js) : elle frappe aussi, sans maîtrise d'arme.
+      const off = !ab.weapon && p.stats.offhand;
+      if (off && !m.dead) this.weaponStrike(p, m, off, { adv, dis: lourd, why: lourd ? ', encombré' : '', label: ' (main secondaire)' });
     } else if (ab.kind === 'spell_attack') {
       // Attaque de sort à distance : même désavantage au contact d'un ennemi.
       const dis = ab.range > 2 && this.enemyAdjacent(p);
@@ -828,6 +840,13 @@ export class Zone {
     if (mastery === 'sape') m.sapped = true;
     if (mastery === 'vexation') m.vexedBy = p.id;
     if (mastery === 'ralentissement') m.slowedUntil = this.time + 2;
+    if (mastery === 'repoussement') { // 10 pieds : deux cases, dans l'axe du coup, si le sol le permet
+      const d = Math.hypot(m.x - p.x, m.y - p.y) || 1;
+      for (let k = 2; k > 0; k--) {
+        const x = m.x + ((m.x - p.x) / d) * k, y = m.y + ((m.y - p.y) / d) * k;
+        if (this.world.walkable(Math.floor(x), Math.floor(y))) { m.x = x; m.y = y; m.path = []; break; }
+      }
+    }
     if (mastery === 'renversement') {
       const save = d20(this.rng) + 1;
       if (save < 8 + p.stats.weaponAttack) { m.prone = 1.5; this.log(p, `${m.def.name} est renversé !`, 'good'); }
@@ -955,6 +974,12 @@ export class Zone {
     const items = DEATH.dropInventory ? Object.fromEntries(Object.entries(c.inventory).filter(([id]) => !keep(id))) : {};
     const gold = DEATH.dropGold ? c.gold : 0;
     if (DEATH.dropInventory) c.inventory = Object.fromEntries(Object.entries(c.inventory).filter(([id]) => keep(id)));
+    // L'équipement porté reste sur le défunt (DEATH.dropEquipment = false) ; réglé autrement, il rejoint la dépouille.
+    if (DEATH.dropEquipment) {
+      for (const e of Object.values(c.equipment ?? {})) if (e?.id) items[e.id] = (items[e.id] ?? 0) + 1;
+      c.equipment = {};
+      p.stats = deriveStats(c);
+    }
     if (DEATH.dropGold) c.gold = 0;
     // Dépouille du joueur, toujours laissée (comme celle d'un monstre) : vide, ce n'est qu'un décor.
     this.dropLoot(p.x, p.y, gold, items, `Dépouille de ${c.name}`, c.name, DEATH.corpseLifetime, { cls: c.cls });
@@ -1036,6 +1061,8 @@ export class Zone {
     }
     // Tir à l'arc ou à l'arbalète : sans contact, jusqu'à la longue portée ; le tir continue ensuite contre la même cible.
     if (ab.kind === 'weapon' && ab.weapon) {
+      ab.weapon = shotWeapon(p.char, id);
+      if (!ab.weapon) return this.log(p, 'Équipez d’abord une arme à distance de ce genre (emplacement « arme à distance »).', 'warn');
       const m = this.monsters.get(targetId ?? p.target);
       if (!m || m.dead || areaOf(m) !== areaOf(p)) return this.log(p, 'Aucune cible : touchez d’abord un ennemi.', 'warn');
       if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Les armes restent au fourreau dans l\'enceinte de Cendrefort.', 'warn');
@@ -1456,6 +1483,46 @@ export class Zone {
       for (const q of this.players.values()) if (q.openLoot === l.id) this.sendContainer(q, null);
       if (!l.corpse) this.loot.delete(l.id); // un tas posé à terre disparaît une fois vide (une dépouille reste)
     }
+  }
+
+  // ---------------------------------------------------------------- équipement (shared/equipement.js)
+  // { t: 'equip', item, slot?, i? } : l'objet item, pris dans le sac (pile i si donnée), à l'emplacement slot (sinon sa
+  // place naturelle). { t: 'unequip', slot, at? } : retour au sac (à la case at si donnée).
+  // On n'enfile ni n'ôte une armure en plein combat (le SRD compte des minutes) ; les armes, si.
+  equip(p, msg) {
+    const c = p.char, id = String(msg.item ?? '');
+    const slot = msg.slot != null ? String(msg.slot) : emplacementPour(c, id);
+    if (!slot) return this.log(p, `${ITEMS[id]?.name ?? 'Cet objet'} ne se porte pas.`, 'warn');
+    if (this.armorLocked(p, slot, id)) return;
+    const r = equiper(c, slot, id, Number.isInteger(msg.i) ? msg.i : -1);
+    if (!r.ok) { this.log(p, r.raison, 'warn'); return this.sendSelf(p); }
+    this.log(p, `Vous équipez : ${ITEMS[id].name} (${EMPLACEMENTS[slot].nom.toLowerCase()})${r.avant ? ` ; ${ITEMS[r.avant].name} retourne au sac` : ''}.`, 'loot');
+    this.equipmentChanged(p);
+  }
+
+  unequip(p, msg) {
+    const c = p.char, slot = String(msg.slot ?? '');
+    const id = c.equipment?.[slot]?.id;
+    if (!id) return;
+    if (this.armorLocked(p, slot, id)) return;
+    const r = oter(c, slot, cellOf(msg.at));
+    if (!r.ok) { this.log(p, r.raison, 'warn'); return this.sendSelf(p); }
+    this.log(p, `Vous rangez : ${ITEMS[id].name}.`, 'loot');
+    this.equipmentChanged(p);
+  }
+
+  armorLocked(p, slot, id) {
+    if (slot !== 'torse' || genre(id) !== 'armure' || p.inCombatFor <= 0) return false;
+    this.log(p, 'On n’enfile pas une armure en plein combat : éloignez-vous d’abord.', 'warn');
+    return true;
+  }
+
+  equipmentChanged(p) {
+    p.stats = deriveStats(p.char);
+    p.char.hp = Math.min(p.char.hp, p.stats.hpMax);
+    if (p.stance && !this.hasItemAbility(p, p.stance)) p.stance = null; // plus d'arc : fin du tir
+    this.sendSelf(p);
+    this.refreshOpenWindows(p);
   }
 
   // ---------------------------------------------------------------- commerce et réputation

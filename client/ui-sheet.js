@@ -3,8 +3,10 @@
 import { STAGES, communionStage } from '../shared/communion.js';
 import { REP_MAX, reputationLabel, reputationOf } from '../shared/commerce.js';
 import {
-  ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, MASTERIES, SPECIES, XP_TABLE, cantripDice, fmtMod, mod, portraitOf,
+  ABILITIES, ABILITY_LABELS, ABILITY_DEFS, ARMORS, ARMOR_CATS, BACKGROUNDS, CLASSES, ITEMS, MASTERIES, SPECIES, WEAPONS, WEAPON_PROPS, XP_TABLE,
+  cantripDice, fmtMod, mod, portraitOf,
 } from '../shared/rules.js';
+import { EMPLACEMENTS } from '../shared/equipement.js';
 import { SUBCLASSES, choiceLabel, pendingLevel, subclassOf } from '../shared/niveaux.js';
 import { icon } from './icons.js';
 import { charPortraitUrl, focusPosition } from './ui-portraits.js';
@@ -12,7 +14,6 @@ import { charPortraitUrl, focusPosition } from './ui-portraits.js';
 const ABBR = { for: 'FOR', dex: 'DEX', con: 'CON', int: 'INT', sag: 'SAG', cha: 'CHA' };
 // Maîtrise des jets de sauvegarde par classe (SRD 5.2.1).
 export const SAVE_PROFS = { guerrier: ['for', 'con'], magicien: ['int', 'sag'], clerc: ['sag', 'cha'] };
-const SHIELD = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l10 4v8c0 7-4 12-10 14C10 27 6 22 6 15V7z" fill="#7a4a24" stroke="#2a1608" stroke-width="1.2"/><path d="M16 5.5l8 3.2V15c0 5.6-3.2 9.6-8 11.4z" fill="#9a6a34"/><path d="M16 3v26M6 13h20" stroke="#c9a45c" stroke-width="1.6"/><circle cx="16" cy="13" r="2.4" fill="#e0c070" stroke="#5a3a10" stroke-width=".8"/></svg>';
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 
 export function sheetHtml(c, s, calHtml = '') {
@@ -38,7 +39,10 @@ export function sheetHtml(c, s, calHtml = '') {
   }).join('');
 
   const w = s.weapon;
-  const combat = [`<tr><th>${esc(w.name)}</th><td>${fmtMod(s.weaponAttack)} au toucher<br><small>${w.dice[0]}d${w.dice[1]}${s.weaponDmgMod ? fmtMod(s.weaponDmgMod) : ''} ${w.dmgType}</small></td></tr>`];
+  const wRow = (name, atk, x, dm, note = '') => `<tr><th>${esc(name)}</th><td>${fmtMod(atk)} au toucher${note}<br><small>${x.dice[0]}d${x.dice[1]}${dm ? fmtMod(dm) : ''} ${x.dmgType}</small></td></tr>`;
+  const combat = [wRow(`${w.name}${w.twoHands ? ' (à deux mains)' : ''}`, s.weaponAttack, w, s.weaponDmgMod, s.weaponProficient === false ? ' <small>(sans maîtrise)</small>' : '')];
+  if (s.offhand) combat.push(wRow(`${s.offhand.weapon.name} (main secondaire)`, s.offhand.attack, s.offhand.weapon, s.offhand.dmgMod));
+  if (s.ranged) combat.push(wRow(s.ranged.weapon.name, s.ranged.attack, s.ranged.weapon, s.ranged.dmgMod, s.ranged.proficient ? '' : ' <small>(sans maîtrise)</small>'));
   const autoDef = ABILITY_DEFS[cls.auto];
   if (autoDef && autoDef.kind !== 'weapon') {
     const n = autoDef.cantrip ? cantripDice(c.level) : autoDef.dice[0];
@@ -64,12 +68,22 @@ export function sheetHtml(c, s, calHtml = '') {
   if (mr.relentless) res.push(['Endurance implacable', r.relentless ?? 0, mr.relentless]);
   const resHtml = res.map(([n, h, m]) => `<li><span>${n}</span>${m <= 12 ? pips(h, m) : `<b>${h} / ${m}</b>`}</li>`).join('');
 
-  const armorIcon = cls.armor.base >= 13 ? 'armure' : 'robe';
-  const armorName = cls.armor.name.split(' + ')[0];
+  // Poupée : ce qui est porté (shared/equipement.js) ; on équipe depuis le mannequin du sac.
   const slot = (label, ico, name, note = '') => `<div class="doll-slot${name ? '' : ' empty'}"><span class="doll-ico">${ico}</span><span class="doll-txt"><small>${label}</small>${name ? esc(name) : '—'}${note ? `<em>${note}</em>` : ''}</span></div>`;
-  const doll = slot('Arme', icon(cls.weapon), w.name, MASTERIES[w.mastery].split(' : ')[0])
-    + slot('Armure', icon(armorIcon), armorName, `CA ${cls.armor.base}${cls.armor.dexMax > 0 ? ` + Dex${cls.armor.dexMax < 99 ? ` (max ${cls.armor.dexMax})` : ''}` : ''}`)
-    + slot('Bouclier', cls.armor.shield ? SHIELD : '', cls.armor.shield ? 'Bouclier' : '', cls.armor.shield ? `+${cls.armor.shield} CA` : '');
+  const eq = c.equipment ?? {};
+  const noteOf = (id) => {
+    const it = ITEMS[id];
+    const a = it.armor && ARMORS[it.armor];
+    if (a?.cat === 'bouclier') return `+${a.bonus} CA`;
+    if (a) return `${ARMOR_CATS[a.cat]} · CA ${a.base}${a.dexMax > 0 ? ` + Dex${a.dexMax < 99 ? ` (max ${a.dexMax})` : ''}` : ''}${a.discretion ? ' · bruyante' : ''}`;
+    const wp = it.weapon && WEAPONS[it.weapon];
+    if (wp) return [wp.mastery && MASTERIES[wp.mastery].split(' : ')[0], ...(wp.props ?? []).filter((p) => p !== 'munitions').map((p) => WEAPON_PROPS[p])].filter(Boolean).join(' · ');
+    return '';
+  };
+  const doll = Object.entries(EMPLACEMENTS).filter(([k]) => eq[k]?.id || ['main', 'secondaire', 'torse'].includes(k))
+    .map(([k, e]) => { const id = eq[k]?.id; return slot(e.nom, id ? icon(id) : '', id ? ITEMS[id].name : '', id ? noteOf(id) : ''); }).join('')
+    + (s.armor?.heavy ? '<p class="doll-warn">Armure trop lourde pour votre Force : vous avancez moins vite.</p>' : '')
+    + (s.armor?.stealthDis ? '<p class="doll-warn">Armure bruyante : désavantage en Discrétion.</p>' : '');
 
   return `<div class="sheet-page"><button type="button" class="close" aria-label="Fermer">Fermer</button>
   <div class="sh-cols">

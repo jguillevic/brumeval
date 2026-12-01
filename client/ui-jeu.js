@@ -1,6 +1,6 @@
 // Petites briques d'interface en jeu : infobulle au survol, écran de chapitre, barre de raccourcis configurable,
 // répliques du personnage aux ordres (façon Baldur's Gate).
-import { ABILITY_DEFS, CLASSES } from '../shared/rules.js';
+import { ABILITY_DEFS, CLASSES, shotActions } from '../shared/rules.js';
 import { MONSTERS } from '../shared/monsters.js';
 
 const store = {
@@ -52,20 +52,21 @@ export function tipContent(info, me, myHpMax) {
 
 // ------------------------------------------------------------------ barre de raccourcis (touches 1 à 4)
 export const BAR_SIZE = 4;
-// Actions apportées par un objet du sac (arc court → « Tir à l'arc », arbalète légère → « Tir à l'arbalète »).
-export const itemActions = (inventory = {}) => Object.keys(ABILITY_DEFS).filter((id) => ABILITY_DEFS[id].item && inventory[ABILITY_DEFS[id].item] > 0);
-// Actions qu'on peut mettre dans la barre : capacités de la classe, attaque manuelle, tirs des armes du sac, potion.
-export function barChoices(cls, inventory = {}) {
+// Actions apportées par l'arme à distance équipée (arc court ou arc long → « Tir à l'arc », arbalète → « Tir à
+// l'arbalète ») : l'arme portée remplace celle du sac (shared/equipement.js).
+export const itemActions = (char) => (char?.equipment ? shotActions(char) : []);
+// Actions qu'on peut mettre dans la barre : capacités de la classe, attaque manuelle, tir de l'arme équipée, potion.
+export function barChoices(cls, char = null) {
   const c = CLASSES[cls];
-  return [...new Set([...Object.values(c.abilities), 'arme', ...itemActions(inventory), 'potion'])].filter((id) => ABILITY_DEFS[id] && id !== c.auto);
+  return [...new Set([...Object.values(c.abilities), 'arme', ...itemActions(char), 'potion'])].filter((id) => ABILITY_DEFS[id] && id !== c.auto);
 }
 const barKey = (char) => `brumeval-raccourcis-${char.name}-${char.cls}`;
 export function loadBar(char) {
-  const choices = barChoices(char.cls, char.inventory);
+  const choices = barChoices(char.cls, char);
   const saved = store.get(barKey(char));
   if (Array.isArray(saved) && saved.length === BAR_SIZE) return saved.map((id) => (choices.includes(id) ? id : null));
   const c = CLASSES[char.cls];
-  return [c.abilities[1] ?? null, c.abilities[2] ?? null, 'potion', c.abilities[3] ?? itemActions(char.inventory)[0] ?? null]
+  return [c.abilities[1] ?? null, c.abilities[2] ?? null, 'potion', c.abilities[3] ?? itemActions(char)[0] ?? null]
     .map((id) => (id && choices.includes(id) ? id : null));
 }
 export function saveBar(char, bar) { store.set(barKey(char), bar); }
