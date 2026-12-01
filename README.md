@@ -56,6 +56,7 @@ Tests : `npm test`.
 | Ramasser | Clic sur un butin / une dépouille |
 | Soigner un allié (clerc) | Clic sur l'allié, puis **2** |
 | Fiche de personnage | **C** |
+| Sac (grille) | **I** ; glisser un objet pour le ranger, **clic droit** ou **R** pendant le glissement pour le tourner, bouton « Ranger » ; sur téléphone, toucher un objet puis une case vide |
 | Journal des quêtes / Fragments | **K** / **N** |
 | Carte de zone (solo) : clic sur un lieu découvert pour s’y rendre | **L** ou Menu → Carte |
 | Répondre dans un dialogue | **1**, **2**, **3**… |
@@ -71,6 +72,7 @@ Tests : `npm test`.
 - Monde ouvert 128×128 : bourg fortifié de Cendrefort, forêt des Loups, lac Noir, champs, camp des pillards, ruines du Glas (morts-vivants, goule élite).
 - Combat temps réel : d20 contre CA, critiques, avantage/désavantage, maîtrise d'armes (Sape, Renversement), vulnérabilités, Ténacité des morts-vivants, paralysie de la goule.
 - Sorts : Trait de feu, Projectile magique, Flamme sacrée, Soins ; emplacements de sorts rechargés au repos long.
+- **Sac en grille avec poids** (`shared/inventaire.js`) : grille de 10 × 6 cases à la Diablo (objets de plusieurs cases, piles, rotation, rangement automatique), poids à la Baldur's Gate : capacité = Force × 15 lb, l'or pèse (50 pièces par livre) ; encombré au-delà du tiers (vitesse réduite), lourdement encombré au-delà des deux tiers (vitesse très réduite, attaques d'arme désavantagées). Écrits et objets de quête légers dans une besace sans poids. Glisser-déposer aussi entre le sac, les dépouilles et les marchands.
 - **Mort lourde** : or et sac tombent dans une dépouille (le défunt seul peut la fouiller 60 s, puis tout le monde), −10 % de l'XP du niveau, retour au temple à mi-PV. Réglages dans `shared/rules.js` (`DEATH`).
 - Multijoueur : joueurs visibles en temps réel, chat, XP partagée entre joueurs proches.
 - Comptes et personnages sauvegardés (SQLite).
