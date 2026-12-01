@@ -149,8 +149,8 @@ export class QuestSystem {
       else if (e.fail) this.fail(p, e.fail);
       else if (e.give) {
         const n = e.n ?? 1;
-        c.inventory[e.give] = (c.inventory[e.give] ?? 0) + n;
         this.zone.log(p, `Vous recevez : ${n > 1 ? `${n} × ` : ''}${itemName(e.give)}.`, 'loot');
+        this.zone.giveItem(p, e.give, n); // rangé dans le sac, ou posé à vos pieds s'il est plein
       } else if (e.take) {
         const n = Math.min(e.n ?? 1, c.inventory[e.take] ?? 0);
         if (!n) continue;

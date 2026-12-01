@@ -14,6 +14,8 @@ import { drawPortrait } from './ui-portrait.js';
 import { focusPosition, npcPortraitId, portraitChoices, portraitEntry, portraitFallback, portraitImg, portraitUrl } from './ui-portraits.js';
 import { sheetHtml } from './ui-sheet.js';
 import { createShopUi } from './ui-commerce.js';
+import { besaceHtml, gabaritTexte, grilleHtml, installBagDrag, jaugeHtml } from './ui-sac.js';
+import { disposition, encombrement, gabarit, livres } from '../shared/inventaire.js';
 import { createLevelUi } from './ui-niveau.js';
 import { audio, themeFor } from './audio.js';
 import { installTitleMusic, installUiSounds } from './ui-sons.js';
@@ -524,10 +526,13 @@ net.handlers.state = (m) => {
   $('#rest-btn').classList.toggle('hidden', !m.me.nearTemple);
   // États du joueur (poison, saignement, peur, étourdi), redessinés seulement s'ils changent.
   const etats = [...(me?.paralyzed ? ['paralyse'] : []), ...(me?.etats ?? []).filter((id) => CONDITIONS[id])];
+  const charge = game.self ? encombrement(game.self) : null; // encombré : rappelé sous le portrait
+  if (charge && charge.etat !== 'leger') etats.push(`charge:${charge.etat}`);
   const etatsKey = etats.join(',');
   if ($('#h-etats').dataset.k !== etatsKey) {
     $('#h-etats').dataset.k = etatsKey;
     $('#h-etats').innerHTML = etats.map((id) => id === 'paralyse' ? '<span style="color:#8899ff">Paralysé</span>'
+      : id.startsWith('charge:') ? `<span style="color:${charge.desavantage ? '#ff8a7a' : '#f0b24a'}" title="${livres(charge.poids)} / ${charge.capacite} lb">${charge.nom}</span>`
       : `<span style="color:${CONDITIONS[id].css}">${CONDITIONS[id].name}</span>`).join('');
   }
   const cd = Math.min(1, Math.max(0, (m.me.cooldown ?? 0) / 2));
@@ -747,32 +752,45 @@ function renderSheet() {
 }
 
 // ------------------------------------------------------------------ sac
-const BAG_SLOTS = 20;
+// Grille de 10 × 6 cases à la Diablo, poids à la Baldur's Gate (client/ui-sac.js, shared/inventaire.js).
+// game.bagSel : { i, id } pour une pile de la grille, { besace: id } pour un écrit de la besace.
+function bagSelection(c) {
+  const s = game.bagSel;
+  if (!s) return null;
+  if (s.besace) return c.inventory[s.besace] > 0 ? s : null;
+  const items = disposition(c);
+  if (items[s.i]?.id === s.id) return s;
+  const i = items.findIndex((e) => e.id === s.id); // la pile a changé de rang (vente, fusion) : on la suit
+  return i >= 0 ? { i, id: s.id } : null;
+}
+function itemDetail(id, extra = '') {
+  const it = ITEMS[id] ?? { name: LORE_ITEMS[id]?.title ?? id, desc: '' };
+  return `<div class="detail">${icon(id)}<div><b>${it.name}</b><small class="gab">${gabaritTexte(id)}</small><small>${it.desc}</small></div>${extra}</div>`;
+}
 function renderBag() {
   const c = game.self;
   if (!c || $('#bag').classList.contains('hidden')) return;
   const cls = CLASSES[c.cls];
-  const items = Object.entries(c.inventory).filter(([, n]) => n > 0);
-  if (game.bagSel && !c.inventory[game.bagSel]) game.bagSel = null;
-  const cells = [];
-  for (let i = 0; i < BAG_SLOTS; i++) {
-    const it = items[i];
-    if (!it) { cells.push('<div class="cell empty"></div>'); continue; }
-    const [id, n] = it;
-    cells.push(`<button type="button" class="cell${game.bagSel === id ? ' sel' : ''}" data-item="${id}" title="${ITEMS[id]?.name ?? id}">${icon(id)}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`);
-  }
-  const sel = game.bagSel && ITEMS[game.bagSel];
-  const detail = sel
-    ? `<div class="detail">${icon(game.bagSel)}<div><b>${sel.name}</b><small>${sel.desc}</small></div>${game.bagSel === 'potion_soins' ? '<button type="button" class="use" data-use="9">Boire</button>' : ''}${sel.usable ? `<button type="button" class="use" data-use-item="${game.bagSel}">${sel.usable}</button>` : ''}${LORE_ITEMS[game.bagSel] ? `<button type="button" class="use" data-read="${game.bagSel}">Lire</button>` : ''}</div>`
-    : '<div class="detail hint">Touchez un objet pour le détail.</div>';
+  game.bagSel = bagSelection(c);
+  const sel = game.bagSel, id = sel?.id ?? sel?.besace;
+  const pile = sel?.besace ? null : disposition(c)[sel?.i];
+  const g = id ? gabarit(id) : null;
+  const buttons = !id ? '' : [
+    id === 'potion_soins' ? '<button type="button" class="use" data-use="9">Boire</button>' : '',
+    ITEMS[id]?.usable ? `<button type="button" class="use" data-use-item="${id}">${ITEMS[id].usable}</button>` : '',
+    LORE_ITEMS[id] ? `<button type="button" class="use" data-read="${id}">Lire</button>` : '',
+    pile && g.w !== g.h ? '<button type="button" class="use" data-turn>Tourner</button>' : '',
+  ].join('');
+  const detail = id ? itemDetail(id, buttons)
+    : `<div class="detail hint">${TOUCH ? 'Touchez un objet pour le choisir, puis une case vide pour l’y poser.' : 'Glissez un objet pour le ranger (clic droit ou R : le tourner). Cliquez-le pour le détail.'}</div>`;
   const armorIcon = cls.armor.base >= 13 ? 'armure' : 'robe';
-  $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or">${icon('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="close">Fermer</button></div>
+  $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or (50 pièces pèsent une livre)">${icon('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button><button type="button" class="close">Fermer</button></div>
     <div class="equip">
       <div class="eq"><span class="eq-slot">${icon(cls.weapon)}</span><span><small>Arme</small>${WEAPONS[cls.weapon].name}</span></div>
       <div class="eq"><span class="eq-slot">${icon(armorIcon)}</span><span><small>Armure</small>${cls.armor.name}</span></div>
     </div>
-    <div class="grid">${cells.join('')}</div>${detail}
-    <p class="warn-death">À votre mort, l'or et le contenu du sac tombent dans votre dépouille. L'équipement porté reste sur vous.</p>`;
+    ${grilleHtml(c, { sel: sel?.besace ? null : sel?.i })}${jaugeHtml(c)}${besaceHtml(c, sel?.besace)}${detail}
+    <p class="warn-death">À votre mort, l'or et le contenu du sac tombent dans votre dépouille. La besace et l'équipement porté restent sur vous.</p>`;
 }
 function toggleBag() {
   const open = $('#bag').classList.toggle('hidden') === false;
@@ -781,16 +799,48 @@ function toggleBag() {
   renderBag();
 }
 $('#bag-toggle').addEventListener('click', toggleBag);
+// Glisser-déposer entre le sac, la dépouille et le marchand ; toucher une case vide y pose la pile choisie.
+installBagDrag({
+  net, game,
+  onSelectCell: (x, y) => {
+    const s = game.bagSel;
+    const p = s && !s.besace ? disposition(game.self)[s.i] : null;
+    if (!p) return;
+    net.send({ t: 'bagMove', i: s.i, x, y, rot: p.rot });
+    game.bagSel = null;
+  },
+});
 $('#bag').addEventListener('click', (e) => {
   if (e.target.closest('.close')) return toggleBag();
+  if (e.target.closest('[data-sort]')) return net.send({ t: 'bagSort' });
   const rd = e.target.closest('[data-read]');
   if (rd) return net.send({ t: 'readItem', item: rd.dataset.read });
   const useItem = e.target.closest('[data-use-item]');
   if (useItem) return net.send({ t: 'useItem', item: useItem.dataset.useItem });
   const use = e.target.closest('[data-use]');
   if (use) return useKey(use.dataset.use);
-  const cell = e.target.closest('[data-item]');
-  if (cell) { game.bagSel = game.bagSel === cell.dataset.item ? null : cell.dataset.item; renderBag(); }
+  // Tourner la pile choisie sur place (sur téléphone, à défaut de clic droit pendant le glissement).
+  if (e.target.closest('[data-turn]') && game.bagSel && !game.bagSel.besace) {
+    const p = disposition(game.self)[game.bagSel.i];
+    if (p) net.send({ t: 'bagMove', i: game.bagSel.i, x: p.x, y: p.y, rot: !p.rot });
+    return;
+  }
+  const b = e.target.closest('[data-besace]');
+  if (b) { game.bagSel = game.bagSel?.besace === b.dataset.besace ? null : { besace: b.dataset.besace }; return renderBag(); }
+  const cell = e.target.closest('[data-pile]');
+  if (cell) {
+    const i = Number(cell.dataset.pile), id = cell.dataset.id;
+    const s = game.bagSel;
+    // Toucher une autre pile du même objet avec une pile en main : elles se fondent.
+    if (s && !s.besace && s.i !== i && s.id === id) {
+      const p = disposition(game.self)[i];
+      net.send({ t: 'bagMove', i: s.i, x: p.x, y: p.y, rot: disposition(game.self)[s.i]?.rot });
+      game.bagSel = null;
+      return;
+    }
+    game.bagSel = s && !s.besace && s.i === i ? null : { i, id };
+    renderBag();
+  }
 });
 
 // Place journal et notifications entre le portrait et les boutons (écrans tactiles).
@@ -986,14 +1036,13 @@ function renderLoot() {
     ...(l.gold ? [cell('data-take', 'or', l.gold, `${l.gold} pièces d'or`)] : []),
     ...Object.entries(l.items).map(([id, n]) => cell('data-take', id, n, ITEMS[id]?.name ?? id)),
   ];
-  const mine = Object.entries(c.inventory).filter(([, n]) => n > 0).map(([id, n]) => cell('data-put', id, n, ITEMS[id]?.name ?? id));
   $('#loot').innerHTML = `<div class="bag-head"><b>Fouiller</b><span class="gold" title="Vos pièces d'or">${icon('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="close">Fermer</button></div>
     <div class="xfer">
-      <section><h5>${l.label}</h5><div class="grid">${fill(there, 10)}</div>
+      <section data-drop="loot"><h5>${l.label}</h5><div class="grid">${fill(there, 10)}</div>
         <button type="button" class="use take-all"${there.length ? '' : ' disabled'}>Tout prendre</button></section>
-      <section><h5>Votre sac</h5><div class="grid">${fill(mine, 10)}</div></section>
+      <section><h5>Votre sac</h5>${grilleHtml(c)}${jaugeHtml(c)}${besaceHtml(c)}</section>
     </div>
-    <p class="xfer-hint">Touchez un objet de la dépouille pour le prendre, un objet du sac pour l'y déposer.</p>`;
+    <p class="xfer-hint">Touchez un objet de la dépouille pour le prendre, une pile du sac pour l'y déposer, ou glissez-les d'une grille à l'autre.</p>`;
 }
 $('#loot').addEventListener('click', (e) => {
   const l = game.loot;
@@ -1002,8 +1051,8 @@ $('#loot').addEventListener('click', (e) => {
   if (e.target.closest('.take-all')) return net.send({ t: 'take', id: l.id, item: 'tout' });
   const take = e.target.closest('[data-take]');
   if (take) return net.send({ t: 'take', id: l.id, item: take.dataset.take });
-  const put = e.target.closest('[data-put]');
-  if (put) net.send({ t: 'put', id: l.id, item: put.dataset.put });
+  const put = e.target.closest('[data-pile]');
+  if (put) net.send({ t: 'put', id: l.id, item: put.dataset.id, i: Number(put.dataset.pile) });
 });
 function closeLoot(tellServer) {
   if (tellServer && game.loot) net.send({ t: 'closeLoot' });

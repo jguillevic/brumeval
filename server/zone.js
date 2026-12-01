@@ -13,6 +13,7 @@ import { NpcSystem } from './npcs.js';
 import { QuestSystem } from './quests.js';
 import { REP_MAX, REP_MIN, SHOPS, SHOP_MIN_REP, SHOP_REACH, buyPrice, reputationLabel, reputationOf, restock, sellPrice, sellRefusal } from '../shared/commerce.js';
 import { COMMUNION, COMMUNION_MAX, FAST_PER_DAY, STAGES, communionStage } from '../shared/communion.js';
+import { ajouter, combienTient, deplacer, encombrement, enBesace, orTient, ranger, refusAjout, retirer, trier } from '../shared/inventaire.js';
 import { Weather } from './weather.js';
 import { DAY, DAYS_PER_SEASON, DISABLED_WEATHERS, SEASONS, WEATHERS, calendarAt, ordinal } from '../shared/calendar.js';
 import { OUTSIDE, buildingAt } from '../shared/map.js';
@@ -40,6 +41,8 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // Zone d'une entité : 'dehors' ou l'identifiant du bâtiment où elle se trouve.
 const areaOf = (e) => buildingAt(e.x, e.y) ?? OUTSIDE;
 const NPC_NAME = (n) => n?.def?.name ?? 'Le marchand';
+// Case du sac visée par un glisser-déposer ({ x, y, rot }), ou null.
+const cellOf = (a) => (a && Number.isInteger(a.x) && Number.isInteger(a.y) ? { x: a.x, y: a.y, rot: !!a.rot } : null);
 
 export class Zone {
   constructor(id, world, opts = {}) {
@@ -147,6 +150,7 @@ export class Zone {
   }
 
   persist(p) {
+    this.syncBag(p);
     p.char.pos = p.dead ? null : { x: p.x, y: p.y, v: this.world.version ?? 1 };
     this.onSave(p.char);
   }
@@ -231,6 +235,20 @@ export class Zone {
       case 'buy': this.trade(p, msg, true); break;
       case 'sell': this.trade(p, msg, false); break;
       case 'closeShop': p.openShop = null; break;
+      // Sac en grille (shared/inventaire.js) : déplacer ou tourner une pile, ou tout ranger.
+      case 'bagMove': {
+        const r = deplacer(p.char, Number(msg.i), Number(msg.x), Number(msg.y), !!msg.rot);
+        if (!r.ok) this.log(p, r.raison, 'warn');
+        this.sendSelf(p);
+        this.refreshOpenWindows(p);
+        break;
+      }
+      case 'bagSort': {
+        if (!trier(p.char)) this.log(p, 'Impossible de tout ranger mieux : le sac reste tel quel.', 'warn');
+        this.sendSelf(p);
+        this.refreshOpenWindows(p);
+        break;
+      }
       case 'pickup': {
         const l = this.loot.get(msg.id);
         if (!l || this.lootEmpty(l)) return;
@@ -438,7 +456,8 @@ export class Zone {
     if (p.dead) return;
     if (p.paralyzed > 0 || p.etats.etourdi) return;
 
-    const slow = (p.prone > 0 ? 0.3 : 1) * (buildingAt(p.x, p.y) ? 1 : this.weather.effects.speed);
+    // Encombrement (shared/inventaire.js) : le poids du sac et de l'or ralentit, quel que soit le déplacement.
+    const slow = (p.prone > 0 ? 0.3 : 1) * (buildingAt(p.x, p.y) ? 1 : this.weather.effects.speed) * encombrement(p.char).vitesse;
     if (p.etats.peur) { // effrayé : on tourne le dos à ce qui fait peur, quoi qu'on ait demandé
       const from = this.monsters.get(p.etats.peur.src);
       p.target = null; p.path = [];
@@ -760,9 +779,12 @@ export class Zone {
       const ws = ab.weapon ? weaponStats(p.char, ab.weapon) : { weapon: p.stats.weapon, attack: p.stats.weaponAttack, dmgMod: p.stats.weaponDmgMod };
       const w = ws.weapon;
       // Arme à distance : désavantage au contact d'un ennemi, ou au-delà de la portée normale.
+      // Lourdement encombré : désavantage à toute attaque d'arme (SRD 5.2.1, encombrement détaillé).
       const far = w.ranged && dist(p, m) > w.range;
-      const dis = w.ranged && (far || this.enemyAdjacent(p));
-      const why = dis ? (far ? ', longue portée' : ', au contact') : '';
+      const adj = w.ranged && !far && this.enemyAdjacent(p);
+      const lourd = encombrement(p.char).desavantage;
+      const dis = far || adj || lourd;
+      const why = [far && 'longue portée', adj && 'au contact', lourd && 'encombré'].filter(Boolean).map((t) => `, ${t}`).join('');
       const label = (res) => `${w.name} (${rollText(res, ws.attack, m.def.ac)}${why})`;
       const extra = w.proj ? { proj: w.proj } : null;
       const res = this.attackRoll(ws.attack, m.def.ac, { adv, dis, inspiration: p, critOn: p.stats.critOn ?? 20 });
@@ -928,8 +950,8 @@ export class Zone {
     const c = p.char;
     p.dead = true; c.hp = 0; p.path = []; p.target = null; p.dir = null; p.etats = {};
     c.deaths = (c.deaths ?? 0) + 1;
-    // Les objets de quête (ITEMS[id].quest) restent sur le défunt : on ne perd pas l'histoire en mourant.
-    const keep = (id) => !!ITEMS[id]?.quest;
+    // Les objets de quête (ITEMS[id].quest) et la besace restent sur le défunt : on ne perd pas l'histoire en mourant.
+    const keep = (id) => !!ITEMS[id]?.quest || enBesace(id);
     const items = DEATH.dropInventory ? Object.fromEntries(Object.entries(c.inventory).filter(([id]) => !keep(id))) : {};
     const gold = DEATH.dropGold ? c.gold : 0;
     if (DEATH.dropInventory) c.inventory = Object.fromEntries(Object.entries(c.inventory).filter(([id]) => keep(id)));
@@ -1324,9 +1346,41 @@ export class Zone {
   // ---------------------------------------------------------------- butin
   // Dépouille (d'un joueur : owner ; d'un monstre : opts.monster). Ce qu'elle contient se transfère objet par objet.
   dropLoot(x, y, gold, items, label, owner, lifetime, opts = {}) {
-    const l = { id: `l${nextId++}`, x, y, gold, items, label, owner, ownerUntil: this.time + DEATH.ownerOnlySeconds, expiresAt: this.time + lifetime, corpse: true, monster: opts.monster ?? null, cls: opts.cls ?? null };
+    const l = { id: `l${nextId++}`, x, y, gold, items, label, owner, ownerUntil: this.time + DEATH.ownerOnlySeconds, expiresAt: this.time + lifetime, corpse: opts.corpse ?? true, monster: opts.monster ?? null, cls: opts.cls ?? null };
     this.loot.set(l.id, l);
     return l;
+  }
+
+  // Sac en grille : la disposition est réparée à chaque envoi de la fiche (shared/inventaire.js). Ce qui ne tient
+  // plus dans la grille (récompense de quête dans un sac plein, vieille sauvegarde) est posé à terre, aux pieds du joueur.
+  syncBag(p) {
+    const reste = ranger(p.char);
+    const ids = Object.keys(reste);
+    if (!ids.length) return;
+    for (const id of ids) {
+      p.char.inventory[id] -= reste[id];
+      if (p.char.inventory[id] <= 0) delete p.char.inventory[id];
+    }
+    this.dropAtFeet(p, reste);
+  }
+
+  dropAtFeet(p, items) {
+    const names = Object.entries(items).map(([id, n]) => `${n > 1 ? `${n} × ` : ''}${ITEMS[id]?.name ?? id}`);
+    this.dropLoot(p.x + 0.4, p.y + 0.4, 0, { ...items }, 'Posé à terre', p.char.name, DEATH.corpseLifetime, { corpse: false });
+    this.log(p, `Votre sac est plein : ${names.join(', ')} ${names.length > 1 ? 'sont posés' : 'est posé'} à vos pieds.`, 'warn');
+  }
+
+  // Objet donné par l'histoire (quête, dialogue) : il ne se perd jamais. S'il ne tient pas dans la grille,
+  // il est posé à vos pieds ; le poids, lui, n'empêche rien (on avance seulement plus lentement).
+  giveItem(p, id, n) {
+    const k = ajouter(p.char, id, n);
+    if (k < n) this.dropAtFeet(p, { [id]: n - k });
+    return k;
+  }
+
+  // Le sac a changé : les fenêtres de fouille et de commerce ouvertes se mettent à jour.
+  refreshOpenWindows(p) {
+    if (p.openShop) this.sendShop(p, p.openShop);
   }
 
   lootEmpty(l) { return !l.gold && !Object.values(l.items).some((n) => n > 0); }
@@ -1358,30 +1412,50 @@ export class Zone {
     if (!l || p.openLoot !== l.id) return;
     if (dist(p, l) > LOOT_REACH) return this.sendContainer(p, null);
     const item = String(msg.item ?? '');
-    const c = p.char, moved = [];
+    const c = p.char, moved = [], refus = [];
     if (take) {
-      const ids = item === 'tout' ? ['or', ...Object.keys(l.items)] : [item];
+      // Le sac en grille et le poids décident : on prend ce qui tient, le reste demeure dans la dépouille.
+      // at : la case visée en glissant l'objet vers le sac (sinon, la première place libre).
+      const at = item !== 'tout' ? cellOf(msg.at) : null;
+      const ids = item === 'tout' ? ['or', ...Object.keys(l.items).sort((a, b) => enBesace(b) - enBesace(a))] : [item];
       for (const id of ids) {
-        if (id === 'or') { if (l.gold) { c.gold += l.gold; moved.push(`${l.gold} po`); l.gold = 0; } continue; }
+        if (id === 'or') {
+          if (!l.gold) continue;
+          const k = Math.min(l.gold, orTient(c));
+          if (k < l.gold) refus.push(k ? `vous n’emportez que ${k} po sur ${l.gold} : l’or pèse (50 pièces par livre).` : 'trop lourd pour emporter cet or (50 pièces par livre).');
+          if (k) { c.gold += k; l.gold -= k; moved.push(`${k} po`); }
+          continue;
+        }
         const n = l.items[id] ?? 0;
         if (n <= 0) continue;
-        c.inventory[id] = (c.inventory[id] ?? 0) + n;
-        delete l.items[id];
-        moved.push(`${n > 1 ? `${n} × ` : ''}${ITEMS[id]?.name ?? id}`);
+        const k = combienTient(c, id, n, at);
+        if (k) ajouter(c, id, k, at);
+        if (k < n) refus.push(refusAjout(c, id) ?? `${ITEMS[id]?.name ?? id} : pas de place pour tout.`);
+        if (!k) continue;
+        l.items[id] = n - k;
+        if (!l.items[id]) delete l.items[id];
+        moved.push(`${k > 1 ? `${k} × ` : ''}${ITEMS[id]?.name ?? id}`);
       }
       if (moved.length) this.log(p, `Vous prenez : ${moved.join(', ')}.`, 'loot');
+      for (const r of refus) this.log(p, r.charAt(0).toUpperCase() + r.slice(1), 'warn');
     } else {
       const n = c.inventory[item] ?? 0;
       if (n <= 0 || !ITEMS[item]) return;
       if (ITEMS[item].quest) return this.log(p, `${ITEMS[item].name} : vous préférez le garder.`, 'warn');
-      l.items[item] = (l.items[item] ?? 0) + n;
-      delete c.inventory[item];
-      this.log(p, `Vous déposez : ${n > 1 ? `${n} × ` : ''}${ITEMS[item].name}.`, 'loot');
+      // i : la pile déposée (glissée depuis la grille), sinon tout ce qu'on a de cet objet.
+      const i = Number.isInteger(msg.i) ? msg.i : -1;
+      const pile = c.bag?.items?.[i]?.id === item ? c.bag.items[i].n : n;
+      const k = retirer(c, item, pile, i);
+      l.items[item] = (l.items[item] ?? 0) + k;
+      this.log(p, `Vous déposez : ${k > 1 ? `${k} × ` : ''}${ITEMS[item].name}.`, 'loot');
       l.expiresAt = Math.max(l.expiresAt, this.time + DEATH.corpseLifetime); // ce qu'on y laisse ne disparaît pas aussitôt
     }
     this.sendSelf(p);
     this.refreshContainer(l);
-    if (this.lootEmpty(l)) for (const q of this.players.values()) if (q.openLoot === l.id) this.sendContainer(q, null);
+    if (this.lootEmpty(l)) {
+      for (const q of this.players.values()) if (q.openLoot === l.id) this.sendContainer(q, null);
+      if (!l.corpse) this.loot.delete(l.id); // un tas posé à terre disparaît une fois vide (une dépouille reste)
+    }
   }
 
   // ---------------------------------------------------------------- commerce et réputation
@@ -1455,17 +1529,20 @@ export class Zone {
       const price = buyPrice(item, rep);
       if (price == null) return;
       if (c.gold < price) return this.log(p, `${name} : il vous faut ${price} po (vous en avez ${c.gold}).`, 'warn');
+      // Le sac doit pouvoir le recevoir (place dans la grille, poids) ; l'or payé allège d'autant.
+      const at = cellOf(msg.at);
       c.gold -= price;
+      const no = refusAjout(c, item, 1, at);
+      if (no) { c.gold += price; return this.log(p, no, 'warn'); }
       stock[item] -= 1;
-      c.inventory[item] = (c.inventory[item] ?? 0) + 1;
+      ajouter(c, item, 1, at);
       this.log(p, `Vous achetez : ${name} (−${price} po).`, 'loot');
     } else {
       if (!((c.inventory[item] ?? 0) > 0)) return;
       const no = sellRefusal(key, item);
       if (no) return this.log(p, no, 'warn');
       const price = sellPrice(item, rep);
-      c.inventory[item] -= 1;
-      if (c.inventory[item] <= 0) delete c.inventory[item];
+      retirer(c, item, 1, Number.isInteger(msg.i) ? msg.i : -1);
       stock[item] = (stock[item] ?? 0) + 1; // ce qu'on lui vend, il le revend
       c.gold += price;
       this.log(p, `Vous vendez : ${name} (+${price} po).`, 'loot');
@@ -1580,6 +1657,7 @@ export class Zone {
   }
 
   sendSelf(p) {
+    this.syncBag(p);
     p.send({ t: 'self', id: p.id, char: p.char, stats: p.stats, dead: p.dead });
   }
 
