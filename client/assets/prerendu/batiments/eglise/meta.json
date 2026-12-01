@@ -1,16 +1,18 @@
 {
  "id": "eglise",
  "exterieur": {
-  "left": -256.0,
-  "top": 376.0,
-  "width": 920,
-  "height": 800
+  "left": -223.0,
+  "top": 395.0,
+  "width": 672,
+  "height": 741,
+  "rogne": true
  },
  "interieur": {
-  "left": -256.0,
-  "top": 376.0,
-  "width": 920,
-  "height": 800
+  "left": -216.0,
+  "top": 642.0,
+  "width": 648,
+  "height": 493,
+  "rogne": true
  },
  "lore": [
   "registre"

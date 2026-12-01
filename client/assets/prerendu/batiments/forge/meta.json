@@ -1,16 +1,18 @@
 {
  "id": "forge",
  "exterieur": {
-  "left": -27.0,
-  "top": 927.0,
-  "width": 638,
-  "height": 426
+  "left": -23.0,
+  "top": 935.0,
+  "width": 430,
+  "height": 411,
+  "rogne": true
  },
  "interieur": {
-  "left": -27.0,
-  "top": 927.0,
-  "width": 638,
-  "height": 426
+  "left": -2.0,
+  "top": 1048.0,
+  "width": 388,
+  "height": 299,
+  "rogne": true
  },
  "ombre": {
   "left": -3.0,

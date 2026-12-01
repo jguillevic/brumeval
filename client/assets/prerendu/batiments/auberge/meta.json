@@ -1,16 +1,18 @@
 {
  "id": "auberge",
  "exterieur": {
-  "left": -745.0,
-  "top": 478.0,
-  "width": 862,
-  "height": 602
+  "left": -741.0,
+  "top": 543.0,
+  "width": 522,
+  "height": 531,
+  "rogne": true
  },
  "interieur": {
-  "left": -745.0,
-  "top": 478.0,
-  "width": 862,
-  "height": 602
+  "left": -706.0,
+  "top": 752.0,
+  "width": 452,
+  "height": 323,
+  "rogne": true
  },
  "ombre": {
   "left": -707.0,
