@@ -30,7 +30,7 @@ export const VOLUMES = {
   musique: 0.38, // toutes les musiques
   effets: 0.85, // bruitages de jeu (coups, soins…)
   ambiance: 0.9, // tout l'environnement sonore
-  vent: 0.22, pluie: 0.06, feu: 0.5, forge: 0.5, cloche: 0.55, puits: 0.55,
+  essieu: 0.5, vent: 0.22, pluie: 0.06, feu: 0.5, forge: 0.5, cloche: 0.55, puits: 0.55,
   auberge: 0.32, marche: 0.26, fontaine: 0.07, luth: 0.22, corbeaux: 0.22, chouette: 0.16, loups: 0.13, pas: 0.16, porte: 0.45,
   reverb: 0.22, // part de réverbération (cloche, forge, bêtes au loin)
 };
@@ -185,6 +185,22 @@ export function synthAnvil(ctx, out, t, { gain = 1, noise, f = 1040 } = {}) {
 export function synthQuench(ctx, out, t, { gain = 1, noise }) {
   noiseBurst(ctx, noise, out, t, { freq: 4200, q: 0.6, peak: 0.25 * gain, att: 0.04, dur: 2.4, freqTo: 2400 });
   noiseBurst(ctx, noise, out, t + 0.05, { type: 'lowpass', freq: 500, q: 0.5, peak: 0.12 * gain, att: 0.05, dur: 1.2 });
+}
+// Essieu de la charrette d'Aubin : frottement de bois sec, un grincement qui monte puis redescend, à chaque tour de roue.
+export function synthAxle(ctx, out, t, { gain = 1, noise } = {}) {
+  const squeak = (at, len, f0, f1) => {
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0, at); o.frequency.linearRampToValueAtTime(f1, at + len * 0.6); o.frequency.linearRampToValueAtTime(f0 * 0.92, at + len);
+    const j = ctx.createOscillator(); j.frequency.value = rand(23, 31); const jg = ctx.createGain(); jg.gain.value = f0 * 0.05; j.connect(jg).connect(o.frequency);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f1 * 1.6; bp.Q.value = 3.5;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.16 * gain, at + 0.08);
+    g.gain.setValueAtTime(0.16 * gain, at + len * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+    o.connect(bp).connect(g).connect(out); o.start(at); o.stop(at + len + 0.05); j.start(at); j.stop(at + len + 0.05);
+  };
+  const f = rand(380, 460);
+  squeak(t, rand(0.45, 0.6), f, f * 1.35);
+  squeak(t + rand(0.75, 0.95), rand(0.4, 0.55), f * 0.95, f * 1.28);
+  if (noise) noiseBurst(ctx, noise, out, t, { type: 'lowpass', freq: 260, peak: 0.08 * gain, att: 0.05, dur: 1.4 }); // les roues sur la terre
 }
 // Chouette hulotte : « hou… hou-hou-houuu ».
 export function synthOwl(ctx, out, t, { gain = 1 } = {}) {
@@ -518,6 +534,9 @@ class SoundEngine {
 
   // ---------------------------------------------------------------- auditeur
   // Appelé à chaque état du serveur : position du joueur, bâtiment où il se trouve (ou null), contexte.
+  // Presque mort (moins d'un quart des PV) : l'essieu de la charrette se rapproche (voir tick).
+  setDanger(on) { this.danger = !!on; }
+
   setListener(x, y, space, { hour, period, npcs, world } = {}) {
     const L = this.L;
     const prevSpace = L.space;
@@ -653,6 +672,17 @@ class SoundEngine {
           (out, t) => playBuffer(c, out, t, this.buf.corbeaux, { rate: rand(0.82, 1.05), offset: pick([0, 0, 1.2]), dur: rand(1.6, 3.6) }));
         this.dbg.events.corbeaux = (this.dbg.events.corbeaux ?? 0) + 1;
       }
+    }
+    // La charrette d'Aubin, la nuit hors les murs : on l'entend avant de la voir.
+    const aubin = this.npcs.find((n) => n.key === 'aubin' || n.id === 'n_aubin');
+    if (aubin && due('essieu', 1.6, 2.6)) {
+      this.oneShot({ x: aubin.x, y: aubin.y, space: null }, { ref: 6, max: 46, gain: VOLUMES.essieu, reverb: 0.4 },
+        (out, t) => synthAxle(c, out, t, { noise: this.noise }));
+    }
+    // Presque mort : l'essieu grince tout près, dans le dos (« c'est moi que vous entendez venir »).
+    if (this.danger && due('essieuDanger', 5, 9)) {
+      this.oneShot({ x: L.x + rand(-2, 2), y: L.y + 2.5, space: L.space }, { ref: 4, max: 20, gain: VOLUMES.essieu * 1.2, reverb: 0.5 },
+        (out, t) => synthAxle(c, out, t, { noise: this.noise }));
     }
     // Nuit : chouettes, et des loups au nord (la forêt).
     if (p === 'nuit' && due('chouette', 14, 34)) {

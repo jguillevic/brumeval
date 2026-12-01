@@ -170,6 +170,10 @@ export class QuestSystem {
       } else if (e.chapter) { // écran de chapitre : [numéro, titre]
         c.chapter = e.chapter[0];
         p.send({ t: 'chapter', n: e.chapter[0], title: e.chapter[1] });
+      } else if (e.die) { // monter dans la charrette d'Aubin : la mort habituelle, annoncée par la scène
+        this.zone.log(p, e.die, 'story');
+        this.zone.killPlayer(p);
+        return;
       } else if (e.communion) { // gorgée coupée de cendre : nombre, ou clé de shared/communion.js (COMMUNION)
         this.zone.addCommunion(p, typeof e.communion === 'number' ? e.communion : (COMMUNION[e.communion] ?? 0));
       } else if (e.rest) { // repos long ailleurs qu'à l'église ; cost : prix payé seulement si l'on dort vraiment

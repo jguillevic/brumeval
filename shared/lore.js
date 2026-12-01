@@ -242,6 +242,29 @@ export const NPCS = {
       { text: 'Quand la cendre tombe, c\'est que maman pense à moi.' },
     ],
   },
+  aubin: {
+    name: 'Le garçon à la charrette', title: '', look: { body: 0x3a3430, head: 0xb8a898, small: true, hood: true },
+    // On ne le voit que la nuit, hors les murs ; le jour, personne ne sait où il est.
+    schedule: [[21, 30, 'ronde'], [6, 21, 'cache']], wander: 0,
+    patrol: ['porte_ouest_dehors', 'gibet_route', 'chemin_ouest', 'ruines_porte', 'porte_sud_dehors'],
+    greet: [
+      { cond: (c) => c.done('tablier'), text: "Il a repris le tablier ? … Bien. Il était trop grand. Tu veux monter ? Il reste de la place." },
+      { text: "Tu veux monter ? Il reste de la place. Il reste toujours de la place." },
+    ],
+    topics: [
+      { id: 'qui', label: 'Qui es-tu ?', text: "Celui qui ramène. Le dernier mort de l'an six. Quand vous tombez, vous autres, c'est moi que vous entendez venir.", sets: 'aubin_parle', does: [{ communion: 5 }],
+        after: "(Sa voix a un goût de cendre. Vous l'avez dans la bouche, maintenant.)" },
+      { id: 'pere', label: 'Ton père t\'attend.', cond: (c) => c.flag('aubin') || c.quest('tablier'),
+        text: "Il ne m'attend pas. Il forge. Il compte ses coups. Dis-lui… non. Ne lui dis rien. Il répondrait, lui aussi.", sets: 'aubin_parle' },
+      { id: 'monter', label: 'Monter dans la charrette', text: "(Il se pousse pour vous faire de la place. Le bois est froid. Les chevaux ne bougent pas, et pourtant la route défile.)",
+        does: [{ die: "La charrette vous ramène, comme tous les autres. Vous rouvrez les yeux sous la flamme." }] },
+    ],
+    barks: [
+      { text: '(L\'essieu grince. Il ne le graisse jamais.)' },
+      { text: 'Hue. Hue donc.' },
+      { cond: (c) => c.hpLow, text: 'Bientôt. Il reste de la place.' },
+    ],
+  },
   bertil: {
     name: 'Vieux Bertil', title: 'ancien fossoyeur', look: { body: 0x4a4436, head: 0xa89a80, bent: true },
     schedule: [[0, 24, 'cimetiere']], wander: 0.5,

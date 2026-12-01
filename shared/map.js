@@ -257,6 +257,9 @@ const PLACES = {
   marche: { x: 62.5, y: 70.5 }, place: { x: 65.5, y: 70.8 }, echoppe: { x: 70.5, y: 61.5 },
   porte_nord: { x: 64.5, y: 39.6 }, porte_sud: { x: 64.5, y: 92.5 }, porte_est: { x: 95.5, y: 65.5 }, porte_ouest: { x: 34.6, y: 65.5 },
   fontaine: { x: 65.8, y: 72.5 }, parvis: { x: 55.5, y: 60.5 },
+  // Tournée de nuit de la charrette d'Aubin, hors les murs (porte ouest, gibet, ruines du Glas, porte sud).
+  porte_ouest_dehors: { x: 31.5, y: 65.5 }, gibet_route: { x: 27.5, y: 66.5 }, chemin_ouest: { x: 21.5, y: 66.5 },
+  ruines_porte: { x: 42.5, y: 101.5 }, porte_sud_dehors: { x: 64.5, y: 96.5 },
 };
 // Rondes des gardes (points de passage, cases franchissables).
 const PATROLS = [
