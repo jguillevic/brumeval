@@ -94,6 +94,21 @@ svg { display: block; }
     radial-gradient(ellipse at center, #1c1814 0%, #0a0807 80%);
 }
 .lobby-card { width: min(780px, 100%); margin: auto; }
+/* Petit bouton son de l'écran titre (musique et effets / effets seuls / muet). */
+.title-sound {
+  position: fixed; z-index: 11; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right));
+  display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px 0 8px; border-radius: 18px;
+  font: 600 12px/1 var(--f-title); letter-spacing: 0.05em; color: #ecd9a6; text-shadow: 0 1px 1px #000;
+  background: rgba(26, 18, 10, 0.78); border: 1px solid #8a6a30; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+.title-sound:hover { border-color: var(--gold-hi); color: #fff0c8; }
+.title-sound i { display: inline-flex; width: 18px; height: 18px; }
+.title-sound i svg { width: 100%; height: 100%; }
+.title-sound[data-mode=muet] { color: #a89878; }
+.title-sound[data-mode=muet] i { opacity: 0.55; }
+.title-sound[data-mode=muet] i::after { content: ''; position: absolute; width: 20px; height: 2px; background: var(--ink-red, #a3332b); transform: translate(-1px, 8px) rotate(-40deg); }
+.title-sound i { position: relative; }
+@media (max-width: 520px) { .title-sound .lbl { display: none; } .title-sound { padding: 0 9px; } }
 .title-block { text-align: center; padding: 18px 8px 10px; }
 .title-crest {
   width: 64px; height: 46px; margin: 0 auto 2px; opacity: 0.9;

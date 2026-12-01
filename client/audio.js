@@ -33,7 +33,10 @@ export const VOLUMES = {
   vent: 0.22, pluie: 0.06, feu: 0.5, forge: 0.5, cloche: 0.55, puits: 0.55,
   auberge: 0.32, marche: 0.26, fontaine: 0.07, luth: 0.22, corbeaux: 0.22, chouette: 0.16, loups: 0.13, pas: 0.16, porte: 0.45,
   reverb: 0.22, // part de réverbération (cloche, forge, bêtes au loin)
+  interface: 0.7, // bruitages d'interface (boutons, panneaux, onglets…), sous les effets
 };
+// Intervalle minimal entre deux mêmes bruitages d'interface (ms) : pas de survol en rafale.
+const UI_GAP = { survol: 90, clic: 50, onglet: 80, choix: 60, ouvrir: 120, fermer: 120, parchemin: 200, emplacement: 60, creation: 2000 };
 const FADE = 3.5; // fondu enchaîné entre deux musiques (s)
 
 // Musiques : durée exacte de la boucle (s), gain propre (pistes déjà égalisées en sonie).
@@ -43,6 +46,8 @@ const MUSIC = {
   exploration: { url: urlExploration, loop: 108.0000, gain: 0.95 },
   ruines: { url: urlRuines, loop: 86.8172, gain: 1 },
   combat: { url: urlCombat, loop: 60.0004, gain: 0.9 },
+  // Écran titre (accueil, création, « Continuer ») : le thème sombre des ruines, qu'on ne réentend qu'au Glas.
+  titre: { url: urlRuines, loop: 86.8172, gain: 0.9 },
 };
 const SAMPLES = { vent: urlVent, feu: urlFeu, corbeaux: urlCorbeaux, treuil: urlTreuil, porte: urlPorte, or: urlOr, niveau: urlNiveau, soin: urlSoin, pas1: urlPas1, pas2: urlPas2, pas3: urlPas3, pas4: urlPas4 };
 const LOOPS = { vent: 30, feu: 4 }; // échantillons en boucle : durée exacte
@@ -294,7 +299,7 @@ class SoundEngine {
     this.npcs = [];
     this.period = 'jour';
     this.lastHour = null;
-    this.dbg = { tolls: [], strikes: 0, lastStrikeGain: 0, events: {} };
+    this.dbg = { tolls: [], strikes: 0, lastStrikeGain: 0, events: {}, ui: {} };
   }
 
   // À appeler lors d'un geste de l'utilisateur (règle des navigateurs).
@@ -611,6 +616,7 @@ class SoundEngine {
   tick() {
     const c = this.ctx;
     if (!c || c.state !== 'running' || this.mode === 'muet') return;
+    if (!this.L.init) return; // écran titre : pas encore de monde autour de l'auditeur (seulement le vent)
     const now = c.currentTime, L = this.L, p = this.period, day = p === 'jour' || p === 'aube';
     const outside = L.space === null;
     const due = (k, lo, hi) => {
@@ -791,6 +797,83 @@ class SoundEngine {
         }
         break;
     }
+  }
+
+  // ---------------------------------------------------------------- bruitages d'interface
+  // Discrets, de la même matière que l'interface : cuir, parchemin, métal doré, petite cloche. Passent par le bus des
+  // effets (donc par le réglage du son). Un même son ne se rejoue pas avant UI_GAP ms (survol en rafale, doubles clics).
+  ui(name) {
+    if (!this.ctx || this.mode === 'muet') return;
+    const nowMs = performance.now(), gap = UI_GAP[name] ?? 40;
+    this.uiAt ??= {};
+    if (nowMs - (this.uiAt[name] ?? -1e9) < gap) return;
+    this.uiAt[name] = nowMs;
+    const c = this.ctx, t = c.currentTime + 0.005, nz = this.noise;
+    const out = c.createGain(); out.gain.value = VOLUMES.interface; out.connect(this.sfxBus);
+    const wet = (v) => { const g = c.createGain(); g.gain.value = v; g.connect(out); g.connect(this.reverbIn); return g; };
+    switch (name) {
+      case 'survol': // un effleurement de métal doré, à peine
+        partial(c, out, t, rand(3000, 3300), 0.018, 0.05);
+        noiseBurst(c, nz, out, t, { type: 'highpass', freq: 5000, q: 0.7, peak: 0.02, dur: 0.025 });
+        break;
+      case 'clic': // bouton de cuir pressé, petite agrafe dorée
+        noiseBurst(c, nz, out, t, { type: 'lowpass', freq: 1100, q: 0.8, peak: 0.16, dur: 0.05 });
+        partial(c, out, t + 0.004, rand(1850, 1950), 0.035, 0.09);
+        partial(c, out, t + 0.004, 2870, 0.015, 0.06);
+        break;
+      case 'onglet': // une page qu'on tourne
+        noiseBurst(c, nz, out, t, { freq: 2600, q: 0.9, peak: 0.1, att: 0.015, dur: 0.11, freqTo: 1300 });
+        noiseBurst(c, nz, out, t + 0.05, { type: 'highpass', freq: 3500, q: 0.6, peak: 0.04, dur: 0.05 });
+        break;
+      case 'choix': // petite cloche claire (classe, portrait, espèce, historique)
+        synthBell(c, wet(0.25), t, { f: rand(870, 890), gain: 0.07, cracked: 0, length: 0.22 });
+        noiseBurst(c, nz, out, t, { type: 'lowpass', freq: 900, peak: 0.08, dur: 0.04 });
+        break;
+      case 'ouvrir': // cuir qui se déplie, couverture qu'on ouvre
+        noiseBurst(c, nz, out, t, { type: 'lowpass', freq: 1500, q: 0.7, peak: 0.13, att: 0.03, dur: 0.2, freqTo: 500 });
+        partial(c, out, t + 0.02, 150, 0.09, 0.12);
+        partial(c, out, t + 0.03, 2350, 0.012, 0.07);
+        break;
+      case 'fermer': // la couverture retombe : choc mat et court
+        noiseBurst(c, nz, out, t, { type: 'lowpass', freq: 800, q: 0.7, peak: 0.14, dur: 0.08 });
+        partial(c, out, t, 115, 0.12, 0.1);
+        break;
+      case 'parchemin': // le rouleau qu'on déroule, ou une page des écrits
+        noiseBurst(c, nz, out, t, { freq: 2200, q: 0.7, peak: 0.08, att: 0.06, dur: 0.32, freqTo: 4200 });
+        noiseBurst(c, nz, out, t + 0.12, { freq: 3600, q: 1.2, peak: 0.05, att: 0.02, dur: 0.14, freqTo: 2400 });
+        noiseBurst(c, nz, out, t + 0.02, { type: 'lowpass', freq: 400, peak: 0.07, dur: 0.1 });
+        break;
+      case 'replique': // la plume sur le papier
+        noiseBurst(c, nz, out, t, { freq: 4200, q: 2, peak: 0.05, att: 0.01, dur: 0.07, freqTo: 2600 });
+        partial(c, out, t, 660, 0.025, 0.12, 'triangle');
+        break;
+      case 'prendre': // l'objet glisse dans la bourse : cuir et cliquetis
+        noiseBurst(c, nz, out, t, { type: 'lowpass', freq: 1800, q: 0.7, peak: 0.12, att: 0.01, dur: 0.09 });
+        partial(c, out, t + 0.05, rand(1500, 1700), 0.035, 0.1);
+        partial(c, out, t + 0.09, rand(2200, 2400), 0.025, 0.08);
+        break;
+      case 'deposer': // posé dans la dépouille : plus bas, plus sourd
+        noiseBurst(c, nz, out, t, { type: 'lowpass', freq: 700, q: 0.7, peak: 0.15, att: 0.008, dur: 0.1 });
+        partial(c, out, t + 0.01, 210, 0.08, 0.1);
+        break;
+      case 'emplacement': // l'emplacement de la barre : un cran de métal
+        partial(c, out, t, rand(2050, 2150), 0.04, 0.06);
+        partial(c, out, t, 3350, 0.015, 0.04);
+        noiseBurst(c, nz, out, t, { type: 'highpass', freq: 2800, q: 0.7, peak: 0.05, dur: 0.02 });
+        break;
+      case 'creation': { // création du personnage : accord de cloches et tambour, solennel
+        const o = wet(0.6);
+        const k = c.createOscillator(); k.frequency.setValueAtTime(80, t); k.frequency.exponentialRampToValueAtTime(38, t + 0.7);
+        const g = c.createGain(); env(g, t, 0.35, 0.004, 0.9); k.connect(g).connect(o); k.start(t); k.stop(t + 0.95);
+        synthBell(c, o, t + 0.05, { f: 196, gain: 0.3, cracked: 0.3, length: 0.8, noise: nz });
+        synthBell(c, o, t + 0.45, { f: 293.66, gain: 0.2, cracked: 0.2, length: 0.7 });
+        synthBell(c, o, t + 0.85, { f: 392, gain: 0.16, cracked: 0.1, length: 0.7 });
+        break;
+      }
+      default: return;
+    }
+    setTimeout(() => out.disconnect(), 9000);
+    this.dbg.ui[name] = (this.dbg.ui[name] ?? 0) + 1;
   }
 
   // ---------------------------------------------------------------- débogage (?debug)
