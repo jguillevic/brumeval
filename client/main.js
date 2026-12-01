@@ -963,8 +963,8 @@ function closePanels() {
 }
 
 // ------------------------------------------------------------------ dialogues
-// Comme dans Baldur's Gate : la caméra se pose sur celui qui parle. Le PNJ parle (caméra sur lui) ; le joueur choisit
-// une réplique, qu'il dit en bulle (caméra sur lui), puis le PNJ répond (retour sur le PNJ) ; à la fin, retour au joueur.
+// Comme dans Baldur's Gate : la caméra se pose sur le PNJ qui parle. Le joueur choisit une réplique, qu'il dit en bulle
+// (la caméra reste sur le PNJ), puis le PNJ répond ; à la fin, retour au joueur.
 // Dialogue obligatoire (m.locked, ex. le réveil) : on ne peut ni le fermer ni bouger tant qu'il attend une réponse.
 const SPEAK_DELAY = 850; // ms pendant lesquels on voit le joueur dire sa réplique avant la réponse du PNJ
 function hideDialogue() {
@@ -978,7 +978,6 @@ function hideDialogue() {
 function speak(label, send) {
   const box = $('#dialogue');
   box.querySelectorAll('.dlg-topics button').forEach((b) => { b.disabled = true; });
-  game.scene?.focusOn(null);
   if (!/^[([]/.test(label)) game.scene?.showBark(game.myId, label); // une action entre parenthèses ne se dit pas
   game.spokeAt = performance.now();
   send();

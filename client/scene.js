@@ -97,8 +97,12 @@ class WorldScene extends Phaser.Scene {
       this.cameras.main.setSize(w, h);
       this.uiCam.setSize(w, h);
       this.makeDarkness();
-      this.applyFollowOffset();
+      // Pendant un dialogue, la fenêtre change de taille avec l'écran : on recalcule la place de celui qui parle.
+      if (this.followed) this.focusOn(this.focusId); else this.applyFollowOffset();
     });
+    // Idem quand la fenêtre de dialogue s'ouvre, se ferme ou change de hauteur (texte, portrait, polices chargées).
+    const dlg = document.getElementById('dialogue');
+    if (dlg && window.ResizeObserver) new ResizeObserver(() => { if (this.followed) this.focusOn(this.focusId); }).observe(dlg);
     this.ready = true;
     if (this.pending) this.applyState(this.pending);
   }
@@ -576,30 +580,53 @@ class WorldScene extends Phaser.Scene {
     }
   }
 
-  // Dialogue façon Baldur's Gate : la caméra glisse vers celui qui parle (PNJ ou joueur), puis revient au personnage.
+  // Dialogue façon Baldur's Gate : la caméra glisse vers le PNJ qui parle, puis revient au personnage.
   // id : vue à suivre ; null (ou vue absente) : retour au personnage du joueur.
   // startFollow de Phaser recentre la caméra d'un coup : on fait d'abord un vrai travelling (pan, accéléré puis
   // ralenti), et l'on ne reprend le suivi qu'une fois arrivé, quand le recentrage ne se voit plus.
   focusOn(id) {
-    const v = (id && this.views.get(id)) || this.views.get(this.myId);
-    if (!v || !this.followed || this.focusId === (v === this.views.get(this.myId) ? null : id)) return;
-    this.focusId = v === this.views.get(this.myId) ? null : id;
+    const me = this.views.get(this.myId);
+    const v = (id && this.views.get(id)) || me;
+    if (!v || !this.followed) return;
+    const focusId = v === me ? null : id;
     const cam = this.cameras.main;
-    this.applyFollowOffset();
-    const off = cam.followOffset;
-    const x = v.container.x - off.x, y = v.container.y - off.y;
+    const oy = this.followOffsetY();
+    // Même personne, même cadrage (la fenêtre de dialogue n'a pas bougé) : rien à faire, le travelling en cours continue.
+    if (this.focusId === focusId && Math.abs(oy - cam.followOffset.y) < 2) return;
+    this.focusId = focusId;
+    cam.setFollowOffset(0, oy);
+    const x = v.container.x - cam.followOffset.x, y = v.container.y - cam.followOffset.y;
     const d = Math.hypot(x - cam.midPoint.x, y - cam.midPoint.y);
     cam.stopFollow();
-    const follow = () => { if (v.container.active) cam.startFollow(v.container, true, 0.12, 0.12); };
+    // startFollow remet le décalage à zéro s'il n'est pas redonné.
+    const follow = () => { if (v.container.active) cam.startFollow(v.container, true, 0.12, 0.12, 0, cam.followOffset.y); };
     if (d < 4) return follow();
     const ms = Math.min(1100, 450 + d * 1.2); // plus c'est loin, plus le glissement dure (sans traîner)
     cam.pan(x, y, ms, 'Sine.easeInOut', true, (_c, k) => { if (k === 1) follow(); });
   }
 
-  // Sur téléphone, le personnage est placé un peu au-dessus du centre : plus de place pour toucher vers le bas.
   applyFollowOffset() {
+    this.cameras.main.setFollowOffset(0, this.followOffsetY());
+  }
+
+  // Décalage vertical du suivi (unités du monde ; négatif : la personne suivie monte à l'écran).
+  // Sur téléphone, le personnage est placé un peu au-dessus du centre : plus de place pour toucher vers le bas.
+  // Pendant un dialogue, le PNJ qui parle est posé au milieu de l'espace libre entre le
+  // haut de l'écran (sous le portrait sur téléphone) et le haut de la fenêtre de dialogue, pour ne pas être caché.
+  followOffsetY() {
+    const cam = this.cameras.main, h = this.scale.height, z = cam.zoom;
     const touch = this.sys.game.device.input.touch;
-    this.cameras.main.setFollowOffset(0, touch ? -(this.scale.height * 0.1) / this.cameras.main.zoom : 0);
+    const box = document.getElementById('dialogue');
+    if (box && !box.classList.contains('hidden')) {
+      const view = this.game.canvas.getBoundingClientRect();
+      const bottom = box.getBoundingClientRect().top - view.top;
+      const hud = touch ? document.getElementById('portrait')?.getBoundingClientRect() : null;
+      const top = hud && hud.height ? hud.bottom - view.top : 0;
+      // La position suivie est aux pieds : on vise le milieu du corps (~60 px de haut, bulle et nom au-dessus).
+      const feet = Math.min(bottom - 12, (top + bottom) / 2 + 30 * z);
+      if (bottom > 40) return (feet - h / 2) / z;
+    }
+    return touch ? -(h * 0.1) / z : 0;
   }
 
   // Obscurité : une texture plein écran sur une seconde caméra, percée par les sources de lumière.
