@@ -855,12 +855,17 @@ body.touch #chat.open #chat-lines { max-height: 30vh; font-size: 14.5px; }
 body.touch #chat-input { font-size: 16px; min-height: 44px; }
 
 /* Barre d'action compacte en bas à droite (portée du pouce). */
-body.touch #hotbar { left: auto; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(34px + env(safe-area-inset-bottom, 0px)); transform: none; gap: 16px; }
-body.touch .slot { width: 60px; height: 60px; }
+/* Taille des boutons calculée pour que les 4 tiennent à droite du joystick (16 + 96 px, plus une marge) sans le chevaucher. */
+body.touch {
+  --slot-gap: 10px;
+  --slot: clamp(46px, calc((100vw - 152px - 3 * var(--slot-gap) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 4), 60px);
+}
+body.touch #hotbar { left: auto; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(34px + env(safe-area-inset-bottom, 0px)); transform: none; gap: var(--slot-gap); }
+body.touch .slot { width: var(--slot); height: var(--slot); }
 body.touch .slot .face { opacity: 0.95; }
 body.touch .slot { background: radial-gradient(circle at 50% 35%, rgba(59, 49, 40, 0.88) 0%, rgba(26, 20, 15, 0.86) 62%, rgba(12, 9, 7, 0.9) 100%) padding-box, var(--brass-ring) border-box; }
 body.touch .slot.auto, body.touch .slot .key { display: none; }
-body.touch .slot .name { width: 74px; font-size: 12px; }
+body.touch .slot .name { width: calc(var(--slot) + var(--slot-gap) + 4px); font-size: 11.5px; line-height: 1.05; }
 body.touch #rest-btn { left: auto; right: calc(14px + env(safe-area-inset-right, 0px)); transform: none; bottom: calc(126px + env(safe-area-inset-bottom, 0px)); font-size: 12.5px; padding: 0 12px; }
 body.touch #rest-btn:active { transform: translateY(1px); }
 
@@ -882,8 +887,18 @@ body.touch #chat.open ~ #joystick { display: none; }
 
 /* Menu sur téléphone : même panneau vertical, boutons plus grands, pas de raccourcis clavier. */
 body.touch #toggles kbd { display: none; }
+/* Sous le portrait (sans le recouvrir), sur toute la largeur et en deux colonnes : tout tient sans défiler. */
+body.touch #toggles {
+  top: var(--hud-top, 130px); left: calc(12px + env(safe-area-inset-left, 0px)); right: calc(12px + env(safe-area-inset-right, 0px));
+  width: auto; max-width: 480px; margin-left: auto;
+  max-height: calc(100% - var(--hud-top, 130px) - 12px - env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain;
+}
+body.touch #toggles.open { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 6px; }
+body.touch #toggles::before, body.touch #toggles .menu-sep { grid-column: 1 / -1; }
+body.touch #toggles::before { padding-bottom: 18px; }
+body.touch #toggles .menu-sep { margin: 2px 4px; }
 body.touch #toggles button {
-  min-height: 54px; padding: 6px 8px; font-size: 13.5px; color: #ecd9a6; border-color: rgba(138, 106, 48, 0.55);
+  min-height: 52px; padding: 6px 8px; font-size: 13.5px; color: #ecd9a6; border-color: rgba(138, 106, 48, 0.55);
   background: linear-gradient(180deg, rgba(61, 48, 32, 0.7), rgba(26, 18, 10, 0.8)); box-shadow: inset 0 1px 0 rgba(255, 226, 160, 0.14), inset 0 -2px 4px rgba(0, 0, 0, 0.5);
 }
 body.touch #toggles button.on { border-color: var(--gold); background: linear-gradient(180deg, rgba(122, 42, 28, 0.75), rgba(60, 16, 10, 0.85)); }
