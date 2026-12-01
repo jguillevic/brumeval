@@ -594,6 +594,7 @@ function renderHud() {
   const hpRatio = Math.max(0, c.hp / s.hpMax);
   $('#h-hp-fill').style.width = `${hpRatio * 100}%`;
   $('#portrait').classList.toggle('low', hpRatio > 0 && hpRatio <= 0.3);
+  audio.setDanger(hpRatio > 0 && hpRatio < 0.25); // l'essieu de la charrette d'Aubin se rapproche
   const lo = XP_TABLE[c.level - 1], hi = XP_TABLE[c.level] ?? lo;
   $('#h-xp-fill').style.width = `${hi > lo ? ((c.xp - lo) / (hi - lo)) * 100 : 100}%`;
   $('#portrait .bar.xp').title = `Expérience : ${c.xp}${s.nextXp ? ` / ${s.nextXp}` : ''}`;
