@@ -1,0 +1,101 @@
+// Commerce et réputation du bourg (façon Baldur's Gate). Données et fonctions pures, communes au serveur
+// (qui fait autorité : or, stock, distance, horaires) et au client (affichage des prix, libellé de la fiche).
+import { ITEMS } from './rules.js';
+
+// --- Réputation du bourg -------------------------------------------------------------------------
+// Une valeur par personnage (char.reputation), de 1 à 20, 10 au départ. Elle monte avec les quêtes accomplies,
+// l'aide apportée et l'aumône ; elle baisse avec les mauvais choix. Elle règle les prix et quelques répliques.
+export const REP_MIN = 1;
+export const REP_MAX = 20;
+export const REP_START = 10;
+export const reputationOf = (char) => Math.max(REP_MIN, Math.min(REP_MAX, Number.isInteger(char?.reputation) ? char.reputation : REP_START));
+
+const REP_LABELS = [
+  [3, 'Méprisé', 'On crache sur votre ombre. Les marchands ferment leur volet.'],
+  [6, 'Mal vu', 'On baisse la voix quand vous passez.'],
+  [11, 'Toléré', 'Un Rendu parmi d\'autres. On vous sert, sans plus.'],
+  [15, 'Respecté', 'On vous salue sur la place. Les prix s\'adoucissent.'],
+  [18, 'Estimé', 'Hugues vous compte sans hésiter. On vous garde la meilleure chandelle.'],
+  [REP_MAX, 'Héros de Cendrefort', 'On dit votre nom au Dernier Glas, et pas pour le maudire.'],
+];
+export function reputationLabel(rep) {
+  const r = Math.max(REP_MIN, Math.min(REP_MAX, rep));
+  const [, name, desc] = REP_LABELS.find(([max]) => r <= max);
+  return { name, desc };
+}
+
+// Coefficient des prix d'achat : 1 à 10 de réputation, plus cher en dessous, moins cher au-dessus
+// (de ×1,27 pour un méprisé à ×0,70 pour un héros).
+export const priceFactor = (rep) => 1 + (REP_START - Math.max(REP_MIN, Math.min(REP_MAX, rep))) * 0.03;
+// En dessous de ce seuil, aucun marchand du bourg ne vous ouvre sa boutique.
+export const SHOP_MIN_REP = 3;
+// Le butin se rachète bien moins cher qu'il ne se vend (40 % de sa valeur, ajusté par la réputation).
+export const RESALE = 0.4;
+// Plafond des gains d'aumône : la charité ne fait pas un héros.
+export const ALMS_MAX_REP = 13;
+export const ALMS_COST = 2;
+
+// --- Valeur des objets (en pièces d'or) ------------------------------------------------------------
+// Sans valeur : l'objet ne se vend pas (objets de quête, écrits).
+export const VALUE = {
+  potion_soins: 10,
+  chandelle: 3,
+  sel: 4,
+  pierre_aiguiser: 3,
+  clochette: 6,
+  dent_loup: 5,
+  os_grave: 8,
+  eclat_cloche: 12,
+};
+
+export function buyPrice(item, rep) {
+  const v = VALUE[item];
+  return v ? Math.max(1, Math.round(v * priceFactor(rep))) : null;
+}
+export function sellPrice(item, rep) {
+  const v = VALUE[item];
+  if (!v || ITEMS[item]?.quest) return null;
+  return Math.max(1, Math.min(buyPrice(item, rep) - 1, Math.floor((v * RESALE) / priceFactor(rep))));
+}
+
+// --- Marchands ------------------------------------------------------------------------------------
+// npc : clé du PNJ (shared/lore.js) ; place : le lieu de son emploi du temps où il commerce ;
+// stock : ce qu'il a en début de partie et vers quoi il revient (un objet de plus par jour de jeu et par article) ;
+// refuses : ce qu'il ne rachète pas.
+export const SHOPS = {
+  fennec: {
+    npc: 'fennec', place: 'echoppe', name: 'L\'échoppe de Fennec', day: true,
+    stock: { potion_soins: 3, chandelle: 6, sel: 4 },
+    refuses: ['eclat_cloche'],
+    refuseText: 'Ça ? Gardez-le. Je ne touche pas au bronze de là-haut.',
+  },
+  garin: {
+    npc: 'garin', place: 'forge', name: 'La forge de Garin',
+    stock: { pierre_aiguiser: 3, clochette: 3, potion_soins: 1 },
+    refuses: ['chandelle', 'sel'],
+    refuseText: 'Je suis forgeron, pas épicier.',
+  },
+};
+export const SHOP_REACH = 3;          // distance (cases) au marchand pour commercer
+export const RESTOCK_DAYS_MAX = 7;    // au-delà d'une semaine sans passer, le stock est simplement plein
+
+// Stock du jour : chaque jour écoulé, chaque article manquant revient d'une unité (ce que le joueur a vendu reste).
+export function restock(shop, state, today) {
+  const st = state ?? { day: today, stock: { ...shop.stock } };
+  const days = Math.min(RESTOCK_DAYS_MAX, Math.max(0, today - st.day));
+  for (let i = 0; i < days; i++) {
+    for (const [id, n] of Object.entries(shop.stock)) if ((st.stock[id] ?? 0) < n) st.stock[id] = (st.stock[id] ?? 0) + 1;
+  }
+  st.day = Math.max(st.day, today);
+  return st;
+}
+
+// Le marchand rachète-t-il cet objet ? (null si oui, sinon la raison)
+export function sellRefusal(shopKey, item) {
+  const shop = SHOPS[shopKey];
+  if (!ITEMS[item]) return 'Objet inconnu.';
+  if (ITEMS[item].quest) return `${ITEMS[item].name} : vous préférez le garder.`;
+  if (!VALUE[item]) return `${ITEMS[item].name} : personne n'en donnerait rien.`;
+  if (shop.refuses?.includes(item)) return shop.refuseText;
+  return null;
+}

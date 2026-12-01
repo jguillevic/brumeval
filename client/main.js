@@ -12,6 +12,7 @@ import { icon, uiIcon } from './icons.js';
 import { drawPortrait } from './ui-portrait.js';
 import { focusPosition, npcPortraitId, portraitChoices, portraitEntry, portraitFallback, portraitImg, portraitUrl } from './ui-portraits.js';
 import { sheetHtml } from './ui-sheet.js';
+import { createShopUi } from './ui-commerce.js';
 import { audio, themeFor } from './audio.js';
 import { installJoystick, installKeyboardMove } from './clavier.js';
 import { createPauseUi } from './pause-ui.js';
@@ -485,6 +486,7 @@ net.handlers.self = (m) => {
   $('#death').classList.toggle('hidden', !m.dead);
   renderHud();
   renderLoot(); // le sac change : la fenêtre de transfert aussi
+  shopUi.render(); // et celle du commerce
 };
 net.handlers.state = (m) => {
   game.state = m;
@@ -538,6 +540,9 @@ net.handlers.container = (m) => {
   $('#loot').classList.remove('hidden');
   renderLoot();
 };
+// Fenêtre de commerce (Fennec, Garin) : client/ui-commerce.js.
+const shopUi = createShopUi({ net, game, $ });
+net.handlers.shop = (m) => { if (!m.closed && game.loot) closeLoot(true); shopUi.onMessage(m); };
 // Porte franchie : fondu au noir, la nouvelle zone apparaît (le serveur n'envoie plus que ce qui s'y trouve).
 net.handlers.area = () => { closePanels(); game.scene?.enterArea(); };
 net.handlers.reading = (m) => { if (m.isNew) audio.sfx('fragment'); openReading(m); };
@@ -888,6 +893,7 @@ $('#toggles').addEventListener('click', (e) => {
 function closeAllPanels() {
   let closed = false;
   if (game.loot) { closeLoot(true); closed = true; }
+  if (game.shop) { shopUi.close(true); closed = true; }
   for (const [panel, btn] of [['#sheet', '#sheet-toggle'], ['#bag', '#bag-toggle'], ['#notes', '#notes-toggle'], ['#dialogue'], ['#reading'], ['#pause-opts', '#pause-opts-toggle']]) {
     const p = $(panel);
     if (!p || p.classList.contains('hidden')) continue;
@@ -957,6 +963,7 @@ function closeLoot(tellServer) {
 
 function closePanels() {
   if (game.loot) closeLoot(true);
+  if (game.shop) shopUi.close(true);
   hideDialogue();
   $('#reading').classList.add('hidden');
   setMenu(false);

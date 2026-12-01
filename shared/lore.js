@@ -62,7 +62,8 @@ const REVEIL = {
 
 // --- PNJ du village ---------------------------------------------------------------
 // schedule : [heure de début, heure de fin, lieu | 'cache' | 'ronde']
-// Conditions (cond) : fonctions du contexte { night, period, hpLow, deaths, known, level, cls, prologue, has(item), flag(f) }.
+// Conditions (cond) : fonctions du contexte { night, period, hpLow, deaths, known, level, cls, prologue, reputation, has(item), flag(f) }.
+// reputation : réputation du bourg, de 1 à 20 (shared/commerce.js).
 export const NPCS = {
   aldegonde: {
     name: 'Mère Aldegonde', title: 'prêtresse de la Veille', look: { body: 0xd8d4c8, head: 0xb8a898, hood: true },
@@ -105,6 +106,8 @@ export const NPCS = {
     greet: [
       { cond: (c) => !c.known, text: 'Hm. Un revenant ou un vivant ? Dans les deux cas, ne touchez pas à l\'enclume.' },
       { cond: (c) => c.period === 'soir', text: 'La forge est froide. Je bois. Qu\'est-ce que vous voulez ?' },
+      { cond: (c) => c.reputation <= 5, text: "Vous. On m'a parlé de vous. Dites ce que vous voulez et partez." },
+      { cond: (c) => c.reputation >= 15 && c.done('tablier'), text: "(Il pose le marteau, ce qui ne lui arrive jamais.) Entrez. Le feu est bon, aujourd'hui." },
       { text: 'Encore vous. Bien. Les autres, je ne les revois jamais.' },
     ],
     topics: [
@@ -116,7 +119,7 @@ export const NPCS = {
             after: '(Il reprend son marteau, puis s\'arrête.) Certaines nuits, j\'entends une charrette, dehors, sur le chemin de l\'ouest. L\'essieu grince comme celui qu\'il ne graissait jamais. Je ne sors pas. Je ne sors plus.',
             does: [{ start: 'tablier' }] },
           { id: 'desole', label: 'Je suis désolé pour votre fils.', text: 'Gardez vos « désolé ». J\'ai assez de cendre ici pour en remplir une forge.' },
-          { id: 'mort', label: 'Il est sans doute mort, Garin.', text: '(Le marteau s\'arrête net.) Mort, ici, ça ne veut plus rien dire. Sortez de ma forge.', does: [{ flag: 'garin_vexe' }] },
+          { id: 'mort', label: 'Il est sans doute mort, Garin.', text: '(Le marteau s\'arrête net.) Mort, ici, ça ne veut plus rien dire. Sortez de ma forge.', does: [{ flag: 'garin_vexe' }, { rep: -2, once: 'garin_vexe', why: "Garin le répète à qui veut l'entendre" }] },
         ] },
       { id: 'lettre', label: 'La lettre du régent', cond: (c) => c.active('lettre') && c.has('lettre_regent'),
         text: 'Le bronze du Glas. Il a de la mémoire, celui-là.',
@@ -130,6 +133,13 @@ export const NPCS = {
           { id: 'charrette', label: 'Quelqu\'un l\'avait posé pour vous, au pied du gibet. J\'ai entendu l\'essieu.',
             text: '(Le tablier se froisse dans son poing.) … Il savait que je ne sortirais pas. (Un temps.) Vous ne lui avez pas parlé ? Ne lui parlez jamais. Il répondrait.', does: [{ flag: 'garin_charrette' }] },
         ] },
+      { id: 'commerce', label: 'Ce que vous vendez', cond: (c) => c.hour >= 6 && c.hour < 18 && c.reputation > 3,
+        text: "Des pierres, des clochettes. Pas d'épées : le fer, je le garde pour la cloche. Et je reprends le bronze, si vous en trouvez.",
+        does: [{ shop: 'garin' }] },
+      { id: 'commerce_ferme', label: 'Ce que vous vendez', cond: (c) => (c.hour < 6 || c.hour >= 18) && c.reputation > 3,
+        text: 'La forge est froide. Revenez demain, de jour.' },
+      { id: 'commerce_refus', label: 'Ce que vous vendez', cond: (c) => c.reputation <= 3,
+        text: 'Rien. Pas à vous.' },
       { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Quelle petite ? Il n\'y a plus d\'enfant à Cendrefort depuis la fièvre. Vous avez trop respiré de cendre.' },
       { id: 'fragment', label: 'L\'éclat de bronze', cond: (c) => c.has('eclat_cloche'), text: 'Montrez ça. … C\'est du bronze du Glas, aucun doute. Il ne vibre plus. Les gobelins en ont plein leurs huttes, à ce qu\'on dit. Allez savoir pourquoi.' },
     ],
@@ -145,6 +155,8 @@ export const NPCS = {
     schedule: [[0, 24, 'taverne']], wander: 0.6,
     greet: [
       { cond: (c) => !c.known, text: 'Bienvenue au Dernier Glas ! Enfin, « bienvenue »… On dit ça par habitude. Il ne reste plus grand monde pour l\'entendre.' },
+      { cond: (c) => c.reputation <= 5, text: 'Vous… asseyez-vous dans le coin, là. Pas près de la porte. Les gens parlent.' },
+      { cond: (c) => c.reputation >= 16, text: 'Le voilà ! Faites place, vous autres. Ce soir, la soupe a presque un goût.' },
       { cond: (c) => c.level >= 3, text: 'Ah, notre héros ! On parle de vous, vous savez. Enfin, Garin grogne, ça compte.' },
       { text: 'Vous revoilà ! Asseyez-vous, la soupe est presque chaude.' },
     ],
@@ -180,6 +192,8 @@ export const NPCS = {
     greet: [
       { cond: (c) => !c.known && c.flag('reveil_fini'), text: "Vingt-neuf. … Trente ? … Je ne sais pas encore dans quelle colonne on vous met. (Il regarde vers la porte du sud-ouest, où des silhouettes se tiennent debout dans la brume, sans bouger.) Rien à signaler. Rien, à part les morts." },
       { cond: (c) => !c.known, text: 'Halte. … Vous respirez, c\'est déjà ça. Pas d\'armes tirées dans l\'enceinte.' },
+      { cond: (c) => c.reputation <= 5, text: 'Vous. Je vous ai mis dans la colonne du milieu. Celle de ceux que je surveille.' },
+      { cond: (c) => c.reputation >= 16, text: "Vous, je vous compte deux fois sans même y penser. Ça ne m'arrive avec personne." },
       { cond: (c) => c.night, text: 'Je compte les vivants chaque nuit. Vous êtes dans le compte. Pour l\'instant.' },
       { text: 'Rien à signaler. Rien, à part les morts.' },
     ],
@@ -204,6 +218,8 @@ export const NPCS = {
       { cond: (c) => c.weather === 'brume', text: 'Brume épaisse. Je les entends, je ne les vois pas. Restez près des feux.' },
       { cond: (c) => c.weather === 'pluie', text: 'Sale temps pour monter la garde. La pluie efface les traces dans la cendre.' },
       { text: 'Trente et un… non. Vingt-neuf.' },
+      { cond: (c) => c.reputation >= 15, text: 'On parle de vous à la porte. En bien. Ça me change.' },
+      { cond: (c) => c.reputation <= 5, text: "Je vous ai à l'œil. Les deux, même." },
       { text: 'Les loups rôdent plus près cette saison. Ils ont faim de ce qui reste mort.' },
     ],
   },
@@ -255,18 +271,29 @@ export const NPCS = {
     name: 'Fennec', title: 'colporteur', look: { body: 0x8a6a3a, head: 0xc09878, hat: true },
     schedule: [[9, 19, 'echoppe'], [19, 33, 'taverne_coin']], wander: 0.4,
     greet: [
-      { cond: (c) => !c.known, text: 'Fennec, colporteur, pour vous servir ! Je déballe bientôt, la route du col était… cendreuse.' },
+      { cond: (c) => !c.known, text: 'Fennec, colporteur, pour vous servir ! Du sel, du suif, des potions : la route du col était… cendreuse, mais les caisses ont tenu.' },
+      { cond: (c) => c.reputation <= 3, text: "Ah. Vous. (Il pousse ses caisses du pied.) Je n'ai plus rien, voyez-vous. Plus rien du tout." },
+      { cond: (c) => c.reputation <= 6, text: "Vous payez d'avance, l'ami. Ce n'est pas personnel. Enfin, si." },
+      { cond: (c) => c.reputation >= 19, text: 'Le héros de Cendrefort à mon étal ! Prenez, prenez, à ce prix-là je vous fais presque la charité.' },
+      { cond: (c) => c.reputation >= 12, text: 'Ah, mon client préféré ! On dit du bien de vous, au bourg. Ça se paie, le bien : en remises.' },
       { text: 'Toujours en vie ? Excellent pour les affaires.' },
     ],
     topics: [
       { id: 'col', label: 'Au-delà du col', text: 'Là-bas ? Il pleut, il neige, il fait soleil. Mais pas une cendre. C\'est ici seulement. Votre vallée a un problème, l\'ami, et ce n\'est pas la météo.' },
-      { id: 'commerce', label: 'Vos marchandises', text: 'Patience ! Mes caisses arrivent. (Le commerce sera ouvert dans une prochaine version.)' },
+      { id: 'commerce', label: 'Vos marchandises', cond: (c) => c.hour >= 9 && c.hour < 19 && c.reputation > 3,
+        text: 'Voyez, voyez ! Du sel pour le seuil, du suif pour la fenêtre, et de quoi se recoudre le dedans. Je reprends aussi ce que vous trouvez dehors… presque tout.',
+        does: [{ shop: 'fennec' }] },
+      { id: 'commerce_ferme', label: 'Vos marchandises', cond: (c) => (c.hour < 9 || c.hour >= 19) && c.reputation > 3,
+        text: "À cette heure ? Mes caisses dorment à l'échoppe, et moi je ne sors pas la nuit. Demain, au jour." },
+      { id: 'commerce_refus', label: 'Vos marchandises', cond: (c) => c.reputation <= 3,
+        text: "Je n'ai plus rien. (Ses caisses sont pleines.) Plus rien pour vous." },
       { id: 'fragment', label: 'L\'éclat de bronze', cond: (c) => c.has('eclat_cloche'), text: 'Ça ? Je n\'y toucherais pas. Les gobelins m\'en ont proposé contre du sel. Ils disaient que c\'est « un morceau qui chante plus ». Je n\'ai pas voulu savoir.' },
     ],
     barks: [
       { cond: (c) => c.season === 'hiver', text: 'Le col sera fermé tout l\'hiver. Me voilà votre voisin, hé hé.' },
       { cond: (c) => c.weather === 'cendres', text: 'Encore cette pluie grise. Mes étoffes ne s\'en remettront pas.' },
-      { text: 'Bientôt du sel, du fil et des chandelles !' },
+      { text: 'Du sel, du suif, des potions ! Approchez !' },
+      { cond: (c) => c.reputation >= 15, text: "Pour vous, l'ami, le prix des vivants. Les autres paient le prix des morts." },
       { cond: (c) => c.night, text: 'Je ne voyage jamais de nuit ici. Jamais.' },
     ],
   },
@@ -277,7 +304,7 @@ export const NPC_EXCHANGES = [
   { a: 'garin', b: 'ysabeau', lines: [['ysabeau', 'Tu me dois trois chopes, Garin.'], ['garin', 'Mets-les sur le compte de mon fils.'], ['ysabeau', '… Je les efface.']] },
   { a: 'hugues', b: 'bertil', lines: [['hugues', 'Combien, cette nuit ?'], ['bertil', 'Sept. Toujours sept.'], ['hugues', 'Tu dis ça tous les soirs.']] },
   { a: 'fennec', b: 'hugues', lines: [['fennec', 'Vous comptez aussi les colporteurs ?'], ['hugues', 'Seulement ceux qui restent.']] },
-  { a: 'ysabeau', b: 'fennec', lines: [['ysabeau', 'Du sel, enfin ?'], ['fennec', 'Bientôt, bientôt. La route mange les caisses.']] },
+  { a: 'ysabeau', b: 'fennec', lines: [['ysabeau', 'Du sel, enfin ?'], ['fennec', 'Deux sachets. La route mange les caisses.']] },
   { a: 'aldegonde', b: 'hugues', lines: [['hugues', 'La flamme tient, Mère ?'], ['aldegonde', 'Elle tient. Faites votre ronde.']] },
 ];
 

@@ -16,6 +16,10 @@
 //   { xp: 50 }                       expérience
 //   { flag: 'drapeau' }              pose un drapeau ;  { unflag: 'drapeau' } l'enlève
 //   { log: 'texte' }                 message dans le journal des événements
+//   { rep: 1, once?: 'id', why? }    réputation du bourg (négatif : elle baisse) ; once : une seule fois par personnage
+//   { shop: 'fennec' }               ouvre la fenêtre de commerce du marchand (shared/commerce.js, SHOPS)
+//
+// Récompense (« reward ») : { xp, gold, items, reputation } ; reputation : points de réputation du bourg.
 //
 // --- Conditions de fin d'étape (« done ») -------------------------------------------------------
 //   { kill: 'loup', count: 3 }       tuer (ou aider à tuer) des monstres de ce type
@@ -63,7 +67,7 @@ export const QUESTS = {
       },
     },
     end: 'Garin a repris le tablier sans un mot. Il l\'a plié en quatre, lentement, puis il est retourné à son enclume. Sept coups. Il ne m\'a pas demandé qui l\'avait laissé là. Je crois qu\'il le sait.',
-    reward: { xp: 150, gold: 12 },
+    reward: { xp: 150, gold: 12, reputation: 2 },
   },
   loups: {
     title: 'Les loups de la lisière',
@@ -78,7 +82,7 @@ export const QUESTS = {
       },
     },
     end: 'Hugues m\'a compté « deux fois » dans son registre des vivants. Venant de lui, c\'est presque un remerciement.',
-    reward: { xp: 100, gold: 15 },
+    reward: { xp: 100, gold: 15, reputation: 1 },
   },
 };
 
