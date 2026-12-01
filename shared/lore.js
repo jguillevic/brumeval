@@ -78,6 +78,9 @@ export const NPCS = {
       { id: 'charrette', label: 'Ce bruit, dehors ?', cond: (c) => c.flag('reveil_fini') && c.night && !c.flag('rv_charrette'),
         text: "(Au loin, hors les murs, un essieu grince.) Si vous entendez cela, la nuit, ne parlez pas au garçon qui mène la charrette.",
         replies: [{ id: 'pourquoi', label: 'Pourquoi ?', text: "Parce qu'il répondrait.", does: [{ flag: 'rv_charrette' }] }] },
+      { id: 'sommeil', label: 'Ceux qui se relèvent quand je dors', cond: (c) => c.flag('a_dormi') && !c.prologue,
+        text: "Vous ne dormez pas. Vous vous recouchez. Et la cloche compte tout ce qui se couche, sans faire de différence : vous, eux. Quand vous fermez les yeux, elle appelle tous les siens à la fois.",
+        after: "(Ses lèvres continuent de bouger. On jurerait qu'elle compte jusqu'à sept.)" },
       { id: 'flamme', label: 'La flamme', text: 'Elle brûle depuis sept hivers. Si elle s\'éteint, plus rien ne retiendra ce qui remonte. Je ne dors pas. Je n\'en ai plus besoin.' },
       { id: 'glas', label: 'Le Glas', text: 'Une cloche, rien de plus. Les frères la sonnaient pour coucher les morts. Elle s\'est tue. Les cloches se taisent.' },
       { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Je ne connais pas d\'enfant de ce nom.', after: '(Elle détourne les yeux vers l\'autel, et ses lèvres continuent de bouger.)' },
@@ -178,6 +181,8 @@ export const NPCS = {
       { text: 'Rien à signaler. Rien, à part les morts.' },
     ],
     topics: [
+      { id: 'releves', label: 'Les morts de cette nuit', cond: (c) => c.flag('a_dormi'),
+        text: "Vous avez dormi ? Alors ils sont revenus. C'est toujours comme ça, avec vous autres. Un Rendu ferme les yeux, et toute la vallée se relève. Je recompte, je rature, je recompte." },
       { id: 'compte', label: 'Votre compte', text: 'Quarante et un au premier hiver. Vingt-neuf aujourd\'hui. Et chaque matin, il y a des traces de pas dans la cendre qui vont vers les ruines. Jamais dans l\'autre sens.' },
       { id: 'loups', label: 'Je peux vous aider ?', cond: (c) => !c.quest('loups'),
         text: 'M\'aider ? … Les loups. Ils descendent de la forêt, au nord, et ils tournent autour de l\'enceinte chaque nuit un peu plus près. Ils ont faim de ce qui reste mort.',

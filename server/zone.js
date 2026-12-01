@@ -784,9 +784,31 @@ export class Zone {
     this.log(p, where === 'auberge'
       ? 'Repos long : PV, sorts et capacités restaurés. Une paillasse, une couverture qui sent la fumée, et le bruit de la salle qui s’éteint.'
       : 'Repos long : PV, sorts et capacités restaurés. Les prêtres veillent sur votre sommeil.', 'good');
-    return true;
+    this.wakeTheDead(p);
     this.sendSelf(p);
     this.persist(p);
+    return true;
+  }
+
+  // Le sommeil des Rendus (docs/narration/pitch-introduction.md) : un Rendu ne dort pas, il se recouche ; le temps
+  // de son sommeil, la cloche fêlée le compte parmi ses morts et appelle tous les siens. À chaque repos long, comme
+  // aux feux de camp de Dark Souls, les monstres tués se relèvent, et ceux qui ne se battent pas reviennent à leur
+  // place, soignés. (La réapparition au septième jour reste pour qui ne dort jamais.)
+  wakeTheDead(sleeper) {
+    (sleeper.char.flags ??= {}).a_dormi = true; // Hugues et Aldegonde en parlent ensuite (shared/lore.js)
+    let risen = 0;
+    for (const m of [...this.monsters.values()]) {
+      if (m.dead) { this.monsters.delete(m.id); this.spawnMonster(m.spawn); risen++; continue; }
+      const busy = m.target && this.players.get(m.target)?.inCombatFor > 0; // en ligne : on n'interrompt pas le combat d'un autre
+      if (busy) continue;
+      m.hp = m.hpMax; m.x = m.home.x; m.y = m.home.y; m.path = []; m.target = null;
+      m.prone = 0; m.sapped = false; m.fortitudeUsed = false;
+    }
+    this.log(sleeper, risen
+      ? 'Pendant votre sommeil, la cendre est tombée plus épaisse. Au réveil, on entend marcher hors les murs : ce que vous aviez couché s’est relevé.'
+      : 'Pendant votre sommeil, la cendre est tombée plus épaisse. Hors les murs, quelque chose a changé de place.', 'story');
+    if (this.players.size > 1) this.broadcastChat(null, `${sleeper.char.name} s’est recouché. Dans toute la vallée, les morts se relèvent.`);
+    return risen;
   }
 
   // ---------------------------------------------------------------- commandes de MJ
