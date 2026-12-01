@@ -170,6 +170,19 @@ export function synthBell(ctx, out, t, { f = 110, gain = 1, cracked = 1, length 
   }
   if (noise) noiseBurst(ctx, noise, out, t, { freq: f * 9, q: 1.5, peak: 0.25 * gain, dur: 0.06 }); // le battant
 }
+// Coup de cloche retourné (prologue) : synthétisé hors ligne, puis lu à l'envers. Fendu : deux cloches désaccordées,
+// l'une un peu en retard, qui se séparent au lieu de se rejoindre.
+async function renderReversedBell(rate, split = false) {
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OAC) return null;
+  const secs = 6.5, oc = new OAC(1, Math.floor(rate * secs), rate);
+  const noise = noiseBuffer(oc, 1);
+  synthBell(oc, oc.destination, 0.02, { f: 98, noise, cracked: split ? 2.4 : 1.2, length: 0.6, gain: split ? 0.7 : 1 });
+  if (split) synthBell(oc, oc.destination, 0.31, { f: 98 * 1.06, noise, cracked: 2.4, length: 0.55, gain: 0.7 });
+  const b = await new Promise((ok, ko) => { const p = oc.startRendering(); if (p?.then) p.then(ok, ko); else oc.oncomplete = (e) => ok(e.renderedBuffer); });
+  b.getChannelData(0).reverse();
+  return b;
+}
 // Marteau sur l'enclume : tintement métallique inharmonique, claquement, masse sourde.
 export function synthAnvil(ctx, out, t, { gain = 1, noise, f = 1040 } = {}) {
   const fr = f * rand(0.98, 1.02);
@@ -595,6 +608,38 @@ class SoundEngine {
       this.dbg.tolls.push({ at: t0 + i * 2.9, level: lvl });
     }
     this.dbg.tolls = this.dbg.tolls.slice(-14);
+  }
+
+  // Prologue (client/prologue.js) : la cloche lointaine, puis les sept coups à rebours de la Mère fêlée.
+  // « far » : un coup ordinaire, très loin. « rebours » : le même coup rendu hors ligne puis retourné
+  // (la résonance monte, l'attaque vient en dernier). « fendu » : le septième, deux rebours désaccordés.
+  // Passe par les effets : coupé en mode muet comme le reste.
+  // Calcul des coups retournés dès l'ouverture du prologue : ils sont prêts à la planche V.
+  prologueWarm() {
+    if (!this.ctx) return;
+    this.reversed ??= {};
+    for (const k of ['rebours', 'fendu']) this.reversed[k] ??= renderReversedBell(this.ctx.sampleRate, k === 'fendu').catch(() => null);
+  }
+
+  async prologueBell(kind = 'far') {
+    const c = this.ctx;
+    if (!c || this.mode === 'muet') return;
+    if (kind === 'flamme') { // « Silence. Une flamme crépite. »
+      if (this.buf.feu) playBuffer(c, this.sfxBus, c.currentTime + 0.05, this.buf.feu, { gain: 0.5, dur: 3.5 });
+      return;
+    }
+    const out = c.createGain(); out.gain.value = kind === 'far' ? 0.5 : 0.8;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = kind === 'far' ? 1400 : 4200;
+    lp.connect(out).connect(this.sfxBus);
+    const r = c.createGain(); r.gain.value = 0.9; out.connect(r).connect(this.reverbIn);
+    if (kind === 'far') {
+      synthBell(c, lp, c.currentTime + 0.05, { f: 98, noise: this.noise, cracked: 0.6, length: 1.4 });
+    } else {
+      this.prologueWarm();
+      const buf = await this.reversed[kind];
+      if (buf) playBuffer(c, lp, c.currentTime + 0.02, buf, { gain: 1 });
+    }
+    setTimeout(() => { lp.disconnect(); out.disconnect(); r.disconnect(); }, 16000);
   }
 
   door(spaceId) {

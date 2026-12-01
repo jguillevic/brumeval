@@ -427,13 +427,26 @@ $('#login-form').addEventListener('submit', (e) => {
   const f = new FormData(e.target);
   enter({ t: 'login', name: f.get('name'), password: f.get('password') || 'solo' });
 });
-$('#create-form').addEventListener('submit', (e) => {
+let prologueOn = false;
+$('#create-form').addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (prologueOn) return;
   const f = new FormData(e.target);
   const character = { ...creation, name: f.get('name') };
   if (!PORTRAITS[character.portrait]) delete character.portrait;
   const v = validateCreation(character);
   if (!v.ok) return showError(v.errors.join(' '));
+  // Partie solo : le prologue (planches du livre d'heures) avant le réveil dans le linceul.
+  // Le monde n'est créé qu'ensuite : rien ne tourne pendant qu'on le regarde. Le jeu en ligne n'en a pas.
+  if (SOLO && game.mode === 'solo') {
+    prologueOn = true;
+    audio.unlock();
+    try {
+      const { playPrologue } = await import('./prologue.js');
+      await playPrologue({ ...character, name: v.name ?? character.name });
+    } catch (err) { console.warn('prologue', err); }
+    prologueOn = false;
+  }
   enter({ t: 'create', password: f.get('password') || 'solo', character });
 });
 
