@@ -69,6 +69,10 @@ const COFFRE = [
 ];
 const COFFRE_PAL = { k: '#120e0c', b: '#6a4a2e', B: '#3e2a1a', y: '#c9a45c', F: '#ffd060' };
 
+// Noms, barres de vie et états des personnages : au-dessus du décor et de l’obscurité (200000), sous la météo à l’écran
+// (voir plate, updatePlates).
+const PLATE_DEPTH = 200005;
+
 class WorldScene extends Phaser.Scene {
   constructor(callbacks) {
     super('world');
@@ -655,6 +659,8 @@ class WorldScene extends Phaser.Scene {
     this.uiCam = this.cameras.add(0, 0, w, h);
     this.uiCam.ignore(this.children.list);
     this.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, (go) => this.uiCam.ignore(go));
+    // Les noms suivent la caméra : recalculés aussi quand elle se recale sur sa cible (sinon une image de retard en marchant).
+    this.cameras.main.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, () => { for (const v of this.views.values()) this.updatePlates(v); });
     this.makeDarkness();
     this.lightImg = this.make.image({ key: 'light', add: false }).setOrigin(0.5);
     this.hour = 16;
@@ -745,7 +751,29 @@ class WorldScene extends Phaser.Scene {
   dropView(id, v) {
     if (this.focusId === id) this.focusOn(null); // la caméra ne suit pas une vue qui disparaît
     this.tweens.killTweensOf(v.container.list); // halo, rebond, lueur : tweens infinis, arrêtés avec la vue
-    v.container.destroy(); v.bubble?.destroy(); v.ghost?.destroy(); v.ghostLabel?.destroy(); this.views.delete(id); }
+    v.container.destroy(); v.bubble?.destroy(); v.ghost?.destroy(); for (const [o] of v.plates ?? []) o.destroy(); this.views.delete(id); }
+
+  // Nom, barre de vie et état : dessinés au-dessus du décor (murs d'un intérieur, bâtiments), et non à la profondeur
+  // du personnage, sinon un mur placé devant les coupe. Ils suivent le personnage à chaque image (updatePlates).
+  // Dessinés par la caméra d'interface (comme l'aperçu des sorts de zone), au-dessus de l'obscurité : un nom reste
+  // lisible même là où la lumière n'arrive pas. Positionnés en coordonnées d'écran à chaque image.
+  plate(v, objs) {
+    v.plates = objs.map((o) => {
+      o.setDepth(PLATE_DEPTH);
+      o.cameraFilter = 0;
+      this.cameras.main.ignore(o);
+      return [o, o.x, o.y];
+    });
+  }
+
+  updatePlates(v) {
+    if (!v.plates) return;
+    const c = v.container, on = c.visible, cam = this.cameras.main, z = cam.zoom, wv = cam.worldView;
+    for (const [o, dx, dy] of v.plates) {
+      if (o.visible !== on) o.setVisible(on);
+      if (on) o.setPosition(Math.round((c.x + dx * c.scaleX - wv.x) * z), Math.round((c.y + dy * c.scaleY - wv.y) * z));
+    }
+  }
 
   // Planche prérendue d'une entité : clé si elle est prête (animations comprises), null s'il n'y en a pas (silhouette
   // de repli), false si elle est en chargement (la vue sera créée avec un prochain état du serveur).
@@ -818,8 +846,8 @@ class WorldScene extends Phaser.Scene {
         const bar = this.add.graphics();
         // États (poison, saignement, peur, étourdi) : un mot coloré au-dessus du nom.
         const etat = this.add.text(0, -sh - 29, '', { fontFamily: FONT_NOM, fontSize: '12px', fontStyle: 'italic 600', color: '#e0d0a8', stroke: '#0a0806', strokeThickness: 3 }).setOrigin(0.5);
-        c.add([label, bar, etat]);
         v = { container: c, sprite, label, bar, etat, kind, x: data.x, y: data.y, h: sh, pr, dir: 6, anim: 'idle', moveT: 0, floating: kind === 'monster' && !!MONSTERS[data.type]?.floating };
+        this.plate(v, [label, bar, etat]);
       } else {
         const text = data.corpse ? data.label : (data.summary || data.label);
         const label = this.add.text(0, -40, text, {
@@ -899,8 +927,9 @@ class WorldScene extends Phaser.Scene {
       // Les villageois anonymes portent un nom plus discret que les PNJ de l'histoire.
       const label = this.add.text(0, -h - 10, data.name, { fontFamily: FONT_NOM, fontSize: data.villager ? '12px' : '13px', fontStyle: '600', color: data.villager ? '#b4a88e' : '#e0d0a8', stroke: '#0a0806', strokeThickness: 3 }).setOrigin(0.5).setAlpha(data.villager ? 0.75 : 1);
       const torch = data.torch ? makeFeu(this, 10, -30, 0.45) : null; // créée seulement quand le PNJ porte une torche
-      c.add([shadow, sprite, torch, label].filter(Boolean));
+      c.add([shadow, sprite, torch].filter(Boolean));
       v = { container: c, sprite, label, torch, kind, x: data.x, y: data.y, h, pr, dir: 6, anim: 'idle', moveT: 0 };
+      this.plate(v, [label]);
     } else {
       const pt = propTexture(this, `lore_${data.kind}`);
       const sprite = pt ? this.add.image(0, 0, pt.key, pt.frame).setDisplayOrigin(pt.ox, pt.oy) : this.add.image(0, 0, `lore_${data.kind}`).setOrigin(0.5, 0.85);
@@ -997,6 +1026,7 @@ class WorldScene extends Phaser.Scene {
       const depth = (v.x + v.y) * 10 + (v.kind === 'loot' ? 6 : v.kind === 'lore' ? 4 : 1);
       if (v.container.depth !== depth) v.container.setDepth(depth);
       if (v.bubble) v.bubble.setPosition(v.container.x, v.container.y - v.h - 30 - this.bubbleLift(v)).setVisible(v.container.visible);
+      this.updatePlates(v);
     }
     this.updateGhosts();
     // Premier affichage : le personnage est là et le décor autour de lui est construit (fin de l'écran de chargement).
@@ -1028,18 +1058,15 @@ class WorldScene extends Phaser.Scene {
       } else v.occAt = null;
       if (occluded && !v.ghost) {
         v.ghost = this.add.sprite(0, 0, v.sprite.texture.key, v.sprite.frame.name).setDepth(150000);
-        v.ghostLabel = this.add.text(0, 0, '', { fontFamily: FONT_NOM, fontSize: '13px', fontStyle: '600', color: '#e8d9a8', stroke: '#0a0806', strokeThickness: 3 }).setOrigin(0.5).setDepth(150001);
       }
       if (!v.ghost) continue;
       v.ghost.setVisible(occluded);
-      v.ghostLabel.setVisible(occluded && v.kind === 'player');
       if (!occluded) continue;
       const sp = v.sprite;
       v.ghost.setTexture(sp.texture.key, sp.frame.name).setOrigin(sp.originX, sp.originY)
         .setPosition(v.container.x + sp.x, v.container.y + sp.y).setScale(sp.scaleX, sp.scaleY).setFlipX(sp.flipX)
         .setAlpha(v.id === this.myId ? 0.7 : 0.4);
       if (this.renderer.type === Phaser.WEBGL) v.ghost.setTintFill(v.id === this.myId ? 0xd8c890 : 0x9aa8c0);
-      v.ghostLabel.setText(v.label?.text ?? '').setPosition(v.container.x, v.container.y - v.h - 14).setAlpha(0.8);
     }
   }
 
