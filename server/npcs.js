@@ -7,6 +7,7 @@ import { SEASONS, periodAt } from '../shared/calendar.js';
 import { Villageois } from './villageois.js';
 import { resolveNode } from '../shared/quests.js';
 import { communionStage } from '../shared/communion.js';
+import { reputationOf } from '../shared/commerce.js';
 
 const SPEED = 1.6;
 const BARK_RANGE = 4.5;
@@ -56,9 +57,10 @@ export class NpcSystem {
     c.flags ??= {};
     return {
       night: cal.period === 'nuit', period: cal.period, hour, season: cal.season, weather: this.zone.weather.intensity > 0.3 ? this.zone.weather.type : 'clair',
-      hpLow: c.hp < p.stats.hpMax * 0.4, deaths: c.deaths ?? 0, level: c.level, name: c.name, cls: c.cls,
+      hpLow: c.hp < p.stats.hpMax * 0.4, deaths: c.deaths ?? 0, level: c.level, name: c.name, cls: c.cls, background: c.background,
       prologue: !!c.prologue && !c.flags.reveil_fini, // nouveau personnage, scène du réveil pas encore jouée
       communion: communionStage(c), // stade de la Communion (shared/communion.js) : 0 à 4
+      reputation: reputationOf(c), // réputation du bourg (shared/commerce.js) : 1 à 20
       has: (item) => (c.inventory[item] ?? 0) > 0, flag: (f) => !!c.flags[f], known: false,
     };
   }
@@ -209,6 +211,8 @@ export class NpcSystem {
       id: x.id, label: x.label, heard: !!c.heard?.[`${n.key}:${x.id}`] && !x.rumor && !x.does && !x.replies,
     }));
     p.send({ t: 'dialogue', id: n.id, name: n.def.name, title: n.def.title, text, after, topics, ...(replies.length ? { replies } : {}), ...(p.dlgLock ? { locked: true } : {}) });
+    // Sujet « commerce » : la fenêtre du marchand s'ouvre une fois sa réplique envoyée.
+    if (p.pendingShop) { const key = p.pendingShop; p.pendingShop = null; this.zone.openShop(p, key); }
   }
 
   // Un PNJ aborde le joueur et ouvre directement un sujet (ex. Aldegonde au réveil).

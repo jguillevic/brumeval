@@ -1,33 +1,48 @@
 // Créatures, d'après les profils du SRD 5.2.1, adaptées au temps réel.
 // speed : cases par seconde. aggro / leash : en cases.
+// inflict : état infligé par une attaque qui touche (jet de sauvegarde raté), voir CONDITIONS (shared/rules.js).
+// pack : chasse en meute (les autres bêtes du même groupe suivent et attaquent ensemble).
+// fearless : mort sans tête, ni peur ni fuite. bloodless : ne saigne pas. undead : ne fuit jamais blessé.
+// sheet : planche prérendue empruntée à une autre créature. floating : ne touche jamais le sol.
 export const MONSTERS = {
   loup: {
-    name: 'Loup affamé', ac: 12, hp: [2, 8, 2], speed: 4.5, xp: 50,
-    attack: { name: 'Morsure', bonus: 4, dice: [1, 6], dmgBonus: 2, dmgType: 'perforant', range: 1.5 },
+    name: 'Loup affamé', ac: 12, hp: [2, 8, 2], speed: 4.5, xp: 50, pack: true,
+    attack: { name: 'Morsure', bonus: 4, dice: [1, 6], dmgBonus: 2, dmgType: 'perforant', range: 1.5,
+      inflict: { cond: 'saignement', save: 'con', dc: 11, seconds: 6 } },
     aggro: 6, leash: 14, gold: [0, 0], drops: [['dent_loup', 0.5]], color: 0x6b6b6b, shape: 'beast',
   },
   gobelin: {
     name: 'Gobelin pillard', ac: 15, hp: [3, 6, 0], speed: 3.5, xp: 50,
     attack: { name: 'Cimeterre', bonus: 4, dice: [1, 6], dmgBonus: 2, dmgType: 'tranchant', range: 1.6 },
-    aggro: 6, leash: 12, gold: [1, 8], drops: [['potion_soins', 0.2], ['eclat_cloche', 0.25]], color: 0x5a7a2a, shape: 'small',
+    aggro: 6, leash: 12, gold: [1, 8], drops: [['potion_soins', 0.2], ['eclat_cloche', 0.25], ['clochette', 0.2]], color: 0x5a7a2a, shape: 'small',
   },
   squelette: {
     name: 'Squelette', ac: 13, hp: [2, 8, 4], speed: 3, xp: 50,
     attack: { name: 'Épée courte', bonus: 5, dice: [1, 6], dmgBonus: 3, dmgType: 'perforant', range: 1.6 },
-    vulnerable: ['contondant'], immune: ['poison'],
-    aggro: 7, leash: 12, gold: [0, 4], drops: [['os_grave', 0.3]], color: 0xd8d0b8, shape: 'humanoid', undead: true,
+    vulnerable: ['contondant'], immune: ['poison'], fearless: true, bloodless: true,
+    aggro: 7, leash: 12, gold: [0, 4], drops: [['os_grave', 0.3], ['clochette', 0.1]], color: 0xd8d0b8, shape: 'humanoid', undead: true,
   },
   zombie: {
-    name: 'Zombie', ac: 8, hp: [2, 8, 6], speed: 2.2, xp: 50,
-    attack: { name: 'Coup', bonus: 3, dice: [1, 8], dmgBonus: 1, dmgType: 'contondant', range: 1.6 },
-    undeadFortitude: true, immune: ['poison'],
-    aggro: 5, leash: 10, gold: [0, 2], drops: [], color: 0x4a6a4a, shape: 'humanoid', undead: true,
+    name: 'Levé', ac: 8, hp: [2, 8, 6], speed: 2.2, xp: 50,
+    attack: { name: 'Coup', bonus: 3, dice: [1, 8], dmgBonus: 1, dmgType: 'contondant', range: 1.6,
+      inflict: { cond: 'poison', save: 'con', dc: 10, seconds: 8, text: 'La chair des fosses vous empoisonne.' } },
+    undeadFortitude: true, immune: ['poison'], vulnerable: ['feu'], fearless: true,
+    aggro: 5, leash: 10, gold: [0, 2], drops: [['pain_benit', 0.25]], color: 0x4a6a4a, shape: 'humanoid', undead: true,
   },
   goule: {
     name: 'Frère sans visage', ac: 12, hp: [5, 8, 0], speed: 3.5, xp: 200, elite: true,
     attack: { name: 'Griffes', bonus: 4, dice: [1, 4], dmgBonus: 2, dmgType: 'tranchant', range: 1.6,
       paralyze: { save: 'con', dc: 10, seconds: 2 } },
-    immune: ['poison'],
+    immune: ['poison'], lured: true,
     aggro: 7, leash: 10, gold: [5, 20], drops: [['carnet_anselme', 1], ['potion_soins', 0.6]], color: 0x7a4a6a, shape: 'humanoid', undead: true,
+  },
+  // Les pendus du gibet de l'ouest : ils ne touchent jamais le sol. Couper la corde les tue net (voir Zone.cutRope).
+  pendu: {
+    name: 'Pendu du gibet', ac: 11, hp: [3, 8, 3], speed: 2.6, xp: 100,
+    attack: { name: 'Corde', bonus: 4, dice: [1, 6], dmgBonus: 2, dmgType: 'contondant', range: 1.6,
+      inflict: { cond: 'etourdi', save: 'con', dc: 11, seconds: 1.5, text: 'La corde se serre sur votre gorge.' } },
+    dread: { save: 'sag', dc: 11, seconds: 3, text: 'Le pendu tourne la tête vers vous, sans que son corps bouge.' },
+    rope: true, floating: true, sheet: 'zombie', immune: ['poison'], fearless: true, bloodless: true,
+    aggro: 6, leash: 8, gold: [0, 3], drops: [['clochette', 0.15], ['pain_benit', 0.15]], color: 0x5a5a4a, shape: 'humanoid', undead: true,
   },
 };

@@ -20,6 +20,7 @@ import npc_melis from './assets/prerendu/npc_melis.png';
 import npc_bertil from './assets/prerendu/npc_bertil.png';
 import npc_fennec from './assets/prerendu/npc_fennec.png';
 import { declare } from './textures.js';
+import { MONSTERS } from '../shared/monsters.js';
 // Habitants anonymes et leurs variantes (table VILLAGEOIS du même script, ex. « villageois_garde.1 ») :
 // toutes les planches villageois_*.png sont chargées ; le serveur choisit la planche via `sprite`.
 const VILLAGEOIS = import.meta.glob('./assets/prerendu/villageois_*.png', { eager: true, import: 'default' });
@@ -59,7 +60,8 @@ const known = (k) => !!(k && META[k] && URLS[k]);
 // La planche peut ne pas être encore chargée : voir scene.sheetReady.
 export function prerenduKey(scene, kind, data) {
   if (kind === 'npc' && known(data.sprite)) return data.sprite;
-  const k = kind === 'player' ? data.cls : kind === 'monster' ? data.type : kind === 'npc' ? `npc_${data.key}` : null;
+  // Un monstre sans planche à lui en emprunte une (MONSTERS[type].sheet : le pendu prend celle du Levé).
+  const k = kind === 'player' ? data.cls : kind === 'monster' ? (known(data.type) ? data.type : MONSTERS[data.type]?.sheet) : kind === 'npc' ? `npc_${data.key}` : null;
   if (known(k)) return k;
   return kind === 'npc' && known(data.spriteBase) ? data.spriteBase : null;
 }

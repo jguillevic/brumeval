@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import { sceneCursor } from './curseurs.js';
 import { buildWorld, T } from '../shared/map.js';
 import { MONSTERS } from '../shared/monsters.js';
+import { CONDITIONS } from '../shared/rules.js';
 import { NPCS } from '../shared/lore.js';
 import { buildingAt } from '../shared/map.js';
 import { SEASONS, skyDarkness } from '../shared/calendar.js';
@@ -12,6 +13,14 @@ import { FogLayer } from './brouillard-scene.js';
 
 // Polices de l'interface (chargées par la page) : noms en EB Garamond, lieux en Cinzel.
 const FONT_NOM = '"EB Garamond", Garamond, Georgia, serif';
+// Teinte d'une entité selon son état : paralysé, puis le premier état actif (CONDITIONS), sinon sa teinte propre.
+const PENDU_TINT = 0xa8b0a0; // le pendu emprunte la planche du Levé : plus gris, plus pâle
+function stateTint(data) {
+  if (data?.paralyzed) return 0x8899ff;
+  const first = data?.etats?.[0];
+  if (first && CONDITIONS[first]) return CONDITIONS[first].color;
+  return MONSTERS[data?.type]?.floating ? PENDU_TINT : 0xffffff;
+}
 const FONT_LIEU = 'Cinzel, "Times New Roman", Georgia, serif';
 import { makeFeu } from './prerendu-feu.js';
 import { createPrerenduAnims, removePrerenduAnims, prerenduKey, prerenduMeta, flareDir } from './prerendu.js';
@@ -26,6 +35,7 @@ const HIGHLIGHT = { monster: 0xe0503c, npc: 0xf0dca0, loot: 0xffd060, lore: 0xa8
 // Ouverture des portes dans les rendus (voir doorQuad) ; l'église a un grand portail.
 const DOOR_SHAPE = { defaut: { w0: 0.08, w1: 0.92, h: 66, lift: 0 }, eglise: { w0: 0.05, w1: 1.5, h: 98, lift: 6 } };
 const TW = 64, TH = 32;
+const AREA_DEPTH = 200010; // aperçu et effet des sorts de zone : au-dessus de l’obscurité (200000), comme un repère de visée
 const FAR = 26; // au-delà (en cases), une entité n'a pas de vue : elle est hors de l'écran
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
 const unIso = (sx, sy) => ({ x: (sx / (TW / 2) + sy / (TH / 2)) / 2, y: (sy / (TH / 2) - sx / (TW / 2)) / 2 });
@@ -790,13 +800,26 @@ class WorldScene extends Phaser.Scene {
         c.glow = glow;
       }
       c.add([shadow, sprite].filter(Boolean));
+      if (kind === 'monster' && MONSTERS[data.type]?.floating) {
+        // Le pendu ne touche jamais le sol : il flotte à une demi-tête du sol, se balance, et une corde file vers le haut.
+        const h = pr ? prerenduMeta(pr).height : sprite.height;
+        const rope = this.add.rectangle(0, -h - 14, 2, 90, 0x6a5a3a, 0.85).setOrigin(0.5, 1);
+        const shade = this.add.ellipse(0, 0, 30, 10, 0x000000, 0.3);
+        c.addAt(shade, 0); c.add(rope);
+        sprite.y = -16;
+        this.tweens.add({ targets: [sprite, rope], y: '-=6', duration: 1700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: sprite, angle: { from: -4, to: 4 }, duration: 2300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        sprite.setAlpha(0.9);
+      }
       if (kind !== 'loot') {
         const color = kind === 'player' ? (id === this.myId ? '#e8d9a8' : '#a8c4e8') : (data.elite ? '#e07a5f' : '#c8b8a8');
         const sh = pr ? prerenduMeta(pr).height : sprite.height;
         const label = this.add.text(0, -sh - 14, '', { fontFamily: FONT_NOM, fontSize: '13px', fontStyle: '600', color, stroke: '#0a0806', strokeThickness: 3 }).setOrigin(0.5);
         const bar = this.add.graphics();
-        c.add([label, bar]);
-        v = { container: c, sprite, label, bar, kind, x: data.x, y: data.y, h: sh, pr, dir: 6, anim: 'idle', moveT: 0 };
+        // États (poison, saignement, peur, étourdi) : un mot coloré au-dessus du nom.
+        const etat = this.add.text(0, -sh - 29, '', { fontFamily: FONT_NOM, fontSize: '12px', fontStyle: 'italic 600', color: '#e0d0a8', stroke: '#0a0806', strokeThickness: 3 }).setOrigin(0.5);
+        c.add([label, bar, etat]);
+        v = { container: c, sprite, label, bar, etat, kind, x: data.x, y: data.y, h: sh, pr, dir: 6, anim: 'idle', moveT: 0, floating: kind === 'monster' && !!MONSTERS[data.type]?.floating };
       } else {
         const text = data.corpse ? data.label : (data.summary || data.label);
         const label = this.add.text(0, -40, text, {
@@ -841,8 +864,15 @@ class WorldScene extends Phaser.Scene {
           targets: v.sprite, angle, delay, duration: 380, ease: 'Sine.easeOut',
           onComplete: i === 2 ? () => { v.rising = false; } : undefined,
         }));
-      } else if (!v.rising) v.sprite.setAngle(data.prone ? 80 : 0);
-      v.sprite.setTint(data.paralyzed ? 0x8899ff : 0xffffff);
+      } else if (!v.rising && !v.floating) v.sprite.setAngle(data.prone ? 80 : 0);
+      v.sprite.setTint(stateTint(data));
+      const etats = (data.etats ?? []).filter((id) => CONDITIONS[id]);
+      const key = etats.join(',');
+      if (v.etat && v.etatKey !== key) {
+        v.etatKey = key;
+        v.etat.setText(etats.map((id) => CONDITIONS[id].short).join(' · '));
+        if (etats.length) v.etat.setColor(CONDITIONS[etats[0]].css);
+      }
     }
   }
 
@@ -929,6 +959,7 @@ class WorldScene extends Phaser.Scene {
     if (!this.frozen) this.weatherFx?.update(delta / 1000, this.cal, this.meteo, !!this.space);
     if (this.ash) this.ash.frequency = this.meteo?.type === 'cendres' && !this.space ? Math.max(60, 420 - 360 * this.meteo.intensity) : 420;
     const meV = this.views.get(this.myId);
+    if (this.aim?.at) this.drawAim(this.aim.at); // le cône suit le personnage qui marche
     if (meV && this.buildings) this.refreshSpace(buildingAt(meV.x, meV.y));
     if (meV && this.fogLayer) this.fogLayer.update(meV, this.cal?.period, this.space);
     if (this.buildings) {
@@ -1124,6 +1155,15 @@ class WorldScene extends Phaser.Scene {
   }
 
   onClick(pointer) {
+    // Visée d'un sort de zone : clic gauche = lancer ici (sur le sol ou sur un ennemi), clic droit = annuler.
+    if (this.aim) {
+      if (pointer.rightButtonDown()) return this.cancelAim();
+      const t = unIso(pointer.worldX, pointer.worldY);
+      const { onPick } = this.aim;
+      this.cancelAim();
+      onPick(+t.x.toFixed(2), +t.y.toFixed(2));
+      return;
+    }
     if (pointer.rightButtonDown()) return;
     const wx = pointer.worldX, wy = pointer.worldY;
     const best = this.pickView(wx, wy);
@@ -1144,10 +1184,155 @@ class WorldScene extends Phaser.Scene {
 
   clearTarget() { this.targetId = null; }
 
+  // Monstre sous la souris (pour viser avec les touches 1 à 4 sans cliquer d'abord), ou null.
+  hoveredMonster() {
+    const v = this.hoverId != null && this.views.get(this.hoverId);
+    return v && v.kind === 'monster' && !v.data?.dead ? this.hoverId : null;
+  }
+
+  // ------------------------------------------------------------ visée des sorts de zone
+  // Aperçu au sol sous la souris : cône depuis le personnage (vers la souris) ou cercle centré sur la souris,
+  // rouge si le point est hors de portée. onPick(x, y) reçoit le point visé, en cases.
+  startAim(id, def, onPick) {
+    this.cancelAim();
+    // Repère de visée : par-dessus tout, obscurité comprise (voir overDark), assez transparent pour laisser voir
+    // les monstres pris dans la zone. Redessiné à chaque image (update) : il suit la caméra et le personnage.
+    this.aim = { id, def, onPick, gfx: this.overDark(this.add.graphics()) };
+    this.game.canvas.dataset.cur = 'attaque';
+    const p = this.input.activePointer;
+    this.drawAim(p ? unIso(p.worldX, p.worldY) : null);
+  }
+
+  cancelAim() {
+    if (!this.aim) return;
+    this.aim.gfx.destroy();
+    this.aim = null;
+    delete this.game.canvas.dataset.cur;
+  }
+
+  // L'obscurité n'est vue que par la caméra d'interface, rendue après celle du monde : pour passer par-dessus,
+  // un objet doit être rendu par elle seule, en coordonnées écran (screenPt).
+  overDark(o) {
+    o.setDepth(AREA_DEPTH);
+    o.cameraFilter = 0;
+    this.cameras.main.ignore(o);
+    return o;
+  }
+
+  screenPt(q) {
+    const cam = this.cameras.main, p = iso(q.x, q.y);
+    return { x: (p.x - cam.worldView.x) * cam.zoom, y: (p.y - cam.worldView.y) * cam.zoom };
+  }
+
+  // Points de la forme (en cases) : cône du SRD (aussi large au bout que long) ou cercle.
+  static areaShape(def, from, to) {
+    const pts = [];
+    if (def.shape === 'cone') {
+      const a = Math.atan2(to.y - from.y, to.x - from.x), half = Math.atan(0.5);
+      pts.push({ x: from.x, y: from.y });
+      for (let i = 0; i <= 12; i++) {
+        const t = a - half + (2 * half * i) / 12;
+        pts.push({ x: from.x + Math.cos(t) * def.size, y: from.y + Math.sin(t) * def.size });
+      }
+    } else {
+      for (let i = 0; i < 32; i++) {
+        const t = (i / 32) * Math.PI * 2;
+        pts.push({ x: to.x + Math.cos(t) * def.size, y: to.y + Math.sin(t) * def.size });
+      }
+    }
+    return pts;
+  }
+
+  drawAim(t) {
+    const a = this.aim;
+    const me = this.views.get(this.myId);
+    if (!a || !t || !me) return;
+    a.at = t;
+    const from = { x: me.x, y: me.y };
+    const far = a.def.shape === 'circle' && Math.hypot(t.x - from.x, t.y - from.y) > a.def.range;
+    const color = far ? 0xc0392b : a.def.fx === 'tonnerre' ? 0x9fc4ff : 0xff8a3a;
+    const pts = WorldScene.areaShape(a.def, from, t).map((q) => this.screenPt(q));
+    a.gfx.clear().fillStyle(color, 0.22).fillPoints(pts, true).lineStyle(2, color, 0.85).strokePoints(pts, true);
+    if (a.def.shape === 'circle') {
+      // Portée du sort : cercle discret autour du personnage.
+      const ring = WorldScene.areaShape({ shape: 'circle', size: a.def.range }, from, from).map((q) => this.screenPt(q));
+      a.gfx.lineStyle(1, 0xc9a45c, 0.4).strokePoints(ring, true);
+    }
+  }
+
+  // Effet d'un sort de zone (message 'zone' du serveur) : la forme s'embrase (feu) ou une onde s'élargit (tonnerre).
+  showZone(m) {
+    if (!this.ready) return;
+    const def = { shape: m.shape, size: m.size };
+    const fire = m.fx === 'feu';
+    const color = fire ? 0xff7a2a : 0xbcd4ff;
+    // Le sort éclaire : il passe par-dessus l'obscurité (coordonnées écran, le lanceur ne bouge pas pendant l'effet).
+    const g = this.overDark(this.add.graphics());
+    const pts = WorldScene.areaShape(def, { x: m.x, y: m.y }, { x: m.tx, y: m.ty }).map((q) => this.screenPt(q));
+    g.fillStyle(color, fire ? 0.55 : 0.35).fillPoints(pts, true).lineStyle(3, fire ? 0xffd27a : 0xffffff, 0.9).strokePoints(pts, true);
+    if (this.renderer.type === Phaser.WEBGL) g.setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: g, alpha: 0, duration: 650, ease: 'Cubic.easeIn', onComplete: () => g.destroy() });
+    if (fire) {
+      // Langues de feu : quelques flammèches qui montent dans le cône.
+      for (let i = 0; i < 14; i++) {
+        const k = 0.3 + Math.random() * 0.7, s = (Math.random() - 0.5) * 0.9;
+        const a = Math.atan2(m.ty - m.y, m.tx - m.x) + s * Math.atan(0.5) * 2;
+        const q = this.screenPt({ x: m.x + Math.cos(a) * m.size * k, y: m.y + Math.sin(a) * m.size * k });
+        const f = this.overDark(this.add.ellipse(q.x, q.y, 10, 16, i % 2 ? 0xffb347 : 0xff5a1a, 0.9));
+        this.tweens.add({ targets: f, y: q.y - 30 - Math.random() * 20, scale: 0.2, alpha: 0, duration: 450 + Math.random() * 300, onComplete: () => f.destroy() });
+      }
+    } else {
+      // Onde de choc : un anneau qui s'élargit depuis le centre, et la caméra qui tremble un peu.
+      const c = this.screenPt({ x: m.tx, y: m.ty }), z = this.cameras.main.zoom;
+      const w = m.size * TW * Math.SQRT2 * z, h = m.size * TH * Math.SQRT2 * z;
+      const ring = this.overDark(this.add.ellipse(c.x, c.y, w * 0.3, h * 0.3).setStrokeStyle(4, 0xffffff, 0.9));
+      this.tweens.add({ targets: ring, scaleX: 3.4, scaleY: 3.4, alpha: 0, duration: 500, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+      this.cameras.main.shake(180, 0.004);
+    }
+  }
+
+  // Projectile (flèche, carreau, trait de feu) qui vole de l'attaquant à la cible ; onArrive à l'impact.
+  shoot(kind, s, v, onArrive) {
+    const x0 = s.container.x, y0 = s.container.y - s.h * 0.6;
+    const x1 = v.container.x, y1 = v.container.y - v.h / 2;
+    const d = Math.hypot(x1 - x0, y1 - y0);
+    const g = this.add.graphics().setDepth(99995).setPosition(x0, y0).setRotation(Math.atan2(y1 - y0, x1 - x0));
+    if (kind === 'feu') {
+      g.fillStyle(0xff5a1a, 0.5).fillEllipse(-6, 0, 22, 8).fillStyle(0xffd27a, 1).fillCircle(0, 0, 4);
+      if (this.renderer.type === Phaser.WEBGL) g.setBlendMode(Phaser.BlendModes.ADD);
+    } else {
+      const len = kind === 'carreau' ? 12 : 18;
+      g.lineStyle(2, 0x6a4a2e, 1).lineBetween(-len, 0, 0, 0);                  // fût
+      g.fillStyle(0xc8ccd2, 1).fillTriangle(0, -3, 0, 3, 5, 0);                 // pointe
+      g.fillStyle(kind === 'carreau' ? 0x3a3a3a : 0xe8e0c8, 1).fillTriangle(-len, 0, -len - 4, -3, -len + 3, 0).fillTriangle(-len, 0, -len - 4, 3, -len + 3, 0); // empennage
+    }
+    // Petite courbe vers le haut pour une flèche (tir en cloche), droit pour le reste.
+    const arc = kind === 'fleche' ? Math.min(40, d * 0.15) : 0;
+    const dur = Math.max(120, (d / 700) * 1000);
+    this.tweens.addCounter({
+      from: 0, to: 1, duration: dur,
+      onUpdate: (tw) => {
+        const k = tw.getValue();
+        const x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k - Math.sin(Math.PI * k) * arc;
+        const dy = (y1 - y0) - Math.cos(Math.PI * k) * Math.PI * arc;
+        g.setPosition(x, y).setRotation(Math.atan2(dy, x1 - x0));
+      },
+      onComplete: () => { g.destroy(); onArrive(); },
+    });
+  }
+
   // ------------------------------------------------------------ contours des éléments interactifs
   // Contour (lueur serrée autour de la silhouette) sur ce qu'on peut cliquer : au survol de la souris, ou sur tout
   // ce qui est à l'écran tant que le joueur le demande (Tab maintenue, bouton « Révéler » sur téléphone).
   onHover(pointer) {
+    if (this.aim) {
+      // Pendant la visée : l'aperçu suit la souris, curseur d'attaque, pas d'infobulle.
+      this.aim.at = unIso(pointer.worldX, pointer.worldY);
+      this.drawAim(this.aim.at);
+      this.game.canvas.dataset.cur = 'attaque';
+      this.cb.onHover?.(null);
+      return;
+    }
     const best = this.pickView(pointer.worldX, pointer.worldY);
     this.hoverId = best ? best[0] : null;
     this.game.canvas.style.cursor = best ? 'pointer' : '';
@@ -1211,7 +1396,7 @@ class WorldScene extends Phaser.Scene {
       return;
     }
     const fx = v.sprite.preFX; // WebGL seulement ; en Canvas, une teinte claire fait office de contour
-    if (!fx) { if (on) v.sprite.setTint(0xfff0c0); else if (!v.data?.paralyzed) v.sprite.clearTint(); return; }
+    if (!fx) { if (on) v.sprite.setTint(0xfff0c0); else v.sprite.setTint(stateTint(v.data)); return; }
     if (!v.outline) { fx.setPadding(8); v.outline = fx.addGlow(color, 5, 0, false, 0.1, 6); }
     v.outline.active = on;
   }
@@ -1232,13 +1417,19 @@ class WorldScene extends Phaser.Scene {
     this.tweens.add({ targets: e, scale: 0.2, alpha: 0, duration: 400, onComplete: () => e.destroy() });
   }
 
-  showFx({ kind, src, dst, amount }) {
+  showFx(m) {
     if (!this.ready) return;
+    const { kind, src, dst, amount, proj, aoe } = m;
     const v = this.views.get(dst);
     if (!v) return;
     const s = this.views.get(src);
-    if (s && s !== v && kind !== 'heal') this.playAttack(s, v);
-    if (s && s !== v && s.kind === 'player' && kind !== 'heal') {
+    // Tir à distance : le projectile vole jusqu'à la cible, les dégâts s'affichent à l'impact.
+    if (proj && s && s !== v && !m.flown) {
+      this.playAttack(s, v);
+      return this.shoot(proj, s, v, () => this.showFx({ ...m, flown: true }));
+    }
+    if (s && s !== v && kind !== 'heal' && !proj && !aoe) this.playAttack(s, v);
+    if (s && s !== v && s.kind === 'player' && kind !== 'heal' && !proj && !aoe) {
       // Petite traînée entre l'attaquant et la cible.
       const line = this.add.line(0, 0, s.container.x, s.container.y - s.h / 2, v.container.x, v.container.y - v.h / 2, 0xc9a45c, 0.5).setOrigin(0).setDepth(99990);
       this.tweens.add({ targets: line, alpha: 0, duration: 250, onComplete: () => line.destroy() });
@@ -1251,7 +1442,7 @@ class WorldScene extends Phaser.Scene {
     this.tweens.add({ targets: t, y: t.y - 34, alpha: 0, duration: 1000, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
     if (kind !== 'miss' && kind !== 'heal') {
       v.sprite.setTintFill(0xffffff);
-      this.time.delayedCall(80, () => v.sprite.clearTint());
+      this.time.delayedCall(80, () => { if (v.sprite.active) v.sprite.setTint(stateTint(v.data)); });
     }
   }
 }
