@@ -133,8 +133,42 @@ export const ITEMS = {
   chandelle: { name: 'Chandelle de suif', desc: "Elle fume plus qu'elle n'éclaire. À Cendrefort, on en garde toujours une allumée à la fenêtre, pour que les morts voient qu'il y a quelqu'un." },
   sel: { name: 'Sachet de sel', desc: "Fennec le vend au poids de l'or, ou presque. Jeté sur un seuil, dit-on, il arrête les morts : ils s'agenouillent pour compter les grains." },
   pierre_aiguiser: { name: 'Pierre à aiguiser', desc: "Un grès du gué, taillé par Garin. Il en garde une à part, usée en creux, qu'il ne vend pas." },
-  clochette: { name: 'Clochette de fer', desc: "Garin les forge par sept. Accrochée à une porte, elle ne sonne jamais quand le vent souffle ; seulement quand quelque chose passe." },
+  clochette: { name: 'Clochette de fer', usable: 'Sonner',
+    desc: "Garin les forge par sept. Accrochée à une porte, elle ne sonne jamais quand le vent souffle ; seulement quand quelque chose passe. Les squelettes qui l’entendent s’arrêtent, comme pour compter ; elle se fend au premier coup." },
+  // Objets utilisables contre le bestiaire (voir USABLES et Zone.useItem).
+  pain_benit: { name: 'Pain bénit', usable: 'Jeter',
+    desc: 'Un quignon de pain béni, rassis. Jeté à terre, il attire les goules : elles ont gardé la faim, à défaut du visage.' },
 };
+
+// Effet des objets utilisables (consommés à l'usage). radius : en cases autour du joueur.
+export const USABLES = {
+  clochette: { kind: 'sonnerie', radius: 7, seconds: 5, affects: 'squelette' },
+  pain_benit: { kind: 'appat', radius: 9, seconds: 10, affects: 'goule' },
+};
+
+// --- États (temps réel) ----------------------------------------------------------
+// Durée en secondes ; dice/every : dégâts infligés toutes les `every` secondes tant que l'état dure.
+// color : teinte de l'entité ; short : mot affiché au-dessus d'elle et sur le HUD.
+export const CONDITIONS = {
+  poison: { name: 'Empoisonné', short: 'poison', dice: [1, 4], every: 2, dmgType: 'poison', color: 0x9ad06a, css: '#9ad06a' },
+  saignement: { name: 'Saigne', short: 'saigne', dice: [1, 3], every: 1.5, dmgType: 'tranchant', color: 0xff8a7a, css: '#e0604f' },
+  peur: { name: 'Effrayé', short: 'peur', color: 0xc8a0ff, css: '#b89ae8' },
+  etourdi: { name: 'Étourdi', short: 'étourdi', color: 0xfff0a0, css: '#e8d27a' },
+};
+// Ordre d'affichage (et de priorité de la teinte).
+export const CONDITION_ORDER = ['etourdi', 'peur', 'poison', 'saignement'];
+
+// Une créature peut-elle subir cet état ? (immunité au poison, pas de sang, pas de peur pour les morts sans tête)
+export function resistsCondition(def, id) {
+  if (!def) return false;
+  if (id === 'poison') return !!def.immune?.includes('poison');
+  if (id === 'saignement') return !!def.bloodless;
+  if (id === 'peur') return !!def.fearless;
+  return false;
+}
+
+// Repos long : chance d'être surpris la nuit selon le lieu. Sous la flamme de la Veille, jamais.
+export const REST_AMBUSH = { eglise: 0, auberge: 0.12 };
 
 // --- Portraits (choisis à la création) ---------------------------------------
 // Seule source : client/assets/portraits/index.json (id, fichier, espèces, genre, classes conseillées, PNJ attribué,

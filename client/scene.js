@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import { sceneCursor } from './curseurs.js';
 import { buildWorld, T } from '../shared/map.js';
 import { MONSTERS } from '../shared/monsters.js';
+import { CONDITIONS } from '../shared/rules.js';
 import { NPCS } from '../shared/lore.js';
 import { buildingAt } from '../shared/map.js';
 import { SEASONS, skyDarkness } from '../shared/calendar.js';
@@ -11,6 +12,14 @@ import { WeatherFx } from './weather-fx.js';
 
 // Polices de l'interface (chargées par la page) : noms en EB Garamond, lieux en Cinzel.
 const FONT_NOM = '"EB Garamond", Garamond, Georgia, serif';
+// Teinte d'une entité selon son état : paralysé, puis le premier état actif (CONDITIONS), sinon sa teinte propre.
+const PENDU_TINT = 0xa8b0a0; // le pendu emprunte la planche du Levé : plus gris, plus pâle
+function stateTint(data) {
+  if (data?.paralyzed) return 0x8899ff;
+  const first = data?.etats?.[0];
+  if (first && CONDITIONS[first]) return CONDITIONS[first].color;
+  return MONSTERS[data?.type]?.floating ? PENDU_TINT : 0xffffff;
+}
 const FONT_LIEU = 'Cinzel, "Times New Roman", Georgia, serif';
 import { makeFeu } from './prerendu-feu.js';
 import { createPrerenduAnims, removePrerenduAnims, prerenduKey, prerenduMeta, flareDir } from './prerendu.js';
@@ -780,13 +789,26 @@ class WorldScene extends Phaser.Scene {
         c.glow = glow;
       }
       c.add([shadow, sprite].filter(Boolean));
+      if (kind === 'monster' && MONSTERS[data.type]?.floating) {
+        // Le pendu ne touche jamais le sol : il flotte à une demi-tête du sol, se balance, et une corde file vers le haut.
+        const h = pr ? prerenduMeta(pr).height : sprite.height;
+        const rope = this.add.rectangle(0, -h - 14, 2, 90, 0x6a5a3a, 0.85).setOrigin(0.5, 1);
+        const shade = this.add.ellipse(0, 0, 30, 10, 0x000000, 0.3);
+        c.addAt(shade, 0); c.add(rope);
+        sprite.y = -16;
+        this.tweens.add({ targets: [sprite, rope], y: '-=6', duration: 1700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: sprite, angle: { from: -4, to: 4 }, duration: 2300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        sprite.setAlpha(0.9);
+      }
       if (kind !== 'loot') {
         const color = kind === 'player' ? (id === this.myId ? '#e8d9a8' : '#a8c4e8') : (data.elite ? '#e07a5f' : '#c8b8a8');
         const sh = pr ? prerenduMeta(pr).height : sprite.height;
         const label = this.add.text(0, -sh - 14, '', { fontFamily: FONT_NOM, fontSize: '13px', fontStyle: '600', color, stroke: '#0a0806', strokeThickness: 3 }).setOrigin(0.5);
         const bar = this.add.graphics();
-        c.add([label, bar]);
-        v = { container: c, sprite, label, bar, kind, x: data.x, y: data.y, h: sh, pr, dir: 6, anim: 'idle', moveT: 0 };
+        // États (poison, saignement, peur, étourdi) : un mot coloré au-dessus du nom.
+        const etat = this.add.text(0, -sh - 29, '', { fontFamily: FONT_NOM, fontSize: '12px', fontStyle: 'italic 600', color: '#e0d0a8', stroke: '#0a0806', strokeThickness: 3 }).setOrigin(0.5);
+        c.add([label, bar, etat]);
+        v = { container: c, sprite, label, bar, etat, kind, x: data.x, y: data.y, h: sh, pr, dir: 6, anim: 'idle', moveT: 0, floating: kind === 'monster' && !!MONSTERS[data.type]?.floating };
       } else {
         const text = data.corpse ? data.label : (data.summary || data.label);
         const label = this.add.text(0, -40, text, {
@@ -831,8 +853,15 @@ class WorldScene extends Phaser.Scene {
           targets: v.sprite, angle, delay, duration: 380, ease: 'Sine.easeOut',
           onComplete: i === 2 ? () => { v.rising = false; } : undefined,
         }));
-      } else if (!v.rising) v.sprite.setAngle(data.prone ? 80 : 0);
-      v.sprite.setTint(data.paralyzed ? 0x8899ff : 0xffffff);
+      } else if (!v.rising && !v.floating) v.sprite.setAngle(data.prone ? 80 : 0);
+      v.sprite.setTint(stateTint(data));
+      const etats = (data.etats ?? []).filter((id) => CONDITIONS[id]);
+      const key = etats.join(',');
+      if (v.etat && v.etatKey !== key) {
+        v.etatKey = key;
+        v.etat.setText(etats.map((id) => CONDITIONS[id].short).join(' · '));
+        if (etats.length) v.etat.setColor(CONDITIONS[etats[0]].css);
+      }
     }
   }
 
@@ -1200,7 +1229,7 @@ class WorldScene extends Phaser.Scene {
       return;
     }
     const fx = v.sprite.preFX; // WebGL seulement ; en Canvas, une teinte claire fait office de contour
-    if (!fx) { if (on) v.sprite.setTint(0xfff0c0); else if (!v.data?.paralyzed) v.sprite.clearTint(); return; }
+    if (!fx) { if (on) v.sprite.setTint(0xfff0c0); else v.sprite.setTint(stateTint(v.data)); return; }
     if (!v.outline) { fx.setPadding(8); v.outline = fx.addGlow(color, 5, 0, false, 0.1, 6); }
     v.outline.active = on;
   }
@@ -1240,7 +1269,7 @@ class WorldScene extends Phaser.Scene {
     this.tweens.add({ targets: t, y: t.y - 34, alpha: 0, duration: 1000, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
     if (kind !== 'miss' && kind !== 'heal') {
       v.sprite.setTintFill(0xffffff);
-      this.time.delayedCall(80, () => v.sprite.clearTint());
+      this.time.delayedCall(80, () => { if (v.sprite.active) v.sprite.setTint(stateTint(v.data)); });
     }
   }
 }
