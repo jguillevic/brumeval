@@ -1271,7 +1271,7 @@ function dialogueKey(e) {
 function openReading(m) {
   const box = $('#reading');
   box.replaceChildren(el('div', { className: 'scroll' },
-    boutonFermer(() => box.classList.add('hidden'), { classe: 'en-coin' }),
+    boutonFermer(() => box.classList.add('hidden')),
     el('div', { className: 'rod', ariaHidden: 'true' }),
     el('div', { className: 'parchment' }, el('h4', { textContent: m.title }), el('div', { className: 'orn-rule', ariaHidden: 'true' }), el('p', { textContent: fr(m.text) })),
     el('div', { className: 'rod', ariaHidden: 'true' })));

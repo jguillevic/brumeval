@@ -69,7 +69,7 @@ export function createLevelUi({ send, onOpen = () => {} }) {
     const v = validateLevelChoice(char, lvl, choice);
     const hp = `<p class="lv-hp"><b>+${s.hpGain} points de vie</b> <span>(${s.hpBefore} → ${s.hpAfter})</span><br><small>Moyenne du d${s.hitDie} : ${s.avg}, Constitution ${fmtMod(s.conMod)}${s.hpGain !== s.avg + s.conMod ? ', bonus compris' : ''}</small></p>`;
     const news = s.news.length ? `<h5>Nouveautés</h5><ul class="lv-news">${s.news.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '';
-    box.innerHTML = `<div class="scroll">${boutonFermerHtml({ classe: 'en-coin' })}<div class="rod" aria-hidden="true"></div><div class="parchment lv-page">
+    box.innerHTML = `<div class="scroll">${boutonFermerHtml()}<div class="rod" aria-hidden="true"></div><div class="parchment lv-page">
       <h4>Niveau ${lvl}</h4><p class="lv-sub">${esc(char.name)}, ${cls.name.toLowerCase()}${more > 0 ? ` · encore ${more} niveau${more > 1 ? 'x' : ''} ensuite` : ''}</p>
       <div class="orn-rule" aria-hidden="true"></div>
       ${hp}${news}${choiceHtml(s.kind)}

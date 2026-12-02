@@ -1,6 +1,6 @@
 // Bouton « Fermer » : le seul de l'interface (sac, fiche, journal, commerce, fouille, carte, lecture, niveau, pauses,
 // partie en ligne). Une croix claire sur le rouge sang du thème (--blood), même taille partout (36 px, 44 px au doigt),
-// toujours en haut à droite du panneau. Style : .fermer dans client/style.css.
+// toujours à 12 px du coin haut-droit du cadre du panneau (positionnée en absolu). Style : .fermer dans client/style.css.
 // Les panneaux qui lisent les clics par délégation reconnaissent le bouton à sa classe (closest('.fermer')).
 
 export const FERMER_TITRE = 'Fermer (Échap)';
@@ -11,7 +11,7 @@ const CROIX = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><pa
 
 const attr = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
-// En HTML (panneaux rendus par innerHTML). opts.classe : classes en plus (ex. 'en-coin') ; opts.data : attributs data-*
+// En HTML (panneaux rendus par innerHTML). opts.classe : classes en plus (ex. 'd-fermer') ; opts.data : attributs data-*
 // sans valeur (ex. 'desel') ; opts.titre et opts.label : infobulle et nom accessible, si le bouton ne ferme pas le panneau.
 export function boutonFermerHtml({ titre = FERMER_TITRE, label = FERMER_LABEL, classe = '', data = '' } = {}) {
   const extra = data ? ` data-${data}` : '';

@@ -555,11 +555,16 @@ body:not(.touch) #log-toggle, body:not(.touch) #chat-toggle { display: none; }
 /* --- Bouton « Fermer » (client/ui-fermer.js) : le seul de l'interface, dans tous les panneaux. ---
    Croix claire sur le rouge sang du thème (--blood : blason de l'écran titre, sceaux, gemmes), cerclée de laiton comme
    les autres boutons ; --ink-red (le rouge d'encre, plus sombre) pour l'appui. 36 px à la souris, 44 px au doigt.
-   Dans un en-tête (.bag-head, .po-head, .party-head) : au bout de la ligne ; ailleurs (.en-coin) : en haut à droite. */
+   Toujours au même endroit : 12 px sous le bord haut et 12 px avant le bord droit du cadre du panneau (l'élément qui
+   porte le fond et la bordure, positionné). Les panneaux plein écran du téléphone y ajoutent la zone sûre (encoche).
+   L'en-tête qui le contient (.bag-head, .po-head, .party-head, .d-tete) lui laisse la place à droite et se cale sur
+   sa hauteur, pour que titre, or et croix soient sur la même ligne. */
+:root { --fermer: 36px; --fermer-marge: 12px; }
+body.touch { --fermer: 44px; }
 .fermer {
-  --fermer: 36px;
-  flex: none; display: inline-flex; align-items: center; justify-content: center; position: relative;
-  width: var(--fermer); height: var(--fermer); min-width: var(--fermer); min-height: var(--fermer); padding: 0; margin: 0 0 0 auto; border-radius: 3px;
+  position: absolute; z-index: 3; top: var(--fermer-haut, var(--fermer-marge)); right: var(--fermer-droite, var(--fermer-marge));
+  display: inline-flex; align-items: center; justify-content: center;
+  width: var(--fermer); height: var(--fermer); min-width: var(--fermer); min-height: var(--fermer); padding: 0; margin: 0; border-radius: 3px;
   color: #fff3e2; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   background: linear-gradient(180deg, color-mix(in srgb, var(--blood) 80%, #fff) 0%, var(--blood) 48%, color-mix(in srgb, var(--blood) 72%, #000) 100%);
   border: 1px solid var(--brass);
@@ -570,10 +575,18 @@ body:not(.touch) #log-toggle, body:not(.touch) #chat-toggle { display: none; }
 .fermer:hover { filter: brightness(1.15); border-color: var(--gold-hi); }
 .fermer:active { filter: none; transform: translateY(1px); background: var(--ink-red); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6); }
 .fermer:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
-.fermer.en-coin { position: absolute; z-index: 3; top: 12px; right: 12px; margin: 0; }
-body.touch .fermer { --fermer: 44px; }
 body.touch .fermer svg { width: 18px; height: 18px; }
 @media (prefers-reduced-motion: reduce) { .fermer { transition: none; } }
+/* En-têtes : place réservée à droite, hauteur de la croix, haut aligné sur elle (marge = 12 px − marge haute du cadre). */
+:is(.bag-head, .po-head, .party-head, .d-tete):has(> .fermer) { padding-right: calc(var(--fermer) + 8px); min-height: var(--fermer); }
+:is(#bag, #loot, #shop) > .bag-head { margin-top: -2px; } /* cadre : 14 px de marge haute */
+.po-head:has(> .fermer) { margin-top: -2px; }               /* parchemin des pauses : 14 px */
+.party-head:has(> .fermer) { margin-top: -2px; }            /* #party (4 px) + page (10 px) */
+#party { --fermer-haut: calc(var(--fermer-marge) - 1px); --fermer-droite: calc(var(--fermer-marge) - 1px); } /* cadre .frame : bordure de 1 px */
+body.touch .po-head:has(> .fermer) { margin-top: 2px; }     /* parchemin des pauses au doigt : 10 px */
+body.touch :is(#bag, #loot, #shop) > .bag-head { margin-top: 0; }
+/* Panneaux plein écran du téléphone : le cadre touche les bords de l'écran, la croix évite l'encoche. */
+body.touch :is(#bag, #loot, #shop) { --fermer-haut: calc(var(--fermer-marge) + env(safe-area-inset-top, 0px)); --fermer-droite: calc(var(--fermer-marge) + env(safe-area-inset-right, 0px)); }
 
 /* --- Fiche : parchemin, bloc de caractéristiques 2×3 --- */
 #sheet { width: 360px; max-height: calc(100% - 210px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8a6a3a transparent; }
@@ -730,7 +743,7 @@ button.cell:hover { border-color: var(--gold); }
 body.glisse, body.glisse * { user-select: none; }
 [data-drop].drop-on { outline: 2px dashed var(--gold-hi); outline-offset: 3px; border-radius: 3px; background: rgba(240, 214, 144, 0.06); }
 .bag-head .sort { margin-left: auto; padding: 6px 12px; }
-.bag-head .sort + .fermer { margin-left: 0; }
+.bag-head .sort { min-height: var(--fermer); }
 body.touch #bag .bag-head { gap: 8px; }
 body.touch #bag .bag-head > b { padding: 7px 10px 6px; letter-spacing: 0.08em; }
 body.touch #bag .bag-head .sort { padding: 6px 9px; min-width: 0; }
@@ -863,6 +876,9 @@ html body.touch #bag .fiche-detail {
   box-shadow: inset 0 0 18px rgba(110, 65, 20, 0.55), 0 0 0 1px #3a2410, 0 -8px 24px rgba(0, 0, 0, 0.7);
 }
 html body.touch #bag .fiche-detail .d-fermer { display: inline-flex; }
+/* Volet du détail : son propre cadre (collé en bas, ou à droite en paysage) ; en-tête calé sur la croix (marge haute 8 px). */
+html body.touch #bag .fiche-detail { --fermer-haut: var(--fermer-marge); --fermer-droite: calc(var(--fermer-marge) + env(safe-area-inset-right, 0px)); }
+html body.touch #bag .fiche-detail .d-tete { margin-top: 4px; }
 html body.touch #bag .fiche-detail .d-actions { flex-direction: row; flex-wrap: wrap; position: sticky; bottom: calc(-10px - env(safe-area-inset-bottom, 0px)); margin: 4px -4px -4px; padding: 6px 4px 4px; background: var(--grain), var(--parch); }
 html body.touch #bag .fiche-detail .d-actions .use { flex: 1 1 auto; min-height: 44px; }
 /* Paysage : mannequin à gauche, grille à droite, détail en colonne à droite de l'écran (toujours là, même sans objet). */
@@ -876,6 +892,10 @@ html body.touch #bag .fiche-detail .d-actions .use { flex: 1 1 auto; min-height:
     align-content: start; align-items: start;
     padding: calc(10px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) 12px; }
   html body.touch #bag .detail.hint { display: flex; align-items: center; }
+  /* La colonne de droite appartient au détail : la croix du sac se pose 12 px avant elle, celle du détail dans son coin. */
+  html body.touch #bag { --fermer-droite: calc(min(260px, 30vw) + var(--fermer-marge)); }
+  html body.touch #bag .fiche-detail { --fermer-haut: calc(var(--fermer-marge) + env(safe-area-inset-top, 0px)); }
+  html body.touch #bag .fiche-detail .d-tete { margin-top: 2px; }
 }
 
 /* --- Fragments : journal sur parchemin, écriture à la plume --- */
@@ -966,7 +986,7 @@ html body.touch #bag .fiche-detail .d-actions .use { flex: 1 1 auto; min-height:
 .parchment h4 { margin: 0; text-align: center; color: var(--ink-red); font: 700 1.2rem/1.25 var(--f-title); letter-spacing: 0.08em; }
 .parchment p { white-space: pre-line; font-family: var(--f-hand); font-size: 18px; line-height: 1.55; color: var(--ink); margin: 0 0 16px; }
 /* Croix du rouleau : posée sur le parchemin, sous la baguette du haut ; le titre centré lui laisse la place. */
-.scroll > .fermer.en-coin { top: 30px; right: 14px; }
+.scroll > .fermer { top: calc(14px + var(--fermer-marge)); } /* le parchemin commence à 14 px (baguette 20 px − 6 px) */
 .scroll .parchment > h4:first-child { padding: 0 44px; }
 
 /* ==========================================================================
@@ -1188,7 +1208,6 @@ button.mode:hover { background: rgba(255, 248, 225, 0.5); border-color: var(--in
 .party-page { padding: 10px 12px 12px; }
 .party-head { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
 .party-head .count { margin-left: auto; }
-.party-head .count + .fermer { margin-left: 0; }
 .party-head b { font-family: var(--f-title); color: var(--gold); letter-spacing: 0.06em; }
 .party-head .count { font-family: var(--f-title); color: var(--muted); font-size: 13px; }
 .party-code { text-align: center; margin: 4px 0 8px; }
@@ -1535,7 +1554,6 @@ html.curseurs canvas[data-cur=porte] { cursor: var(--cur-porte) !important; }
 .carte-parchemin h4 { padding: 0 48px; }
 body.touch .carte-parchemin { padding: 8px 8px 8px; gap: 4px; }
 body.touch .carte-parchemin h4 { font-size: 1rem; padding: 0 52px; min-height: 36px; display: flex; align-items: center; justify-content: center; }
-body.touch .carte-parchemin > .fermer.en-coin { top: 6px; right: 6px; }
 body.touch .carte-outils button { width: 42px; height: 42px; }
 @media (max-height: 480px) { .carte-legende, .carte-lieu { display: none; } .carte-parchemin h4 { font-size: 0.95rem; } }
 /* --- Fiche : réputation du bourg --- */

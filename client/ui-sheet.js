@@ -86,7 +86,7 @@ export function sheetHtml(c, s, calHtml = '') {
     + (s.armor?.heavy ? '<p class="doll-warn">Armure trop lourde pour votre Force : vous avancez moins vite.</p>' : '')
     + (s.armor?.stealthDis ? '<p class="doll-warn">Armure bruyante : désavantage en Discrétion.</p>' : '');
 
-  return `<div class="sheet-page">${boutonFermerHtml({ classe: 'en-coin' })}
+  return `<div class="sheet-page">${boutonFermerHtml()}
   <div class="sh-cols">
     <div class="sh-left">
       <figure class="sh-portrait">${url ? `<img src="${url}" alt="Portrait de ${esc(c.name)}" style="object-position:${focusPosition(portraitOf(c))}">` : `<div class="pf-fallback" aria-hidden="true">${esc(c.name.charAt(0).toUpperCase())}</div>`}<span class="sh-lvl" title="Niveau">${c.level}</span></figure>

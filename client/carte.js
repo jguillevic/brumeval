@@ -63,7 +63,7 @@ export function createMapPanel({ root, button, world, getFog, getChar, getPos, o
   tools.append(btn('+', 'Grossir', () => setZoom(zoom + 1)), btn('−', 'Réduire', () => setZoom(zoom - 1)), btn('◎', 'Centrer sur le personnage', () => { center = null; draw(); }));
   const legend = Object.assign(document.createElement('div'), { className: 'carte-legende' });
   legend.innerHTML = '<span><i class="lg-moi"></i>Vous</span><span><i class="lg-pnj"></i>Personne connue</span><span><i class="lg-ecrit"></i>Écrit lu</span>';
-  const close = boutonFermer(() => hide(), { classe: 'en-coin' });
+  const close = boutonFermer(() => hide());
   const wrap = Object.assign(document.createElement('div'), { className: 'carte-cadre' });
   wrap.append(canvas, tools);
   const sheet = Object.assign(document.createElement('div'), { className: 'parchment carte-parchemin' });
