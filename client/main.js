@@ -787,6 +787,30 @@ function equipNote(c, sel, id) {
   return `<small class="mq-note">Équipé (${EMPLACEMENTS[slot].nom.toLowerCase()}) : ${apercuTexte(c, slot, id)}.</small>${warn}`;
 }
 let bagDrag = null, bagEnAttente = false;
+// Refus du serveur (bagRefus) : bandeau en bas du sac quelques secondes, et secousse de l'objet ou de l'emplacement visé.
+// L'état vit ici, hors du HTML : renderBag refait tout le sac à chaque fiche et remet le bandeau après.
+let bagRefus = null, bagRefusTimer = 0;
+const REFUS_MS = 4000, SECOUSSE_MS = 450;
+function appliquerRefus() {
+  const box = $('#bag');
+  box.querySelector('.bag-refus')?.remove();
+  if (!bagRefus || Date.now() > bagRefus.fin) return;
+  const b = el('div', { className: 'bag-refus', textContent: bagRefus.text });
+  b.setAttribute('role', 'status');
+  box.append(b);
+  if (Date.now() < bagRefus.secousse) {
+    const cible = bagRefus.slot ? box.querySelector(`.mq-slot[data-slot="${bagRefus.slot}"]`)
+      : bagRefus.i != null ? box.querySelector(`.pile[data-pile="${bagRefus.i}"]${bagRefus.id ? `[data-id="${bagRefus.id}"]` : ''}`) : null;
+    cible?.classList.add('secoue');
+  }
+}
+net.handlers.bagRefus = (m) => {
+  const now = Date.now();
+  bagRefus = { text: m.text, slot: m.slot, i: Number.isInteger(m.i) ? m.i : null, id: m.id, fin: now + REFUS_MS, secousse: now + SECOUSSE_MS };
+  clearTimeout(bagRefusTimer);
+  bagRefusTimer = setTimeout(() => { bagRefus = null; $('#bag').querySelector('.bag-refus')?.remove(); }, REFUS_MS);
+  if (!$('#bag').classList.contains('hidden') && !bagDrag?.dragging()) appliquerRefus();
+};
 function renderBag() {
   const c = game.self;
   if (!c || $('#bag').classList.contains('hidden')) return;
@@ -811,6 +835,7 @@ function renderBag() {
     <div class="bag-corps"><div class="bag-mq">${mannequinHtml(c, game.stats, { sel: sel?.slot, porter: pile ? id : null })}</div>
     <div class="bag-sac">${grilleHtml(c, { sel: sel?.besace || sel?.slot ? null : sel?.i })}${jaugeHtml(c)}${besaceHtml(c, sel?.besace)}</div></div>${detail}
     <p class="warn-death">À votre mort, l'or et le contenu du sac tombent dans votre dépouille. La besace et l'équipement porté restent sur vous.</p>`;
+  appliquerRefus();
 }
 function toggleBag() {
   const open = $('#bag').classList.toggle('hidden') === false;
@@ -829,7 +854,7 @@ bagDrag = installBagDrag({
     if (s?.slot) { net.send({ t: 'unequip', slot: s.slot, at: { x, y } }); game.bagSel = null; return; }
     const p = s && !s.besace ? disposition(game.self)[s.i] : null;
     if (!p) return;
-    net.send({ t: 'bagMove', i: s.i, x, y, rot: p.rot });
+    net.send({ t: 'bagMove', i: s.i, item: s.id, x, y, rot: p.rot });
     game.bagSel = null;
   },
 });
@@ -845,7 +870,7 @@ $('#bag').addEventListener('click', (e) => {
   // Tourner la pile choisie sur place (sur téléphone, à défaut de clic droit pendant le glissement).
   if (e.target.closest('[data-turn]') && game.bagSel && !game.bagSel.besace) {
     const p = disposition(game.self)[game.bagSel.i];
-    if (p) net.send({ t: 'bagMove', i: game.bagSel.i, x: p.x, y: p.y, rot: !p.rot });
+    if (p) net.send({ t: 'bagMove', i: game.bagSel.i, item: game.bagSel.id, x: p.x, y: p.y, rot: !p.rot });
     return;
   }
   const b = e.target.closest('[data-besace]');
@@ -876,7 +901,7 @@ $('#bag').addEventListener('click', (e) => {
     // Toucher une autre pile du même objet avec une pile en main : elles se fondent.
     if (s && !s.besace && !s.slot && s.i !== i && s.id === id) {
       const p = disposition(game.self)[i];
-      net.send({ t: 'bagMove', i: s.i, x: p.x, y: p.y, rot: disposition(game.self)[s.i]?.rot });
+      net.send({ t: 'bagMove', i: s.i, item: s.id, x: p.x, y: p.y, rot: disposition(game.self)[s.i]?.rot });
       game.bagSel = null;
       return;
     }
