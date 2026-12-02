@@ -17,6 +17,7 @@ import { SAC_H, SAC_L, besace, deplacer, dims, disposition, encombrement, gabari
 import { EMPLACEMENTS, apercuTexte, refusEquiper } from '../shared/equipement.js';
 import { SLOT_ICONS } from './icons.js';
 import { aRendu, iconeObjet } from './icones-objets.js';
+import { persoHtml } from './ui-perso.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const nameOf = (id) => ITEMS[id]?.name ?? id;
@@ -68,7 +69,8 @@ export function mannequinHtml(char, stats, opts = {}) {
   }).join('');
   const w = stats.weapon;
   const tir = stats.ranged ? ` · tir ${fmtMod(stats.ranged.attack)}` : '';
-  return `<div class="mannequin" data-drop="mannequin">${slots}<div class="mq-corps" style="grid-area:sil">${SILHOUETTE}</div></div>
+  const corps = persoHtml(char.cls, SILHOUETTE);
+  return `<div class="mannequin" data-drop="mannequin">${slots}<div class="mq-corps ${corps.cls}" data-perso="${esc(char.cls ?? '')}" style="grid-area:sil">${corps.html}</div></div>
     <div class="mq-stats"><span title="Classe d’armure"><b>CA ${stats.ac}</b></span><span title="${esc(w.name)}">Attaque <b>${fmtMod(stats.weaponAttack)}</b> · ${w.dice[0]}d${w.dice[1]}${stats.weaponDmgMod ? fmtMod(stats.weaponDmgMod) : ''}${tir}</span></div>`;
 }
 
