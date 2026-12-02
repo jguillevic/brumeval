@@ -56,6 +56,22 @@ Chargé automatiquement par `client/prerendu-batiments.js` (aucun code à ajoute
   partiel dans `~/.cache/brumeval-flare/fg` (variable `FLARE_ART_CACHE`), hors du dépôt. Licence : CC-BY-SA 3.0.
 - `loup.py` : loup affamé (monstre `loup`) du mode prérendu : modèle, animations (attente, galop, morsure), planche `client/assets/prerendu/loup.png` + entrée `loup` de `meta.json` (≈ 8 min, `--test` pour un aperçu rapide).
 
+## Icônes d'objets (sac, commerce, mannequin)
+
+- `icones.py [id ...] [--rapide] [--atlas-seul]` : icônes des objets du sac, rendues une par une puis rangées dans
+  UN atlas `client/assets/icones/objets.webp` + `objets.json` (`{"taille": [W, H], "cadres": {id: [x, y, w, h]}}`),
+  lu par `client/icones-objets.js` (repli automatique sur le SVG de `client/icons.js` pour tout objet sans rendu).
+- Rendus maîtres gardés dans `tools/blender/icones/<id>.png` : un lot suivant ne rend que ses objets, l'atlas est
+  reconstruit avec tous. Planche contact `tools/blender/icones/planche.png` (relue dans le WebP final, cases du sac à
+  taille réelle 32 px et ×2) : c'est elle qu'on regarde pour juger, pas les images une à une.
+- Base de scène : objet modelé debout, face vers -Y, centré ; caméra orthographique de face un peu de trois-quarts
+  (`az`, `el` renvoyés par la fonction de l'objet), cadrée au plus serré ; image logée sans déformation dans le
+  gabarit `GABARITS` de `shared/inventaire.js` (w × h cases, `PX` = 64 px par case, soit ×2 de la case CSS du sac).
+  Fond transparent, pas d'ombre portée (le CSS en ajoute une). Lune pâle du haut-gauche (couleur de `iso_common`),
+  contre-jour et chaleur discrets, ciel couvert visible dans les seuls reflets (sinon l'acier paraît en plastique).
+- Pour ajouter un objet : une fonction qui modèle l'objet (aides `loft`, `ring`, `cyl`, `torus`, matériaux `mat_*`)
+  et l'entrée dans `OBJETS`. Un lot de 5 objets se rend en quelques dizaines de secondes sur 4 fils.
+
 ## Portraits
 
 Les essais de portraits rendus dans Blender (bustes procéduraux sur les modèles de Flare) ont été abandonnés : le script et les images
