@@ -378,6 +378,19 @@ body:not(.touch) #hotbar { padding: 12px 24px 36px; gap: 26px; border-radius: 6p
 #ui-tip p.effet { color: #e8d49a; }
 #ui-tip p.compare { color: var(--gold-hi); font-weight: 600; }
 #ui-tip p.alerte { color: #ef8a6c; }
+#ui-tip .impact { margin-top: 3px; padding-top: 4px; border-top: 1px solid rgba(138, 106, 48, 0.4); }
+#ui-tip .impact h4 { margin: 0 0 2px; color: var(--gold-hi); font: 600 12.5px/1.3 var(--f-title); letter-spacing: 0.05em; text-transform: uppercase; }
+#ui-tip .impact .ligne { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+#ui-tip .impact .ligne span { font: 13.5px/1.35 var(--f-text); font-style: normal; color: #eadfc4; }
+#ui-tip .impact .k { color: #a8956e; flex: 0 0 auto; margin-right: 4px; }
+#ui-tip .impact .k::after { content: ' :'; }
+#ui-tip .impact .avant { color: #b0a285; }
+#ui-tip .impact .fl { color: #8a7a58; }
+#ui-tip .impact .apres { font-weight: 600; }
+#ui-tip .impact .mieux .apres { color: #8fd27a; }
+#ui-tip .impact .moins .apres { color: #ef6a55; }
+#ui-tip p.refus { color: #ef8a6c; }
+#ui-tip p.rien { color: #a8987a; font-style: italic; }
 #ui-tip p.desc { color: #a8987a; font-style: italic; font-size: 13px; }
 #tip .threat.bas { color: #9fc48a; } #tip .threat.moyen { color: #e6c35a; } #tip .threat.haut { color: #ef8a5c; } #tip .threat.tres { color: #ff6a5a; font-weight: 600; }
 body.touch #tip { display: none; }
