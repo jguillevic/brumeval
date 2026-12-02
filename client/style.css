@@ -688,6 +688,16 @@ button.cell:hover { border-color: var(--gold); }
 .pile .n, .pile-fantome .n { position: absolute; right: 2px; bottom: 0; z-index: 1; font: 700 12px var(--f-title); color: #fff0c8; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 1px #000; }
 .pile .pr { position: absolute; left: 2px; top: 0; z-index: 1; font: 700 11px var(--f-title); color: #f0d690; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 1px #000; }
 .pile.no .pr { color: #c06050; }
+/* Refus du serveur : bandeau collé au bas du panneau (reste visible quand le sac défile) et secousse de la cible. */
+#bag .bag-refus {
+  position: sticky; bottom: 0; margin-top: 10px; padding: 7px 12px; border-radius: 3px; text-align: center; font-size: 14px;
+  background: rgba(110, 24, 16, 0.96); border: 1px solid rgba(220, 90, 70, 0.9); color: #ffe6d8; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+  animation: refus-entree 0.18s ease-out;
+}
+@keyframes refus-entree { from { opacity: 0; transform: translateY(6px); } }
+.secoue { animation: secousse 0.4s ease-in-out; outline: 2px solid rgba(220, 90, 70, 0.9); outline-offset: -2px; }
+@keyframes secousse { 15%, 55% { transform: translateX(-4px); } 35%, 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .secoue { animation: none; } #bag .bag-refus { animation: none; } }
 .sac-cible { z-index: 3; pointer-events: none; border-radius: 2px; border: 2px solid; }
 .sac-cible.ok { border-color: rgba(240, 214, 144, 0.9); background: rgba(240, 214, 144, 0.16); }
 .sac-cible.ko { border-color: rgba(200, 60, 40, 0.95); background: rgba(160, 30, 20, 0.25); }
@@ -1576,3 +1586,33 @@ body.touch .lvl-up { width: 26px; height: 26px; left: 0; top: 0; }
 .sh-prog li { display: flex; gap: 10px; padding: 3px 0; border-bottom: 1px dotted rgba(91, 67, 41, 0.4); }
 .sh-prog li span { flex: none; width: 74px; color: var(--ink-soft); font-size: 14px; }
 .sh-prog li.pending b { color: var(--ink-red); font-style: italic; font-weight: 600; }
+
+/* --- Raretés (shared/raretes.js) ---------------------------------------------------------------------------------
+   data-rar : la rareté ; data-rang : 1 à 4, le nombre de losanges. Un objet commun n'a rien (sobre). La couleur seule
+   ne suffit pas : le cadre est doublé de losanges (de 1 à 4 ◆) et la fiche écrit le mot de la rareté. */
+[data-rar="peu_commun"] { --rar: #6fc46a; }
+[data-rar="rare"] { --rar: #5aa0f2; }
+[data-rar="tres_rare"] { --rar: #b585ee; }
+[data-rar="legendaire"] { --rar: #f2a23a; }
+/* Cadre intérieur : un anneau par-dessus la bordure, qui laisse intactes celles de la sélection et des cibles. */
+.cell[data-rar]::before, .pile[data-rar]::before, .mq-slot[data-rar]::before, .pile-fantome[data-rar]::before {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit;
+  border: 2px solid var(--rar); box-shadow: inset 0 0 7px color-mix(in srgb, var(--rar) 55%, transparent), 0 0 5px color-mix(in srgb, var(--rar) 40%, transparent);
+}
+.cell[data-rar]::after, .pile[data-rar]::after, .mq-slot[data-rar]::after, .pile-fantome[data-rar]::after {
+  position: absolute; right: 3px; top: 1px; z-index: 2; pointer-events: none; color: var(--rar); font: 700 9px/1 var(--f-title);
+  letter-spacing: -0.5px; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 1px #000;
+}
+:is(.cell, .pile, .mq-slot, .pile-fantome)[data-rang="1"]::after { content: '◆'; }
+:is(.cell, .pile, .mq-slot, .pile-fantome)[data-rang="2"]::after { content: '◆◆'; }
+:is(.cell, .pile, .mq-slot, .pile-fantome)[data-rang="3"]::after { content: '◆◆◆'; }
+:is(.cell, .pile, .mq-slot, .pile-fantome)[data-rang="4"]::after { content: '◆◆◆◆'; }
+[data-rar="legendaire"].pile::before, [data-rar="legendaire"].mq-slot::before, [data-rar="legendaire"].cell::before { border-width: 2px; box-shadow: inset 0 0 10px color-mix(in srgb, var(--rar) 70%, transparent), 0 0 9px color-mix(in srgb, var(--rar) 55%, transparent); }
+/* Le nom, dans l'infobulle et les détails du commerce. */
+#ui-tip[data-rar] b, .detail[data-rar] > div > b { color: var(--rar); }
+#ui-tip span.rar { color: var(--rar); font: 700 12px/1.3 var(--f-title); letter-spacing: 0.06em; text-transform: uppercase; font-style: normal; }
+#ui-tip span.rar::before { margin-right: 0.5em; }
+#ui-tip[data-rang="1"] span.rar::before { content: '◆'; }
+#ui-tip[data-rang="2"] span.rar::before { content: '◆◆'; }
+#ui-tip[data-rang="3"] span.rar::before { content: '◆◆◆'; }
+#ui-tip[data-rang="4"] span.rar::before { content: '◆◆◆◆'; }

@@ -15,6 +15,7 @@ import { drawPortrait } from './ui-portrait.js';
 import { focusPosition, npcPortraitId, portraitChoices, portraitEntry, portraitFallback, portraitImg, portraitUrl } from './ui-portraits.js';
 import { sheetHtml } from './ui-sheet.js';
 import { createShopUi } from './ui-commerce.js';
+import { annoncerEquipement, reponseJournal, sonObjet } from './sons-objets.js';
 import { besaceHtml, gabaritTexte, grilleHtml, installBagDrag, jaugeHtml, mannequinHtml } from './ui-sac.js';
 import { emplacementPour, equipable, refusEquiper } from '../shared/equipement.js';
 import { disposition, encombrement, gabarit, livres } from '../shared/inventaire.js';
@@ -29,6 +30,7 @@ import { saves } from './saves.js';
 import { installCursors } from './curseurs.js';
 import { installTooltips } from './ui-bulle.js';
 import { ficheHtml } from './ui-fiche.js';
+import { attrRarete } from '../shared/raretes.js';
 import { ficheObjet } from '../shared/fiche-objet.js';
 import { catalogKeys, urlOf, warm } from './textures.js';
 import { createMapPanel } from './carte.js';
@@ -592,7 +594,7 @@ net.handlers.area = () => { closePanels(); game.scene?.enterArea(); };
 net.handlers.reading = (m) => { if (m.isNew) audio.sfx('fragment'); openReading(m); };
 net.handlers.log = (m) => {
   addLog(m.text, m.kind, !m.fx);
-  if (m.kind === 'loot') audio.sfx('or');
+  if (reponseJournal(m.text, m.kind)) { /* équiper, ôter ou refus : son d'objet */ } else if (m.kind === 'loot') audio.sfx('or');
   if (m.kind === 'level' && m.text.startsWith('Niveau')) audio.sfx('niveau');
 };
 net.handlers.chat = (m) => {
@@ -785,6 +787,30 @@ function itemDetail(id, buttons = '', slot = null) {
     + `<div class="d-fiche">${corps}</div>${buttons ? `<div class="d-actions">${buttons}</div>` : ''}</div>`;
 }
 let bagDrag = null, bagEnAttente = false;
+// Refus du serveur (bagRefus) : bandeau en bas du sac quelques secondes, et secousse de l'objet ou de l'emplacement visé.
+// L'état vit ici, hors du HTML : renderBag refait tout le sac à chaque fiche et remet le bandeau après.
+let bagRefus = null, bagRefusTimer = 0;
+const REFUS_MS = 4000, SECOUSSE_MS = 450;
+function appliquerRefus() {
+  const box = $('#bag');
+  box.querySelector('.bag-refus')?.remove();
+  if (!bagRefus || Date.now() > bagRefus.fin) return;
+  const b = el('div', { className: 'bag-refus', textContent: bagRefus.text });
+  b.setAttribute('role', 'status');
+  box.append(b);
+  if (Date.now() < bagRefus.secousse) {
+    const cible = bagRefus.slot ? box.querySelector(`.mq-slot[data-slot="${bagRefus.slot}"]`)
+      : bagRefus.i != null ? box.querySelector(`.pile[data-pile="${bagRefus.i}"]${bagRefus.id ? `[data-id="${bagRefus.id}"]` : ''}`) : null;
+    cible?.classList.add('secoue');
+  }
+}
+net.handlers.bagRefus = (m) => {
+  const now = Date.now();
+  bagRefus = { text: m.text, slot: m.slot, i: Number.isInteger(m.i) ? m.i : null, id: m.id, fin: now + REFUS_MS, secousse: now + SECOUSSE_MS };
+  clearTimeout(bagRefusTimer);
+  bagRefusTimer = setTimeout(() => { bagRefus = null; $('#bag').querySelector('.bag-refus')?.remove(); }, REFUS_MS);
+  if (!$('#bag').classList.contains('hidden') && !bagDrag?.dragging()) appliquerRefus();
+};
 function renderBag() {
   const c = game.self;
   if (!c || $('#bag').classList.contains('hidden')) return;
@@ -804,11 +830,12 @@ function renderBag() {
     pile && g.w !== g.h ? '<button type="button" class="use" data-turn>Tourner</button>' : '',
   ].join('');
   const detail = id ? itemDetail(id, buttons, sel.slot ?? null)
-    : `<div class="detail hint">${TOUCH ? 'Touchez un objet pour le choisir, puis une case vide pour l’y poser, ou un emplacement du mannequin pour l’équiper.' : 'Glissez un objet pour le ranger (clic droit ou R : le tourner), ou sur le mannequin pour l’équiper. Double-clic : équiper ou retirer.'}</div>`;
+    : `<div class="detail hint">${TOUCH ? 'Touchez un objet pour le choisir, puis une case vide pour l’y poser, ou un emplacement du mannequin pour l’équiper.' : 'Clic droit sur un objet : l’équiper, le boire ou le lire (sur le mannequin : le ranger). Double-clic : équiper ou retirer. Glissez un objet pour le déplacer (clic droit ou R pendant le glissement : le tourner).'}</div>`;
   $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or (50 pièces pèsent une livre)">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button><button type="button" class="close close-x" title="Fermer (Échap)" aria-label="Fermer">×</button></div>
     <div class="bag-corps"><div class="bag-mq">${mannequinHtml(c, game.stats, { sel: sel?.slot, porter: pile ? id : null })}</div>
     <div class="bag-sac">${grilleHtml(c, { sel: sel?.besace || sel?.slot ? null : sel?.i })}${jaugeHtml(c)}${besaceHtml(c, sel?.besace)}${detail}</div></div>
     <p class="warn-death">À votre mort, l'or et le contenu du sac tombent dans votre dépouille. La besace et l'équipement porté restent sur vous.</p>`;
+  appliquerRefus();
   // Téléphone : le volet du détail couvre le bas du sac ; on réserve sa hauteur (--volet) pour pouvoir tout faire
   // défiler au-dessus, et l'objet choisi reste visible au-dessus du volet.
   const bag = $('#bag');
@@ -832,10 +859,11 @@ bagDrag = installBagDrag({
   onSelectCell: (x, y) => {
     const s = game.bagSel;
     // Un objet porté choisi, puis une case vide : il retourne au sac, à cette place.
-    if (s?.slot) { net.send({ t: 'unequip', slot: s.slot, at: { x, y } }); game.bagSel = null; return; }
+    if (s?.slot) { annoncerEquipement('oter', s.id); net.send({ t: 'unequip', slot: s.slot, at: { x, y } }); game.bagSel = null; return; }
     const p = s && !s.besace ? disposition(game.self)[s.i] : null;
     if (!p) return;
-    net.send({ t: 'bagMove', i: s.i, x, y, rot: p.rot });
+    net.send({ t: 'bagMove', i: s.i, item: s.id, x, y, rot: p.rot });
+    sonObjet('poser', s.id);
     game.bagSel = null;
   },
 });
@@ -852,23 +880,25 @@ $('#bag').addEventListener('click', (e) => {
   // Tourner la pile choisie sur place (sur téléphone, à défaut de clic droit pendant le glissement).
   if (e.target.closest('[data-turn]') && game.bagSel && !game.bagSel.besace) {
     const p = disposition(game.self)[game.bagSel.i];
-    if (p) net.send({ t: 'bagMove', i: game.bagSel.i, x: p.x, y: p.y, rot: !p.rot });
+    if (p) net.send({ t: 'bagMove', i: game.bagSel.i, item: game.bagSel.id, x: p.x, y: p.y, rot: !p.rot });
     return;
   }
   const b = e.target.closest('[data-besace]');
   if (b) { game.bagSel = game.bagSel?.besace === b.dataset.besace ? null : { besace: b.dataset.besace }; return renderBag(); }
   // Mannequin : Équiper / Retirer depuis le détail ; toucher un emplacement avec un objet du sac en main l'y équipe.
   if (e.target.closest('[data-equip]') && game.bagSel?.id && game.bagSel.i != null) {
+    annoncerEquipement('equiper', game.bagSel.id);
     net.send({ t: 'equip', item: game.bagSel.id, i: game.bagSel.i });
     game.bagSel = null;
     return;
   }
   const un = e.target.closest('[data-unequip]');
-  if (un) { net.send({ t: 'unequip', slot: un.dataset.unequip }); game.bagSel = null; return; }
+  if (un) { annoncerEquipement('oter', game.bagSel?.id); net.send({ t: 'unequip', slot: un.dataset.unequip }); game.bagSel = null; return; }
   const slotEl = e.target.closest('[data-slot]');
   if (slotEl) {
     const s = game.bagSel, slot = slotEl.dataset.slot;
     if (s && !s.besace && !s.slot) { // un objet du sac en main : on l'équipe ici (le serveur explique un refus)
+      annoncerEquipement('equiper', s.id);
       net.send({ t: 'equip', item: s.id, slot, i: s.i });
       game.bagSel = null;
       return;
@@ -883,11 +913,13 @@ $('#bag').addEventListener('click', (e) => {
     // Toucher une autre pile du même objet avec une pile en main : elles se fondent.
     if (s && !s.besace && !s.slot && s.i !== i && s.id === id) {
       const p = disposition(game.self)[i];
-      net.send({ t: 'bagMove', i: s.i, x: p.x, y: p.y, rot: disposition(game.self)[s.i]?.rot });
+      net.send({ t: 'bagMove', i: s.i, item: s.id, x: p.x, y: p.y, rot: disposition(game.self)[s.i]?.rot });
+      sonObjet('poser', id);
       game.bagSel = null;
       return;
     }
     game.bagSel = s && !s.besace && !s.slot && s.i === i ? null : { i, id };
+    if (game.bagSel) sonObjet('prendre', id); // l'objet est choisi : on le prend en main
     renderBag();
   }
 });
@@ -895,12 +927,34 @@ $('#bag').addEventListener('click', (e) => {
 $('#bag').addEventListener('dblclick', (e) => {
   const pile = e.target.closest('[data-pile]');
   if (pile && equipable(pile.dataset.id)) {
+    annoncerEquipement('equiper', pile.dataset.id);
     net.send({ t: 'equip', item: pile.dataset.id, i: Number(pile.dataset.pile) });
     game.bagSel = null;
     return;
   }
   const slot = e.target.closest('[data-slot][data-id]');
-  if (slot) { net.send({ t: 'unequip', slot: slot.dataset.slot }); game.bagSel = null; }
+  if (slot) { annoncerEquipement('oter', slot.dataset.id); net.send({ t: 'unequip', slot: slot.dataset.slot }); game.bagSel = null; }
+});
+
+// Clic droit (PC) : l'action principale de l'objet, comme dans Diablo — équiper, boire ou utiliser, lire (besace),
+// ranger un objet porté. Pendant un glisser, le clic droit tourne l'objet (ui-sac.js) ; jamais de menu du navigateur ici.
+$('#bag').addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (bagDrag?.dragging()) return;
+  const pile = e.target.closest('[data-pile]');
+  if (pile) {
+    const id = pile.dataset.id;
+    game.bagSel = null;
+    if (equipable(id)) { annoncerEquipement('equiper', id); return net.send({ t: 'equip', item: id, i: Number(pile.dataset.pile) }); }
+    if (id === 'potion_soins') return useKey('9');
+    if (ITEMS[id]?.usable) return net.send({ t: 'useItem', item: id });
+    if (LORE_ITEMS[id]) return net.send({ t: 'readItem', item: id });
+    return;
+  }
+  const bes = e.target.closest('[data-besace]');
+  if (bes) return net.send({ t: 'readItem', item: bes.dataset.besace });
+  const slot = e.target.closest('[data-slot][data-id]');
+  if (slot) { annoncerEquipement('oter', slot.dataset.id); net.send({ t: 'unequip', slot: slot.dataset.slot }); game.bagSel = null; }
 });
 
 // Place journal et notifications entre le portrait et les boutons (écrans tactiles).
@@ -1089,7 +1143,7 @@ new MutationObserver(() => {
 function renderLoot() {
   const l = game.loot, c = game.self;
   if (!l || !c || $('#loot').classList.contains('hidden')) return;
-  const cell = (attr, id, n, name) => `<button type="button" class="cell" ${attr}="${id}" data-fiche="${id}" title="${name}">${iconeObjet(id)}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`;
+  const cell = (attr, id, n, name) => `<button type="button" class="cell" ${attr}="${id}" data-fiche="${id}"${attrRarete(id)} title="${name}">${iconeObjet(id)}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`;
   const empty = (k) => Array.from({ length: k }, () => '<div class="cell empty"></div>');
   const fill = (cells, min) => [...cells, ...empty(Math.max(0, min - cells.length))].join('');
   const there = [
@@ -1315,6 +1369,14 @@ for (const [t, extra] of [['welcome', (m) => pauseUi.start(m.solo)], ['state', (
   net.handlers[t] = (m) => { base(m); extra(m); };
 }
 net.handlers.pause = (m) => pauseUi.onPause(m);
+// Pause automatique à l'ouverture du sac (solo) : on suit l'état visible du sac, quelle que soit la façon dont il se ferme.
+{
+  let bagWasOpen = false;
+  new MutationObserver(() => {
+    const open = !$('#bag').classList.contains('hidden');
+    if (open !== bagWasOpen) { bagWasOpen = open; pauseUi.bagOpen(open); }
+  }).observe($('#bag'), { attributes: true, attributeFilter: ['class'] });
+}
 
 // ------------------------------------------------------------------ brouillard de guerre et carte (solo)
 // Ce que le personnage a vu (shared/brouillard.js) : voile dans la scène, carte de zone (L), rangé avec sa partie.

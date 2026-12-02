@@ -8,6 +8,7 @@ import { LORE_ITEMS } from './lore.js';
 import { gabarit, enBesace, encombrement } from './inventaire.js';
 import { VALUE } from './commerce.js';
 import { COMMUNION } from './communion.js';
+import { rarete } from './raretes.js';
 import { EMPLACEMENTS, apercuTexte, avertissements, emplacementPour, equipable, genre, porte, refusEquiper } from './equipement.js';
 
 const des = (d) => `${d[0]}d${d[1]}`;
@@ -92,7 +93,7 @@ function comparer(titre, avant, apres) {
   return { titre, refus: null, lignes };
 }
 
-// { titre, sous, lignes: [[libellé, valeur]], effet, desc, compare, alertes, impact } ; null si l'objet est inconnu.
+// { titre, sous, rarete (clé de RARETES), lignes: [[libellé, valeur]], effet, desc, compare, alertes, impact } ; null si l'objet est inconnu.
 // char (facultatif) : le personnage, pour la comparaison avec ce qu'il porte et les avertissements.
 // slot (facultatif) : l'emplacement du mannequin que l'on survole (l'objet est alors porté) ; sinon, celui où le
 // double-clic l'équiperait.
@@ -168,6 +169,6 @@ export function ficheObjet(id, char = null, slot = null) {
 
   const impact = char ? impactEquiper(char, id, slot) : null;
   const desc = it?.desc ?? null;
-  return { titre, sous, lignes, effet, desc, compare, alertes, impact };
+  return { titre, sous, rarete: it ? rarete(id, slot ? char?.equipment?.[slot] : null) : 'commun', lignes, effet, desc, compare, alertes, impact };
 }
 

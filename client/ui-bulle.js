@@ -4,6 +4,7 @@
 // Un titre de la forme « Torse : Cotte de mailles » est mis en deux lignes : l'objet en titre, l'emplacement dessous.
 
 import { ficheHtml } from './ui-fiche.js';
+import { RARETES } from '../shared/raretes.js';
 
 const DELAY = 350; // ms avant d'afficher, comme une infobulle native (pas de clignotement en passant la souris)
 
@@ -33,13 +34,20 @@ export function installTooltips(doc = document, opts = {}) {
     if (y + h > innerHeight - 8) y = Math.max(8, my - h - 12);
     tip.style.left = `${x}px`; tip.style.top = `${y}px`;
   };
-  const showFiche = (f) => { tip.innerHTML = ficheHtml(f); tip.classList.add('riche'); }; // client/ui-fiche.js
+  const showFiche = (f) => { // client/ui-fiche.js
+    const rang = f.rarete ? RARETES.indexOf(f.rarete) : 0;
+    tip.dataset.rar = rang > 0 ? f.rarete : '';
+    tip.dataset.rang = rang > 0 ? rang : '';
+    tip.innerHTML = ficheHtml(f);
+    tip.classList.add('riche');
+  };
   const show = () => {
     const id = target && (target.dataset.fiche ?? target.dataset.id ?? target.dataset.besace);
     const f = id && opts.fiche?.(id, target.dataset.slot ?? null); // data-slot : objet porté sur le mannequin
     if (f && target.closest('#bag') && target.classList.contains('sel')) { textOf(target); return; } // fiche déjà dans le détail
     if (f) { textOf(target); showFiche(f); tip.classList.remove('hidden'); place(); return; }
     tip.classList.remove('riche');
+    tip.dataset.rar = ''; tip.dataset.rang = '';
     const text = target && textOf(target);
     if (!text) return;
     const i = text.indexOf(' : ');

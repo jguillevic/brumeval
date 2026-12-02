@@ -188,7 +188,7 @@ Les fichiers modifiés issus d'œuvres **CC-BY-SA 3.0** restent sous **CC-BY-SA 
 
 Cloche de l'église (partiels inharmoniques désaccordés), marteau sur l'enclume et trempe, chouette, loups, luth (corde pincée Karplus-Strong),
 rumeur de conversations de l'auberge (voix de synthèse à formants), verres, eau du puits, pluie, coups d'arme, chocs, éclats de cloche, tonnerre,
-réverbération : aucune ressource tierce, même licence que le code.
+réverbération, bruits d’inventaire (prendre, poser, équiper, ôter, refus, pièces ; métal, cuir, tissu, verre, parchemin, bois, os, pierre : `audio.objet`) : aucune ressource tierce, même licence que le code.
 
 **Musique de l'écran titre** (« Les Cloches de Cendre », `renderTitleTheme`) : composée pour Brumeval et synthétisée dans le navigateur
 (glas lointain, bourdon de vielle et d'orgue, luth, orgue, sept coups de cloche à rebours, souffle de la cendre) ; aucun fichier audio,

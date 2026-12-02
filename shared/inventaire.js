@@ -246,11 +246,13 @@ export function retirer(char, id, n, i = -1) {
 }
 
 // Déplace la pile i vers (x, y), tournée ou non. Posée sur une autre pile du même objet : elles se fondent
-// (dans la limite de la pile). Renvoie { ok, raison }.
-export function deplacer(char, i, x, y, rot = false) {
+// (dans la limite de la pile). Renvoie { ok, raison }. Si id est donné, la pile i doit bien être de cet objet : le
+// sac a pu changer entre la prise et le dépôt (butin ramassé, potion bue), sans quoi on déplacerait une autre pile.
+export function deplacer(char, i, x, y, rot = false, id = null) {
   ranger(char);
   const items = char.bag.items, e = items[i];
   if (!e) return { ok: false, raison: 'Rien à déplacer.' };
+  if (id != null && e.id !== id) return { ok: false, raison: 'Le sac a changé entre-temps : reprenez l’objet.' };
   const g = gabarit(e.id);
   const r = !!rot && g.w !== g.h;
   const w = r ? g.h : g.w, h = r ? g.w : g.h;

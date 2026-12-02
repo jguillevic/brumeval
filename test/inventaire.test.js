@@ -71,6 +71,19 @@ test('piles : on complète la pile existante, puis on en commence une autre', ()
   assert.equal(c.bag.items.length, 0);
 });
 
+test('déplacer refuse une pile qui n’est plus celle désignée (sac changé entre la prise et le dépôt)', () => {
+  const c = perso({ arc_court: 1, potion_soins: 2 });
+  ranger(c);
+  const arc = c.bag.items.findIndex((e) => e.id === 'arc_court');
+  const avant = JSON.stringify(c.bag.items);
+  // L'arc a bougé de rang : l'index désigne maintenant les potions, l'id ne correspond plus.
+  const r = deplacer(c, 1 - arc, 9, 0, false, 'arc_court');
+  assert.equal(r.ok, false);
+  assert.equal(JSON.stringify(c.bag.items), avant, 'rien n’a bougé');
+  assert.equal(deplacer(c, arc, 9, 0, false, 'arc_court').ok, true, 'le bon id passe');
+  assert.equal(deplacer(c, arc, 8, 0, false).ok, true, 'sans id (vieux client) : comportement d’avant');
+});
+
 test('déplacer, tourner, fondre deux piles ; refus si la place est prise ou hors du sac', () => {
   const c = perso({ arc_court: 1, potion_soins: 7 });
   ranger(c);

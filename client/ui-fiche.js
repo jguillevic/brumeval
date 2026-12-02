@@ -2,6 +2,8 @@
 // (client/ui-bulle.js) et pour le panneau de détail du sac (client/main.js, sur téléphone comme sur PC).
 // Pur (des chaînes, pas de navigateur) : test/fiche-objet.test.js.
 
+import { RARETES, nomRarete } from '../shared/raretes.js';
+
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const tag = (t, cls, text) => `<${t}${cls ? ` class="${cls}"` : ''}>${esc(text)}</${t}>`;
 
@@ -17,7 +19,8 @@ export function impactHtml(im) {
 // opts.titre === false : sans le titre (le détail du sac l'écrit lui-même, à côté de l'icône).
 export function ficheHtml(f, opts = {}) {
   const dl = f.lignes.length ? `<dl class="fiche">${f.lignes.map(([k, v]) => tag('dt', null, k) + tag('dd', null, v)).join('')}</dl>` : '';
-  return (opts.titre === false ? '' : tag('b', null, f.titre)) + tag('span', 'sous', f.sous) + dl
+  return (opts.titre === false ? '' : tag('b', null, f.titre)) + tag('span', 'sous', f.sous)
+    + (f.rarete && RARETES.indexOf(f.rarete) > 0 ? tag('span', 'rar', nomRarete(f.rarete)) : '') + dl
     + (f.effet ? tag('p', 'effet', f.effet) : '')
     + (f.impact ? impactHtml(f.impact) : f.compare ? tag('p', 'compare', f.compare) : '')
     + f.alertes.map((a) => tag('p', 'alerte', a)).join('')
