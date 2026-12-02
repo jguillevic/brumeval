@@ -124,13 +124,15 @@ export function weaponAbility(char, w) {
 // Emplacements de sorts des lanceurs complets, niveaux 1 à 5 (simplifiés en réserve unique).
 const FULL_CASTER_SLOTS = [2, 3, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22];
 
-// kit : équipement de départ, par emplacement (shared/equipement.js) ; training : maîtrises d'armures et d'armes
+// kit : équipement de départ, par emplacement (shared/equipement.js) ; sac : ce qui part dans le sac (l'arme à
+// distance : un arc se tient à deux mains, il ne se porte pas avec l'épée et le bouclier) ; training : maîtrises d'armures et d'armes
 // (SRD 5.2.1). weapon : l'arme de départ, aussi l'emblème de la classe dans l'interface.
 export const CLASSES = {
   guerrier: {
     name: 'Guerrier', hitDie: 10, primary: 'for',
     tenue: 'Cotte de mailles + bouclier',
-    kit: { torse: 'cotte_mailles', secondaire: 'bouclier', main: 'epee_longue', distance: 'arc_court' },
+    kit: { torse: 'cotte_mailles', secondaire: 'bouclier', main: 'epee_longue' },
+    sac: { arc_court: 1 },
     training: { armures: ['legere', 'intermediaire', 'lourde', 'bouclier'], armes: ['simple', 'guerre'] },
     weapon: 'epee_longue', auto: 'arme',
     abilities: { 1: 'second_souffle', 2: 'fougue' },
@@ -150,7 +152,8 @@ export const CLASSES = {
   clerc: {
     name: 'Clerc', hitDie: 8, primary: 'sag',
     tenue: 'Chemise de mailles + bouclier',
-    kit: { torse: 'chemise_mailles', secondaire: 'bouclier', main: 'masse', distance: 'arbalete_legere' },
+    kit: { torse: 'chemise_mailles', secondaire: 'bouclier', main: 'masse' },
+    sac: { arbalete_legere: 1 },
     training: { armures: ['legere', 'intermediaire', 'bouclier'], armes: ['simple'] },
     weapon: 'masse', auto: 'arme',
     abilities: { 1: 'flamme_sacree', 2: 'soins' },
@@ -163,7 +166,8 @@ export const CLASSES = {
 // kind : weapon | spell_attack | spell_save | auto_hit | heal | self_heal | surge | area
 // Une action de tir (famille arc ou arbalete) n'est proposée que si une arme de cette famille est équipée à
 // l'emplacement « arme à distance » ; elle tire avec cette arme-là (arc court ou arc long…), une fois, et devient
-// l'attaque automatique contre cette cible, jusqu'au prochain clic sur un ennemi.
+// l'attaque automatique contre cette cible, jusqu'au prochain clic sur un ennemi. Avec l'arc en main et aucune arme de
+// corps à corps (il se tient à deux mains), l'attaque de base tire aussi (tirEnMain).
 // area : sort de zone ciblé au sol ; shape cone (size = longueur, depuis le lanceur, vers le point visé)
 // ou circle (size = rayon, centré sur le point visé, à range cases au plus). Jet de sauvegarde, moitié si réussi.
 export const ACTION_COOLDOWN = 2.0; // secondes, équivalent temps réel d'un round de 6 s
@@ -198,8 +202,8 @@ export const ITEMS = {
   // Équipement (shared/equipement.js) : weapon → WEAPONS, armor → ARMORS, slot → emplacement d'un accessoire.
   // rarete : commun (par défaut), peu_commun, rare, tres_rare, legendaire (shared/raretes.js).
   // bonus (pour le butin à raretés à venir) : { ca, attaque, degats, for, dex, … } ajoutés tant que l'objet est porté.
-  arc_court: { name: 'Arc court', weapon: 'arc_court', desc: 'Arc de chasse en if, corde graissée. Porté en arme à distance, il donne l’action « Tir à l’arc » (1d6 perforant, Dextérité). On ramasse ses flèches après le combat.' },
-  arbalete_legere: { name: 'Arbalète légère', weapon: 'arbalete_legere', desc: 'Une arbalète de guet, au cric usé. Portée en arme à distance, elle donne l’action « Tir à l’arbalète » (1d8 perforant, Dextérité, ralentit la cible).' },
+  arc_court: { name: 'Arc court', weapon: 'arc_court', desc: 'Arc de chasse en if, corde graissée. Tenu à deux mains (ni épée ni bouclier avec lui), il donne l’action « Tir à l’arc » (1d6 perforant, Dextérité). On ramasse ses flèches après le combat.' },
+  arbalete_legere: { name: 'Arbalète légère', weapon: 'arbalete_legere', desc: 'Une arbalète de guet, au cric usé. Tenue à deux mains (ni arme ni bouclier avec elle), elle donne l’action « Tir à l’arbalète » (1d8 perforant, Dextérité, ralentit la cible).' },
   arc_long: { name: 'Arc long', weapon: 'arc_long', desc: 'Un arc anglais, plus haut qu’un homme, pris sur un archer de la chevauchée. Arme de guerre : il faut l’avoir appris pour bien s’en servir.' },
   epee_longue: { name: 'Épée longue', weapon: 'epee_longue', desc: 'Une lame de Bordeaux, réaffûtée tant de fois qu’elle a perdu un doigt de large. À deux mains, elle frappe plus fort.' },
   masse: { name: "Masse d'armes", weapon: 'masse', desc: 'Les clercs de la Veille la préfèrent à la lame : elle fait moins couler le sang, et brise mieux les os qui se relèvent.' },
@@ -331,9 +335,8 @@ export function hpMaxFor(char) {
 // objet pour qu'on puisse y ajouter plus tard des propriétés propres (rareté, bonus aléatoires : entry.bonus).
 // Un personnage sans char.equipment (aperçu de création, très ancienne sauvegarde pas encore reprise) porte le kit
 // de sa classe : ses statistiques restent celles d'avant le mannequin.
-export function kitOf(cls, { distance = true } = {}) {
-  const kit = CLASSES[cls]?.kit ?? {};
-  return Object.fromEntries(Object.entries(kit).filter(([slot]) => distance || slot !== 'distance').map(([slot, id]) => [slot, { id }]));
+export function kitOf(cls) {
+  return Object.fromEntries(Object.entries(CLASSES[cls]?.kit ?? {}).map(([slot, id]) => [slot, { id }]));
 }
 export function equipmentOf(char) {
   const e = char?.equipment;
@@ -401,6 +404,9 @@ export function shotWeapon(char, abilityId) {
 }
 // Actions de tir offertes par l'arme à distance équipée (pour la barre de raccourcis).
 export const shotActions = (char) => Object.keys(ABILITY_DEFS).filter((id) => shotWeapon(char, id));
+// L'arme à distance est la seule arme en main (un arc tient les deux mains) : l'attaque de base (« Attaque », clic sur
+// un ennemi) devient ce tir plutôt qu'un coup de poing. Renvoie l'action de tir, ou null.
+export const tirEnMain = (char) => (mainWeaponId(char) === 'mains_nues' && !offhandWeaponId(char) ? shotActions(char)[0] ?? null : null);
 
 // Armure du torse (ARMORS), sans armure si rien.
 export function bodyArmor(char) {
@@ -471,8 +477,8 @@ export function buildCharacter(input) {
     level: 1,
     xp: 0,
     gold: 10,
-    inventory: { potion_soins: 2 },
-    equipment: kitOf(input.cls), // dont l'arme à distance de départ (arc court du guerrier, arbalète du clerc)
+    inventory: { potion_soins: 2, ...CLASSES[input.cls].sac }, // l'arme à distance de départ attend dans le sac
+    equipment: kitOf(input.cls),
     pos: null,
   };
   char.hp = hpMaxFor(char);

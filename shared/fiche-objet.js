@@ -9,7 +9,7 @@ import { gabarit, enBesace, encombrement } from './inventaire.js';
 import { VALUE } from './commerce.js';
 import { COMMUNION } from './communion.js';
 import { rarete } from './raretes.js';
-import { EMPLACEMENTS, apercuTexte, avertissements, emplacementPour, equipable, genre, porte, refusEquiper } from './equipement.js';
+import { EMPLACEMENTS, apercuTexte, avertissements, echange, emplacementPour, equipable, genre, porte, refusEchange } from './equipement.js';
 
 const des = (d) => `${d[0]}d${d[1]}`;
 const cases = (n) => `${n} case${n > 1 ? 's' : ''}`;
@@ -60,6 +60,8 @@ function essaiEquipe(char, slot, id) {
   const inv = { ...(char.inventory ?? {}) };
   const sort = (x) => { if (x) inv[x] = (inv[x] ?? 0) + 1; };
   const quitte = eq[slot]?.id;
+  // Échange des armes : l'épée et le bouclier retournent au sac quand on prend l'arc (shared/equipement.js).
+  if (id) for (const s of echange({ ...char, equipment: eq }, slot, id).vider) { sort(eq[s].id); delete eq[s]; }
   if (id) {
     if ((inv[id] ?? 0) > 0) inv[id] -= 1;
     eq[slot] = { id };
@@ -79,7 +81,7 @@ export function impactEquiper(char, id, slot = null) {
   if (porteAuSlot) return comparer('Si vous l’ôtez', char, essaiEquipe(char, slot, null));
   const cible = slot ?? emplacementPour(char, id);
   if (!cible || porte(char)[cible] === id) return null;
-  const refus = refusEquiper(char, cible, id);
+  const refus = refusEchange(char, cible, id);
   if (refus) return { titre: 'Si vous l’équipez', refus, lignes: [] };
   return comparer('Si vous l’équipez', char, essaiEquipe(char, cible, id));
 }

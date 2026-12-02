@@ -4,7 +4,7 @@ import { findPath, nearestWalkable } from './pathfinding.js';
 import { MONSTERS } from '../shared/monsters.js';
 import {
   ABILITY_DEFS, ACTION_COOLDOWN, BACKGROUNDS, CLASSES, CONDITIONS, CONDITION_ORDER, CONE_HALF_ANGLE, DEATH, ITEMS, REST_AMBUSH, SPECIES, USABLES,
-  cantripDice, d20, deriveStats, hpMaxFor, levelForXp, maxResources, mod, resistsCondition, roll, shotWeapon, weaponStats, XP_TABLE,
+  cantripDice, d20, deriveStats, hpMaxFor, levelForXp, maxResources, mod, resistsCondition, roll, shotWeapon, tirEnMain, weaponStats, XP_TABLE,
 } from '../shared/rules.js';
 import { EMPLACEMENTS, emplacementPour, equiper, genre, oter, phraseEquipement, reprendre } from '../shared/equipement.js';
 import { leNom } from '../shared/grammaire.js';
@@ -125,7 +125,8 @@ export class Zone {
     const pos = char.pos && (char.pos.v ?? 1) === (this.world.version ?? 1) && this.pworld.walkable(Math.floor(char.pos.x), Math.floor(char.pos.y))
       ? char.pos : { ...this.world.respawn };
     // Équipement porté (shared/equipement.js) : un personnage d'avant le mannequin reçoit le kit de sa classe, à l'identique.
-    reprendre(char);
+    // Une ancienne sauvegarde qui portait l'épée, le bouclier et l'arc : l'arc retourne au sac (dit plus bas).
+    const rendus = reprendre(char);
     const p = {
       id: `p${nextId++}`, kind: 'player', char, send,
       x: pos.x, y: pos.y, path: [], dir: null, target: null, pendingPickup: null, pendingTalk: null, pendingRead: null, pendingDoor: null, openLoot: null, openShop: null,
@@ -141,6 +142,7 @@ export class Zone {
       this.sendSelf(p);
       this.log(p, `Bienvenue à ${this.world.name}, ${char.name}. Les cendres du Glas tombent encore sur le village.`, 'system');
     }
+    if (rendus.length) this.log(p, `Vous ne pouvez pas tout tenir à la fois : ${rendus.map((id) => leNom(id)).join(', ')} ${rendus.length > 1 ? 'retournent' : 'retourne'} dans votre sac.`, 'warn');
     this.broadcastChat(null, `${char.name} entre dans Cendrefort. Registre des vivants : ${VIVANTS + this.players.size}.`);
     return p;
   }
@@ -737,6 +739,9 @@ export class Zone {
     const wid = p.stance && shotWeapon(p.char, p.stance);
     if (wid) return { id: p.stance, ...ABILITY_DEFS[p.stance], weapon: wid, range: weaponStats(p.char, wid).weapon.range };
     p.stance = null;
+    // L'arc en main, sans arme de corps à corps (il se tient à deux mains) : l'attaque de base est le tir.
+    const tir = ABILITY_DEFS[CLASSES[p.char.cls].auto].kind === 'weapon' && tirEnMain(p.char);
+    if (tir) { const wt = shotWeapon(p.char, tir); return { id: tir, ...ABILITY_DEFS[tir], weapon: wt, range: weaponStats(p.char, wt).weapon.range }; }
     const id = CLASSES[p.char.cls].auto;
     const d = ABILITY_DEFS[id];
     return { id, ...d, range: d.range ? d.range + (p.stats.spellRange ?? 0) : p.stats.weapon.range };
@@ -1063,6 +1068,7 @@ export class Zone {
     // Barre de raccourcis configurable : l'action est désignée par son identifiant (y compris celles d'un objet du sac).
     else if (own.includes(key) || key === 'arme' || this.hasItemAbility(p, key)) id = key;
     else id = CLASSES[p.char.cls].abilities[key];
+    if (id === 'arme' && tirEnMain(p.char)) id = tirEnMain(p.char); // l'arc en main : « Attaque » tire
     if (!id || !ABILITY_DEFS[id]) return;
     const ab = { id, ...ABILITY_DEFS[id] };
     if (id === 'arme') {
@@ -1509,7 +1515,7 @@ export class Zone {
     if (this.armorLocked(p, slot, id)) return;
     const r = equiper(c, slot, id, Number.isInteger(msg.i) ? msg.i : -1);
     if (!r.ok) { this.refusSac(p, r.raison, { slot, i: Number.isInteger(msg.i) ? msg.i : undefined, id }); return this.sendSelf(p); }
-    p.send({ t: 'log', text: phraseEquipement(slot, id, r.avant), kind: 'loot', son: 'equiper', item: id });
+    p.send({ t: 'log', text: phraseEquipement(slot, id, r.avant, r.ranges), kind: 'loot', son: 'equiper', item: id });
     this.equipmentChanged(p);
   }
 

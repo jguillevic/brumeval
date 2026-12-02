@@ -1,6 +1,6 @@
 import {
   ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, CONDITIONS, FEATS, ITEMS, MASTERIES, POINT_BUY_BUDGET, PORTRAITS,
-  SPECIES, WEAPONS, XP_TABLE, acFor, defaultPortrait, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, validateCreation,
+  SPECIES, WEAPONS, XP_TABLE, acFor, defaultPortrait, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, tirEnMain, validateCreation,
 } from '../shared/rules.js';
 import { LORE_ITEMS, fragmentOf } from '../shared/lore.js';
 import { journalOf } from '../shared/quests.js';
@@ -18,7 +18,7 @@ import { sheetHtml } from './ui-sheet.js';
 import { createShopUi } from './ui-commerce.js';
 import { annoncerEquipement, reponseJournal, sonObjet } from './sons-objets.js';
 import { besaceHtml, gabaritTexte, grilleHtml, installBagDrag, jaugeHtml, mannequinHtml } from './ui-sac.js';
-import { emplacementPour, equipable, refusEquiper } from '../shared/equipement.js';
+import { emplacementPour, equipable, refusEchange } from '../shared/equipement.js';
 import { disposition, encombrement, gabarit, livres } from '../shared/inventaire.js';
 import { createLevelUi } from './ui-niveau.js';
 import { audio, themeFor } from './audio.js';
@@ -650,7 +650,8 @@ function renderHud() {
   $('#h-level').textContent = `${CLASSES[c.cls].name} niv. ${c.level}`;
   $('#h-lvl').textContent = c.level;
   $('#h-medal').classList.toggle('has-face', drawPortrait(game.scene, $('#h-face'), c));
-  if ($('#h-face-ico').dataset.w !== s.weapon.id) { $('#h-face-ico').innerHTML = iconeObjet(s.weapon.id); $('#h-face-ico').dataset.w = s.weapon.id; } // l'arme en main
+  const enMain = s.weapon.unarmed && s.ranged && !s.offhand ? s.ranged.weapon.id : s.weapon.id; // l'arc, s'il tient les deux mains
+  if ($('#h-face-ico').dataset.w !== enMain) { $('#h-face-ico').innerHTML = iconeObjet(enMain); $('#h-face-ico').dataset.w = enMain; } // l'arme en main
   $('#h-hp').textContent = `${Math.max(0, c.hp)} / ${s.hpMax} PV · CA ${s.ac}`;
   const hpRatio = Math.max(0, c.hp / s.hpMax);
   $('#h-hp-fill').style.width = `${hpRatio * 100}%`;
@@ -709,7 +710,9 @@ function renderHotbar() {
     }
     return b;
   };
-  $('#hotbar').replaceChildren(slot('A', cls.auto, true, -1), ...game.bar.map((id, i) => slot(String(i + 1), id, false, i)));
+  // L'arc en main, sans arme de corps à corps : l'attaque automatique est le tir (shared/rules.js, tirEnMain).
+  const auto = (ABILITY_DEFS[cls.auto].kind === 'weapon' && tirEnMain(c)) || cls.auto;
+  $('#hotbar').replaceChildren(slot('A', auto, true, -1), ...game.bar.map((id, i) => slot(String(i + 1), id, false, i)));
 }
 
 // Menu d'un emplacement : les actions possibles pour la classe, ou « (Vide) ». Une action déjà placée ailleurs est échangée.
@@ -833,7 +836,7 @@ function renderBag() {
   const g = id ? gabarit(id) : null;
   const buttons = !id ? '' : [
     sel.slot ? `<button type="button" class="use" data-unequip="${sel.slot}">Retirer</button>` : '',
-    pile && equipable(id) && !refusEquiper(c, emplacementPour(c, id), id) ? '<button type="button" class="use" data-equip>Équiper</button>' : '',
+    pile && equipable(id) && !refusEchange(c, emplacementPour(c, id), id) ? '<button type="button" class="use" data-equip>Équiper</button>' : '',
     id === 'potion_soins' ? '<button type="button" class="use" data-use="9">Boire</button>' : '',
     ITEMS[id]?.usable ? `<button type="button" class="use" data-use-item="${id}">${ITEMS[id].usable}</button>` : '',
     LORE_ITEMS[id] ? `<button type="button" class="use" data-read="${id}">Lire</button>` : '',

@@ -138,8 +138,11 @@ test('infobulle : état de santé à la Baldur’s Gate, menace selon le personn
 test('barre de raccourcis : actions proposées par classe, valeurs par défaut', () => {
   assert.deepEqual(barChoices('guerrier'), ['second_souffle', 'fougue', 'potion']);
   assert.deepEqual(barChoices('magicien'), ['projectile_magique', 'mains_brulantes', 'fracassement', 'arme', 'potion']);
-  // L'arbalète légère du clerc (équipée au départ) ajoute « Tir à l'arbalète ».
-  assert.deepEqual(loadBar(buildCharacter(clerc)), ['flamme_sacree', 'soins', 'potion', 'tir_arbalete']);
+  // L'arbalète légère du clerc part dans le sac ; prise en main, elle ajoute « Tir à l'arbalète ».
+  const c = buildCharacter(clerc);
+  assert.deepEqual(loadBar(c), ['flamme_sacree', 'soins', 'potion', null]);
+  c.equipment = { torse: c.equipment.torse, distance: { id: 'arbalete_legere' } };
+  assert.deepEqual(loadBar(c), ['flamme_sacree', 'soins', 'potion', 'tir_arbalete']);
 });
 
 test('répliques : pas à chaque ordre, et jamais deux de suite trop vite', () => {
