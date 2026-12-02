@@ -1442,6 +1442,385 @@ def anneau_fer():
     return {'az': 0, 'el': 20}
 
 
+# ------------------------------------------------------------------ lot 4 : objets du quotidien, écrits, or
+
+def mat_mat(name, base, var=0.35, echelle=8.0, rough=0.8, metal=0.0, relief=0.3, fin=60.0, ao=0.6, aretes=0.25):
+    """Matière simple et salie : teinte variée par un bruit, grain fin en relief, creux et arêtes (patine)."""
+    t = _NT(name)
+    n = t.noise(None, echelle, 5.0, 0.6).outputs[0]
+    g = t.noise(None, fin, 4.0).outputs[0]
+    col = t.ramp(t.math('ADD', t.math('MULTIPLY', n, 0.7), t.math('MULTIPLY', g, 0.3)),
+                 [(0.25, tuple(c * (1 - var) for c in base)), (0.75, tuple(min(1, c * (1 + var)) for c in base))])
+    col = patine(t, col, ao, aretes, tuple(min(1, c * 1.6 + 0.04) for c in base))
+    t.bump(g, relief, 0.004)
+    t.out(col, rough)
+    t.bsdf.inputs['Metallic'].default_value = metal
+    return t.m
+
+
+def mat_os(name='os'):
+    """Os ou ivoire jauni, crasseux dans les creux, fendillé."""
+    return mat_mat(name, (0.46, 0.40, 0.29), 0.3, 6.0, 0.6, relief=0.25, fin=120.0, ao=0.75, aretes=0.2)
+
+
+def mat_parchemin(name='parchemin', base=(0.66, 0.56, 0.38)):
+    """Parchemin taché, bords roussis."""
+    t = _NT(name)
+    n = t.noise(None, 5.0, 5.0, 0.65).outputs[0]
+    col = t.ramp(n, [(0.3, tuple(c * 0.7 for c in base)), (0.7, base)])
+    tache = t.math('GREATER_THAN', t.noise(None, 3.0, 4.0, 0.7).outputs[0], 0.68)
+    col = t.mix(t.math('MULTIPLY', tache, 0.45), col, (0.3, 0.2, 0.1))
+    col = patine(t, col, 0.5, 0.0, base)
+    t.bump(t.noise(None, 90.0, 3.0).outputs[0], 0.15, 0.003)
+    t.out(col, 0.85)
+    return t.m
+
+
+def feuille(name, w, h, mat, ondule=0.03, seed=0.0, plis=(), n=24):
+    """Feuille (parchemin) mince dans le plan XZ, légèrement gondolée ; plis = abscisses x des pliures marquées."""
+    bm = bmesh.new()
+    nx, nz = n, max(2, int(n * h / w))
+    grid = [[None] * (nz + 1) for _ in range(nx + 1)]
+    for i in range(nx + 1):
+        for j in range(nz + 1):
+            x, z = -w / 2 + w * i / nx, -h / 2 + h * j / nz
+            y = ondule * mnoise.noise(Vector((x * 2.5, z * 2.5, seed)))
+            for px in plis:
+                y += -0.025 * max(0, 1 - abs(x - px) / 0.04)
+            grid[i][j] = bm.verts.new((x, y, z))
+    for i in range(nx):
+        for j in range(nz):
+            bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
+    return mesh(name, bm, [mat], True, (('SOLIDIFY', {'thickness': 0.012}),))
+
+
+def sel():
+    """Sachet de sel en toile écrue, noué d'une ficelle, quelques grains répandus devant."""
+    toile = mat_laine('toile_sel', (0.34, 0.29, 0.21), taches=(0.18, 0.15, 0.11))
+    ficelle = mat_cuir('ficelle', (0.30, 0.24, 0.15), bandes=220.0)
+    grain = mat_mat('grain_sel', (0.62, 0.60, 0.56), 0.15, 30.0, 0.35, relief=0.1)
+    rnd = random.Random(3)
+    rings = []
+    prof = [(0.0, 0.18), (0.04, 0.34), (0.14, 0.42), (0.3, 0.43), (0.46, 0.38), (0.58, 0.24), (0.64, 0.1), (0.66, 0.09),
+            (0.7, 0.13), (0.78, 0.2), (0.86, 0.22), (0.9, 0.18)]
+    for z, r in prof:
+        rr = []
+        for k in range(28):
+            a = 2 * math.pi * k / 28
+            fr = 1 + (0.05 + 0.25 * (z > 0.66)) * mnoise.noise(Vector((math.cos(a) * 3, math.sin(a) * 3, z * 6)))
+            rr.append(Vector((r * fr * math.cos(a), r * 0.9 * fr * math.sin(a), z)))
+        rings.append(rr)
+    loft('sachet', rings, toile)
+    torus('lien', Vector((0, 0, 0.66)), 0.1, 0.018, ficelle, n=24, m=6)
+    tube('bout', [Vector((0.09, -0.04, 0.66)), Vector((0.2, -0.1, 0.56)), Vector((0.24, -0.14, 0.42))], 0.014, ficelle, n=6)
+    for _ in range(16):
+        x, y = rnd.uniform(-0.3, 0.3), rnd.uniform(-0.48, -0.32)
+        bpy.ops.mesh.primitive_cube_add(size=rnd.uniform(0.025, 0.045), location=(x, y, 0.012),
+                                        rotation=(rnd.random(), rnd.random(), rnd.random()))
+        bpy.context.active_object.data.materials.append(grain)
+    return {'az': 0, 'el': 22}
+
+
+def pierre_aiguiser():
+    """Pierre à aiguiser de grès gris, usée en creux au milieu, arêtes émoussées."""
+    gres = mat_mat('gres', (0.27, 0.25, 0.21), 0.35, 9.0, 0.9, relief=0.6, fin=150.0, ao=0.7, aretes=0.35)
+    rings = []
+    for i in range(17):
+        t = i / 16
+        x = -0.6 + 1.2 * t
+        creux = 0.05 * math.sin(math.pi * t) ** 2
+        bout = 0.55 + 0.45 * math.sin(math.pi / 2 * min(1, min(t, 1 - t) * 8)) ** 0.5
+        h, w = (0.11 - creux) * bout, 0.15 * bout
+        rr = []
+        for k in range(20):
+            a = 2 * math.pi * k / 20
+            c, s = math.cos(a), math.sin(a)
+            sq = lambda v: math.copysign(abs(v) ** 0.45, v)   # section en rectangle aux coins arrondis
+            rr.append(Vector((x, w * sq(c), 0.11 + h * sq(s))))
+        rings.append(rr)
+    ob = loft('pierre', rings, gres)
+    ob.rotation_euler.z = 0.35
+    return {'az': 0, 'el': 30}
+
+
+def clochette():
+    """Clochette de fer forgé à anse, battant visible, rouille dans les creux."""
+    fer = mat_fer_forge('fer_clochette')
+    prof = [(0.0, 0.36), (0.03, 0.37), (0.06, 0.33), (0.2, 0.27), (0.4, 0.23), (0.56, 0.2), (0.62, 0.14), (0.64, 0.0)]
+    loft('cloche', [ring(Vector((0, 0, z)), r, r, 40) for z, r in prof], fer, cap=False,
+         mods=(('SOLIDIFY', {'thickness': 0.03}),))
+    torus('anse', Vector((0, 0, 0.74)), 0.1, 0.03, fer, axis='y', n=28, m=10)
+    tube('tige', [Vector((0, 0, 0.6)), Vector((0, 0, 0.08))], 0.016, fer)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.06, location=(0, 0, 0.04))
+    bpy.context.active_object.data.materials.append(fer)
+    bpy.ops.object.shade_smooth()
+    return {'az': 0, 'el': 14}
+
+
+def pain_benit():
+    """Petit pain rond à croûte brune, une croix entaillée dessus, farine au fond des entailles."""
+    croute = mat_mat('croute', (0.36, 0.2, 0.08), 0.4, 6.0, 0.75, relief=0.5, fin=70.0, ao=0.5, aretes=0.4)
+    mie = mat_mat('mie', (0.55, 0.47, 0.33), 0.25, 20.0, 0.95, relief=0.3)
+    rings = []
+    for i in range(14):
+        t = i / 13
+        z = 0.36 * math.sin(t * math.pi / 2) ** 0.8
+        r = 0.42 * math.cos(t * math.pi / 2) ** 0.55 + 0.001
+        rr = []
+        for k in range(36):
+            a = 2 * math.pi * k / 36
+            rr.append(Vector((r * math.cos(a), r * math.sin(a) * 0.95, z * (1 + 0.04 * mnoise.noise(Vector((math.cos(a) * 2, math.sin(a) * 2, t)))))))
+        rings.append(rr)
+    loft('pain', [ring(Vector((0, 0, 0)), 0.38, 0.36, 36)] + rings, croute)
+    for ax in ((1, 0), (0, 1)):   # croix entaillée : deux sillons de mie
+        pts = []
+        for i in range(9):
+            u = -0.26 + 0.52 * i / 8
+            x, y = u * ax[0], u * ax[1]
+            d = math.hypot(x, y) / 0.42
+            z = 0.36 * max(0, 1 - d ** 2.4) ** 0.45 - 0.005
+            pts.append(Vector((x, y, z)))
+        tube('entaille', pts, 0.028, mie, n=8)
+    return {'az': 20, 'el': 38}
+
+
+def dent_loup():
+    """Croc de loup jauni, racine brune, pointe usée."""
+    ivoire = mat_os('ivoire')
+    racine = mat_mat('racine', (0.24, 0.16, 0.09), 0.3, 12.0, 0.7)
+    rings = []
+    for i in range(16):
+        t = i / 15
+        a = t * 1.1
+        c = Vector((0.4 * (1 - math.cos(a)), 0, 0.9 * math.sin(a) / math.sin(1.1)))
+        r = 0.2 * (1 - t) ** 0.8 + 0.01
+        tang = Vector((0.4 * math.sin(a), 0, 0.9 * math.cos(a) / math.sin(1.1))).normalized()
+        nrm = Vector((0, 1, 0)).cross(tang).normalized()
+        rings.append(ring(c, r, r * 0.8, 20, 0, nrm, Vector((0, 1, 0))))
+    loft('croc', rings, ivoire)
+    loft('racine', [ring(Vector((0, 0, -0.34)), 0.05, 0.04, 20), ring(Vector((0, 0, -0.2)), 0.14, 0.11, 20),
+                    ring(Vector((0, 0, -0.04)), 0.2, 0.16, 20), ring(Vector((0.004, 0, 0.04)), 0.2, 0.16, 20)], racine)
+    return {'az': 0, 'el': 10}
+
+
+def os_grave():
+    """Os long gravé de sept encoches puis d'un signe répété, crasseux, têtes bosselées."""
+    os_ = mat_os('os_grave')
+    encre = mat_plat('encoche', (0.03, 0.022, 0.015), 0.9)
+    rings = []
+    for i in range(25):
+        t = i / 24
+        z = -1.0 + 2.0 * t
+        e = max(0, abs(t - 0.5) * 2 - 0.62) / 0.38
+        r = 0.13 + 0.11 * e ** 1.4
+        rr = []
+        for k in range(20):
+            a = 2 * math.pi * k / 20
+            bos = 1 + 0.25 * e * math.cos(2 * a) + 0.04 * mnoise.noise(Vector((math.cos(a) * 3, z * 3, 1.0)))
+            rr.append(Vector((r * bos * math.cos(a), r * 0.85 * math.sin(a), z)))
+        rings.append(rr)
+    rings.insert(0, ring(Vector((0, 0, -1.05)), 0.12, 0.1, 20))
+    rings.append(ring(Vector((0, 0, 1.05)), 0.12, 0.1, 20))
+    ob = loft('os', rings, os_)
+    for k in range(13):   # sept encoches puis le signe répété (petites croix)
+        z = -0.5 + k * 0.08
+        if k < 7:
+            p = sur(ob, 0.0, z, -0.004)
+            if p:
+                bpy.ops.mesh.primitive_cube_add(size=1, location=p)
+                o = bpy.context.active_object
+                o.scale = (0.12, 0.02, 0.012)
+                o.data.materials.append(encre)
+        else:
+            for s in (1, -1):
+                p = sur(ob, 0.0, z + 0.02, -0.004)
+                if p:
+                    bpy.ops.mesh.primitive_cube_add(size=1, location=p, rotation=(0, s * 0.7, 0))
+                    o = bpy.context.active_object
+                    o.scale = (0.07, 0.02, 0.01)
+                    o.data.materials.append(encre)
+    return {'az': 0, 'el': 8}
+
+
+def tablier_aubin():
+    """Tablier de forgeron en cuir brun, trop grand, poche gauche brûlée, sangle de cou et liens de taille."""
+    cuir = mat_cuir_bouilli('cuir_tablier', (0.17, 0.09, 0.045))
+    brule = mat_mat('brulure', (0.03, 0.022, 0.018), 0.3, 14.0, 0.95)
+    sangle = mat_cuir('sangle_tablier', (0.12, 0.07, 0.04), bandes=60.0)
+    demi = [(0.0, 1.0), (0.26, 1.0), (0.3, 0.78), (0.5, 0.5), (0.56, 0.2), (0.6, -0.9), (0.4, -0.96), (0.0, -0.94)]
+    ob = coussin('tablier', miroir(demi), 0.05, cuir, (0.0, 0.0), K=14, n=200,
+                 plis=lambda x, z: 0.02 * math.sin(x * 9 + z * 1.5) * (z < 0.2))
+    poche = [(-0.42, -0.05), (-0.08, -0.05), (-0.08, -0.42), (-0.42, -0.42)]
+    p = coussin('poche', poche, 0.025, cuir, (-0.25, -0.24), K=6, n=80)
+    p.location.y -= 0.045
+    b = coussin('brule', [(-0.42, -0.05), (-0.3, -0.05), (-0.25, -0.12), (-0.33, -0.2), (-0.42, -0.18)], 0.01, brule, (-0.36, -0.12), K=4, n=50)
+    b.location.y -= 0.07
+    tube('couture', [sur(ob, x, -0.05, 0.03) for x in (-0.42, -0.3, -0.18, -0.08)], 0.006, mat_plat('fil_t', (0.32, 0.26, 0.17)), n=5)
+    tube('cou', [Vector((0.2 * math.cos(a), 0.02, 0.98 + 0.3 * math.sin(a))) for a in [math.pi * i / 12 for i in range(13)]], 0.03, sangle)
+    for s in (1, -1):
+        tube('lien', [Vector((s * 0.55, 0, 0.18)), Vector((s * 0.72, -0.02, 0.1)), Vector((s * 0.78, -0.02, -0.2)), Vector((s * 0.74, -0.03, -0.42))], 0.026, sangle)
+    return {'az': 0, 'el': 10}
+
+
+def _cachet(c, r, cire):
+    """Cachet de cire rouge brisé en deux (posé à plat sur la feuille, face -Y), les moitiés un peu écartées."""
+    for a0, d in ((-math.pi / 2, Vector((0.02, 0, -0.01))), (math.pi / 2, Vector((-0.02, 0, 0.012)))):
+        bm = bmesh.new()
+        n = 16
+        pts = [Vector((r * math.cos(a0 + math.pi * i / n), 0, r * math.sin(a0 + math.pi * i / n))) for i in range(n + 1)]
+        pts += [Vector((0.015 * math.sin(k * 2.7), 0, z)) for k, z in enumerate([r * 0.5, 0.0, -r * 0.5])][::(-1 if a0 < 0 else 1)]
+        top = [bm.verts.new(c + d + p + Vector((0, -0.035, 0))) for p in pts]
+        bot = [bm.verts.new(c + d + p) for p in pts]
+        bm.faces.new(top[::-1])
+        bm.faces.new(bot)
+        for i in range(len(pts)):
+            j = (i + 1) % len(pts)
+            bm.faces.new((top[i], top[j], bot[j], bot[i]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        mesh('cachet', bm, [cire], True, (('BEVEL', {'width': 0.01, 'segments': 2}),))
+
+
+def lettre_regent():
+    """Lettre pliée en quatre, parchemin jauni, cachet de cire rouge brisé."""
+    parch = mat_parchemin('parch_regent')
+    cire = mat_mat('cire_rouge', (0.32, 0.03, 0.02), 0.25, 10.0, 0.35, relief=0.2, aretes=0.4)
+    f = feuille('lettre', 0.9, 0.62, parch, 0.025, 1.0, plis=(0.0,))
+    f.rotation_euler.y = 0.12
+    _cachet(Vector((0.02, -0.03, -0.02)), 0.12, cire)
+    return {'az': 0, 'el': 4}
+
+
+def lettre_miroir():
+    """Lettre dépliée, lignes d'une écriture serrée (retournée, illisible à cette taille), coin corné."""
+    parch = mat_parchemin('parch_miroir', (0.6, 0.53, 0.4))
+    encre = mat_plat('encre', (0.04, 0.03, 0.025), 0.6)
+    f = feuille('lettre', 0.66, 0.9, parch, 0.03, 4.0)
+    f.rotation_euler.y = -0.1
+    rnd = random.Random(5)
+    for k in range(9):
+        z = 0.32 - k * 0.075
+        x0 = -0.24 + rnd.uniform(0, 0.04)
+        L = 0.48 - (0.2 if k == 8 else rnd.uniform(0, 0.08))
+        for m in range(6):   # mots
+            l = L / 6 * rnd.uniform(0.6, 0.9)
+            p = sur(f, x0 + L / 6 * m + l / 2, z, 0.0)
+            if p:
+                bpy.ops.mesh.primitive_cube_add(size=1, location=p, rotation=(0, -0.1, 0))
+                o = bpy.context.active_object
+                o.scale = (l, 0.012, 0.024)
+                o.data.materials.append(encre)
+    return {'az': 0, 'el': 4}
+
+
+def demi_denier():
+    """Moitié de denier d'argent terni, coupée au ciseau : grènetis au bord, croix à moitié."""
+    argent = mat_mat('argent', (0.72, 0.71, 0.68), 0.25, 12.0, 0.3, metal=0.85, relief=0.15, ao=0.8, aretes=0.5)
+    bm = bmesh.new()
+    n = 32
+    pts = [Vector((0.4 * math.cos(a), 0, 0.4 * math.sin(a))) for a in [-math.pi / 2 + 0.08 + (math.pi - 0.16) * i / n for i in range(n + 1)]]
+    pts += [Vector((0.02 * math.sin(i * 2.1), 0, z)) for i, z in enumerate([0.32, 0.16, 0.0, -0.16, -0.32])]   # coupe irrégulière
+    top = [bm.verts.new(p + Vector((0, -0.04, 0))) for p in pts]
+    bot = [bm.verts.new(p) for p in pts]
+    bm.faces.new(top[::-1])
+    bm.faces.new(bot)
+    for i in range(len(pts)):
+        j = (i + 1) % len(pts)
+        bm.faces.new((top[i], top[j], bot[j], bot[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh('denier', bm, [argent], True, (('BEVEL', {'width': 0.012, 'segments': 2}),))
+    for k in range(20):   # grènetis
+        a = -math.pi / 2 + 0.2 + (math.pi - 0.4) * k / 19
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=0.018, location=(0.33 * math.cos(a), -0.045, 0.33 * math.sin(a)))
+        bpy.context.active_object.data.materials.append(argent)
+    tube('croix_h', [Vector((0.03, -0.05, 0)), Vector((0.22, -0.05, 0))], 0.02, argent, n=6)
+    tube('croix_v', [Vector((0.1, -0.05, -0.12)), Vector((0.1, -0.05, 0.12))], 0.02, argent, n=6)
+    return {'az': 25, 'el': 10}
+
+
+def meche_cousue():
+    """Mèche de cheveux châtains, nouée en son milieu d'un fil rouge."""
+    cheveu = mat_mat('cheveu', (0.3, 0.17, 0.08), 0.35, 40.0, 0.45, relief=0.2, fin=300.0, ao=0.6, aretes=0.0)
+    fil = mat_cuir('fil_rouge', (0.36, 0.04, 0.03), bandes=300.0)
+    rnd = random.Random(9)
+    for k in range(60):
+        dx, dy = rnd.uniform(-0.09, 0.09), rnd.uniform(-0.05, 0.05)
+        ph = rnd.uniform(0, 6)
+        pts = []
+        for i in range(12):
+            t = i / 11
+            z = -0.95 + 1.9 * t
+            ev = 1 + 1.8 * abs(t - 0.5) ** 1.5 * 2
+            x = dx * ev + 0.12 * math.sin(t * 3.2 + 0.3) + 0.03 * math.sin(t * 9 + ph) * abs(t - 0.5) * 2
+            pts.append(Vector((x, dy * ev, z)))
+        tube('meche', pts, 0.016, cheveu, n=5)
+    for i in range(5):
+        torus('fil', Vector((0.12 * math.sin(0.5 * 3.2 + 0.3), 0, -0.06 + i * 0.03)), 0.1, 0.014, fil, n=20, m=6)
+    tube('fil_bout', [Vector((0.2, -0.02, 0.0)), Vector((0.34, -0.03, -0.1)), Vector((0.4, -0.03, -0.3))], 0.012, fil, n=6)
+    return {'az': 0, 'el': 12}
+
+
+def carnet_anselme():
+    """Petit carnet relié de cuir, pages gondolées et collées par la cendre, fermé d'une lanière."""
+    cuir = mat_cuir_bouilli('cuir_carnet', (0.13, 0.075, 0.04))
+    pages = mat_parchemin('pages', (0.5, 0.43, 0.3))
+    cendre = mat_mat('cendre', (0.2, 0.19, 0.18), 0.4, 8.0, 0.95)
+    W, H, E = 0.6, 0.82, 0.16
+    def boite(name, x0, x1, y0, y1, z0, z1, mat, bev):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+        o = bpy.context.active_object
+        o.scale = (x1 - x0, y1 - y0, z1 - z0)
+        bpy.ops.object.transform_apply(scale=True)
+        o.data.materials.append(mat)
+        md = o.modifiers.new('b', 'BEVEL')
+        md.width, md.segments = bev, 3
+        return o
+    boite('pages', -W / 2 + 0.02, W / 2 - 0.03, -E / 2 + 0.02, E / 2 - 0.02, -H / 2 + 0.03, H / 2 - 0.03, pages, 0.01)
+    boite('plat_av', -W / 2, W / 2, -E / 2 - 0.02, -E / 2 + 0.02, -H / 2, H / 2, cuir, 0.015)
+    boite('plat_ar', -W / 2, W / 2, E / 2 - 0.02, E / 2 + 0.02, -H / 2, H / 2, cuir, 0.015)
+    boite('dos', -W / 2 - 0.02, -W / 2 + 0.03, -E / 2 - 0.02, E / 2 + 0.02, -H / 2, H / 2, cuir, 0.02)
+    c = coussin('cendre', [(-0.2 + 0.12 * math.cos(a) * (1 + 0.35 * mnoise.noise(Vector((math.cos(a) * 2, math.sin(a) * 2, 3.0)))), -0.12 + 0.16 * math.sin(a)) for a in [-2 * math.pi * i / 16 for i in range(16)]],
+                0.004, cendre, (-0.2, -0.12), K=3, n=40, bord=0.0)
+    c.location.y = -E / 2 - 0.025
+    tube('laniere', [Vector((-W / 2 - 0.03, -E / 2 - 0.03, -0.05)), Vector((0.0, -E / 2 - 0.035, -0.06)), Vector((W / 2 + 0.02, -E / 2 - 0.03, -0.05)),
+                     Vector((W / 2 + 0.03, 0, -0.05)), Vector((W / 2 + 0.02, E / 2 + 0.03, -0.05))], 0.018, mat_cuir('laniere_c', (0.10, 0.06, 0.035)))
+    return {'az': -28, 'el': 16}
+
+
+def mat_or(name='or'):
+    """Or monnayé, terni et gras de doigts, éclats vifs sur le relief."""
+    t = _NT(name)
+    n = t.noise(None, 25.0, 4.0).outputs[0]
+    col = t.ramp(n, [(0.3, (0.42, 0.28, 0.08)), (0.75, (0.72, 0.52, 0.2))])
+    col = patine(t, col, 0.8, 0.4, (0.9, 0.72, 0.36))
+    t.bump(t.noise(None, 120.0, 3.0).outputs[0], 0.12, 0.003)
+    t.out(col, t.math('ADD', 0.28, t.math('MULTIPLY', n, 0.2)))
+    t.bsdf.inputs['Metallic'].default_value = 1.0
+    return t.m
+
+
+def piece(c, r, e, mat, rot=(0, 0, 0)):
+    """Pièce frappée : disque à listel, effigie en léger relief."""
+    o = cyl('piece', -e / 2, e / 2, r, mat, n=40, bevel=0.006)
+    o.location = c
+    o.rotation_euler = rot
+    t = torus('listel', Vector((0, 0, e / 2)), r * 0.86, e * 0.22, mat, n=36, m=6)
+    t.parent = o
+    b = cyl('effigie', e / 2, e / 2 + e * 0.25, r * 0.42, mat, r1=r * 0.32, n=20)
+    b.parent = o
+    return o
+
+
+def or_():
+    """Petite pile de deniers d'or et deux pièces tombées à côté."""
+    o = mat_or()
+    rnd = random.Random(2)
+    for k in range(5):
+        piece(Vector((rnd.uniform(-0.02, 0.02), rnd.uniform(-0.02, 0.02), 0.05 + 0.1 * k)), 0.3, 0.09, o, (0, 0, rnd.uniform(0, 6)))
+    piece(Vector((0.42, -0.25, 0.08)), 0.3, 0.09, o, (0.35, -0.1, 0.4))
+    piece(Vector((-0.4, -0.3, 0.04)), 0.3, 0.09, o, (0.0, 0.0, 1.0))
+    return {'az': 0, 'el': 30}
+
+
 OBJETS = {
     'epee_longue': epee_longue,
     'potion_soins': potion_soins,
@@ -1471,6 +1850,20 @@ OBJETS = {
     'ceinture': ceinture,
     'chapelet': chapelet,
     'anneau_fer': anneau_fer,
+    # lot 4 : objets du quotidien, écrits de la besace, or
+    'sel': sel,
+    'pierre_aiguiser': pierre_aiguiser,
+    'clochette': clochette,
+    'pain_benit': pain_benit,
+    'dent_loup': dent_loup,
+    'os_grave': os_grave,
+    'tablier_aubin': tablier_aubin,
+    'lettre_regent': lettre_regent,
+    'demi_denier': demi_denier,
+    'lettre_miroir': lettre_miroir,
+    'meche_cousue': meche_cousue,
+    'carnet_anselme': carnet_anselme,
+    'or': or_,
 }
 
 

@@ -72,14 +72,19 @@ Chargé automatiquement par `client/prerendu-batiments.js` (aucun code à ajoute
 - Ambiance « crasseuse » (lot 3, appliquée à tous) : `patine` assombrit les creux (occlusion), use les arêtes et
   tache de crasse ; étalonnage final `etalonner` (désaturé, plus sombre, teinte terreuse) puis léger renforcement.
   `rasant: True` dans le dict renvoyé couche la lune pour les vêtements posés à plat.
+- `ICONES_BRUTS=<dossier>` garde les rendus bruts (avant étalonnage) pour régler celui-ci sans re-rendre.
 - Vêtements souples : `etoffe(nom, contour, mat, raideur, masse, retrait, ...)` découpe un patron plat, le lâche
   sur un sol bosselé invisible et le simule en vrai tissu (modificateur Cloth de Blender, figé ensuite, épaissi
   et lissé) : plis et retombées naturels au lieu d'un coussin gonflé. Les cuirs bouillis restent rigides (`coussin`).
 - Objets rendus : lot d'essai (`epee_longue`, `potion_soins`, `arc_court`, `chandelle`, `eclat_cloche`), lot 2 des armes
   (`dague`, `rapiere`, `masse`, `baton`, `arc_long`, `hache`, `marteau`, `arbalete_legere`), lot 3 des armures,
   vêtements et accessoires portés (`robe`, `armure_cuir`, `cuir_cloute`, `chemise_mailles`, `cotte_mailles`,
-  `bouclier`, `chaperon`, `cape`, `gants_cuir`, `bottes`, `ceinture`, `chapelet`, `anneau_fer`).
-- Pour ajouter un objet : une fonction qui modèle l'objet (aides `loft`, `ring`, `cyl`, `torus`, matériaux `mat_*`)
+  `bouclier`, `chaperon`, `cape`, `gants_cuir`, `bottes`, `ceinture`, `chapelet`, `anneau_fer`), lot 4 des objets du
+  quotidien, des écrits de la besace et de l'or (`sel`, `pierre_aiguiser`, `clochette`, `pain_benit`, `dent_loup`,
+  `os_grave`, `tablier_aubin`, `lettre_regent`, `demi_denier`, `lettre_miroir`, `meche_cousue`, `carnet_anselme`, `or`,
+  ce dernier affiché à côté de la bourse). Tous les objets du jeu ont désormais leur rendu.
+- Pour ajouter un objet : une fonction qui modèle l'objet (aides `loft`, `ring`, `cyl`, `torus`, `feuille`, `piece`,
+  matériaux `mat_*`, dont `mat_mat` pour une matière simple et salie)
   et l'entrée dans `OBJETS`. Un lot de 5 objets se rend en quelques dizaines de secondes sur 4 fils ; un vêtement simulé, une à deux minutes.
 
 ## Portraits
