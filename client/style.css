@@ -688,6 +688,16 @@ button.cell:hover { border-color: var(--gold); }
 .pile .n, .pile-fantome .n { position: absolute; right: 2px; bottom: 0; z-index: 1; font: 700 12px var(--f-title); color: #fff0c8; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 1px #000; }
 .pile .pr { position: absolute; left: 2px; top: 0; z-index: 1; font: 700 11px var(--f-title); color: #f0d690; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 1px #000; }
 .pile.no .pr { color: #c06050; }
+/* Refus du serveur : bandeau collé au bas du panneau (reste visible quand le sac défile) et secousse de la cible. */
+#bag .bag-refus {
+  position: sticky; bottom: 0; margin-top: 10px; padding: 7px 12px; border-radius: 3px; text-align: center; font-size: 14px;
+  background: rgba(110, 24, 16, 0.96); border: 1px solid rgba(220, 90, 70, 0.9); color: #ffe6d8; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+  animation: refus-entree 0.18s ease-out;
+}
+@keyframes refus-entree { from { opacity: 0; transform: translateY(6px); } }
+.secoue { animation: secousse 0.4s ease-in-out; outline: 2px solid rgba(220, 90, 70, 0.9); outline-offset: -2px; }
+@keyframes secousse { 15%, 55% { transform: translateX(-4px); } 35%, 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .secoue { animation: none; } #bag .bag-refus { animation: none; } }
 .sac-cible { z-index: 3; pointer-events: none; border-radius: 2px; border: 2px solid; }
 .sac-cible.ok { border-color: rgba(240, 214, 144, 0.9); background: rgba(240, 214, 144, 0.16); }
 .sac-cible.ko { border-color: rgba(200, 60, 40, 0.95); background: rgba(160, 30, 20, 0.25); }

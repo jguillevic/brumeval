@@ -9,9 +9,10 @@ const AUTO = [
   ['wounded', 'Gravement blessé', 'Vos points de vie passent sous le quart de leur maximum.'],
   ['kill', 'Cible tuée', 'La créature que vous combattiez s\'effondre.'],
   ['ability', 'Fin de capacité', 'Un sort ou une capacité vient de se résoudre (Second souffle, fin de Fougue, Soins…).'],
+  ['bag', 'Ouverture du sac', 'Le jeu se fige tant que le sac est ouvert, et reprend à sa fermeture (solo seulement).', true],
 ];
 // Par défaut, pause MANUELLE uniquement (solo comme en ligne) : chaque pause automatique s'active dans le panneau.
-export const AUTO_DEFAULTS = Object.freeze({ enemy: false, wounded: false, kill: false, ability: false });
+export const AUTO_DEFAULTS = Object.freeze({ enemy: false, wounded: false, kill: false, ability: false, bag: false });
 // v2 : les réglages enregistrés avec les anciens défauts (tout activé) sont abandonnés.
 const STORE_VERSION = 2;
 const storeKey = (solo) => `brumeval-pauses-auto-v${STORE_VERSION}-${solo ? 'solo' : 'ligne'}`;
@@ -20,7 +21,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentCol
 const ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>';
 const ICON_HOURGLASS = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12M6 21h12"/><path d="M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9"/><path d="M10 18.5h4"/></svg>';
 
-const REASONS = { enemy: 'ennemi en vue', wounded: 'gravement blessé', kill: 'cible tuée', ability: 'fin de capacité' };
+const REASONS = { enemy: 'ennemi en vue', wounded: 'gravement blessé', kill: 'cible tuée', ability: 'fin de capacité', bag: 'ouverture du sac' };
 
 export function createPauseUi({ send, scene, log, touch }) {
   const el = (tag, props = {}, ...children) => {
@@ -67,7 +68,7 @@ export function createPauseUi({ send, scene, log, touch }) {
   function renderPanel() {
     const close = el('button', { type: 'button', className: 'close', textContent: 'Fermer' });
     close.addEventListener('click', () => togglePanel(false));
-    const rows = AUTO.map(([k, label, help]) => {
+    const rows = AUTO.filter(([, , , soloOnly]) => solo || !soloOnly).map(([k, label, help]) => {
       const box = el('input', { type: 'checkbox', checked: !!prefs[k] });
       box.addEventListener('change', () => { prefs[k] = box.checked; savePrefs(); send({ t: 'autopause', prefs }); });
       return el('label', { className: 'po-row', title: help }, box, el('span', {}, el('b', { textContent: label }), el('small', { textContent: help })));
@@ -131,6 +132,8 @@ export function createPauseUi({ send, scene, log, touch }) {
       prefs = loadPrefs();
       send({ t: 'autopause', prefs });
     },
+    // Sac ouvert ou fermé (le serveur ne réagit qu'en solo, si la pause « sac » est cochée).
+    bagOpen(open) { if (started && solo) send({ t: 'bagopen', open: !!open }); },
     onPause(m) { apply(m.paused); },
     onState(m) {
       canPause = m.me?.canPause !== false;

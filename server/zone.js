@@ -240,8 +240,9 @@ export class Zone {
       case 'closeShop': p.openShop = null; break;
       // Sac en grille (shared/inventaire.js) : déplacer ou tourner une pile, ou tout ranger.
       case 'bagMove': {
-        const r = deplacer(p.char, Number(msg.i), Number(msg.x), Number(msg.y), !!msg.rot);
-        if (!r.ok) this.log(p, r.raison, 'warn');
+        // msg.item : l'objet visé (un vieux client qui ne l'envoie pas garde l'ancien comportement, par index seul).
+        const r = deplacer(p.char, Number(msg.i), Number(msg.x), Number(msg.y), !!msg.rot, msg.item != null ? String(msg.item) : null);
+        if (!r.ok) this.refusSac(p, r.raison, { i: Number(msg.i), id: msg.item != null ? String(msg.item) : undefined });
         this.sendSelf(p);
         this.refreshOpenWindows(p);
         break;
@@ -1495,7 +1496,7 @@ export class Zone {
     if (!slot) return this.log(p, `${ITEMS[id]?.name ?? 'Cet objet'} ne se porte pas.`, 'warn');
     if (this.armorLocked(p, slot, id)) return;
     const r = equiper(c, slot, id, Number.isInteger(msg.i) ? msg.i : -1);
-    if (!r.ok) { this.log(p, r.raison, 'warn'); return this.sendSelf(p); }
+    if (!r.ok) { this.refusSac(p, r.raison, { slot, i: Number.isInteger(msg.i) ? msg.i : undefined, id }); return this.sendSelf(p); }
     this.log(p, `Vous équipez : ${ITEMS[id].name} (${EMPLACEMENTS[slot].nom.toLowerCase()})${r.avant ? ` ; ${ITEMS[r.avant].name} retourne au sac` : ''}.`, 'loot');
     this.equipmentChanged(p);
   }
@@ -1506,9 +1507,15 @@ export class Zone {
     if (!id) return;
     if (this.armorLocked(p, slot, id)) return;
     const r = oter(c, slot, cellOf(msg.at));
-    if (!r.ok) { this.log(p, r.raison, 'warn'); return this.sendSelf(p); }
+    if (!r.ok) { this.refusSac(p, r.raison, { slot }); return this.sendSelf(p); }
     this.log(p, `Vous rangez : ${ITEMS[id].name}.`, 'loot');
     this.equipmentChanged(p);
+  }
+
+  // Refus d'un ordre du sac : au journal comme avant, et près du sac (client : secousse + bandeau). cible : { i, id, slot }.
+  refusSac(p, raison, cible = {}) {
+    this.log(p, raison, 'warn');
+    p.send({ t: 'bagRefus', text: raison, ...cible });
   }
 
   armorLocked(p, slot, id) {
@@ -1644,6 +1651,14 @@ export class Zone {
   handlePause(p, msg) {
     if (msg.t === 'pause') { this.setPause(p, msg.on === undefined ? !this.pause.paused : !!msg.on); return true; }
     if (msg.t === 'autopause') { p.autoPause = sanitizeAutoPause(msg.prefs); return true; }
+    // Sac ouvert ou fermé : en solo seulement, pause automatique (si réglée) et reprise à la fermeture,
+    // mais uniquement si c'est la pause du sac qui a figé la partie (une pause manuelle ou autre reste en place).
+    if (msg.t === 'bagopen') {
+      if (!this.solo || p.kind !== 'player') return true;
+      if (msg.open) this.autoPause(p, 'bag');
+      else if (this.pause.state?.reason === 'bag') this.setPause(p, false);
+      return true;
+    }
     // Actions instantanées : pendant la pause, on les note sans les résoudre (pas d'attaque ni de soin gratuits).
     // Déplacements et cibles, eux, ne font que poser une intention que tick() exécutera à la reprise.
     if (this.pause.paused && (msg.t === 'ability' || msg.t === 'rest' || msg.t === 'useItem') && !p.dead) {
@@ -1666,7 +1681,7 @@ export class Zone {
       this.pause.state = { by: name, reason, detail };
       const why = reason ? `${AUTO_PAUSES[reason]}${detail ? ` : ${detail}` : ''}` : null;
       // En solo, le bandeau suffit pour une pause manuelle ; le journal garde la raison des pauses automatiques.
-      if (this.solo) { if (why) this.log(p, `Pause automatique (${why}).`, 'system'); }
+      if (this.solo) { if (why && reason !== 'bag') this.log(p,`Pause automatique (${why}).`, 'system'); }
       else this.broadcastChat(null, why ? `⏸ Pause automatique pour ${name} (${why}).` : `⏸ ${name} met la partie en pause.`);
     } else {
       this.pause.state = null;

@@ -247,7 +247,7 @@ export function installBagDrag({ net, game, onSelectCell, onEnd }) {
     if (cancel || !t) return;
     const at = t.kind === 'sac' ? { x: t.x, y: t.y, rot: was.rot } : null;
     if (was.from === 'sac' && t.kind === 'sac') {
-      if (t.ok) net.send({ t: 'bagMove', i: was.i, ...at });
+      if (t.ok) net.send({ t: 'bagMove', i: was.i, item: was.id, ...at });
     } else if (was.from === 'sac' && t.kind === 'slot') {
       // Même refusé, l'ordre part : le serveur explique le refus dans le journal.
       net.send({ t: 'equip', item: was.id, slot: t.slot, i: was.i });
