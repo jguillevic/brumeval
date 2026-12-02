@@ -3,6 +3,9 @@
 // data-tip (ce qui empêche la bulle native), puis affiché dans #ui-tip près du curseur. Rien sur écran tactile.
 // Un titre de la forme « Torse : Cotte de mailles » est mis en deux lignes : l'objet en titre, l'emplacement dessous.
 
+import { ficheHtml } from './ui-fiche.js';
+import { RARETES } from '../shared/raretes.js';
+
 const DELAY = 350; // ms avant d'afficher, comme une infobulle native (pas de clignotement en passant la souris)
 
 // opts.fiche(id) → fiche de l'objet (shared/fiche-objet.js) : un élément qui désigne un objet (data-fiche, data-id ou
@@ -31,23 +34,20 @@ export function installTooltips(doc = document, opts = {}) {
     if (y + h > innerHeight - 8) y = Math.max(8, my - h - 12);
     tip.style.left = `${x}px`; tip.style.top = `${y}px`;
   };
-  const el = (tag, cls, text) => Object.assign(doc.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
-  const showFiche = (f) => {
-    const dl = el('dl', 'fiche');
-    dl.append(...f.lignes.flatMap(([k, v]) => [el('dt', null, k), el('dd', null, v)]));
-    tip.replaceChildren(el('b', null, f.titre), el('span', 'sous', f.sous),
-      ...(f.lignes.length ? [dl] : []),
-      ...(f.effet ? [el('p', 'effet', f.effet)] : []),
-      ...(f.compare ? [el('p', 'compare', f.compare)] : []),
-      ...f.alertes.map((a) => el('p', 'alerte', a)),
-      ...(f.desc ? [el('p', 'desc', f.desc)] : []));
+  const showFiche = (f) => { // client/ui-fiche.js
+    const rang = f.rarete ? RARETES.indexOf(f.rarete) : 0;
+    tip.dataset.rar = rang > 0 ? f.rarete : '';
+    tip.dataset.rang = rang > 0 ? rang : '';
+    tip.innerHTML = ficheHtml(f);
     tip.classList.add('riche');
   };
   const show = () => {
     const id = target && (target.dataset.fiche ?? target.dataset.id ?? target.dataset.besace);
-    const f = id && opts.fiche?.(id);
+    const f = id && opts.fiche?.(id, target.dataset.slot ?? null); // data-slot : objet porté sur le mannequin
+    if (f && target.closest('#bag') && target.classList.contains('sel')) { textOf(target); return; } // fiche déjà dans le détail
     if (f) { textOf(target); showFiche(f); tip.classList.remove('hidden'); place(); return; }
     tip.classList.remove('riche');
+    tip.dataset.rar = ''; tip.dataset.rang = '';
     const text = target && textOf(target);
     if (!text) return;
     const i = text.indexOf(' : ');

@@ -1253,6 +1253,79 @@ class SoundEngine {
     this.dbg.ui[name] = (this.dbg.ui[name] ?? 0) + 1;
   }
 
+  // ---------------------------------------------------------------- bruits d'inventaire
+  // geste : prendre | poser | equiper | oter | refus | or ; matiere : voir shared/matieres.js. Tout est synthétisé,
+  // moins de 300 ms, avec une hauteur tirée au hasard à chaque fois (pas de mitraillette). Même réglage du son que le reste.
+  objet(geste, matiere = 'cuir') {
+    if (!this.ctx || this.mode === 'muet') return;
+    const nowMs = performance.now();
+    this.objAt ??= {};
+    if (nowMs - (this.objAt[geste] ?? -1e9) < 45) return;
+    this.objAt[geste] = nowMs;
+    const c = this.ctx, t0 = c.currentTime + 0.005, nz = this.noise;
+    const out = c.createGain(); out.gain.value = VOLUMES.interface; out.connect(this.sfxBus);
+    const v = Math.pow(2, rand(-0.12, 0.12)); // hauteur : un peu plus ou moins d'un demi-ton
+    // Une « frappe » de la matière : souffle filtré + partiels. h : hauteur relative, a : force.
+    const frappe = (t, h, a) => {
+      switch (matiere) {
+        case 'metal':
+          for (const f of [1900, 2830, 4150]) partial(c, out, t, f * h * v * rand(0.98, 1.02), 0.05 * a, 0.09 * (f > 3000 ? 0.7 : 1));
+          noiseBurst(c, nz, out, t, { type: 'highpass', freq: 3500 * h, q: 0.7, peak: 0.07 * a, dur: 0.03 });
+          break;
+        case 'cuir':
+          noiseBurst(c, nz, out, t, { type: 'lowpass', freq: 1500 * h * v, q: 0.8, peak: 0.16 * a, att: 0.01, dur: 0.09 });
+          partial(c, out, t, 190 * h * v, 0.06 * a, 0.08);
+          break;
+        case 'tissu':
+          noiseBurst(c, nz, out, t, { freq: 1300 * h * v, q: 0.6, peak: 0.1 * a, att: 0.025, dur: 0.14, freqTo: 800 * h });
+          break;
+        case 'verre':
+          partial(c, out, t, 3150 * h * v, 0.05 * a, 0.12);
+          partial(c, out, t, 4720 * h * v, 0.03 * a, 0.08);
+          noiseBurst(c, nz, out, t, { type: 'highpass', freq: 5000, q: 0.7, peak: 0.03 * a, dur: 0.02 });
+          break;
+        case 'parchemin':
+          noiseBurst(c, nz, out, t, { freq: 3000 * h * v, q: 0.8, peak: 0.09 * a, att: 0.03, dur: 0.15, freqTo: 4200 * h });
+          noiseBurst(c, nz, out, t + 0.05, { type: 'highpass', freq: 4000, q: 0.6, peak: 0.04 * a, dur: 0.05 });
+          break;
+        case 'bois':
+          partial(c, out, t, 420 * h * v, 0.1 * a, 0.09, 'triangle');
+          noiseBurst(c, nz, out, t, { type: 'lowpass', freq: 1100, q: 0.9, peak: 0.1 * a, dur: 0.05 });
+          break;
+        case 'os':
+          partial(c, out, t, 1150 * h * v, 0.05 * a, 0.06, 'triangle');
+          noiseBurst(c, nz, out, t, { freq: 2200, q: 1.2, peak: 0.09 * a, dur: 0.04 });
+          break;
+        case 'pierre':
+          partial(c, out, t, 260 * h * v, 0.1 * a, 0.1);
+          noiseBurst(c, nz, out, t, { type: 'bandpass', freq: 1800, q: 1, peak: 0.09 * a, dur: 0.05 });
+          break;
+        case 'or':
+          for (const f of [2400, 3260, 4390]) partial(c, out, t, f * h * v * rand(0.98, 1.02), 0.045 * a, 0.14);
+          break;
+        default: break;
+      }
+    };
+    switch (geste) {
+      case 'prendre': frappe(t0, 1.1, 0.8); break;
+      case 'poser': frappe(t0, 0.85, 1); partial(c, out, t0, 120, 0.06, 0.08); break; // posé : plus bas, avec un petit choc
+      case 'equiper': frappe(t0, 0.9, 0.9); frappe(t0 + 0.07, 1.15, 0.7); partial(c, out, t0 + 0.07, 140, 0.05, 0.08); break;
+      case 'oter': frappe(t0, 1.15, 0.7); frappe(t0 + 0.07, 0.9, 0.85); break;
+      case 'or': // pièces : trois tintements qui s'égrènent
+        for (let i = 0; i < 3; i++) for (const f of [2600, 3500]) partial(c, out, t0 + i * 0.055, f * v * rand(0.96, 1.04), 0.04, 0.09);
+        break;
+      case 'refus': // deux chocs sourds : « non »
+        for (const dt of [0, 0.09]) {
+          partial(c, out, t0 + dt, 150 * v * (dt ? 0.9 : 1), 0.16, 0.1, 'triangle');
+          noiseBurst(c, nz, out, t0 + dt, { type: 'lowpass', freq: 600, q: 0.7, peak: 0.1, dur: 0.06 });
+        }
+        break;
+      default: out.disconnect(); return;
+    }
+    setTimeout(() => out.disconnect(), 1500);
+    this.dbg.ui[`objet-${geste}`] = (this.dbg.ui[`objet-${geste}`] ?? 0) + 1;
+  }
+
   // ---------------------------------------------------------------- débogage (?debug)
   debugState() {
     const c = this.ctx;

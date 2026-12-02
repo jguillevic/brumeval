@@ -14,6 +14,7 @@ export const AUTO_PAUSES = {
   wounded: 'gravement blessé',
   kill: 'cible tuée',
   ability: 'fin de capacité',
+  bag: 'ouverture du sac',   // solo seulement : voir Zone.handlePause (message « bagopen »)
 };
 export const WOUNDED_RATIO = 0.25;  // « gravement blessé » : PV sous 25 % du maximum
 export const ENEMY_SIGHT = 10;      // cases : au-delà de la portée d'agression des monstres (5 à 7)

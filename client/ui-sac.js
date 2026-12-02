@@ -5,6 +5,8 @@
 // Gestes :
 //   - glisser un objet (souris ou doigt) pour le ranger ailleurs, le vendre, le déposer ou le prendre ;
 //     pendant le glissement, clic droit ou touche R : un quart de tour ;
+//   - au doigt, le glisser ne part qu'après un appui long (APPUI_LONG, petite vibration) : un balayage commencé sur un
+//     objet fait défiler le sac, comme ailleurs ;
 //   - toucher pour prendre, toucher pour poser : un objet touché est choisi (détail), une case vide touchée le reçoit.
 //
 // Mannequin (shared/equipement.js) : les emplacements autour d'une silhouette, à côté de la grille.
@@ -15,9 +17,11 @@
 import { ITEMS, fmtMod } from '../shared/rules.js';
 import { SAC_H, SAC_L, besace, deplacer, dims, disposition, encombrement, gabarit, livres, placeLibre } from '../shared/inventaire.js';
 import { EMPLACEMENTS, apercuTexte, emplacementsPossibles, refusEquiper } from '../shared/equipement.js';
+import { attrRarete, rangRarete, rarete } from '../shared/raretes.js';
 import { SLOT_ICONS } from './icons.js';
 import { aRendu, iconeObjet } from './icones-objets.js';
 import { persoHtml } from './ui-perso.js';
+import { annoncerEquipement, sonObjet, sonOr, sonRefus } from './sons-objets.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const nameOf = (id) => ITEMS[id]?.name ?? id;
@@ -42,7 +46,7 @@ export function grilleHtml(char, opts = {}) {
     const { w, h } = dims(e);
     const price = opts.price?.(e.id);
     const no = opts.no?.(e.id);
-    return `<button type="button" class="pile${opts.sel === i ? ' sel' : ''}${no ? ' no' : ''}" data-pile="${i}" data-id="${e.id}"`
+    return `<button type="button" class="pile${opts.sel === i ? ' sel' : ''}${no ? ' no' : ''}" data-pile="${i}" data-id="${e.id}"${attrRarete(e.id)}`
       + ` style="grid-area:${e.y + 1}/${e.x + 1}/span ${h}/span ${w}" title="${esc(nameOf(e.id))}${price != null ? ` — ${price} po` : ''}">`
       + `${grandeIcone(e.id, e.rot)}${price != null ? `<span class="pr">${price}</span>` : ''}${e.n > 1 ? `<span class="n">${e.n}</span>` : ''}</button>`;
   });
@@ -78,7 +82,7 @@ export function mannequinHtml(char, stats, opts = {}) {
   const slots = Object.entries(EMPLACEMENTS).map(([slot, e]) => {
     const id = eq[slot]?.id;
     const it = id && ITEMS[id];
-    return `<button type="button" class="mq-slot${it ? ' plein' : ''}${opts.sel === slot ? ' sel' : ''}" data-slot="${slot}"${it ? ` data-id="${id}"` : ''}`
+    return `<button type="button" class="mq-slot${it ? ' plein' : ''}${opts.sel === slot ? ' sel' : ''}" data-slot="${slot}"${it ? ` data-id="${id}"${attrRarete(id, eq[slot])}` : ''}`
       + ` style="grid-area:${slot}" title="${esc(e.nom)}${it ? ` : ${esc(it.name)}` : ' (vide)'}">`
       + `<span class="ico">${it ? iconeObjet(id, true) : SLOT_ICONS[slot]}</span></button>`;
   }).join('');
@@ -124,6 +128,9 @@ export function gabaritTexte(id) {
 // [data-slot] (un objet porté, sur le mannequin).
 // cibles : .sac-grille (ranger, prendre, acheter, retirer), [data-drop=loot] (déposer), [data-drop=shop] (vendre),
 // [data-slot] (équiper). Ce qu'on porte ne se vend ni ne se dépose : il faut d'abord le ranger dans le sac.
+const APPUI_LONG = 250; // ms : au doigt, tenir un objet aussi longtemps le soulève
+const BOUGE_DOIGT = 10; // px : un doigt qui bouge plus avant l'appui long fait défiler, il ne soulève rien
+
 export function installBagDrag({ net, game, onSelectCell, onEnd }) {
   let d = null; // glissement en cours
 
@@ -155,6 +162,7 @@ export function installBagDrag({ net, game, onSelectCell, onEnd }) {
     const { w, h } = ghostSize();
     d.ghost.style.width = `${w * d.cell}px`;
     d.ghost.style.height = `${h * d.cell}px`;
+    if (rangRarete(d.id)) { d.ghost.dataset.rar = rarete(d.id); d.ghost.dataset.rang = rangRarete(d.id); }
     d.ghost.innerHTML = grandeIcone(d.id, d.rot) + (d.n > 1 ? `<span class="n">${d.n}</span>` : '');
   }
 
@@ -165,6 +173,7 @@ export function installBagDrag({ net, game, onSelectCell, onEnd }) {
     document.body.append(d.ghost);
     document.body.classList.add('glisse');
     d.el.classList.add('levee');
+    sonObjet('prendre', d.id);
     if (d.from === 'sac') surlignerMannequin(document.getElementById('bag'), game.self, d.id);
     drawGhost();
   }
@@ -230,6 +239,7 @@ export function installBagDrag({ net, game, onSelectCell, onEnd }) {
   }
 
   function finish(cancel) {
+    clearTimeout(d.timer);
     const t = d.target;
     showHint(null);
     document.querySelectorAll('.mq-slot.ok, .mq-slot.ko').forEach((n) => n.classList.remove('ok', 'ko'));
@@ -243,14 +253,18 @@ export function installBagDrag({ net, game, onSelectCell, onEnd }) {
     d = null;
     onEnd?.(); // le sac redessiné pendant le glisser l'est maintenant
     if (cancel || !t) return;
+    if (!t.ok && (t.kind === 'sac' || t.kind === 'slot')) sonRefus(); // lâché là où il ne va pas
+    else if (t.kind === 'shop' || (was.from === 'shop' && t.kind === 'sac')) sonOr(); // vendre, acheter
+    else if (t.kind !== 'slot' && was.from !== 'slot') sonObjet('poser', was.id); // équiper et ôter sonnent à la réponse du serveur
     const at = t.kind === 'sac' ? { x: t.x, y: t.y, rot: was.rot } : null;
     if (was.from === 'sac' && t.kind === 'sac') {
-      if (t.ok) net.send({ t: 'bagMove', i: was.i, ...at });
+      if (t.ok) net.send({ t: 'bagMove', i: was.i, item: was.id, ...at });
     } else if (was.from === 'sac' && t.kind === 'slot') {
       // Même refusé, l'ordre part : le serveur explique le refus dans le journal.
+      annoncerEquipement('equiper', was.id);
       net.send({ t: 'equip', item: was.id, slot: t.slot, i: was.i });
     } else if (was.from === 'slot' && t.kind === 'sac') {
-      if (t.ok) net.send({ t: 'unequip', slot: was.slot, at });
+      if (t.ok) { annoncerEquipement('oter', was.id); net.send({ t: 'unequip', slot: was.slot, at }); }
     } else if (was.from === 'sac' && t.kind === 'loot' && game.loot) net.send({ t: 'put', id: game.loot.id, item: was.id, i: was.i });
     else if (was.from === 'sac' && t.kind === 'shop' && game.shop) net.send({ t: 'sell', shop: game.shop.id, item: was.id, i: was.i });
     else if (was.from === 'loot' && t.kind === 'sac' && game.loot) net.send({ t: 'take', id: game.loot.id, item: was.id, at });
@@ -271,28 +285,47 @@ export function installBagDrag({ net, game, onSelectCell, onEnd }) {
     if (!el || !el.closest('#bag, #loot, #shop')) return;
     if (el.dataset.slot && !el.closest('#bag')) return;
     d = begin(ev, el);
+    if (!d || ev.pointerType !== 'touch') return;
+    // Au doigt : on attend l'appui long pour soulever l'objet ; d'ici là, un balayage fait défiler.
+    d.touch = true;
+    d.timer = setTimeout(() => {
+      if (!d || d.started) return;
+      navigator.vibrate?.(12);
+      start();
+      d.ghost.classList.add('prise');
+      d.held = { x: d.x0, y: d.y0 };
+      aim(d.x0, d.y0);
+    }, APPUI_LONG);
   });
+  // Le défilement est coupé dès que l'objet est soulevé (sinon le navigateur ferait défiler le sac sous le doigt).
+  document.addEventListener('touchmove', (ev) => { if (d?.started && d.touch && ev.cancelable) ev.preventDefault(); }, { passive: false });
   document.addEventListener('pointermove', (ev) => {
     if (!d || ev.pointerId !== d.pointer) return;
     if (!d.started) {
-      if (Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) < 7) return;
+      const bouge = Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0);
+      if (d.touch) { if (bouge > BOUGE_DOIGT) { clearTimeout(d.timer); d = null; } return; } // balayage : défilement
+      if (bouge < 7) return;
       start();
     }
+    if (d.held && Math.hypot(ev.clientX - d.held.x, ev.clientY - d.held.y) > BOUGE_DOIGT) d.held = null;
     ev.preventDefault();
     aim(ev.clientX, ev.clientY);
   }, { passive: false });
   document.addEventListener('pointerup', (ev) => {
     if (!d || ev.pointerId !== d.pointer) return;
-    if (!d.started) { d = null; return; } // simple toucher : le clic fait le reste
+    if (!d.started) { clearTimeout(d.timer); d = null; return; } // simple toucher : le clic fait le reste
     // Le clic qui suit un glissement ne doit rien déclencher (choisir, prendre, déposer).
     const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };
     window.addEventListener('click', swallow, { capture: true, once: true });
     setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
-    finish(false);
+    finish(!!d.held); // soulevé puis relâché sans bouger : on le repose, rien d'autre
   });
-  document.addEventListener('pointercancel', () => { if (d) finish(true); });
+  document.addEventListener('pointercancel', () => {
+    if (d && !d.started) { clearTimeout(d.timer); d = null; } else if (d) finish(true);
+  });
   // Un quart de tour : clic droit ou touche R pendant le glissement.
   document.addEventListener('contextmenu', (ev) => {
+    if (d?.touch) { ev.preventDefault(); return; } // l'appui long au doigt n'ouvre pas de menu
     if (!d?.started) return;
     ev.preventDefault();
     rotate();

@@ -186,3 +186,26 @@ test('pauses automatiques : toutes désactivées par défaut (pause manuelle seu
     assert.equal(zone.pause.paused, false, `${solo ? 'solo' : 'en ligne'} : rien ne fige la partie de lui-même`);
   }
 });
+
+test('pause à l\'ouverture du sac : solo seulement, reprise seulement si c\'est elle qui a figé la partie', () => {
+  const zone = makeZone({ solo: true });
+  const p = join(zone);
+  zone.handle(p, { t: 'bagopen', open: true });
+  assert.equal(zone.pause.paused, false, 'réglage décoché : rien ne se fige');
+  zone.handle(p, { t: 'autopause', prefs: { bag: true } });
+  zone.handle(p, { t: 'bagopen', open: true });
+  assert.equal(zone.pause.state?.reason, 'bag');
+  zone.handle(p, { t: 'bagopen', open: false });
+  assert.equal(zone.pause.paused, false, 'la fermeture du sac relance la partie');
+  // Pause manuelle déjà en place : la fermeture du sac ne la lève pas.
+  zone.handle(p, { t: 'pause', on: true });
+  zone.handle(p, { t: 'bagopen', open: true });
+  zone.handle(p, { t: 'bagopen', open: false });
+  assert.equal(zone.pause.paused, true);
+  // En ligne : aucune pause du sac.
+  const ligne = makeZone({ solo: false });
+  const q = join(ligne);
+  ligne.handle(q, { t: 'autopause', prefs: { bag: true } });
+  ligne.handle(q, { t: 'bagopen', open: true });
+  assert.equal(ligne.pause.paused, false);
+});
