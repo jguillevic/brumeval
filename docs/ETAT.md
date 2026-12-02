@@ -81,6 +81,7 @@ Code : `client/online/`, `shared/online.js`, `client/local-net.js`. Tests : `tes
 - **Analyse historique** du village : `docs/village-historique.md`.
 - Interface refaite (pierre/laiton/parchemin, Cinzel/EB Garamond/IM Fell) ; textes Phaser (noms, lieux, bulles) alignés dessus ; bulles de dialogue décalées ou différées quand elles se chevauchent.
 - Son : musiques Flare, ambiance positionnelle, bruitages. Calendrier, saisons, météo.
+- **Interface harmonisée** : un seul bouton « Fermer » (croix rouge `--blood`, `client/ui-fermer.js`, à 12 px du coin haut-droit de chaque panneau), registre des panneaux (`client/panneaux.js` : Échap, un seul panneau de gauche à la fois, panneaux modaux), boutons primaire / secondaire / danger (`--btn-*`).
 - **Démo publiée sur GitHub Pages : https://jguillevic.github.io/brumeval/** (`.github/workflows/pages.yml`, `npm run build:web` → `dist-web/`). L'artefact claude.ai a été supprimé.
 
 ## À faire ensuite
@@ -99,6 +100,15 @@ Priorité au téléphone : performances d’abord, puis interface.
   4. boutons d’action plus gros, joystick qui apparaît là où le pouce se pose ;
   5. fiche, sac et quêtes en plein écran : vérifier la lecture et la fermeture d’une main ;
   6. vérifier en combat réel les réglages du lot 1 (chiffres, bulles, notifications).
+- **Interface, harmonisation (suite)** (effort S/M/L) :
+  1. en-têtes de panneau unifiés : titre (plaque dorée sur cuir et pierre, encre rouge sur parchemin, une taille par matière), infos, croix (M) ;
+  2. accessibilité et focus : `role="dialog"`/`aria-modal` partout, focus donné au panneau puis rendu au bouton d'origine, focus piégé dans les modaux (M) ;
+  3. raccourcis dans les infobulles (« Fiche (C) — Échap pour fermer ») et `kbd` dans les en-têtes à la souris (S) ;
+  4. clic sur le fond uniforme pour les modaux, sauf les choix engageants (niveau) ; aujourd'hui carte et lecture seulement (S) ;
+  5. animations d'ouverture et de fermeture communes (fondu + léger glissement, 150 ms, `prefers-reduced-motion`) (S/M) ;
+  6. jetons de couleur manquants (texte des boutons, cadres parchemin et cuir, barres de défilement) et ombre parchemin factorisée (S) ;
+  7. mobile : « Partie » et pauses en plein écran, outils de la carte à 44 px, en-tête collant (croix visible en faisant défiler) (M) ;
+  8. croix du dialogue (= « Partir »), absente pendant un dialogue obligatoire (S).
 - Halle du marché ; moulin et ruisseau ; tanneries au bord de l'eau.
 - Donjons : une zone sur une autre grille (même passage `area` que les portes), maisons fermées « verrouillées » cliquables.
 - Attitudes hors combat (assis, au travail...) : abandonnées pour l'instant, trop chères.
