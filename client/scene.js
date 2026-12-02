@@ -28,9 +28,9 @@ const FONT_LIEU = 'Cinzel, "Times New Roman", Georgia, serif';
 import { makeFeu } from './prerendu-feu.js';
 import { createPrerenduAnims, removePrerenduAnims, prerenduKey, prerenduMeta, flareDir } from './prerendu.js';
 import { PrerenduDecor } from './prerendu-decor.js';
-import { declared, ensureTexture, hasFailed, release, request } from './textures.js';
+import { declared, ensureTexture, forget, hasFailed, heldImages, release, request } from './textures.js';
 import { ZONE, ENTER_MARGIN, LEAVE_MARGIN, TALL, indexWorld, planZones, zoneBox, zonesNear } from './zones.js';
-import { BASE_KEYS as BASE_TEXTURES } from './preload.js';
+import { BASE_KEYS as BASE_TEXTURES, frugal } from './preload.js';
 import { buildingKeys, buildingRender, opacityMask, forgetMask, exteriorStrips, interiorImage, interiorMask, propTexture, shadowImage, viewRect, renderGlows, decorImage } from './prerendu-batiments.js';
 
 // Couleur du contour des éléments interactifs, par type de vue.
@@ -47,6 +47,9 @@ const FAR_PREFETCH = 42; // jusque-là (en cases), la planche d'une entité loin
 // Délai avant de libérer une texture devenue inutile (ms) : un villageois qui sort de l'écran et revient, ou un bâtiment
 // au bord de la vue, ne repassent pas par un nouveau téléversement (une vingtaine de ms, soit une saccade).
 const HOLD_SHEET = 45000, HOLD_BUILDING = 15000;
+// Plafond des textures libérables (bâtiments, planches) sur téléphone, en octets (voir collectTextures) ; sans plafond
+// sur ordinateur.
+const TEX_BUDGET = { touch: 96 * 2 ** 20, frugal: 48 * 2 ** 20 };
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
 const unIso = (sx, sy) => ({ x: (sx / (TW / 2) + sy / (TH / 2)) / 2, y: (sy / (TH / 2) - sx / (TW / 2)) / 2 });
 // Points de test des silhouettes (tableau réutilisé à chaque appel).
@@ -101,6 +104,7 @@ class WorldScene extends Phaser.Scene {
         .then(() => document.fonts.ready).then(() => this.refreshFonts()).catch(() => {});
     } catch { /* pas de document.fonts */ }
     this.makeTextures();
+    this.texBudget = frugal() ? TEX_BUDGET.frugal : this.sys.game.device.input.touch ? TEX_BUDGET.touch : 0;
     for (const k of BASE_TEXTURES) ensureTexture(this, k, 0); // chargées avant l'entrée en jeu (voir preload.js)
     this.decor = new PrerenduDecor(this);
     this.setupWorld();
@@ -512,6 +516,8 @@ class WorldScene extends Phaser.Scene {
   }
 
   // Libère les textures de bâtiments et les planches de personnages dont plus rien ne se sert (toutes les 3 s).
+  // Sur téléphone, plafond (TEX_BUDGET) : au-delà, les textures inutiles partent sans attendre leur délai, et les
+  // planches décodées d'avance sont oubliées, les plus lointaines (ou inutiles depuis le plus longtemps) d'abord.
   collectTextures(time) {
     if (time - (this.gcAt ?? 0) < 3000) return;
     this.gcAt = time;
@@ -522,17 +528,48 @@ class WorldScene extends Phaser.Scene {
     }
     for (const v of this.views.values()) if (v.pr || v.sheet) used.add(`pr_${v.pr ?? v.sheet}`);
     const lastUse = (this.texLastUse ??= new Map());
-    for (const key of this.textures.getTextureKeys()) {
-      if (used.has(key) || !declared(key) || BASE_TEXTURES.includes(key)) { lastUse.delete(key); continue; }
-      if (!key.startsWith('bat_') && !key.startsWith('pr_')) continue;
-      // Inutile depuis peu : gardée encore un moment.
-      if (!lastUse.has(key)) lastUse.set(key, time);
-      if (time - lastUse.get(key) < (key.startsWith('pr_') ? HOLD_SHEET : HOLD_BUILDING)) continue;
+    const drop = (key) => {
       lastUse.delete(key);
       if (key.startsWith('pr_')) removePrerenduAnims(this, key.slice(3));
       else forgetMask(key);
       release(this, key);
+    };
+    const spare = []; // inutiles mais gardées : [clé, octets, éloignement]
+    let total = 0;
+    for (const key of this.textures.getTextureKeys()) {
+      if (!key.startsWith('bat_') && !key.startsWith('pr_')) continue;
+      const bytes = this.textures.get(key).source.reduce((n, s) => n + s.width * s.height * 4, 0);
+      total += bytes;
+      if (used.has(key) || !declared(key) || BASE_TEXTURES.includes(key)) { lastUse.delete(key); continue; }
+      // Inutile depuis peu : gardée encore un moment.
+      if (!lastUse.has(key)) lastUse.set(key, time);
+      if (time - lastUse.get(key) < (key.startsWith('pr_') ? HOLD_SHEET : HOLD_BUILDING)) { spare.push([key, bytes, this.texDistance(key, time - lastUse.get(key))]); continue; }
+      total -= bytes;
+      drop(key);
     }
+    const held = heldImages().filter(([k]) => !used.has(k));
+    for (const [, bytes] of held) total += bytes;
+    if (!this.texBudget || total <= this.texBudget) return;
+    for (const [key, bytes] of held) spare.push([key, bytes, this.texDistance(key, Infinity), true]);
+    spare.sort((a, b) => b[2] - a[2]);
+    for (const [key, bytes, , img] of spare) {
+      if (total <= this.texBudget) break;
+      total -= bytes;
+      if (img) forget(key); else drop(key);
+    }
+  }
+
+  // Éloignement d'une texture inutile (pour le plafond) : distance en cases du bâtiment le plus proche qui s'en sert ;
+  // une planche n'a plus de personnage visible, la plus anciennement inutile passe d'abord.
+  texDistance(key, idle) {
+    if (key.startsWith('pr_')) return 1000 + Math.min(idle, 1e6) / 1000;
+    const me = this.focus ?? { x: 0, y: 0 };
+    let d = Infinity;
+    for (const bl of this.buildings.values()) {
+      const k = bl.keys;
+      if (k && (k.ext === key || k.int === key || k.ombre === key)) d = Math.min(d, Math.hypot((bl.def.x0 + bl.def.x1) / 2 - me.x, (bl.def.y0 + bl.def.y1) / 2 - me.y));
+    }
+    return Math.min(d, 999);
   }
 
   // Lumières du décor (lanternes, vitraux) des zones et bâtiments vivants.
