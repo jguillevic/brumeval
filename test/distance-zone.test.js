@@ -18,6 +18,9 @@ function setup(inp = guerrier, seed = 7) {
   const zone = new Zone('t', world, { onSave: () => {}, rng: rng(seed), startHour: 10 });
   const msgs = [];
   const p = zone.addPlayer(buildCharacter(inp), (m) => msgs.push(m));
+  // L'arme à distance de départ attend dans le sac : on la prend en main (l'épée et le bouclier vont au sac).
+  const tir = ['arc_court', 'arbalete_legere'].find((id) => p.char.inventory[id]);
+  if (tir) zone.handle(p, { t: 'equip', item: tir });
   const all = [...zone.monsters.values()];
   const loups = all.filter((m) => m.type === 'loup');
   const m = loups[0];
@@ -41,8 +44,10 @@ test('armes : arc et arbalète à la Dextérité, finesse à la meilleure caract
   assert.equal(weaponAttackMod(m, 'dague').abil, 'dex', 'finesse : Dextérité quand elle est meilleure');
   assert.deepEqual([weaponStats(c, 'arc_court').attack, weaponStats(c, 'arc_court').dmgMod], [2 + 2, 2]);
   // L'arme à distance se porte (shared/equipement.js) : c'est elle, et non le sac, qui donne l'action de tir.
-  assert.ok(ABILITY_DEFS.tir_arc.famille === 'arc' && c.equipment.distance.id === 'arc_court', 'le guerrier part avec un arc court équipé');
-  assert.ok(barChoices('guerrier', c).includes('tir_arc'));
+  // Le guerrier part l'épée et le bouclier en main, l'arc court dans le sac (un arc se tient à deux mains).
+  assert.ok(ABILITY_DEFS.tir_arc.famille === 'arc' && c.inventory.arc_court === 1 && !c.equipment.distance, 'arc court dans le sac');
+  assert.ok(!barChoices('guerrier', c).includes('tir_arc'));
+  assert.ok(barChoices('guerrier', { ...c, equipment: { distance: { id: 'arc_court' } } }).includes('tir_arc'));
   assert.ok(!barChoices('guerrier', { ...c, equipment: {} }).includes('tir_arc'), 'sans arc équipé, pas de tir');
   assert.ok(!barChoices('guerrier', { ...c, equipment: {}, inventory: { arc_court: 1 } }).includes('tir_arc'), 'un arc dans le sac ne suffit plus');
 });
@@ -63,9 +68,22 @@ test('tir à l’arc : sans contact, à la Dextérité, avec un projectile', () 
   zone.tickPlayer(p, 0.1);
   assert.deepEqual({ x: p.x, y: p.y }, before);
   assert.equal(fxs(msgs).at(-1).proj, 'fleche');
-  // Un clic sur l'ennemi reprend l'attaque de la classe (au corps à corps).
+  // Un clic sur l'ennemi reprend l'attaque de la classe : l'arc tenant les deux mains, c'est encore le tir.
   zone.handle(p, { t: 'target', id: m.id });
   assert.equal(p.stance, null);
+  assert.equal(zone.autoAbility(p).id, 'tir_arc');
+  // « Attaque » de la barre tire aussi, plutôt qu'un coup de poing.
+  p.cooldown = 0; m.hp = 100;
+  const n = fxs(msgs).length;
+  zone.useAbility(p, 'arme', m.id);
+  assert.equal(fxs(msgs).length, n + 1);
+  assert.equal(fxs(msgs).at(-1).proj, 'fleche');
+  // L'épée reprise en main (l'arc retourne au sac) : retour au corps à corps.
+  zone.handle(p, { t: 'equip', item: 'epee_longue' });
+  assert.equal(p.char.equipment.main.id, 'epee_longue');
+  assert.equal(p.char.equipment.distance, undefined);
+  assert.equal(p.char.inventory.arc_court, 1);
+  assert.equal(zone.autoAbility(p).id, 'arme');
 });
 
 test('tir à l’arc : portée normale, longue portée désavantagée, hors de portée refusé', () => {

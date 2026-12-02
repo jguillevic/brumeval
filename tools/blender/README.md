@@ -64,6 +64,12 @@ Chargé automatiquement par `client/prerendu-batiments.js` (aucun code à ajoute
 - Rendus maîtres gardés dans `tools/blender/icones/<id>.png` : un lot suivant ne rend que ses objets, l'atlas est
   reconstruit avec tous. Planche contact `tools/blender/icones/planche.png` (relue dans le WebP final, cases du sac à
   taille réelle 32 px et ×2) : c'est elle qu'on regarde pour juger, pas les images une à une.
+- `icones_actions.py [id ...] [--rapide] [--atlas-seul]` : icônes de la barre d'action (sorts, capacités, tir,
+  potion), script frère qui importe `icones.py` (même scène, mêmes lumières, mêmes matériaux, même étalonnage) ;
+  carrés de 128 px, objets longs couchés en diagonale, halo de couleur sous les sorts, liseré chaud `rehaut` en plus.
+  Atlas `client/assets/icones/actions.webp` + `actions.json`, lu par `client/icones-actions.js` ; rendus maîtres et
+  planche (sur un bouton de la barre, taille réelle et ×2) dans `tools/blender/icones_actions/`. L'attaque n'a pas
+  d'icône à elle : le client montre l'arme tenue (atlas des objets, tournée de 45°), ou le poing à mains nues.
 - Base de scène : objet modelé debout, face vers -Y, centré ; caméra orthographique de face un peu de trois-quarts
   (`az`, `el` renvoyés par la fonction de l'objet), cadrée au plus serré ; image logée sans déformation dans le
   gabarit `GABARITS` de `shared/inventaire.js` (w × h cases, `PX` = 64 px par case, soit ×2 de la case CSS du sac).

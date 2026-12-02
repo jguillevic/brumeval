@@ -9,7 +9,7 @@ import {
 import { LORE_ITEMS, LORE_NOTES, LORE_OBJECTS } from './lore.js';
 import { TRIGGERS, sanitizeQuests } from './quests.js';
 import { replayLevelUps } from './niveaux.js';
-import { reprendre, trierEquipement } from './equipement.js';
+import { reprendre, separerArmes, trierEquipement } from './equipement.js';
 
 export const MAX_PLAYERS = 16;        // hôte compris
 export const PROTOCOL_VERSION = 1;
@@ -101,7 +101,11 @@ export function validateImport(input) {
   if (raw.equipment != null) {
     if (typeof raw.equipment !== 'object' || Array.isArray(raw.equipment)) errors.push('Équipement illisible.');
     else {
-      const { garde, rendus } = trierEquipement(raw.equipment, raw.cls);
+      // Épée, bouclier et arc ensemble (sauvegarde d'avant les deux mains de l'arc) : l'arc retourne au sac, sans refus.
+      const eq = { ...raw.equipment };
+      const tir = separerArmes(eq);
+      if (tir) inventory[tir] = (inventory[tir] ?? 0) + 1;
+      const { garde, rendus } = trierEquipement(eq, raw.cls);
       for (const id of rendus) errors.push(`Équipement impossible : ${ITEMS[id].name}.`);
       equipment = garde;
     }

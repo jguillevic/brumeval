@@ -1,6 +1,6 @@
 import {
   ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, CONDITIONS, FEATS, ITEMS, MASTERIES, POINT_BUY_BUDGET, PORTRAITS,
-  SPECIES, WEAPONS, XP_TABLE, acFor, defaultPortrait, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, validateCreation,
+  SPECIES, WEAPONS, XP_TABLE, acFor, defaultPortrait, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, tirEnMain, validateCreation,
 } from '../shared/rules.js';
 import { LORE_ITEMS, fragmentOf } from '../shared/lore.js';
 import { journalOf } from '../shared/quests.js';
@@ -10,15 +10,16 @@ import { decodeFog, encodeFog } from '../shared/brouillard.js';
 import { chargerNotes, serialiserNotes } from '../shared/notes-carte.js';
 
 import { startGame } from './scene.js';
-import { icon, uiIcon } from './icons.js';
+import { uiIcon } from './icons.js';
 import { iconeObjet, urlAtlasObjets } from './icones-objets.js';
+import { iconeAction, urlAtlasActions } from './icones-actions.js';
 import { drawPortrait } from './ui-portrait.js';
 import { focusPosition, npcPortraitId, portraitChoices, portraitEntry, portraitFallback, portraitImg, portraitUrl } from './ui-portraits.js';
 import { sheetHtml } from './ui-sheet.js';
 import { createShopUi } from './ui-commerce.js';
 import { annoncerEquipement, reponseJournal, sonObjet } from './sons-objets.js';
 import { besaceHtml, gabaritTexte, grilleHtml, installBagDrag, jaugeHtml, mannequinHtml } from './ui-sac.js';
-import { emplacementPour, equipable, refusEquiper } from '../shared/equipement.js';
+import { emplacementPour, equipable, refusEchange } from '../shared/equipement.js';
 import { disposition, encombrement, gabarit, livres } from '../shared/inventaire.js';
 import { createLevelUi } from './ui-niveau.js';
 import { audio, themeFor } from './audio.js';
@@ -275,7 +276,7 @@ function warmFallback() {
 // Nouvelle version : bandeau discret ; l'activation n'a lieu que si le joueur le demande (ou à la fermeture des onglets).
 function watchUpdates(reg) {
   // Les textures du démarrage, déjà chargées avant l'enregistrement, rejoignent le cache hors ligne (sans nouveau téléchargement).
-  navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ precache: [...(preloadState()?.keys ?? []).map(urlOf).filter(Boolean), urlAtlasObjets] })).catch(() => {});
+  navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ precache: [...(preloadState()?.keys ?? []).map(urlOf).filter(Boolean), urlAtlasObjets, urlAtlasActions] })).catch(() => {});
   const offer = (worker) => {
     if (!navigator.serviceWorker.controller || document.getElementById('maj-sw')) return;
     const bar = document.createElement('div');
@@ -650,7 +651,8 @@ function renderHud() {
   $('#h-level').textContent = `${CLASSES[c.cls].name} niv. ${c.level}`;
   $('#h-lvl').textContent = c.level;
   $('#h-medal').classList.toggle('has-face', drawPortrait(game.scene, $('#h-face'), c));
-  if ($('#h-face-ico').dataset.w !== s.weapon.id) { $('#h-face-ico').innerHTML = iconeObjet(s.weapon.id); $('#h-face-ico').dataset.w = s.weapon.id; } // l'arme en main
+  const enMain = s.weapon.unarmed && s.ranged && !s.offhand ? s.ranged.weapon.id : s.weapon.id; // l'arc, s'il tient les deux mains
+  if ($('#h-face-ico').dataset.w !== enMain) { $('#h-face-ico').innerHTML = iconeObjet(enMain); $('#h-face-ico').dataset.w = enMain; } // l'arme en main
   $('#h-hp').textContent = `${Math.max(0, c.hp)} / ${s.hpMax} PV · CA ${s.ac}`;
   const hpRatio = Math.max(0, c.hp / s.hpMax);
   $('#h-hp-fill').style.width = `${hpRatio * 100}%`;
@@ -697,7 +699,7 @@ function renderHotbar() {
       className: `slot${auto ? ' auto' : ''}${timed ? ' timed' : ''}${count !== '' && !count ? ' spent' : ''}`,
       title: auto ? `${def.name} (automatique : touchez un ennemi)` : `${def.name} (touche ${key} ; clic droit pour changer)`,
     });
-    b.innerHTML = `<span class="face">${icon(id)}</span><span class="cd"></span><span class="key">${auto ? 'auto' : key}</span>`
+    b.innerHTML = `<span class="face">${iconeAction(id, game.stats)}</span><span class="cd"></span><span class="key">${auto ? 'auto' : key}</span>`
       + `<span class="name">${def.name}</span>${count !== '' ? `<span class="count">${count ?? 0}</span>` : ''}`;
     if (!auto) {
       b.setAttribute('role', 'button');
@@ -709,7 +711,9 @@ function renderHotbar() {
     }
     return b;
   };
-  $('#hotbar').replaceChildren(slot('A', cls.auto, true, -1), ...game.bar.map((id, i) => slot(String(i + 1), id, false, i)));
+  // L'arc en main, sans arme de corps à corps : l'attaque automatique est le tir (shared/rules.js, tirEnMain).
+  const auto = (ABILITY_DEFS[cls.auto].kind === 'weapon' && tirEnMain(c)) || cls.auto;
+  $('#hotbar').replaceChildren(slot('A', auto, true, -1), ...game.bar.map((id, i) => slot(String(i + 1), id, false, i)));
 }
 
 // Menu d'un emplacement : les actions possibles pour la classe, ou « (Vide) ». Une action déjà placée ailleurs est échangée.
@@ -726,7 +730,7 @@ function openBarMenu(index, anchor) {
   };
   for (const id of barChoices(c.cls, c)) {
     const b = el('button', { type: 'button', className: game.bar[index] === id ? 'on' : '', role: 'menuitem' });
-    b.innerHTML = `<span class="face">${icon(id)}</span><span>${ABILITY_DEFS[id].name}</span>`;
+    b.innerHTML = `<span class="face">${iconeAction(id, game.stats)}</span><span>${ABILITY_DEFS[id].name}</span>`;
     b.addEventListener('click', () => pick(id));
     menu.append(b);
   }
@@ -833,7 +837,7 @@ function renderBag() {
   const g = id ? gabarit(id) : null;
   const buttons = !id ? '' : [
     sel.slot ? `<button type="button" class="use" data-unequip="${sel.slot}">Retirer</button>` : '',
-    pile && equipable(id) && !refusEquiper(c, emplacementPour(c, id), id) ? '<button type="button" class="use" data-equip>Équiper</button>' : '',
+    pile && equipable(id) && !refusEchange(c, emplacementPour(c, id), id) ? '<button type="button" class="use" data-equip>Équiper</button>' : '',
     id === 'potion_soins' ? '<button type="button" class="use" data-use="9">Boire</button>' : '',
     ITEMS[id]?.usable ? `<button type="button" class="use" data-use-item="${id}">${ITEMS[id].usable}</button>` : '',
     LORE_ITEMS[id] ? `<button type="button" class="use" data-read="${id}">Lire</button>` : '',

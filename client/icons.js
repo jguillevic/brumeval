@@ -25,7 +25,7 @@ export const ICONS = {
   robe: svg('<path d="M12 4h8l3 6-2 18H11L9 10z" fill="#3d4f9a" stroke="#22305f"/><path d="M16 6v20" stroke="#c9a45c" stroke-width="1"/>'),
   inconnu: svg('<rect x="7" y="7" width="18" height="18" rx="3" fill="#2a2a2e" stroke="#5a5a5e"/><text x="16" y="21" text-anchor="middle" font-size="12" fill="#8b8476">?</text>'),
 
-  // --- Capacités (barre d'action) ---
+  // --- Capacités (barre d'action) : repli des rendus de client/icones-actions.js ---
   arme: svg('<path d="M25 3h4v4L13 23l-4-4z" fill="#d6d9de" stroke="#5a5e66"/><path d="M26 4L12 18" stroke="#fff" stroke-opacity=".5"/><path d="M7 17l8 8" stroke="#c9a45c" stroke-width="2.6" stroke-linecap="round"/><path d="M8 24l-4 4" stroke="#6a4a2e" stroke-width="3" stroke-linecap="round"/><circle cx="4" cy="28" r="1.8" fill="#e3c27a"/>'),
   trait_de_feu: svg('<path d="M4 28L20 12" stroke="#ff8a3a" stroke-width="2" stroke-linecap="round" opacity=".55"/><path d="M14 18c0-6 6-9 6-14 3 3 9 7 8 14-1 6-6 9-10 9-3 0-4-3-4-9z" fill="#e2541e"/><path d="M18 21c0-4 3-5 4-9 2 2 4 5 3 8-1 3-3 5-5 5s-2-2-2-4z" fill="#ffc35a"/>'),
   flamme_sacree: svg('<g stroke="#f4e2a0" stroke-width="1.4" stroke-linecap="round" opacity=".8"><path d="M16 2v4M5 8l3 3M27 8l-3 3M3 18h4M25 18h4"/></g><path d="M16 8c3 4 8 7 8 13a8 8 0 0 1-16 0c0-6 5-8 8-13z" fill="#e8c560"/><path d="M16 15c2 3 4 4 4 7a4 4 0 0 1-8 0c0-3 2-4 4-7z" fill="#fff4cc"/>'),

@@ -16,7 +16,7 @@
 //   - sur téléphone : toucher un objet puis un emplacement, ou un emplacement puis une case vide.
 import { ITEMS, fmtMod } from '../shared/rules.js';
 import { SAC_H, SAC_L, besace, deplacer, dims, disposition, encombrement, gabarit, livres, placeLibre } from '../shared/inventaire.js';
-import { EMPLACEMENTS, apercuTexte, emplacementsPossibles, refusEquiper } from '../shared/equipement.js';
+import { EMPLACEMENTS, apercuTexte, echange, emplacementsPossibles, refusEchange, texteRanges } from '../shared/equipement.js';
 import { attrRarete, rangRarete, rarete } from '../shared/raretes.js';
 import { SLOT_ICONS } from './icons.js';
 import { aRendu, iconeObjet } from './icones-objets.js';
@@ -86,11 +86,15 @@ export function mannequinHtml(char, stats, opts = {}) {
       + ` style="grid-area:${slot}" title="${esc(e.nom)}${it ? ` : ${esc(it.name)}` : ' (vide)'}">`
       + `<span class="ico">${it ? iconeObjet(id, true) : SLOT_ICONS[slot]}</span></button>`;
   }).join('');
-  const w = stats.weapon;
-  const tir = stats.ranged ? ` · tir ${fmtMod(stats.ranged.attack)}` : '';
+  const w = stats.weapon, r = stats.ranged;
+  const des = (x, m) => `${x.dice[0]}d${x.dice[1]}${m ? fmtMod(m) : ''}`;
+  // L'arc en main (il tient les deux mains) : c'est lui qui attaque, pas les poings.
+  const attaque = w.unarmed && r && !stats.offhand
+    ? `<span title="${esc(r.weapon.name)}">Tir <b>${fmtMod(r.attack)}</b> · ${des(r.weapon, r.dmgMod)}</span>`
+    : `<span title="${esc(w.name)}">Attaque <b>${fmtMod(stats.weaponAttack)}</b> · ${des(w, stats.weaponDmgMod)}${r ? ` · tir ${fmtMod(r.attack)}` : ''}</span>`;
   const corps = persoHtml(char.cls, SILHOUETTE);
   const html = `<div class="mannequin" data-drop="mannequin">${slots}<div class="mq-corps ${corps.cls}" data-perso="${esc(char.cls ?? '')}" style="grid-area:sil">${corps.html}</div></div>
-    <div class="mq-stats"><span title="Classe d’armure"><b>CA ${stats.ac}</b></span><span title="${esc(w.name)}">Attaque <b>${fmtMod(stats.weaponAttack)}</b> · ${w.dice[0]}d${w.dice[1]}${stats.weaponDmgMod ? fmtMod(stats.weaponDmgMod) : ''}${tir}</span></div>`;
+    <div class="mq-stats"><span title="Classe d’armure"><b>CA ${stats.ac}</b></span>${attaque}</div>`;
   if (!opts.porter) return html;
   const t = document.createElement('div');
   t.innerHTML = html;
@@ -193,10 +197,11 @@ export function installBagDrag({ net, game, onSelectCell, onEnd }) {
     if (slotEl) {
       // Aperçu côté client (le serveur tranchera) : l'objet va-t-il là, et que deviennent CA et attaque ?
       const slot = slotEl.dataset.slot;
-      const raison = refusEquiper(game.self, slot, d.id);
+      const raison = refusEchange(game.self, slot, d.id);
       d.target = { kind: 'slot', slot, ok: !raison };
       slotEl.classList.add(raison ? 'ko' : 'ok');
-      showHint(raison ?? apercuTexte(game.self, slot, d.id), !raison, x, y);
+      const ranges = raison ? [] : echange(game.self, slot, d.id).vider.map((s) => game.self.equipment[s].id);
+      showHint(raison ?? `${ranges.length ? `${texteRanges(ranges)} · ` : ''}${apercuTexte(game.self, slot, d.id)}`, !raison, x, y);
     } else if (grid) {
       const r = grid.getBoundingClientRect();
       const cw = r.width / SAC_L, ch = r.height / SAC_H;

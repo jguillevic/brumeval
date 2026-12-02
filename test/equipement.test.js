@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { ARMORS, ITEMS, WEAPONS, buildCharacter, deriveStats, mod, profBonus } from '../shared/rules.js';
 import {
   EMPLACEMENTS, apercu, apercuTexte, avertissements, emplacementPour, emplacementsPossibles, equipable, equiper, genre, oter,
-  refusEquiper, reprendre,
+  echange, phraseEquipement, refusEchange, refusEquiper, reprendre, separerArmes,
 } from '../shared/equipement.js';
-import { GABARITS, ajouter, encombrement, poids } from '../shared/inventaire.js';
+import { GABARITS, ajouter, disposition, encombrement, poids } from '../shared/inventaire.js';
 import { SHOPS, VALUE } from '../shared/commerce.js';
 import { MONSTERS } from '../shared/monsters.js';
 import { validateImport } from '../shared/online.js';
@@ -30,9 +30,7 @@ const logs = (msgs) => msgs.filter((m) => m.t === 'log').map((m) => m.text);
 // Un personnage tel qu'il était avant le mannequin : pas de char.equipment, l'arme à distance de départ dans le sac.
 function ancien(inp) {
   const c = buildCharacter(inp);
-  const tir = c.equipment.distance?.id;
   delete c.equipment;
-  if (tir) c.inventory[tir] = 1;
   return c;
 }
 // Les formules d'avant (CLASSES[cls].armor et l'arme de la classe), recopiées telles quelles.
@@ -79,12 +77,13 @@ test('pièces à trouver ou à acheter : chez Garin et Fennec, et dans le butin,
 test('emplacements : chaque objet a sa place, et le refus dit laquelle', () => {
   const c = buildCharacter(guerrier);
   assert.match(refusEquiper(c, 'main', 'cotte_mailles'), /cotte de mailles s’enfile sur le torse, pas dans la main principale/);
-  assert.match(refusEquiper(c, 'main', 'arc_court'), /arc court se porte en bandoulière, pas dans la main principale/);
+  assert.match(refusEquiper(c, 'main', 'arc_court'), /L’arc court va à l’emplacement d’arme à distance, pas dans la main principale/);
+  assert.match(refusEquiper(c, 'distance', 'epee_longue'), /L’épée longue se tient à la main, pas à l’emplacement d’arme à distance/);
   assert.match(refusEquiper(c, 'tete', 'bottes'), /bottes/i);
   assert.match(refusEquiper(c, 'torse', 'potion_soins'), /ne se porte pas/);
   assert.equal(refusEquiper(c, 'anneau1', 'anneau_fer'), null);
   assert.equal(refusEquiper(c, 'anneau2', 'anneau_fer'), null);
-  assert.equal(refusEquiper(c, 'distance', 'arc_long'), null);
+  assert.equal(refusEquiper({ ...c, equipment: {} }, 'distance', 'arc_long'), null);
   assert.equal(refusEquiper(c, 'secondaire', 'bouclier'), null);
   assert.equal(refusEquiper(c, 'tete', 'chaperon'), null);
   // Double-clic : la place naturelle ; le deuxième anneau va au doigt libre.
@@ -152,7 +151,10 @@ test('aperçu avant d’équiper : CA et attaque, avant et après', () => {
   assert.equal(apercuTexte(c, 'torse', 'armure_cuir'), 'CA 18 → 15 · attaque +5 · dégâts 1d8+3');
   assert.match(apercuTexte(c, 'main', 'rapiere'), /dégâts 1d8\+3$/);
   assert.match(apercuTexte(c, 'secondaire', null), /CA 18 → 16 .*1d8\+3 → 1d10\+3/, 'retirer le bouclier : l’épée passe à deux mains');
-  assert.match(apercuTexte(c, 'distance', 'arc_long'), /tir \+4/);
+  // Prendre l'arc : l'épée et le bouclier iraient au sac (CA sans bouclier), et l'on tirerait.
+  assert.equal(apercuTexte(c, 'distance', 'arc_long'), 'CA 18 → 16 · tir — → +4');
+  const archer = { ...c, equipment: { torse: { id: 'cotte_mailles' }, distance: { id: 'arc_court' } } };
+  assert.equal(apercuTexte(archer, 'main', 'epee_longue'), 'CA 16 · attaque +5 · dégâts 1d1+3 → 1d10+3 · tir +4 → —');
   assert.equal(c.equipment.torse.id, 'cotte_mailles', 'l’aperçu ne touche pas au personnage');
 });
 
@@ -236,7 +238,7 @@ test('sac plein : on ne retire pas ce qui n’y tient pas, et un échange qui ne
 test('l’équipement porté pèse (encombrement)', () => {
   const c = buildCharacter(guerrier);
   const nu = { ...c, equipment: {} };
-  assert.equal(poids(c) - poids(nu), 55 + 6 + 3 + 2, 'cotte, bouclier, épée, arc');
+  assert.equal(poids(c) - poids(nu), 55 + 6 + 3, 'cotte, bouclier, épée (l’arc est dans le sac)');
   assert.ok(encombrement(c).poids > encombrement(nu).poids);
 });
 
@@ -253,19 +255,14 @@ test('reprise d’un ancien personnage : le kit de sa classe, des statistiques i
     }
     assert.equal(s.hpMax, deriveStats(ancien(inp)).hpMax);
   }
-  // Le guerrier : cotte de mailles, bouclier, épée longue ; son arc passe du sac à l'emplacement d'arme à distance.
+  // Le guerrier : cotte de mailles, bouclier, épée longue ; son arc reste dans le sac (il se tient à deux mains).
   const g = ancien(guerrier);
   assert.equal(g.inventory.arc_court, 1);
   reprendre(g);
   assert.deepEqual(Object.fromEntries(Object.entries(g.equipment).map(([k, v]) => [k, v.id])),
-    { torse: 'cotte_mailles', secondaire: 'bouclier', main: 'epee_longue', distance: 'arc_court' });
-  assert.equal(g.inventory.arc_court, undefined, 'pas d’arc en double');
-  assert.ok(barChoices('guerrier', g).includes('tir_arc'), 'il garde son action de tir');
-  // Un ancien guerrier qui avait vendu son arc ne s'en voit pas offrir un.
-  const v = ancien(guerrier);
-  delete v.inventory.arc_court;
-  reprendre(v);
-  assert.equal(v.equipment.distance, undefined);
+    { torse: 'cotte_mailles', secondaire: 'bouclier', main: 'epee_longue' });
+  assert.equal(g.inventory.arc_court, 1, 'l’arc attend dans le sac');
+  assert.ok(!barChoices('guerrier', g).includes('tir_arc'), 'pas de tir sans l’arc en main');
   // Une reprise de plus ne change rien.
   const copie = JSON.stringify(g);
   reprendre(g);
@@ -343,6 +340,7 @@ test('serveur : sans arme à distance équipée, plus de tir ; retirer l’arc a
   const m = [...zone.monsters.values()].find((x) => x.type === 'loup');
   for (const x of zone.monsters.values()) if (x !== m) x.dead = true;
   p.x = m.x - 6; p.y = m.y; m.hp = 100;
+  zone.handle(p, { t: 'equip', item: 'arc_court' });
   zone.useAbility(p, 'tir_arc', m.id);
   assert.equal(p.stance, 'tir_arc');
   zone.handle(p, { t: 'unequip', slot: 'distance' });
@@ -425,13 +423,13 @@ test('import : l’équipement est vérifié, un ancien personnage reçoit son k
   const futur = JSON.parse(JSON.stringify(c));
   futur.equipment.cou = { id: 'amulette_du_futur' };
   assert.ok(validateImport(futur).ok);
-  // Un ancien export, sans équipement : le kit de la classe, son arc ôté du sac.
+  // Un ancien export, sans équipement : le kit de la classe, son arc reste dans le sac.
   const vieux = JSON.parse(JSON.stringify(ancien(guerrier)));
   const rv = validateImport(vieux);
   assert.ok(rv.ok);
   assert.equal(rv.char.equipment.torse.id, 'cotte_mailles');
-  assert.equal(rv.char.equipment.distance.id, 'arc_court');
-  assert.equal(rv.char.inventory.arc_court, undefined);
+  assert.equal(rv.char.equipment.distance, undefined);
+  assert.equal(rv.char.inventory.arc_court, 1);
   assert.equal(deriveStats(rv.char).ac, statsAvant(ancien(guerrier)).ac);
 });
 
@@ -447,12 +445,133 @@ test('emplacementsPossibles : où surligner le mannequin pendant qu’on déplac
   assert.deepEqual(ORDRE_OK(m), []);
   assert.equal(m.main, 'loin');
   // Une arme à distance n'a qu'un emplacement ; une potion ne se porte pas.
-  assert.deepEqual(ORDRE_OK(emplacementsPossibles(c, 'arc_court')), ['distance']);
+  assert.deepEqual(ORDRE_OK(emplacementsPossibles(c, 'arc_court')), ['distance'], 'l’arc : en échange de l’épée et du bouclier');
   assert.equal(emplacementsPossibles(c, 'potion_soins'), null);
-  // Tout accord avec refusEquiper : 'ok' exactement quand il ne refuse rien.
+  // Tout accord avec refusEchange : 'ok' exactement quand il ne refuse rien, échange des armes compris.
   for (const id of ['epee_longue', 'bouclier', 'anneau_fer', 'arc_long']) {
     const q = emplacementsPossibles(c, id);
-    for (const s of Object.keys(EMPLACEMENTS)) assert.equal(q[s] === 'ok', refusEquiper(c, s, id) === null && q[s] !== 'loin');
+    for (const s of Object.keys(EMPLACEMENTS)) assert.equal(q[s] === 'ok', refusEchange(c, s, id) === null && q[s] !== 'loin');
   }
 });
 const ORDRE_OK = (p) => Object.keys(p).filter((s) => p[s] === 'ok');
+
+// ------------------------------------------------------------------ l'arc se tient à deux mains
+test('arc à deux mains : ni arme ni bouclier avec lui, et réciproquement', () => {
+  const c = buildCharacter(guerrier);
+  assert.equal(c.equipment.distance, undefined, 'le kit ne met plus l’arc avec l’épée et le bouclier');
+  assert.equal(c.inventory.arc_court, 1, 'il est dans le sac de départ');
+  assert.match(refusEquiper(c, 'distance', 'arc_court'), /^L’arc court se tient à deux mains : rangez d’abord l’épée longue et le bouclier\.$/);
+  assert.match(refusEquiper({ ...c, equipment: { main: { id: 'dague' } } }, 'distance', 'arbalete_legere'), /^L’arbalète légère se tient à deux mains : rangez d’abord la dague\.$/);
+  const archer = { ...c, equipment: { torse: { id: 'cotte_mailles' }, distance: { id: 'arc_long' } } };
+  assert.match(refusEquiper(archer, 'main', 'epee_longue'), /^L’arc long vous prend les deux mains : rangez-le d’abord\.$/);
+  assert.match(refusEquiper(archer, 'secondaire', 'bouclier'), /deux mains/);
+  assert.match(refusEquiper({ ...c, equipment: { distance: { id: 'arbalete_legere' } } }, 'main', 'dague'), /rangez-la d’abord/);
+  // Les autres emplacements ne sont pas concernés.
+  assert.equal(refusEquiper(archer, 'tete', 'chaperon'), null);
+  assert.equal(refusEquiper({ ...c, equipment: {} }, 'distance', 'arc_court'), null);
+  // L'échange : ce qu'il faudrait ranger, et seulement ce conflit-là.
+  assert.deepEqual(echange(c, 'distance', 'arc_court'), { vider: ['main', 'secondaire'], raison: null });
+  assert.deepEqual(echange(archer, 'main', 'epee_longue'), { vider: ['distance'], raison: null });
+  assert.deepEqual(echange(archer, 'secondaire', 'bouclier'), { vider: ['distance'], raison: null });
+  // Une dague en main secondaire avec l'arc : l'arc rangé, il faudrait encore une arme légère en main principale.
+  assert.match(echange(archer, 'secondaire', 'dague').raison, /aussi une arme légère dans la main principale/);
+  assert.match(refusEchange(buildCharacter(magicien), 'secondaire', 'bouclier'), /bouclier/, 'la formation reste un refus');
+});
+
+test('arme à distance à une main (à venir) : une arme légère ou rien dans l’autre main', () => {
+  WEAPONS.arbalete_poing_test = { name: 'Arbalète de poing', cat: 'guerre', dice: [1, 6], dmgType: 'perforant', range: 6, long: 12,
+    props: ['munitions', 'chargement', 'legere'], ranged: true, famille: 'arbalete', proj: 'carreau' };
+  ITEMS.arbalete_poing_test = { name: 'Arbalète de poing', weapon: 'arbalete_poing_test', desc: '' };
+  try {
+    const c = buildCharacter(guerrier);
+    const avec = (eq) => ({ ...c, equipment: eq });
+    assert.equal(refusEquiper(avec({}), 'distance', 'arbalete_poing_test'), null);
+    assert.equal(refusEquiper(avec({ main: { id: 'dague' } }), 'distance', 'arbalete_poing_test'), null, 'avec une dague');
+    assert.match(refusEquiper(avec({ main: { id: 'epee_longue' } }), 'distance', 'arbalete_poing_test'), /seule|légère/);
+    assert.match(refusEquiper(avec({ secondaire: { id: 'bouclier' } }), 'distance', 'arbalete_poing_test'), /main secondaire/);
+    const tireur = avec({ distance: { id: 'arbalete_poing_test' } });
+    assert.equal(refusEquiper(tireur, 'main', 'dague'), null);
+    assert.match(refusEquiper(tireur, 'main', 'epee_longue'), /seule une arme légère/);
+    assert.match(refusEquiper(tireur, 'secondaire', 'bouclier'), /tient déjà votre main secondaire/);
+    // Échange : l'épée et le bouclier rangés pour elle ; une dague en main principale, elle, reste.
+    assert.deepEqual(echange(c, 'distance', 'arbalete_poing_test').vider, ['secondaire', 'main']);
+    assert.deepEqual(echange(avec({ main: { id: 'dague' }, secondaire: { id: 'dague' } }), 'distance', 'arbalete_poing_test').vider, ['secondaire']);
+  } finally { delete WEAPONS.arbalete_poing_test; delete ITEMS.arbalete_poing_test; }
+});
+
+test('échange automatique : prendre l’arc range l’épée et le bouclier, et l’inverse', () => {
+  const c = buildCharacter(guerrier);
+  const lb = poids(c);
+  const r = equiper(c, 'distance', 'arc_court');
+  assert.ok(r.ok, r.raison);
+  assert.deepEqual(r.ranges, ['epee_longue', 'bouclier']);
+  assert.deepEqual(Object.keys(c.equipment).sort(), ['distance', 'torse']);
+  assert.equal(c.inventory.epee_longue, 1);
+  assert.equal(c.inventory.bouclier, 1);
+  assert.equal(c.inventory.arc_court, undefined);
+  assert.equal(poids(c), lb);
+  assert.equal(phraseEquipement('distance', 'arc_court', r.avant, r.ranges), 'Vous rangez l’épée longue et le bouclier dans votre sac, et prenez l’arc court en main.');
+  // Reprendre l'épée : l'arc retourne au sac ; le bouclier ensuite, sans rien déranger.
+  const e = equiper(c, 'main', 'epee_longue');
+  assert.ok(e.ok);
+  assert.deepEqual(e.ranges, ['arc_court']);
+  assert.equal(phraseEquipement('main', 'epee_longue', e.avant, e.ranges), 'Vous rangez l’arc court dans votre sac, et prenez l’épée longue en main.');
+  assert.equal(c.inventory.arc_court, 1);
+  assert.deepEqual(equiper(c, 'secondaire', 'bouclier').ranges, []);
+  assert.equal(deriveStats(c).ac, 18);
+});
+
+test('échange automatique refusé si le sac est plein : rien ne bouge', () => {
+  const c = buildCharacter(guerrier);
+  // Grille pleine : neuf arbalètes (2 × 3) et l'arc court (1 × 3) ; le trou de l'arc ne loge pas épée ET bouclier.
+  c.inventory = { arbalete_legere: 9, arc_court: 1, sel: 3 };
+  delete c.bag;
+  reprendre(c);
+  const avant = JSON.stringify({ e: c.equipment, i: c.inventory });
+  const r = equiper(c, 'distance', 'arc_court');
+  assert.equal(r.ok, false);
+  assert.match(r.raison, /^Votre sac est plein : pas de place pour y ranger l’épée longue et le bouclier\.$/);
+  assert.equal(JSON.stringify({ e: c.equipment, i: c.inventory }), avant, 'tout ou rien');
+  assert.ok(disposition(c).some((x) => x.id === 'arc_court'), 'l’arc est toujours rangé dans la grille');
+});
+
+test('serveur : l’échange au double-clic, et le refus quand le sac est plein', () => {
+  const { zone, msgs, p } = setup();
+  zone.handle(p, { t: 'equip', item: 'arc_court' });
+  assert.equal(logs(msgs).at(-1), 'Vous rangez l’épée longue et le bouclier dans votre sac, et prenez l’arc court en main.');
+  assert.equal(p.char.equipment.distance.id, 'arc_court');
+  assert.equal(p.stats.ac, 16);
+  zone.handle(p, { t: 'equip', item: 'bouclier' });
+  assert.equal(logs(msgs).at(-1), 'Vous rangez l’arc court dans votre sac, et prenez le bouclier en main.');
+});
+
+test('anciennes sauvegardes : épée, bouclier ET arc portés ensemble, l’arc retourne au sac', () => {
+  const vieux = () => {
+    const c = buildCharacter(guerrier);
+    delete c.inventory.arc_court;
+    c.equipment.distance = { id: 'arc_court' };
+    return c;
+  };
+  // Reprise (sauvegarde locale, serveur) : les mains gardent l'épée et le bouclier.
+  const c = vieux();
+  assert.deepEqual(reprendre(c), ['arc_court']);
+  assert.equal(c.equipment.main.id, 'epee_longue');
+  assert.equal(c.equipment.secondaire.id, 'bouclier');
+  assert.equal(c.equipment.distance, undefined);
+  assert.equal(c.inventory.arc_court, 1);
+  // Au chargement par le serveur, le joueur est prévenu.
+  const zone = new Zone('t', world, { onSave: () => {}, rng: rng(3), startHour: 10 });
+  const msgs = [];
+  const p = zone.addPlayer(vieux(), (m) => msgs.push(m));
+  assert.ok(logs(msgs).some((t) => t === 'Vous ne pouvez pas tout tenir à la fois : l’arc court retourne dans votre sac.'));
+  assert.equal(p.char.inventory.arc_court, 1);
+  // Import en ligne : accepté, l'arc dans le sac (et non « équipement impossible »).
+  const r = validateImport(JSON.parse(JSON.stringify(vieux())));
+  assert.ok(r.ok, r.errors?.join(' '));
+  assert.equal(r.char.equipment.distance, undefined);
+  assert.equal(r.char.inventory.arc_court, 1);
+  // separerArmes ne touche pas un équipement cohérent.
+  const eq = { distance: { id: 'arc_court' }, torse: { id: 'robe' } };
+  assert.equal(separerArmes(eq), null);
+  assert.equal(eq.distance.id, 'arc_court');
+});
