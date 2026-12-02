@@ -31,16 +31,20 @@ const html = new Map();
 export const aRendu = (id) => Object.hasOwn(ATLAS.cadres, id);
 
 // Icône d'un objet : le rendu de l'atlas s'il existe, sinon le SVG dessiné à la main.
-export function iconeObjet(id) {
+// serre : recadrée sur l'objet lui-même (ATLAS.boites), sans le vide de son gabarit ; pour une place qui n'a pas les
+// proportions du gabarit (emplacement carré du mannequin), où une armure de 2 × 3 cases paraîtrait minuscule.
+export function iconeObjet(id, serre = false) {
   const c = ATLAS.cadres[id];
   if (!c) return icon(id);
-  let h = html.get(id);
+  const cle = serre ? `${id}|serre` : id;
+  let h = html.get(cle);
   if (!h) {
     // Le <svg> intérieur découpe exactement le cadre : logée dans une place d'autres proportions (meet), l'icône
     // ne laisse pas voir ses voisines de l'atlas sur les côtés.
     const [x, y, w, hh] = c;
-    h = `<svg class="rendu" viewBox="0 0 ${w} ${hh}" aria-hidden="true"><svg width="${w}" height="${hh}" style="overflow:hidden"><image href="${url}" x="${-x}" y="${-y}" width="${AW}" height="${AH}"/></svg></svg>`;
-    html.set(id, h);
+    const [bx, by, bw, bh] = (serre && ATLAS.boites?.[id]) || [0, 0, w, hh];
+    h = `<svg class="rendu" viewBox="${bx} ${by} ${bw} ${bh}" aria-hidden="true"><svg width="${w}" height="${hh}" style="overflow:hidden"><image href="${url}" x="${-x}" y="${-y}" width="${AW}" height="${AH}"/></svg></svg>`;
+    html.set(cle, h);
   }
   return h;
 }
