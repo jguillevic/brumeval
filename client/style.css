@@ -534,7 +534,7 @@ body:not(.touch) #log-toggle, body:not(.touch) #chat-toggle { display: none; }
    ========================================================================== */
 #sheet, #bag, #notes { position: absolute; top: calc(78px + env(safe-area-inset-top, 0px)); left: calc(342px + env(safe-area-inset-left, 0px)); z-index: 4; }
 .close { min-width: 44px; }
-body:not(.touch) #sheet .close, body:not(.touch) #bag .bag-head .close { display: none; }
+body:not(.touch) #sheet .close { display: none; }
 
 /* --- Fiche : parchemin, bloc de caractéristiques 2×3 --- */
 #sheet { width: 360px; max-height: calc(100% - 210px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8a6a3a transparent; }
@@ -686,7 +686,10 @@ body.glisse, body.glisse * { user-select: none; }
 .bag-head .sort + .close { margin-left: 0; }
 body.touch #bag .bag-head { gap: 8px; }
 body.touch #bag .bag-head > b { padding: 7px 10px 6px; letter-spacing: 0.08em; }
-body.touch #bag .bag-head .sort, body.touch #bag .bag-head .close { padding: 6px 9px; min-width: 0; }
+body.touch #bag .bag-head .sort { padding: 6px 9px; min-width: 0; }
+/* Croix de fermeture du sac : toujours visible, assez grande au doigt (44 px). */
+#bag .bag-head .close-x { font-size: 20px; line-height: 1; padding: 4px 10px; min-width: 36px; }
+body.touch #bag .bag-head .close-x { min-width: 44px; min-height: 44px; font-size: 24px; }
 /* Jauge de poids : capacité = Force × 15 lb, repères au tiers et aux deux tiers. */
 .charge { margin-top: 8px; font-size: 13px; color: #c8b48a; }
 .charge .barre { position: relative; height: 9px; margin-bottom: 4px; border-radius: 5px; background: rgba(0, 0, 0, 0.55); box-shadow: inset 0 1px 3px #000; }
