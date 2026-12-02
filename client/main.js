@@ -786,9 +786,13 @@ function equipNote(c, sel, id) {
   const warn = avertissements(c, id).map((w) => `<small class="mq-note warn">${w}</small>`).join('');
   return `<small class="mq-note">Équipé (${EMPLACEMENTS[slot].nom.toLowerCase()}) : ${apercuTexte(c, slot, id)}.</small>${warn}`;
 }
+let bagDrag = null, bagEnAttente = false;
 function renderBag() {
   const c = game.self;
   if (!c || $('#bag').classList.contains('hidden')) return;
+  // Pas de redessin au milieu d'un glisser (une fiche arrive à chaque coup reçu) : il effacerait surbrillance et cadre.
+  if (bagDrag?.dragging()) { bagEnAttente = true; return; }
+  bagEnAttente = false;
   game.bagSel = bagSelection(c);
   const sel = game.bagSel, id = sel?.id ?? sel?.besace;
   const pile = sel?.besace || sel?.slot ? null : disposition(c)[sel?.i];
@@ -803,8 +807,8 @@ function renderBag() {
   ].join('');
   const detail = id ? itemDetail(id, buttons, equipNote(c, sel, id))
     : `<div class="detail hint">${TOUCH ? 'Touchez un objet pour le choisir, puis une case vide pour l’y poser, ou un emplacement du mannequin pour l’équiper.' : 'Glissez un objet pour le ranger (clic droit ou R : le tourner), ou sur le mannequin pour l’équiper. Double-clic : équiper ou retirer.'}</div>`;
-  $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or (50 pièces pèsent une livre)">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button><button type="button" class="close">Fermer</button></div>
-    <div class="bag-corps"><div class="bag-mq">${mannequinHtml(c, game.stats, { sel: sel?.slot })}</div>
+  $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or (50 pièces pèsent une livre)">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button><button type="button" class="close close-x" title="Fermer (Échap)" aria-label="Fermer">×</button></div>
+    <div class="bag-corps"><div class="bag-mq">${mannequinHtml(c, game.stats, { sel: sel?.slot, porter: pile ? id : null })}</div>
     <div class="bag-sac">${grilleHtml(c, { sel: sel?.besace || sel?.slot ? null : sel?.i })}${jaugeHtml(c)}${besaceHtml(c, sel?.besace)}</div></div>${detail}
     <p class="warn-death">À votre mort, l'or et le contenu du sac tombent dans votre dépouille. La besace et l'équipement porté restent sur vous.</p>`;
 }
@@ -816,8 +820,9 @@ function toggleBag() {
 }
 $('#bag-toggle').addEventListener('click', toggleBag);
 // Glisser-déposer entre le sac, la dépouille et le marchand ; toucher une case vide y pose la pile choisie.
-installBagDrag({
+bagDrag = installBagDrag({
   net, game,
+  onEnd: () => { if (bagEnAttente) renderBag(); },
   onSelectCell: (x, y) => {
     const s = game.bagSel;
     // Un objet porté choisi, puis une case vide : il retourne au sac, à cette place.

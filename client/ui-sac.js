@@ -14,7 +14,7 @@
 //   - sur téléphone : toucher un objet puis un emplacement, ou un emplacement puis une case vide.
 import { ITEMS, fmtMod } from '../shared/rules.js';
 import { SAC_H, SAC_L, besace, deplacer, dims, disposition, encombrement, gabarit, livres, placeLibre } from '../shared/inventaire.js';
-import { EMPLACEMENTS, apercuTexte, refusEquiper } from '../shared/equipement.js';
+import { EMPLACEMENTS, apercuTexte, emplacementsPossibles, refusEquiper } from '../shared/equipement.js';
 import { SLOT_ICONS } from './icons.js';
 import { aRendu, iconeObjet } from './icones-objets.js';
 import { persoHtml } from './ui-perso.js';
@@ -57,7 +57,22 @@ const SILHOUETTE = `<svg class="mq-sil" viewBox="0 0 60 150" preserveAspectRatio
     <path d="M24 26h12l2 4 10 4 4 32-5 1-5-26-1 30 3 46h-9l-5-44-5 44h-9l3-46-1-30-5 26-5-1 4-32 10-4z"/>
   </g></svg>`;
 
-// Mannequin : la silhouette et ses douze emplacements. opts.sel : emplacement choisi (toucher).
+// Surbrillance du mannequin pour l'objet id qu'on tient (glisser ou toucher) : les emplacements où il va (mq-ok), ceux dont
+// le genre convient mais que les règles refusent (mq-refus), les autres s'estompent (mq-loin). id null : tout s'efface.
+const MARQUES = ['mq-ok', 'mq-refus', 'mq-loin'];
+export function surlignerMannequin(racine, char, id) {
+  const mq = racine?.querySelector?.('.mannequin');
+  if (!mq) return;
+  const p = id ? emplacementsPossibles(char, id) : null;
+  mq.classList.toggle('vise', !!p);
+  for (const el of mq.querySelectorAll('.mq-slot')) {
+    el.classList.remove(...MARQUES);
+    if (p) el.classList.add(`mq-${p[el.dataset.slot]}`);
+  }
+}
+
+// Mannequin : la silhouette et ses douze emplacements. opts.sel : emplacement choisi (toucher) ;
+// opts.porter : objet du sac choisi au toucher, dont on surligne les emplacements possibles.
 export function mannequinHtml(char, stats, opts = {}) {
   const eq = char.equipment ?? {};
   const slots = Object.entries(EMPLACEMENTS).map(([slot, e]) => {
@@ -70,8 +85,13 @@ export function mannequinHtml(char, stats, opts = {}) {
   const w = stats.weapon;
   const tir = stats.ranged ? ` · tir ${fmtMod(stats.ranged.attack)}` : '';
   const corps = persoHtml(char.cls, SILHOUETTE);
-  return `<div class="mannequin" data-drop="mannequin">${slots}<div class="mq-corps ${corps.cls}" data-perso="${esc(char.cls ?? '')}" style="grid-area:sil">${corps.html}</div></div>
+  const html = `<div class="mannequin" data-drop="mannequin">${slots}<div class="mq-corps ${corps.cls}" data-perso="${esc(char.cls ?? '')}" style="grid-area:sil">${corps.html}</div></div>
     <div class="mq-stats"><span title="Classe d’armure"><b>CA ${stats.ac}</b></span><span title="${esc(w.name)}">Attaque <b>${fmtMod(stats.weaponAttack)}</b> · ${w.dice[0]}d${w.dice[1]}${stats.weaponDmgMod ? fmtMod(stats.weaponDmgMod) : ''}${tir}</span></div>`;
+  if (!opts.porter) return html;
+  const t = document.createElement('div');
+  t.innerHTML = html;
+  surlignerMannequin(t, char, opts.porter);
+  return t.innerHTML;
 }
 
 // Jauge de poids : capacité = Force × 15 lb ; repères au tiers (encombré) et aux deux tiers (lourdement encombré).
@@ -104,7 +124,7 @@ export function gabaritTexte(id) {
 // [data-slot] (un objet porté, sur le mannequin).
 // cibles : .sac-grille (ranger, prendre, acheter, retirer), [data-drop=loot] (déposer), [data-drop=shop] (vendre),
 // [data-slot] (équiper). Ce qu'on porte ne se vend ni ne se dépose : il faut d'abord le ranger dans le sac.
-export function installBagDrag({ net, game, onSelectCell }) {
+export function installBagDrag({ net, game, onSelectCell, onEnd }) {
   let d = null; // glissement en cours
 
   const source = (t) => t.closest?.('[data-pile], [data-take], [data-buy], [data-slot][data-id]');
@@ -145,6 +165,7 @@ export function installBagDrag({ net, game, onSelectCell }) {
     document.body.append(d.ghost);
     document.body.classList.add('glisse');
     d.el.classList.add('levee');
+    if (d.from === 'sac') surlignerMannequin(document.getElementById('bag'), game.self, d.id);
     drawGhost();
   }
 
@@ -213,12 +234,14 @@ export function installBagDrag({ net, game, onSelectCell }) {
     showHint(null);
     document.querySelectorAll('.mq-slot.ok, .mq-slot.ko').forEach((n) => n.classList.remove('ok', 'ko'));
     d.ghost?.remove();
+    surlignerMannequin(document.getElementById('bag'), game.self, null);
     document.querySelectorAll('.sac-cible').forEach((n) => n.remove());
     document.querySelectorAll('.drop-on').forEach((n) => n.classList.remove('drop-on'));
     document.body.classList.remove('glisse');
     d.el.classList.remove('levee');
     const was = d;
     d = null;
+    onEnd?.(); // le sac redessiné pendant le glisser l'est maintenant
     if (cancel || !t) return;
     const at = t.kind === 'sac' ? { x: t.x, y: t.y, rot: was.rot } : null;
     if (was.from === 'sac' && t.kind === 'sac') {
