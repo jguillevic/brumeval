@@ -28,6 +28,7 @@ import sys
 import bpy  # noqa: I001 (bpy avant bmesh)
 import bmesh
 from mathutils import Matrix, Vector
+from mathutils import noise as mnoise
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import iso_common as ic  # noqa: E402
@@ -813,6 +814,634 @@ def arbalete_legere():
     return {'az': 12, 'el': 16}
 
 
+# ------------------------------------------------------------------ lot 3 : armures, vêtements, accessoires
+
+def patine(t, col, ao=0.65, aretes=0.3, clair=(0.55, 0.5, 0.42)):
+    """Ce qui fait « vrai » : creux assombris (occlusion ambiante) et arêtes usées éclaircies (pointiness)."""
+    # crasse : taches sombres à deux échelles, puis tout un peu terni
+    tache = t.math('MULTIPLY', t.math('GREATER_THAN', t.noise(None, 3.5, 5.0, 0.65).outputs[0], 0.5),
+                   t.noise(None, 22.0, 4.0).outputs[0])
+    col = t.mix(t.math('MULTIPLY', tache, 0.75), col, (0.025, 0.02, 0.016))
+    terne = t.n('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY')
+    terne.inputs[0].default_value = 1.0
+    t.link(col, terne.inputs[6])
+    terne.inputs[7].default_value = (0.7, 0.67, 0.62, 1)
+    col = terne.outputs[2]
+    occ = t.n('ShaderNodeAmbientOcclusion')
+    occ.inputs['Distance'].default_value = 0.12
+    t.link(col, occ.inputs['Color'])
+    creux = t.math('MULTIPLY', t.math('SUBTRACT', 1.0, occ.outputs['AO']), ao)
+    col = t.mix(t.math('MULTIPLY', creux, 1.3), col, (0.0, 0.0, 0.0))
+    pointe = t.ramp(t.geo.outputs['Pointiness'], [(0.5, (0, 0, 0)), (0.56, (1, 1, 1))])
+    sep = t.n('ShaderNodeSeparateColor')
+    t.link(pointe, sep.inputs[0])
+    return t.mix(t.math('MULTIPLY', sep.outputs[0], aretes), col, clair)
+
+
+def drape(x, z, amp, seed=0.0):
+    """Relief d'une étoffe : grands plis qui tombent (étirés en hauteur) et froissures en arêtes."""
+    if not amp:
+        return 0.0
+    big = mnoise.noise(Vector((x * 2.4, z * 0.7, seed)))
+    pli = (1 - abs(mnoise.noise(Vector((x * 6.0, z * 1.8, seed + 7.3))))) ** 4
+    fin = (1 - abs(mnoise.noise(Vector((x * 14.0, z * 9.0, seed + 3.1))))) ** 6
+    return amp * (0.55 * big + 0.55 * pli + 0.25 * fin)
+
+
+def arrondir(pts, fois=2, r=0.1):
+    """Adoucit à peine les coins d'un contour fermé (coupe des coins près de chaque sommet) : ni cubique, ni poupée."""
+    for _ in range(fois):
+        out = []
+        for (x0, z0), (x1, z1) in zip(pts, pts[1:] + pts[:1]):
+            out += [((1 - r) * x0 + r * x1, (1 - r) * z0 + r * z1), (r * x0 + (1 - r) * x1, r * z0 + (1 - r) * z1)]
+        pts = out
+    return pts
+
+
+def lisser(pts, n):
+    """Rééchantillonne un contour fermé en n points régulièrement espacés (les coins restent des coins)."""
+    seg = [(Vector((*a, 0)), Vector((*b, 0))) for a, b in zip(pts, pts[1:] + pts[:1])]
+    long = [(b - a).length for a, b in seg]
+    tot = sum(long)
+    out, acc, i = [], 0.0, 0
+    for k in range(n):
+        d = tot * k / n
+        while acc + long[i] < d:
+            acc += long[i]
+            i += 1
+        a, b = seg[i]
+        p = a.lerp(b, (d - acc) / long[i] if long[i] else 0)
+        out.append((p.x, p.y))
+    return out
+
+
+def coussin(name, contour, E, mat, centre, K=22, plis=None, dos=0.35, n=150, mince=0.008, froisse=0.03, bord=0.012, seed=0.0, rond=2):
+    """Étoffe ou cuir posé à plat, vu de face (plan XZ) : contour gonflé comme un coussin (épais au milieu, fin au
+    bord), face avant vers -Y. plis(x, z) : relief des plis ajouté à l'avant (atténué près du bord)."""
+    contour = lisser(arrondir(contour, rond) if rond else contour, n)
+    if bord:  # bord irrégulier (étoffe, cuir coupé à la main)
+        contour = [(x + bord * mnoise.noise(Vector((x * 4, z * 4, seed + 1.7))), z + bord * mnoise.noise(Vector((x * 4, z * 4, seed + 5.2))))
+                   for x, z in contour]
+    bm = bmesh.new()
+    cx, cz = centre
+    N = len(contour)
+    cotes = {}
+    for sgn in (-1, 1):
+        def pt(x, z, t):
+            prof = max(0.0, 1 - t ** 4) ** 0.5  # plateau, bord arrondi : posé à plat
+            e = (E if sgn < 0 else E * dos) * prof + mince
+            y = sgn * e
+            if sgn < 0:
+                y -= ((plis(x, z) if plis else 0.0) + drape(x, z, froisse, seed)) * min(1.0, prof * 1.6)
+            return (x, y, z)
+        c = bm.verts.new(pt(cx, cz, 0.0))
+        rings = []
+        for k in range(1, K + 1):
+            t = k / K
+            rings.append([bm.verts.new(pt(cx + (x - cx) * t, cz + (z - cz) * t, t)) for (x, z) in contour])
+        for i in range(N):
+            f = (c, rings[0][i], rings[0][(i + 1) % N])
+            bm.faces.new(f if sgn > 0 else f[::-1])
+        for a, b in zip(rings, rings[1:]):
+            for i in range(N):
+                f = (a[i], b[i], b[(i + 1) % N], a[(i + 1) % N])
+                bm.faces.new(f if sgn > 0 else f[::-1])
+        cotes[sgn] = rings[-1]
+    av, ar = cotes[-1], cotes[1]
+    for i in range(N):
+        bm.faces.new((av[i], av[(i + 1) % N], ar[(i + 1) % N], ar[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return mesh(name, bm, [mat], True)
+
+
+def sur(ob, x, z, decal=0.0):
+    """Point de la face avant (vers -Y) de ob à l'aplomb de (x, z), décollé de decal le long de la normale."""
+    bpy.context.view_layer.update()
+    hit, loc, nor, _ = ob.ray_cast(Vector((x, -20, z)), Vector((0, 1, 0)))
+    if not hit:
+        return None
+    return loc + nor * decal
+
+
+def mat_laine(name, base, taches=None, fibre=1.0, couche=False):
+    """Laine ou bure tissée : armure de toile fine, fibres, usure ; taches (couleur) éparses facultatives."""
+    t = _NT(name)
+    s = t.sep()
+    w1 = t.n('ShaderNodeTexWave', wave_type='BANDS', bands_direction='X')
+    w2 = t.n('ShaderNodeTexWave', wave_type='BANDS', bands_direction='Z')
+    for w in (w1, w2):
+        t.link(t.geo.outputs['Position'], w.inputs['Vector'])
+        w.inputs['Scale'].default_value = 160.0
+        w.inputs['Distortion'].default_value = 2.0
+    trame = t.math('MULTIPLY', w1.outputs['Fac'], w2.outputs['Fac'])
+    fib = t.noise(None, 140.0 * fibre, 6.0, 0.7).outputs[0]
+    var = t.noise(None, 6.0, 3.0).outputs[0]
+    col = t.ramp(t.math('ADD', t.math('MULTIPLY', var, 0.6), t.math('MULTIPLY', fib, 0.4)),
+                 [(0.25, tuple(c * 0.65 for c in base)), (0.75, tuple(min(1, c * 1.3) for c in base))])
+    if taches:
+        tch = t.math('GREATER_THAN', t.noise(None, 4.5, 4.0, 0.6).outputs[0], 0.66)
+        col = t.mix(t.math('MULTIPLY', tch, 0.8), col, taches)
+    del s
+    bas = t.math('MULTIPLY', t.math('SUBTRACT', 1.0, t.math('MULTIPLY', t.sep().outputs[1 if couche else 2], 1.4), clamp=True), t.noise(None, 5.0, 4.0).outputs[0])
+    col = t.mix(t.math('MULTIPLY', bas, 0.85), col, (0.035, 0.03, 0.025))  # cendre et boue en bas
+    col = patine(t, col, 0.7, 0.25, tuple(min(1, c * 1.8 + 0.06) for c in base))
+    t.bump(t.math('ADD', trame, t.math('MULTIPLY', fib, 0.5)), 0.35, 0.004)
+    t.out(col, 0.95)
+    t.bsdf.inputs['Sheen Weight'].default_value = 0.15
+    return t.m
+
+
+def mat_cuir_bouilli(name, base=(0.30, 0.17, 0.08)):
+    """Cuir bouilli : brun marbré, éraflures plus claires, ciré (léger vernis)."""
+    t = _NT(name)
+    n = t.noise(None, 9.0, 5.0, 0.6).outputs[0]
+    fin = t.noise(None, 80.0, 4.0).outputs[0]
+    col = t.ramp(t.math('ADD', t.math('MULTIPLY', n, 0.7), t.math('MULTIPLY', fin, 0.3)),
+                 [(0.25, tuple(c * 0.55 for c in base)), (0.75, tuple(c * 1.25 for c in base))])
+    raye = t.math('GREATER_THAN', t.noise(t.comb(t.math('MULTIPLY', t.sep().outputs[0], 30.0), t.math('MULTIPLY', t.sep().outputs[2], 3.0), 0.0), 4.0, 4.0).outputs[0], 0.68)
+    col = t.mix(t.math('MULTIPLY', raye, 0.5), col, tuple(min(1, c * 1.7) for c in base))
+    col = patine(t, col, 0.6, 0.35, tuple(min(1, c * 1.9) for c in base))
+    t.bump(t.math('ADD', fin, t.math('MULTIPLY', raye, -0.6)), 0.3, 0.006)
+    t.out(col, 0.55)
+    t.bsdf.inputs['Coat Weight'].default_value = 0.2
+    t.bsdf.inputs['Coat Roughness'].default_value = 0.45
+    return t.m
+
+
+def mat_maille(name='maille', pas=0.034, couche=False):
+    """Mailles d'acier : rangées d'anneaux décalées (texture Brick), creux sombres, voile de rouille."""
+    t = _NT(name)
+    s = t.sep()
+    br = t.n('ShaderNodeTexBrick')
+    t.link(t.comb(s.outputs[0], s.outputs[1 if couche else 2], 0.0), br.inputs['Vector'])
+    br.inputs['Scale'].default_value = 1.0
+    br.inputs['Brick Width'].default_value = pas
+    br.inputs['Row Height'].default_value = pas * 0.62
+    br.inputs['Mortar Size'].default_value = pas * 0.18
+    br.inputs['Mortar Smooth'].default_value = 0.6
+    br.inputs['Color1'].default_value = (0.22, 0.215, 0.21, 1)
+    br.inputs['Color2'].default_value = (0.16, 0.155, 0.15, 1)
+    br.inputs['Mortar'].default_value = (0.03, 0.03, 0.03, 1)
+    rouille = t.math('GREATER_THAN', t.noise(None, 8.0, 5.0).outputs[0], 0.6)
+    col = t.mix(t.math('MULTIPLY', rouille, 0.45), br.outputs['Color'], (0.20, 0.09, 0.04))
+    col = patine(t, col, 0.75, 0.3, (0.55, 0.55, 0.56))
+    t.bump(t.math('SUBTRACT', 1.0, br.outputs['Fac']), 0.6, 0.01)
+    t.out(col, 0.5)
+    t.bsdf.inputs['Metallic'].default_value = 0.75
+    return t.m
+
+
+def mat_ecu(name='ecu'):
+    """Écu de bois peint (parti de rouge et d'ocre), peinture passée et écaillée sur le bois, crasse."""
+    t = _NT(name)
+    s = t.sep()
+    gauche = t.math('LESS_THAN', s.outputs[0], 0.0)
+    champ = t.mix(gauche, (0.34, 0.26, 0.13), (0.24, 0.05, 0.04))
+    n = t.noise(None, 10.0, 5.0, 0.62).outputs[0]
+    ecaille = t.math('GREATER_THAN', n, 0.52)
+    bois = t.ramp(t.noise(t.comb(t.math('MULTIPLY', s.outputs[0], 40.0), s.outputs[1], t.math('MULTIPLY', s.outputs[2], 3.0)), 1.0, 4.0).outputs[0],
+                  [(0.3, (0.20, 0.13, 0.08)), (0.7, (0.34, 0.24, 0.15))])
+    col = t.mix(ecaille, champ, bois)
+    sale = t.noise(None, 3.0, 3.0).outputs[0]
+    col = t.mix(t.math('MULTIPLY', sale, 0.7), col, (0.04, 0.035, 0.03))
+    t.bump(t.math('ADD', ecaille, t.math('MULTIPLY', n, 0.3)), 0.25, 0.006)
+    return t.out(col, 0.82)
+
+
+def mat_laiton(name='laiton'):
+    t = _NT(name)
+    n = t.noise(None, 30.0, 4.0).outputs[0]
+    col = t.ramp(n, [(0.3, (0.22, 0.15, 0.06)), (0.75, (0.42, 0.31, 0.13))])
+    t.out(col, t.math('ADD', 0.3, t.math('MULTIPLY', n, 0.2)))
+    t.bsdf.inputs['Metallic'].default_value = 1.0
+    return t.m
+
+
+def tube(name, pts, r, mat, n=8, ferme=False):
+    """Tube de section ronde le long d'une polyligne 3D (points manquants ignorés)."""
+    pts = [p for p in pts if p is not None]
+    if len(pts) < 2:
+        return None
+    rings = []
+    k = len(pts)
+    for i, p in enumerate(pts):
+        if ferme:
+            a = pts[(i + 1) % k] - pts[(i - 1) % k]
+        else:
+            a = pts[min(i + 1, k - 1)] - pts[max(i - 1, 0)]
+        a.normalize()
+        u = a.cross(Vector((0, 1, 0)) if abs(a.y) < 0.9 else Vector((1, 0, 0))).normalized()
+        v = a.cross(u).normalized()
+        rings.append(ring(p, r, r, n, 0, u, v))
+    if ferme:
+        rings.append(rings[0])
+    return loft(name, rings, mat, cap=not ferme)
+
+
+def miroir(contour):
+    """Contour symétrique : la moitié droite (x ≥ 0, de haut en bas) suffit."""
+    return contour + [(-x, z) for (x, z) in reversed(contour) if x > 1e-6]
+
+
+# ------------------------------------------------------------------ étoffes simulées (tissu de Blender)
+
+def _dans(x, y, poly):
+    c = False
+    for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+        if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+            c = not c
+    return c
+
+
+def _proche(x, y, poly):
+    best, bd = (x, y), 1e9
+    for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+        dx, dy = x1 - x0, y1 - y0
+        L = dx * dx + dy * dy
+        t = 0.0 if L == 0 else max(0.0, min(1.0, ((x - x0) * dx + (y - y0) * dy) / L))
+        px, py = x0 + t * dx, y0 + t * dy
+        d = (px - x) ** 2 + (py - y) ** 2
+        if d < bd:
+            best, bd = (px, py), d
+    return best
+
+
+def etoffe(name, contour, mat, raideur=5.0, masse=0.3, retrait=0.0, froisse=0.05, seed=0, pas=0.03, cadres=45,
+           epais=0.012, trous=(), sol=0.1, vagues=0.07):
+    """Vêtement posé par terre : un patron plat (contour (x, y), y vers le haut de l'image) quadrillé, lâché d'un peu
+    haut sur un sol bosselé (invisible) et simulé comme du tissu (raideur, masse ; retrait > 0 le fait gondoler).
+    Renvoie l'objet figé (simulation appliquée), épaissi et lissé."""
+    sc = bpy.context.scene
+    poly = lisser(arrondir(contour, 2), 220)
+    xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+    bm = bmesh.new()
+    vs = {}
+    nx, ny = int((max(xs) - min(xs)) / pas) + 2, int((max(ys) - min(ys)) / pas) + 2
+    for i in range(nx):
+        for j in range(ny):
+            x, y = min(xs) + i * pas, min(ys) + j * pas
+            if not _dans(x, y, poly) or any(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1 for cx, cy, rx, ry in trous):
+                continue
+            z = 0.1 + froisse * mnoise.noise(Vector((x * 2.0, y * 2.0, seed))) \
+                + vagues * math.sin(x * 11 + 2.5 * mnoise.noise(Vector((x * 1.5, y * 0.8, seed + 9))))  # plis qui tombent
+            vs[i, j] = bm.verts.new((x, y, z))
+    for (i, j), v in vs.items():
+        q = [vs.get(k) for k in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
+        if all(q):
+            bm.faces.new(q)
+    for v in [v for v in bm.verts if not v.link_faces]:
+        bm.verts.remove(v)
+    for v in bm.verts:  # bord en escalier recollé au patron
+        if len(v.link_faces) < 4:
+            x, y = _proche(v.co.x, v.co.y, poly)
+            if (x - v.co.x) ** 2 + (y - v.co.y) ** 2 < (pas * 1.2) ** 2:
+                v.co.x, v.co.y = x, y
+    ob = mesh(name + '_sim', bm, [mat], True)
+    cl = ob.modifiers.new('tissu', 'CLOTH')
+    st = cl.settings
+    st.quality = 8
+    st.mass = masse
+    st.tension_stiffness = st.compression_stiffness = 60.0  # une étoffe ne s'étire presque pas : elle plisse
+    st.shear_stiffness = 20.0
+    st.bending_stiffness = raideur * 0.05  # souplesse propre à la matière
+    st.shrink_min = retrait
+    cl.collision_settings.distance_min = 0.004
+    cl.point_cache.frame_start, cl.point_cache.frame_end = 1, cadres
+    # sol bosselé, invisible au rendu
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=60, y_subdivisions=60, size=8, location=(0, 1, 0))
+    g = bpy.context.active_object
+    tex = bpy.data.textures.new('bosses', 'CLOUDS')
+    tex.noise_scale = 0.3
+    d = g.modifiers.new('bosses', 'DISPLACE')
+    d.texture, d.strength = tex, sol
+    g.modifiers.new('collision', 'COLLISION')
+    g.collision.thickness_outer = 0.004
+    g.collision.cloth_friction = 40.0
+    g.hide_render = True
+    sc.frame_start, sc.frame_end = 1, cadres
+    for f in range(1, cadres + 1):
+        sc.frame_set(f)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    fin = bpy.data.objects.new(name, me)
+    sc.collection.objects.link(fin)
+    bpy.data.objects.remove(ob)
+    bpy.data.objects.remove(g)
+    sc.frame_set(1)
+    for p in me.polygons:
+        p.use_smooth = True
+    so = fin.modifiers.new('epaisseur', 'SOLIDIFY')
+    so.thickness, so.offset = epais, -1
+    fin.modifiers.new('lisse', 'SUBSURF').levels = 1
+    return fin
+
+
+def dessus(ob, x, y, decal=0.0):
+    """Point de la face supérieure de ob à l'aplomb de (x, y)."""
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    hit, loc, nor, _ = ob.evaluated_get(dg).ray_cast(Vector((x, y, 20)), Vector((0, 0, -1)), depsgraph=dg)
+    return loc + nor * decal if hit else None
+
+
+POSE = {'az': 0, 'el': 64, 'rasant': True}  # vêtement posé par terre, vu d'en haut et un peu de face
+
+
+def manches(contour, E, mat, epaule, plis=None):
+    """Deux manches posées sur le corps : contour de la manche droite (origine à l'épaule), la gauche en miroir."""
+    for sgn in (1, -1):
+        pts = [(sgn * x, z) for x, z in contour]
+        if sgn < 0:
+            pts = pts[::-1]
+        c = (sgn * sum(x for x, _ in contour) / len(contour), sum(z for _, z in contour) / len(contour))
+        m = coussin('manche', pts, E, mat, c, plis=plis)
+        m.location = (sgn * epaule[0], -0.03, epaule[1])
+
+
+def robe():
+    """Robe de laine épaisse posée par terre : tombe en plis mous, manches étalées, cordelière jetée dessus."""
+    laine = mat_laine('laine_robe', (0.05, 0.045, 0.055), taches=(0.01, 0.01, 0.014), couche=True)
+    corde = mat_cuir('cordeliere', (0.30, 0.25, 0.17), bandes=180.0)
+    demi = [(0.0, 1.98), (0.1, 2.02), (0.16, 2.08), (0.32, 2.02), (0.52, 1.94), (0.86, 1.6), (1.0, 1.36), (0.86, 1.26),
+            (0.6, 1.44), (0.42, 1.48), (0.40, 1.1), (0.48, 0.5), (0.58, 0.02), (0.3, -0.03), (0.0, 0.0)]
+    ob = etoffe('robe', miroir(demi), laine, raideur=8.0, masse=0.35, retrait=0.03, froisse=0.04, seed=1)
+    pts = [dessus(ob, x, 1.22 + 0.05 * math.sin(x * 5), 0.015) for x in [i / 14 * 0.84 - 0.42 for i in range(15)]]
+    tube('cordeliere', pts, 0.022, corde)
+    nd = dessus(ob, 0.1, 1.2, 0.02)
+    if nd:
+        tube('bout1', [dessus(ob, 0.1 + dx, 1.2 - dy, 0.02) for dx, dy in [(0, 0), (0.04, 0.2), (0.0, 0.4), (0.06, 0.6)]], 0.018, corde)
+        tube('bout2', [dessus(ob, 0.1 + dx, 1.2 - dy, 0.02) for dx, dy in [(0, 0), (0.12, 0.16), (0.18, 0.34), (0.16, 0.5)]], 0.018, corde)
+    return dict(POSE)
+
+
+def _pourpoint(name, cuir, rivets=False):
+    """Pourpoint de cuir sans manches : épaulières, laçage devant, basques ; rivets de fer si demandé."""
+    demi = [(0.0, 1.58), (0.15, 1.62), (0.34, 1.57), (0.48, 1.44), (0.46, 1.12), (0.38, 0.78), (0.40, 0.6), (0.0, 0.6)]
+    plis = lambda x, z: 0.04 * max(0.0, 1 - (x / 0.3) ** 2) * math.exp(-((z - 1.25) / 0.25) ** 2)  # bombé du plastron
+    ob = coussin('corps', miroir(demi), 0.045, cuir, (0.0, 1.1), plis=plis, froisse=0.012)
+    # basques : lanières de cuir qui se chevauchent sous la taille
+    for i, x in enumerate([-0.34, -0.17, 0.0, 0.17, 0.34]):
+        b = coussin('basque', [(-0.085, 0.02), (0.085, 0.02), (0.085, -0.5), (0.06, -0.54), (-0.06, -0.54), (-0.085, -0.5)], 0.012, cuir, (0.0, -0.25),
+                    froisse=0.008, seed=i)
+        b.location = (x * 1.08, -0.01 * (i % 2) - 0.012, 0.64)
+        b.rotation_euler.y = -x * 0.35
+    # couture du bord
+    tube('couture', [sur(ob, x * 0.95, z, 0.004) for x, z in lisser(miroir(demi), 60) if z > 0.62], 0.006, mat_plat('fil', (0.33, 0.27, 0.18)), n=5)
+    fer = mat_fer_forge()
+    lacet = mat_cuir('lacet', (0.10, 0.06, 0.04), bandes=120.0)
+    for sgn in (-1, 1):  # épaulières
+        for j in range(2):  # deux lames de cuir superposées
+            ep = [(-0.1, 0.08), (0.06, 0.12), (0.2, 0.07), (0.24, -0.06), (0.16, -0.12), (-0.08, -0.08)]
+            e = coussin('epauliere', [(sgn * x, z) for x, z in ep][::sgn], 0.018, cuir, (0.07 * sgn, 0.0), froisse=0.008, seed=j + 3, dos=0.2)
+            e.location = (sgn * (0.44 + 0.04 * j), -0.05 - 0.015 * j, 1.48 - 0.1 * j)
+            e.rotation_euler.y = sgn * 0.45
+    # laçage croisé au milieu
+    zs = [1.5 - 0.11 * i for i in range(8)]
+    for z0, z1 in zip(zs, zs[1:]):  # croisé : chaque paire d'œillets reliée en X à la suivante
+        for s0 in (-1, 1):
+            tube('lacet', [sur(ob, 0.055 * s0, z0, 0.012), sur(ob, -0.055 * s0, z1, 0.012)], 0.008, lacet, n=6)
+    for z in zs:
+        for s0 in (-1, 1):
+            p = sur(ob, 0.055 * s0, z, 0.0)
+            if p is None:
+                continue
+            torus('oeillet', p, 0.014, 0.005, fer, axis='y', n=12, m=5)
+    tube('fente', [sur(ob, 0, 1.55, 0.002), sur(ob, 0, 0.64, 0.002)], 0.006, mat_plat('ombre', (0.03, 0.02, 0.015)), n=6)
+    # ceinture de basques
+    tube('taille', [sur(ob, x, 0.66, 0.012) for x in [i / 12 * 0.74 - 0.37 for i in range(13)]], 0.024, mat_cuir_bouilli('ceinturon', (0.10, 0.06, 0.035)))
+    if rivets:
+        rnd = random.Random(2)
+        for z in [0.74 + 0.1 * i for i in range(9)]:
+            for x in [-0.4 + 0.1 * j + (0.05 if int(z * 10) % 2 else 0) for j in range(9)]:
+                if abs(x) < 0.08:
+                    continue
+                p = sur(ob, x + rnd.uniform(-0.008, 0.008), z, 0.0)
+                if p is None:
+                    continue
+                bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=0.017, location=p)
+                r = bpy.context.active_object
+                r.scale.y = 0.6
+                r.data.materials.append(fer)
+                bpy.ops.object.shade_smooth()
+    return {'az': 0, 'el': 6}
+
+
+def armure_cuir():
+    return _pourpoint('armure_cuir', mat_cuir_bouilli('cuir_bouilli', (0.16, 0.085, 0.04)))
+
+
+def cuir_cloute():
+    return _pourpoint('cuir_cloute', mat_cuir_bouilli('cuir_cloute', (0.10, 0.06, 0.035)), rivets=True)
+
+
+def _haubert(long, manches_longues, camail):
+    """Haubert de mailles jeté par terre : la maille, lourde et souple, s'affaisse en plis serrés."""
+    maille = mat_maille(couche=True)
+    toile = mat_laine('gambison', (0.26, 0.22, 0.16), couche=True)
+    bas = 0.0 if long else 0.7
+    demi = [(0.0, 1.94), (0.1, 1.98), (0.16, 2.02), (0.36, 1.96), (0.5, 1.9)]
+    if manches_longues:
+        demi += [(0.8, 1.52), (1.02, 1.08), (0.84, 1.0), (0.62, 1.36), (0.46, 1.48)]
+    else:
+        demi += [(0.82, 1.62), (0.74, 1.4), (0.46, 1.5)]
+    demi += [(0.44, 1.1), (0.48, bas + 0.4), (0.54, bas), (0.06, bas + 0.04), (0.0, bas + (0.34 if long else 0.02))]
+    ob = etoffe('haubert', miroir(demi), maille, raideur=1.5, masse=2.0, retrait=0.035, froisse=0.04, seed=2 + long, epais=0.02)
+    tube('col', [dessus(ob, x, 1.86 + 0.08 * (x / 0.2) ** 2, 0.012) for x in [i / 10 * 0.4 - 0.2 for i in range(11)]], 0.03, toile)
+    return dict(POSE)
+
+
+def chemise_mailles():
+    """Chemise de mailles : manches courtes, jusqu'aux hanches, col de toile."""
+    return _haubert(False, False, False)
+
+
+def cotte_mailles():
+    """Cotte de mailles : du cou aux genoux, manches longues, fente devant, camail rabattu."""
+    return _haubert(True, True, False)
+
+
+def bouclier():
+    """Écu de bois cerclé de fer, légèrement bombé, parti de rouge et d'ocre aux couleurs passées."""
+    ecu, fer = mat_ecu(), mat_fer_forge()
+    demi = [(0.0, 1.0), (0.62, 1.0), (0.64, 0.6), (0.58, 0.2), (0.42, -0.2), (0.2, -0.48), (0.0, -0.62)]
+    cont = miroir(demi)
+    bomb = lambda x: 0.22 * x * x
+
+    def ep(x, z):
+        return 0.035
+    ob = plaque('ecu', lisser(cont, 80), ep, ecu, (0.0, 0.3), K=8)
+    for v in ob.data.vertices:
+        v.co.y += bomb(v.co.x)
+    pts = lisser(cont, 80)
+    tube('cercle', [Vector((x, bomb(x) - 0.035, z)) for x, z in pts], 0.03, fer, n=8, ferme=True)
+    for x, z in [(0.0, 0.92), (-0.5, 0.9), (0.5, 0.9), (0.0, -0.5), (-0.52, 0.2), (0.52, 0.2)]:
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=0.03, location=(x, bomb(x) - 0.04, z))
+        bpy.context.active_object.data.materials.append(fer)
+    return {'az': 8, 'el': 8}
+
+
+def chaperon():
+    """Chaperon de laine posé par terre : capuche à pèlerine, ouverture du visage sur la doublure, longue cornette."""
+    laine = mat_laine('laine_chaperon', (0.15, 0.045, 0.035), couche=True)
+    demi = [(0.0, 1.3), (0.2, 1.25), (0.38, 1.06), (0.44, 0.74), (0.62, 0.4), (0.88, 0.1), (0.84, -0.02), (0.0, 0.0)]
+    ob = etoffe('chaperon', miroir(demi), laine, raideur=6.0, masse=0.3, retrait=0.03, froisse=0.04, seed=6,
+                trous=[(0.0, 0.76, 0.2, 0.28)], vagues=0.05)
+    # doublure sombre visible par l'ouverture, un peu froissée
+    bm = bmesh.new()
+    bmesh.ops.create_circle(bm, cap_ends=True, segments=40, radius=1.0)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * 0.28, 0.76 + v.co.y * 0.36, -0.07))
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=3, use_grid_fill=True)
+    for v in bm.verts:
+        v.co.z = -0.07 + 0.015 * mnoise.noise(Vector((v.co.x * 8, v.co.y * 8, 3.0)))
+    d = mesh('doublure', bm, [], True)
+    d.data.materials.append(mat_laine('doublure', (0.075, 0.05, 0.035), couche=True))
+    # cornette : retombe sur le sol en serpentant
+    pts = [Vector((dx, dy, 0.0)) for dx, dy in [(0.1, 1.18), (0.28, 1.2), (0.46, 1.1), (0.58, 0.88), (0.66, 0.62), (0.7, 0.4)]]
+    pts = [p + Vector((0, 0, max(0.035, (dessus(ob, p.x, p.y, 0.035) or Vector((0, 0, 0.035))).z))) for p in pts]
+    c = tube('cornette', pts, 0.07, laine, n=12)
+    if c:
+        c.scale.z = 0.55
+    return dict(POSE)
+
+
+def cape():
+    """Cape de voyage en bure doublée, jetée par terre : grand drapé, fibule de bronze au col."""
+    bure = mat_laine('bure', (0.08, 0.058, 0.04), couche=True)
+    demi = [(0.0, 1.5), (0.22, 1.54), (0.5, 1.42), (0.78, 0.9), (0.98, 0.24), (0.9, 0.02), (0.5, -0.1), (0.0, -0.12)]
+    ob = etoffe('cape', miroir(demi), bure, raideur=8.0, masse=0.3, retrait=0.03, froisse=0.05, seed=4)
+    p = dessus(ob, 0.0, 1.38, 0.0)
+    if p:
+        ax, ay = Vector((1, 0, 0)), Vector((0, 1, 0))
+        loft('fibule', [ring(p - Vector((0, 0, 0.01)), 0.08, 0.08, 20, 0, ax, ay), ring(p + Vector((0, 0, 0.012)), 0.075, 0.075, 20, 0, ax, ay),
+                        ring(p + Vector((0, 0, 0.03)), 0.03, 0.03, 20, 0, ax, ay)], mat_bronze())
+    return dict(POSE)
+
+
+def _gant(cuir, sgn):
+    """Gant de cuir à crispin (manchette évasée), doigts un peu écartés, vu côté dos de la main."""
+    pts = [(0.38, 0.0), (0.24, 0.45), (0.3, 0.7), (0.42, 0.78), (0.56, 0.95), (0.6, 1.05), (0.54, 1.1), (0.42, 1.0), (0.3, 0.97),
+           (0.28, 1.02), (0.28, 1.42), (0.22, 1.47), (0.16, 1.42), (0.15, 1.06),
+           (0.12, 1.08), (0.11, 1.52), (0.05, 1.57), (-0.01, 1.52), (-0.01, 1.08),
+           (-0.04, 1.07), (-0.06, 1.47), (-0.11, 1.51), (-0.16, 1.46), (-0.16, 1.03),
+           (-0.18, 1.0), (-0.23, 1.32), (-0.28, 1.35), (-0.32, 1.3), (-0.31, 0.95), (-0.3, 0.7), (-0.24, 0.45), (-0.38, 0.0)]
+    pts = [(sgn * x, z) for x, z in pts]
+    if sgn < 0:
+        pts = pts[::-1]
+    g = coussin('gant', pts, 0.07, cuir, (0.0, 0.75), K=12, n=180,
+                plis=lambda x, z: 0.012 * math.sin(z * 30) * (0.35 < z < 0.6))
+    tube('ourlet', [sur(g, x, 0.47, 0.004) for x in [i / 8 * 0.46 - 0.23 for i in range(9)]], 0.018, cuir)
+    return g
+
+
+def gants_cuir():
+    """Paire de gants de fauconnier, cuir épais et fatigué, l'un posé sur l'autre."""
+    cuir = mat_cuir_bouilli('cuir_gant', (0.20, 0.13, 0.07))
+    mark = set(bpy.data.objects.keys())
+    _gant(cuir, -1)
+    for o in [o for o in bpy.data.objects if o.name not in mark]:
+        o.location = (-0.3, 0.2, 0.08)
+        o.rotation_euler.y = 0.25
+    mark = set(bpy.data.objects.keys())
+    _gant(cuir, 1)
+    for o in [o for o in bpy.data.objects if o.name not in mark]:
+        o.location = (0.3, 0.0, 0.0)
+        o.rotation_euler.y = -0.25
+    return {'az': 0, 'el': 10}
+
+
+def _botte(cuir, semelle):
+    demi = [(-0.20, 1.15), (0.20, 1.15), (0.18, 0.45), (0.26, 0.3), (0.52, 0.2), (0.62, 0.1), (0.62, 0.0), (-0.22, 0.0), (-0.24, 0.2), (-0.21, 0.5)]
+    ob = coussin('botte', demi, 0.09, cuir, (0.0, 0.42), plis=lambda x, z: 0.015 * math.sin(z * 22) * (0.4 < z < 0.75), n=110)
+    loft('semelle', [ring(Vector((x, 0, 0.0)), 0.035, 0.12, 10, 0, Vector((0, 0, 1)), Vector((0, 1, 0))) for x in (-0.24, 0.6)], semelle)
+    tube('revers', [sur(ob, x, 1.08, 0.0) for x in [i / 8 * 0.38 - 0.19 for i in range(9)]], 0.04, cuir)
+    for z in (0.62, 0.8, 0.98):  # boutons de corne
+        p = sur(ob, 0.17, z, 0.0)
+        if p:
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=0.025, location=p)
+            bpy.context.active_object.data.materials.append(semelle)
+    return ob
+
+
+def bottes():
+    """Paire de bottes de marche ferrées, ressemelées, cuir gras et fatigué."""
+    cuir = mat_cuir_bouilli('cuir_botte', (0.12, 0.075, 0.04))
+    semelle = mat_plat('semelle', (0.05, 0.04, 0.03), 0.7)
+    mark = set(bpy.data.objects.keys())
+    _botte(cuir, semelle)
+    first = [o for o in bpy.data.objects if o.name not in mark]
+    for o in first:
+        o.location.x -= 0.25
+    mark = set(bpy.data.objects.keys())
+    _botte(cuir, semelle)
+    for o in [o for o in bpy.data.objects if o.name not in mark]:
+        o.location += Vector((0.28, 0.35, 0.06))
+    return {'az': 10, 'el': 12}
+
+
+def ceinture():
+    """Ceinture de cuir posée à plat : boucle de laiton à ardillon d'un bout, mordant et trous de l'autre."""
+    cuir = mat_cuir_bouilli('cuir_ceinture', (0.14, 0.08, 0.04))
+    laiton = mat_laiton()
+    L, w = 1.0, 0.13
+    haut = [(x, w + 0.025 * math.sin(x * 3)) for x in [-L + 2 * L * i / 30 for i in range(31)]]
+    bout = [(L + 0.08 * math.cos(a), 0.025 * math.sin(L * 3) + w * math.sin(a)) for a in [math.pi / 2 - math.pi * i / 8 for i in range(1, 8)]]
+    bas = [(x, -w + 0.025 * math.sin(x * 3)) for x in [L - 2 * L * i / 30 for i in range(31)]]
+    ob = coussin('ceinture', haut + bout + bas, 0.025, cuir, (0.0, 0.0), K=6, n=160, dos=1.0)
+    for x in (0.55, 0.68, 0.81):  # trous
+        p = sur(ob, x, 0.025 * math.sin(x * 3), -0.004)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.022, depth=0.02, location=p, rotation=(math.pi / 2, 0, 0))
+        bpy.context.active_object.data.materials.append(mat_plat('trou', (0.01, 0.008, 0.006)))
+    # boucle en D au bout gauche, ardillon, passant
+    c = Vector((-L - 0.02, -0.03, 0.025 * math.sin(-L * 3)))
+    d = [c + Vector((0, 0, 0.17 - 0.34 * i / 6)) for i in range(7)]
+    d += [c + Vector((-0.17 * math.sin(a), 0, -0.17 * math.cos(a))) for a in [math.pi * i / 12 for i in range(1, 12)]]
+    tube('boucle', d, 0.02, laiton, ferme=True)
+    tube('ardillon', [c + Vector((0, -0.012, 0)), c + Vector((-0.17, -0.02, 0))], 0.011, laiton)
+    tube('passant', [sur(ob, -0.7, h, 0.012) for h in (-0.15, -0.05, 0.05, 0.15)], 0.022, cuir)
+    return {'az': 0, 'el': 12}
+
+
+def chapelet():
+    """Chapelet de buis : sept grains sur un cordon, petite croix de bois."""
+    buis = mat_bois('buis', base=(0.32, 0.23, 0.12), clair=(0.48, 0.37, 0.2))
+    corde = mat_cuir('cordon', (0.30, 0.22, 0.14), bandes=200.0)
+    pts = []
+    for i in range(41):
+        a = math.pi * 0.5 + 2 * math.pi * i / 40
+        pts.append(Vector((0.34 * math.cos(a), 0.0, 0.62 + 0.3 * math.sin(a) - 0.06 * math.cos(a) ** 2)))
+    tube('cordon', pts[:-1], 0.008, corde, n=6, ferme=True)
+    bas = Vector((0.0, 0.0, 0.32))
+    tube('pendant', [bas, bas + Vector((0, 0, -0.1))], 0.008, corde, n=6)
+    for k in range(7):
+        a = math.pi * 0.5 + 2 * math.pi * (k + 0.5) / 7
+        p = Vector((0.34 * math.cos(a), 0.0, 0.62 + 0.3 * math.sin(a) - 0.06 * math.cos(a) ** 2))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.062, location=p)
+        bpy.context.active_object.data.materials.append(buis)
+        bpy.ops.object.shade_smooth()
+    loft('croix_v', [ring(Vector((0, 0, 0.22)), 0.03, 0.02, 4, math.pi / 4), ring(Vector((0, 0, -0.04)), 0.03, 0.02, 4, math.pi / 4)], buis, smooth=False)
+    loft('croix_h', [ring(Vector((-0.09, 0, 0.13)), 0.03, 0.02, 4, math.pi / 4, Vector((0, 0, 1)), Vector((0, 1, 0))),
+                     ring(Vector((0.09, 0, 0.13)), 0.03, 0.02, 4, math.pi / 4, Vector((0, 0, 1)), Vector((0, 1, 0)))], buis, smooth=False)
+    return {'az': 0, 'el': 14}
+
+
+def anneau_fer():
+    """Anneau de fer tout simple, noirci, jonc un peu bosselé, vu de trois-quarts."""
+    fer = mat_fer_forge('fer_anneau')
+    rings = []
+    rnd = random.Random(4)
+    for i in range(48):
+        a = 2 * math.pi * i / 48
+        c = Vector((0.3 * math.cos(a), 0.3 * math.sin(a), 0))
+        out = Vector((math.cos(a), math.sin(a), 0))
+        w = 0.07 * (1 + 0.05 * rnd.uniform(-1, 1))
+        rings.append(ring(c + out * 0.04, 0.045, w, 10, 0, out, Vector((0, 0, 1))))
+    rings.append(rings[0])
+    ob = loft('anneau', rings, fer, cap=False)
+    ob.rotation_euler.x = math.radians(-58)
+    return {'az': 0, 'el': 20}
+
+
 OBJETS = {
     'epee_longue': epee_longue,
     'potion_soins': potion_soins,
@@ -828,6 +1457,20 @@ OBJETS = {
     'hache': hache,
     'marteau': marteau,
     'arbalete_legere': arbalete_legere,
+    # lot 3 : armures, vêtements, accessoires
+    'robe': robe,
+    'armure_cuir': armure_cuir,
+    'cuir_cloute': cuir_cloute,
+    'chemise_mailles': chemise_mailles,
+    'cotte_mailles': cotte_mailles,
+    'bouclier': bouclier,
+    'chaperon': chaperon,
+    'cape': cape,
+    'gants_cuir': gants_cuir,
+    'bottes': bottes,
+    'ceinture': ceinture,
+    'chapelet': chapelet,
+    'anneau_fer': anneau_fer,
 }
 
 
@@ -861,8 +1504,8 @@ def scene(samples):
     lp = nt.nodes.new('ShaderNodeLightPath')
     force = nt.nodes.new('ShaderNodeMapRange')
     nt.links.new(lp.outputs['Is Glossy Ray'], force.inputs['Value'])
-    force.inputs['To Min'].default_value = 0.55
-    force.inputs['To Max'].default_value = 2.2
+    force.inputs['To Min'].default_value = 0.32
+    force.inputs['To Max'].default_value = 1.6
     nt.links.new(force.outputs['Result'], bg.inputs['Strength'])
     return sc
 
@@ -877,7 +1520,7 @@ def sun(name, direction, energy, color, angle=4):
     return s
 
 
-def camera_et_lumieres(az, el):
+def camera_et_lumieres(az, el, rasant=False):
     """Caméra orthographique de face (azimut az, élévation el en degrés) ; lumières placées par rapport à elle."""
     sc = bpy.context.scene
     cam = bpy.data.objects.new('camera', bpy.data.cameras.new('camera'))
@@ -889,9 +1532,11 @@ def camera_et_lumieres(az, el):
     R, U, B = rot @ Vector((1, 0, 0)), rot @ Vector((0, 1, 0)), rot @ Vector((0, 0, 1))
     # la lune pâle du haut-gauche (couleur de iso_common), un contre-jour froid, une touche chaude à droite
     # (soleils assez larges : ombres et reflets doux, pas de liseré de synthèse)
-    sun('lune', -0.55 * R + 0.75 * U + 0.55 * B, 3.2, (0.78, 0.82, 0.95), 12)
-    sun('contre', 0.45 * R + 0.5 * U - 0.9 * B, 1.0, (0.70, 0.78, 1.0), 20)
-    sun('chaleur', 0.9 * R - 0.2 * U + 0.4 * B, 0.7, (1.0, 0.72, 0.45), 30)
+    # ambiance « crasseuse » (Diablo, Dark Souls) : une lumière franche, des ombres profondes, peu de débouchage
+    # (rasante pour un vêtement posé par terre : sinon ses plis ne se voient pas d'en haut)
+    sun('lune', -0.6 * R + 0.75 * U + (0.12 if rasant else 0.5) * B, 4.4 if rasant else 3.8, (0.80, 0.82, 0.90), 8)
+    sun('contre', 0.45 * R + 0.5 * U - 0.9 * B, 0.6, (0.70, 0.76, 0.95), 20)
+    sun('chaleur', 0.9 * R - 0.2 * U + 0.4 * B, 0.3, (1.0, 0.68, 0.40), 30)
     return cam, R, U, B
 
 
@@ -924,6 +1569,18 @@ def cadrer(cam, R, U, B, long_px):
     return W, H
 
 
+def etalonner(im, desat=0.3, gamma=1.18, teinte=(1.0, 0.94, 0.84)):
+    """Étalonnage commun à toutes les icônes : couleurs éteintes, tons moyens assombris, teinte terreuse."""
+    from PIL import Image
+    r, g, b, a = im.split()
+    rgb = Image.merge('RGB', (r, g, b))
+    gris = rgb.convert('L').convert('RGB')
+    rgb = Image.blend(rgb, gris, desat)
+    lut = [min(255, int(255 * (i / 255) ** gamma * k + 0.5)) for k in teinte for i in range(256)]
+    rgb = rgb.point(lut)
+    return Image.merge('RGBA', (*rgb.split(), a))
+
+
 def loger(src, gw, gh):
     """Rogne le rendu au plus près de l'objet et le loge, sans déformation, dans un gabarit de gw × gh cases."""
     from PIL import Image, ImageFilter
@@ -933,6 +1590,7 @@ def loger(src, gw, gh):
     m = round(MARGE * min(W, H))
     s = min((W - 2 * m) / im.width, (H - 2 * m) / im.height)
     im = im.resize((max(1, round(im.width * s)), max(1, round(im.height * s))), Image.LANCZOS)
+    im = etalonner(im)
     im = im.filter(ImageFilter.UnsharpMask(radius=0.8, percent=35, threshold=2))  # garde du mordant à petite taille
     out = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     out.alpha_composite(im, ((W - im.width) // 2, (H - im.height) // 2))
@@ -943,14 +1601,17 @@ def rendre(oid, samples):
     gw, gh = gabarits().get(oid, (1, 1))
     scene(samples)
     opts = OBJETS[oid]()
-    cam, R, U, B = camera_et_lumieres(opts['az'], opts['el'])
+    cam, R, U, B = camera_et_lumieres(opts['az'], opts['el'], opts.get('rasant', False))
     cadrer(cam, R, U, B, max(gw, gh) * PX * SUR)
     os.makedirs(SRC, exist_ok=True)
     tmp = os.path.join(SRC, f'{oid}.brut.png')
     bpy.context.scene.render.filepath = tmp
     bpy.ops.render.render(write_still=True)
     loger(tmp, gw, gh).save(os.path.join(SRC, f'{oid}.png'), optimize=True)
-    os.remove(tmp)
+    if os.environ.get('ICONES_BRUTS'):   # garde le rendu brut (pour régler l'étalonnage sans re-rendre)
+        os.replace(tmp, os.path.join(os.environ['ICONES_BRUTS'], f'{oid}.png'))
+    else:
+        os.remove(tmp)
 
 
 # ------------------------------------------------------------------ atlas et planche contact

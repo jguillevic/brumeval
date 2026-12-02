@@ -69,10 +69,18 @@ Chargé automatiquement par `client/prerendu-batiments.js` (aucun code à ajoute
   gabarit `GABARITS` de `shared/inventaire.js` (w × h cases, `PX` = 64 px par case, soit ×2 de la case CSS du sac).
   Fond transparent, pas d'ombre portée (le CSS en ajoute une). Lune pâle du haut-gauche (couleur de `iso_common`),
   contre-jour et chaleur discrets, ciel couvert visible dans les seuls reflets (sinon l'acier paraît en plastique).
+- Ambiance « crasseuse » (lot 3, appliquée à tous) : `patine` assombrit les creux (occlusion), use les arêtes et
+  tache de crasse ; étalonnage final `etalonner` (désaturé, plus sombre, teinte terreuse) puis léger renforcement.
+  `rasant: True` dans le dict renvoyé couche la lune pour les vêtements posés à plat.
+- Vêtements souples : `etoffe(nom, contour, mat, raideur, masse, retrait, ...)` découpe un patron plat, le lâche
+  sur un sol bosselé invisible et le simule en vrai tissu (modificateur Cloth de Blender, figé ensuite, épaissi
+  et lissé) : plis et retombées naturels au lieu d'un coussin gonflé. Les cuirs bouillis restent rigides (`coussin`).
 - Objets rendus : lot d'essai (`epee_longue`, `potion_soins`, `arc_court`, `chandelle`, `eclat_cloche`), lot 2 des armes
-  (`dague`, `rapiere`, `masse`, `baton`, `arc_long`, `hache`, `marteau`, `arbalete_legere`).
+  (`dague`, `rapiere`, `masse`, `baton`, `arc_long`, `hache`, `marteau`, `arbalete_legere`), lot 3 des armures,
+  vêtements et accessoires portés (`robe`, `armure_cuir`, `cuir_cloute`, `chemise_mailles`, `cotte_mailles`,
+  `bouclier`, `chaperon`, `cape`, `gants_cuir`, `bottes`, `ceinture`, `chapelet`, `anneau_fer`).
 - Pour ajouter un objet : une fonction qui modèle l'objet (aides `loft`, `ring`, `cyl`, `torus`, matériaux `mat_*`)
-  et l'entrée dans `OBJETS`. Un lot de 5 objets se rend en quelques dizaines de secondes sur 4 fils.
+  et l'entrée dans `OBJETS`. Un lot de 5 objets se rend en quelques dizaines de secondes sur 4 fils ; un vêtement simulé, une à deux minutes.
 
 ## Portraits
 
