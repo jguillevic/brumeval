@@ -344,18 +344,17 @@ def mat_if(name='if'):
     return t.m
 
 
-def arc_court():
-    """Arc court en if : dos d'aubier, ventre de cœur, branches en D, poupées de corne, poignée de cuir cousue,
-    corde de lin torsadée avec son tranchefile au milieu."""
+def arc(H, B, recourbe, epais=1.0):
+    """Arc en if : dos d'aubier, ventre de cœur, branches en D, poupées de corne, poignée de cuir cousue,
+    corde de lin torsadée avec son tranchefile au milieu. H : demi-longueur, B : flèche de la courbe."""
     bois = mat_if()
     cuir = mat_cuir('cuir_poignee', (0.15, 0.09, 0.055), bandes=8.0)
     corne = ic.material('corne', (0.10, 0.08, 0.06), 0.3)
     lin = mat_cuir('lin', (0.52, 0.47, 0.36), bandes=260.0)
-    H, B = 1.5, 0.3
     N = 60
 
     def centre(t):
-        return Vector((-B * (1 - t * t) + 0.05 * t ** 8, 0, H * t))
+        return Vector((-B * (1 - t * t) + recourbe * t ** 8, 0, H * t))
 
     pts = [centre(-1 + 2 * i / N) for i in range(N + 1)]
     rings = []
@@ -365,7 +364,7 @@ def arc_court():
         a.normalize()
         nx = Vector((a.z, 0, -a.x))
         k = 1 - 0.72 * abs(t) ** 1.3
-        ep, la = 0.036 * k + 0.009, 0.048 * k + 0.012
+        ep, la = (0.036 * k + 0.009) * epais, (0.048 * k + 0.012) * epais
         # section en D : dos (côté -x, loin de la corde) plat, ventre arrondi
         sect = []
         for j in range(14):
@@ -402,6 +401,15 @@ def arc_court():
     for p in (top, bot):
         loft('boucle', [ring(Vector((p.x + 0.004, 0, p.z - 0.018)), 0.024, 0.028, 10), ring(Vector((p.x + 0.004, 0, p.z + 0.018)), 0.024, 0.028, 10)], lin)
     return {'az': 6, 'el': 6}
+
+
+def arc_court():
+    return arc(1.5, 0.3, 0.05)
+
+
+def arc_long():
+    """Arc long anglais : plus haut qu'un homme, courbe plus tendue, branches plus fortes."""
+    return arc(2.0, 0.26, 0.0, 1.2)
 
 
 def potion_soins():
@@ -518,12 +526,308 @@ def eclat_cloche():
     return {'az': 28, 'el': 26}
 
 
+# ------------------------------------------------------------------ lot 2 : armes
+
+def mat_frene(name='frene'):
+    """Frêne d'un manche d'arme : brun gris, fil le long du manche, poli par les mains."""
+    return mat_bois(name, base=(0.17, 0.11, 0.07), clair=(0.33, 0.23, 0.14))
+
+
+def mat_fer_tranchant(name, x0, x1):
+    """Fer forgé noirci et martelé, tranchant repris à la meule (acier clair et strié) de x0 à x1 (position X)."""
+    t = _NT(name)
+    s = t.sep()
+    marte = t.n('ShaderNodeTexVoronoi')
+    t.link(t.geo.outputs['Position'], marte.inputs['Vector'])
+    marte.inputs['Scale'].default_value = 30.0
+    n = t.noise(None, 50.0, 4.0).outputs[0]
+    forge = t.ramp(n, [(0.3, (0.10, 0.095, 0.09)), (0.7, (0.22, 0.19, 0.16))])
+    rouille = t.math('GREATER_THAN', t.noise(None, 12.0, 5.0).outputs[0], 0.62)
+    forge = t.mix(t.math('MULTIPLY', rouille, 0.6), forge, (0.27, 0.13, 0.05))
+    stries = t.noise(t.comb(t.math('MULTIPLY', s.outputs[0], 4.0), t.math('MULTIPLY', s.outputs[1], 200.0),
+                            t.math('MULTIPLY', s.outputs[2], 200.0)), 1.0, 3.0).outputs[0]
+    meule = t.ramp(stries, [(0.3, (0.48, 0.49, 0.5)), (0.7, (0.64, 0.65, 0.66))])
+    f = t.math('MULTIPLY', t.math('SUBTRACT', s.outputs[0], x0), 1.0 / (x1 - x0), clamp=True)
+    t.out(t.mix(f, forge, meule), t.math('SUBTRACT', 0.55, t.math('MULTIPLY', f, 0.3)))
+    t.bsdf.inputs['Metallic'].default_value = 0.9
+    t.bump(t.math('MULTIPLY', t.math('ADD', marte.outputs['Distance'], t.math('MULTIPLY', n, 0.4)), t.math('SUBTRACT', 1.0, f)), 0.4, 0.01)
+    return t.m
+
+
+def mat_fil_fer(name='fil_fer'):
+    """Fusée filigranée : fil de fer torsadé enroulé (bandes serrées), métal sombre."""
+    m = mat_cuir(name, (0.16, 0.15, 0.14), bandes=150.0)
+    m.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 0.85
+    return m
+
+
+def hampe(name, z0, z1, r0, r1, mat, seed=1, n=16):
+    """Manche de bois légèrement irrégulier (bois travaillé à la plane)."""
+    rnd = random.Random(seed)
+    rings = []
+    k = max(8, int((z1 - z0) * 10))
+    for i in range(k + 1):
+        t = i / k
+        r = r0 + (r1 - r0) * t
+        rings.append([Vector(((r * (1 + rnd.uniform(-0.04, 0.04))) * math.cos(a), r * math.sin(a), z0 + (z1 - z0) * t))
+                      for a in (2 * math.pi * j / n for j in range(n))])
+    return loft(name, rings, mat)
+
+
+def plaque(name, contour, epais, mat, centre, K=6):
+    """Pièce de fer plate dans le plan XZ (fer de hache, ailette) : contour (x, z) en étoile autour de centre,
+    demi-épaisseur epais(x, z) (s'amincit vers le tranchant). Arêtes vives (EDGE_SPLIT)."""
+    bm = bmesh.new()
+    cx, cz = centre
+    faces = []
+    for sgn in (-1, 1):
+        c = bm.verts.new((cx, sgn * epais(cx, cz), cz))
+        rings = []
+        for k in range(1, K + 1):
+            rr = []
+            for (x, z) in contour:
+                px, pz = cx + (x - cx) * k / K, cz + (z - cz) * k / K
+                rr.append(bm.verts.new((px, sgn * epais(px, pz), pz)))
+            rings.append(rr)
+        N = len(contour)
+        for i in range(N):
+            f = (c, rings[0][i], rings[0][(i + 1) % N])
+            faces.append(bm.faces.new(f if sgn > 0 else f[::-1]))
+        for a, b in zip(rings, rings[1:]):
+            for i in range(N):
+                f = (a[i], b[i], b[(i + 1) % N], a[(i + 1) % N])
+                faces.append(bm.faces.new(f if sgn > 0 else f[::-1]))
+        if sgn < 0:
+            avant = rings[-1]
+        else:
+            arriere = rings[-1]
+    N = len(contour)
+    for i in range(N):
+        bm.faces.new((avant[i], avant[(i + 1) % N], arriere[(i + 1) % N], arriere[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return mesh(name, bm, [mat], True, (('EDGE_SPLIT', {'split_angle': math.radians(35)}),))
+
+
+def lame(z0, L, w0, e0, mat, fin=0.38, pointe=0.16, gouttiere=0.62, seed=11):
+    """Lame pointe en haut (même dessin que l'épée longue) : base en z0, longueur L, demi-largeur w0, demi-épaisseur e0."""
+    rnd = random.Random(seed)
+    rings = []
+    n = 30
+    for i in range(n + 1):
+        t = i / n
+        z = z0 + L * t
+        b = 1 - pointe
+        w = w0 * (1 - fin * t) if t < b else w0 * (1 - fin * b) * max(0.0, 1 - (t - b) / pointe) ** 0.85 + 0.0015
+        w *= 1 + rnd.uniform(-0.012, 0.012) * (t > 0.05)
+        e = e0 * (1 - 0.45 * t) + 0.003
+        g = max(0.0, 1 - t / gouttiere) if gouttiere else 0.0
+        f = 0.55 * e + 0.45 * e * (1 - g) if gouttiere else e
+        half = [(w, 0), (0.78 * w, 0.42 * e), (0.34 * w, 0.92 * e), (0.2 * w, f + 0.1 * e * g), (0, f)]
+        pts = [(x, y) for (x, y) in half] + [(-x, y) for (x, y) in reversed(half[:-1])]
+        pts = pts + [(x, -y) for (x, y) in reversed(pts[1:-1])]
+        rings.append([Vector((x, y, z)) for x, y in pts])
+    return loft('lame', rings, mat, smooth=False)
+
+
+def garde_droite(z, demi, r, mat, tombe=0.045):
+    g = []
+    for i in range(21):
+        u = -1 + 2 * i / 20
+        rr = r + r * 0.5 * u ** 4
+        g.append(ring(Vector((demi * u, 0, z - tombe * u * u)), rr, rr * 1.15, 8, math.pi / 8, Vector((0, 0, 1)), Vector((0, 1, 0))))
+    return loft('garde', g, mat, smooth=False)
+
+
+def dague():
+    """Dague de ceinture : lame triangulaire à arête, garde courte, fusée de bois cordée, pommeau en disque."""
+    acier, fer = mat_lame(), mat_fer_forge()
+    bois = mat_frene()
+    cordon = mat_plat('cordelette', (0.20, 0.15, 0.10), 0.85)
+    lame(0.62, 1.38, 0.105, 0.024, acier, fin=0.55, pointe=0.12, gouttiere=0.0, seed=4)
+    garde_droite(0.58, 0.2, 0.026, fer, 0.02)
+    loft('fusee', [ring(Vector((0, 0, 0.2 + 0.34 * i / 8)), 0.045 + 0.008 * math.sin(math.pi * i / 8), 0.037, 14) for i in range(9)], bois)
+    for z in (0.24, 0.5):
+        torus('ligature', Vector((0, 0, z)), 0.046, 0.008, cordon, n=20, m=6)
+    pom = [ring(Vector((0, -0.035 + 0.07 * i / 6, 0.12)), r, r, 24, 0, Vector((1, 0, 0)), Vector((0, 0, 1)))
+           for i, r in enumerate((0.05, 0.075, 0.085, 0.087, 0.085, 0.075, 0.05))]
+    loft('pommeau', pom, fer)
+    return {'az': 14, 'el': 10}
+
+
+def rapiere():
+    """Rapière : lame longue et fine à section losange, longs quillons, branche de garde et anneau de côté,
+    fusée filigranée de fil de fer, pommeau en poire."""
+    acier, fer, fil = mat_lame(), mat_fer_forge(), mat_fil_fer()
+    lame(0.86, 2.14, 0.05, 0.02, acier, fin=0.3, pointe=0.1, gouttiere=0.0, seed=7)
+    loft('talon', [ring(Vector((0, 0, 0.74)), 0.045, 0.022, 4, 0), ring(Vector((0, 0, 0.88)), 0.05, 0.022, 4, 0)], acier, smooth=False)
+    garde_droite(0.74, 0.34, 0.02, fer, 0.0)
+    for sgn in (-1, 1):
+        cyl('bouton', 0.7, 0.78, 0.03, fer, x=0.35 * sgn, n=12)
+    # branche de garde : du quillon avant jusqu'au pommeau, du côté droit
+    pts = [Vector((0.06 + 0.17 * math.sin(math.pi * t) ** 0.8, 0, 0.72 - 0.58 * t)) for t in (i / 16 for i in range(17))]
+    rings = []
+    for i, p in enumerate(pts):
+        a = (pts[min(i + 1, 16)] - pts[max(i - 1, 0)]).normalized()
+        rings.append(ring(p, 0.016, 0.016, 8, 0, Vector((a.z, 0, -a.x)), Vector((0, 1, 0))))
+    loft('branche', rings, fer)
+    torus('anneau', Vector((0, 0, 0.84)), 0.11, 0.014, fer, axis='z', n=28, m=8)
+    loft('fusee', [ring(Vector((0, 0, 0.2 + 0.5 * i / 10)), 0.034 + 0.006 * math.sin(math.pi * i / 10), 0.03, 14) for i in range(11)], fil)
+    pom = [ring(Vector((0, 0, z)), r, r, 18) for z, r in ((0.2, 0.03), (0.17, 0.06), (0.12, 0.072), (0.07, 0.06), (0.04, 0.03), (0.03, 0.012))]
+    loft('pommeau', pom, fer)
+    return {'az': 16, 'el': 10}
+
+
+def masse():
+    """Masse d'armes : tête à sept ailettes de fer sur un manche de frêne cerclé, poignée de cuir, bouton de fer."""
+    fer, bois = mat_fer_forge(), mat_frene()
+    cuir = mat_cuir('cuir_poignee', (0.13, 0.08, 0.05), bandes=40.0)
+    hampe('manche', 0.08, 2.4, 0.058, 0.05, bois, seed=3)
+    cyl('virole', 2.1, 2.36, 0.064, fer, r1=0.07, n=20)
+    cyl('douille', 2.3, 2.95, 0.07, fer, n=20)
+    cyl('sommet', 2.95, 3.03, 0.07, fer, r1=0.035, n=20)
+    aile = [(0.05, 2.32), (0.12, 2.38), (0.2, 2.5), (0.215, 2.7), (0.19, 2.84), (0.1, 2.97), (0.05, 2.97)]
+    for k in range(7):
+        a = plaque('ailette', aile, lambda x, z: 0.022 - 0.04 * max(0.0, x - 0.1), fer, (0.1, 2.65), K=4)
+        a.rotation_euler.z = 2 * math.pi * k / 7 + 0.3
+    loft('poignee', [ring(Vector((0, 0, 0.12 + 0.6 * i / 6)), 0.066, 0.066, 16) for i in range(7)], cuir)
+    cyl('bouton', 0.0, 0.12, 0.05, fer, r1=0.075, n=16)
+    return {'az': 12, 'el': 14}
+
+
+def baton():
+    """Bâton de marche (quarterstaff) : frêne sombre, viroles de fer aux deux bouts, prise de cuir au milieu."""
+    fer, bois = mat_fer_forge(), mat_frene('frene_baton')
+    cuir = mat_cuir('cuir_prise', (0.13, 0.08, 0.05), bandes=30.0)
+    hampe('baton', 0.0, 4.0, 0.06, 0.055, bois, seed=9)
+    cyl('virole_bas', -0.02, 0.2, 0.066, fer, n=18)
+    cyl('virole_haut', 3.8, 4.02, 0.062, fer, n=18)
+    loft('prise', [ring(Vector((0, 0, 1.6 + 0.6 * i / 6)), 0.068, 0.068, 16) for i in range(7)], cuir)
+    return {'az': 0, 'el': 8}
+
+
+def hache():
+    """Hache d'armes : fer à barbe forgé (tranchant clair repris à la meule), attelles de fer, manche de frêne."""
+    S = 1.45
+    acier, fer, bois = mat_fer_tranchant('fer_hache', 0.5 * S, 0.62 * S), mat_fer_forge(), mat_frene()
+    cuir = mat_cuir('cuir_poignee', (0.13, 0.08, 0.05), bandes=40.0)
+    hampe('manche', 0.0, 3.0, 0.06, 0.055, bois, seed=5)
+    zc = 2.55
+    prof = [(-0.10, 0.17), (0.10, 0.15), (0.28, 0.11), (0.46, 0.16), (0.60, 0.26), (0.66, 0.12), (0.68, -0.06),
+            (0.65, -0.26), (0.58, -0.44), (0.50, -0.38), (0.40, -0.24), (0.27, -0.10), (0.12, -0.12), (-0.10, -0.14),
+            (-0.15, -0.07), (-0.15, 0.10)]
+    contour = [(x * S, zc + z * S) for x, z in prof]
+    xmax = 0.68 * S
+
+    def ep(x, z):
+        if x < 0.12 * S:
+            return 0.085
+        u = (x - 0.12 * S) / (xmax - 0.12 * S)
+        return 0.085 * (1 - min(1.0, u)) ** 1.3 + 0.006
+    plaque('fer', contour, ep, acier, (0.3 * S, zc - 0.02), K=8)
+    for sgn in (-1, 1):  # attelles le long du manche
+        loft('attelle', [ring(Vector((0, sgn * 0.06, zc - 0.25 * S - 0.5)), 0.02, 0.007, 6), ring(Vector((0, sgn * 0.06, zc - 0.12 * S)), 0.025, 0.008, 6)], fer)
+    loft('poignee', [ring(Vector((0, 0, 0.1 + 0.6 * i / 6)), 0.066, 0.066, 16) for i in range(7)], cuir)
+    cyl('talon', -0.02, 0.1, 0.064, fer, n=16)
+    return {'az': 24, 'el': 12}
+
+
+def marteau():
+    """Marteau de guerre : table de frappe dentée d'un côté, bec de corbin de l'autre, pointe au sommet,
+    attelles de fer, manche de frêne, poignée de cuir."""
+    acier, fer, bois = mat_fer_tranchant('fer_marteau', 5.0, 6.0), mat_fer_forge(), mat_frene()
+    cuir = mat_cuir('cuir_poignee', (0.13, 0.08, 0.05), bandes=40.0)
+    hampe('manche', 0.0, 2.75, 0.06, 0.055, bois, seed=6)
+    zc = 2.62
+    T = 1.45  # taille de la tête
+    loft('douille', [ring(Vector((0, 0, zc - 0.17 * T)), 0.1 * T, 0.1 * T, 8, math.pi / 8), ring(Vector((0, 0, zc + 0.17 * T)), 0.1 * T, 0.1 * T, 8, math.pi / 8)], fer, smooth=False)
+    ax, ay = Vector((0, 0, 1)), Vector((0, 1, 0))
+    # table de frappe (à gauche) : prisme qui s'évase, face dentée
+    loft('masse', [ring(Vector((-0.08 * T, 0, zc)), 0.09 * T, 0.09 * T, 4, math.pi / 4, ax, ay), ring(Vector((-0.36 * T, 0, zc)), 0.13 * T, 0.13 * T, 4, math.pi / 4, ax, ay),
+                   ring(Vector((-0.40 * T, 0, zc)), 0.13 * T, 0.13 * T, 4, math.pi / 4, ax, ay)], acier, smooth=False)
+    for dz in (-0.05 * T, 0.05 * T):
+        for dy in (-0.05 * T, 0.05 * T):
+            loft('dent', [ring(Vector((-0.40 * T, dy, zc + dz)), 0.035 * T, 0.035 * T, 4, math.pi / 4, ax, ay), ring(Vector((-0.46 * T, dy, zc + dz)), 0.004, 0.004, 4, math.pi / 4, ax, ay)], acier, smooth=False)
+    # bec de corbin (à droite), courbé vers le bas
+    bec = []
+    for i in range(13):
+        t = i / 12
+        p = Vector(((0.08 + 0.6 * t) * T, 0, zc - 0.22 * T * t ** 2))
+        r = 0.085 * T * (1 - t) ** 0.9 + 0.004
+        bec.append(ring(p, r, r * 0.8, 4, math.pi / 4, Vector((math.sin(0.6 * t), 0, math.cos(0.6 * t))), ay))
+    loft('bec', bec, acier, smooth=False)
+    loft('pointe', [ring(Vector((0, 0, zc + 0.17 * T)), 0.06 * T, 0.06 * T, 4, math.pi / 4), ring(Vector((0, 0, zc + 0.5 * T)), 0.004, 0.004, 4, math.pi / 4)], acier, smooth=False)
+    for sgn in (-1, 1):
+        loft('attelle', [ring(Vector((0, sgn * 0.06, zc - 0.75)), 0.02, 0.007, 6), ring(Vector((0, sgn * 0.06, zc - 0.17 * T)), 0.025, 0.008, 6)], fer)
+    loft('poignee', [ring(Vector((0, 0, 0.1 + 0.6 * i / 6)), 0.066, 0.066, 16) for i in range(7)], cuir)
+    cyl('talon', -0.02, 0.1, 0.064, fer, n=16)
+    return {'az': 10, 'el': 12}
+
+
+def arbalete_legere():
+    """Arbalète légère de guet : arbrier de noyer, arc d'acier ligaturé, étrier, noix de corne, longue détente,
+    corde armée."""
+    acier, fer = mat_fer_tranchant('arc_acier', 5.0, 6.0), mat_fer_forge()
+    noyer = mat_bois('noyer', base=(0.14, 0.08, 0.045), clair=(0.30, 0.18, 0.10))
+    lin = mat_cuir('lin', (0.52, 0.47, 0.36), bandes=260.0)
+    corne = ic.material('corne', (0.12, 0.10, 0.08), 0.35)
+    cordon = mat_plat('ligature', (0.32, 0.26, 0.18), 0.9)
+    # arbrier : section rectangulaire arrondie, crosse plus large en bas
+    rings = []
+    for i in range(15):
+        t = i / 14
+        z = 2.3 * t
+        hx = 0.085 - 0.03 * t + 0.03 * max(0.0, 0.3 - t) / 0.3
+        hy = 0.07 - 0.015 * t
+        rings.append([Vector((hx * math.copysign(abs(math.cos(a)) ** 0.4, math.cos(a)), hy * math.copysign(abs(math.sin(a)) ** 0.4, math.sin(a)), z))
+                      for a in (2 * math.pi * j / 20 for j in range(20))])
+    loft('arbrier', rings, noyer)
+    # arc d'acier, bombé vers l'avant
+    zc, L = 2.18, 0.9
+    arcr = []
+    for i in range(31):
+        u = -1 + 2 * i / 30
+        p = Vector((L * u, 0, zc - 0.16 * u * u))
+        a = Vector((1, 0, -0.32 * u)).normalized()
+        k = 1 - 0.55 * abs(u)
+        arcr.append(ring(p, 0.032 * k + 0.008, 0.055 * k + 0.015, 8, math.pi / 8, Vector((-a.z, 0, a.x)), Vector((0, 1, 0))))
+    loft('arc', arcr, acier, smooth=False)
+    for dz in (-0.05, 0.05):  # ligatures de l'arc sur l'arbrier
+        torus('ligature', Vector((0, 0, zc + dz)), 0.09, 0.014, cordon, axis='y', n=20, m=6)
+    # étrier
+    torus('etrier', Vector((0, 0, 2.43)), 0.13, 0.018, fer, axis='y', n=28, m=8, arc=math.pi * 1.6)
+    # noix de corne (axe vers la caméra) et corde armée, des bouts de l'arc jusqu'à la noix
+    noix = cyl('noix', -0.08, 0.08, 0.045, corne, n=16)
+    noix.rotation_euler.x = math.pi / 2
+    noix.location = (0, 0, 1.5)
+
+    def brin(p):
+        return [p + Vector((0, 0.009 * math.cos(a), 0.009 * math.sin(a))) for a in (2 * math.pi * j / 6 for j in range(6))]
+    for sx in (-1, 1):
+        loft('corde', [brin(Vector((L * sx, 0, zc - 0.16))), brin(Vector((0.03 * sx, 0, 1.52)))], lin)
+    # détente : longue clef sous l'arbrier
+    d = [ring(Vector((0.03 + 0.07 * t, 0.0, 1.35 - 0.55 * t)), 0.016, 0.022, 8) for t in (i / 6 for i in range(7))]
+    loft('detente', d, fer)
+    axe = cyl('axe', -0.1, 0.1, 0.018, fer, n=10)
+    axe.rotation_euler.x = math.pi / 2
+    axe.location = (0, 0, 1.36)
+    return {'az': 12, 'el': 16}
+
+
 OBJETS = {
     'epee_longue': epee_longue,
     'potion_soins': potion_soins,
     'arc_court': arc_court,
     'chandelle': chandelle,
     'eclat_cloche': eclat_cloche,
+    # lot 2 : armes
+    'dague': dague,
+    'rapiere': rapiere,
+    'masse': masse,
+    'baton': baton,
+    'arc_long': arc_long,
+    'hache': hache,
+    'marteau': marteau,
+    'arbalete_legere': arbalete_legere,
 }
 
 
@@ -707,14 +1011,27 @@ def planche(path_atlas, cadres):
             t.alpha_composite(i2, ((t.width - i2.width) // 2, (t.height - i2.height) // 2))
             paire.append(t)
         tuiles.append(paire)
-    W = sum(a.width + b.width + 24 for a, b in tuiles) + 16
-    H = max(b.height for _, b in tuiles) + 16
-    out = Image.new('RGBA', (W, H), fond)
-    x = 8
+    # tuiles en lignes d'au plus ~1100 px
+    lignes, cur, larg = [], [], 8
     for a, b in tuiles:
-        out.alpha_composite(a, (x, 8))
-        out.alpha_composite(b, (x + a.width + 8, 8))
-        x += a.width + b.width + 24
+        w = a.width + b.width + 24
+        if cur and larg + w > 1100:
+            lignes.append(cur)
+            cur, larg = [], 8
+        cur.append((a, b))
+        larg += w
+    lignes.append(cur)
+    W = max(sum(a.width + b.width + 24 for a, b in li) for li in lignes) + 16
+    H = sum(max(b.height for _, b in li) + 12 for li in lignes) + 8
+    out = Image.new('RGBA', (W, H), fond)
+    y = 8
+    for li in lignes:
+        x = 8
+        for a, b in li:
+            out.alpha_composite(a, (x, y))
+            out.alpha_composite(b, (x + a.width + 8, y))
+            x += a.width + b.width + 24
+        y += max(b.height for _, b in li) + 12
     p = os.path.join(SRC, 'planche.png')
     out.save(p)
     print('planche', p, flush=True)
