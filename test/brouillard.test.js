@@ -162,3 +162,21 @@ test('carte : le nom d’une région à peine entrevue s’écrit sur la partie 
   const r = mapMarkers({ fog, char: {}, world }).regions.find((x) => x.name === 'Ruines du Glas');
   assert.ok(r && isSeen(fog, r.x, r.y), 'le nom est posé sur une case vue');
 });
+
+// Voyage depuis la carte : les plus longs trajets du dehors aboutissent avec la limite habituelle de findPath
+// (15 000 cases explorées), d'un bout à l'autre de la zone extérieure.
+test('carte : les longs trajets d’un bout à l’autre du dehors aboutissent', async () => {
+  const { findPath, nearestWalkable } = await import('../server/pathfinding.js');
+  const world = buildWorld();
+  const pw = { ...world, walkable: world.playerWalkable };
+  const bouts = [[0, 0], [world.W - 1, 0], [0, world.H - 1], [world.W - 1, world.H - 1], [world.W / 2, 0], [world.W / 2, world.H - 1], [0, world.H / 2], [world.W - 1, world.H / 2]]
+    .map(([x, y]) => nearestWalkable(pw, x, y, 20)).filter(Boolean);
+  assert.ok(bouts.length >= 6);
+  let essais = 0;
+  for (const a of bouts) for (const b of bouts) {
+    if (a === b || !findPath(pw, a.x + 0.5, a.y + 0.5, b.x, b.y, 1e7)) continue; // pas de chemin du tout : hors sujet
+    essais++;
+    assert.ok(findPath(pw, a.x + 0.5, a.y + 0.5, b.x, b.y), `trajet ${a.x},${a.y} → ${b.x},${b.y}`);
+  }
+  assert.ok(essais >= 20);
+});
