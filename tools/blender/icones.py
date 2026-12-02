@@ -6,7 +6,7 @@ Usage :  ~/blender-venv/bin/python tools/blender/icones.py [id ...] [--rapide] [
   ré-assemble seulement l'atlas et la planche contact à partir des rendus déjà faits.
 - Rendus maîtres (un PNG par objet, taille finale) : tools/blender/icones/<id>.png (gardés dans le dépôt : un lot
   suivant ne re-rend que ses propres objets, l'atlas est reconstruit avec tous).
-- Atlas : client/assets/icones/objets.webp + objets.json {"taille": [W, H], "cadres": {id: [x, y, w, h]}}.
+- Atlas : client/assets/icones/objets.webp + objets.json {"taille": [W, H], "cadres": {id: [x, y, w, h]}, "boites": {id: [dx, dy, w, h]}} (boîte de l’objet dans son cadre).
 - Planche contact : tools/blender/icones/planche.png (fond de case du sac, taille réelle ×1 et ×2).
 
 Base de scène commune (à réutiliser pour les lots suivants) :
@@ -2031,8 +2031,15 @@ def atlas(largeur=512, pad=2, qualite=82):
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, 'objets.webp')
     at.save(path, 'WEBP', quality=qualite, method=6, alpha_quality=80)
+    # Boîte de l'objet dans son cadre ([dx, dy, w, h], pixels d'opacité > 20) : le mannequin y recadre l'icône, pour
+    # qu'une armure (cadre 2 × 3 cases, presque vide en haut et en bas) remplisse son emplacement carré.
+    boites = {}
+    for k, im in ims.items():
+        b = im.split()[3].point(lambda a: 255 if a > 20 else 0).getbbox() or (0, 0, im.width, im.height)
+        boites[k] = [b[0], b[1], b[2] - b[0], b[3] - b[1]]
     with open(os.path.join(OUT, 'objets.json'), 'w') as f:
-        json.dump({'taille': [W, H], 'cadres': dict(sorted(cadres.items()))}, f, separators=(',', ':'))
+        json.dump({'taille': [W, H], 'cadres': dict(sorted(cadres.items())), 'boites': dict(sorted(boites.items()))},
+                  f, separators=(',', ':'))
         f.write('\n')
     print(f'atlas {W}×{H}, {len(cadres)} icônes, {os.path.getsize(path)} octets', flush=True)
     return path, cadres

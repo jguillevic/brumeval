@@ -9,20 +9,44 @@ import { prerenduMeta } from './prerendu.js';
 import { urlOf } from './textures.js';
 
 const FACE = 6 * 16; // ligne 6 (face caméra), colonne 0 (attente)
-const ZOOM = 2; // agrandissement entier : au-delà, l'image (environ 45 × 63 px) devient floue ou trop grosse
+const ZOOM = 2; // l'image fait environ 45 × 63 px : au-delà, floue et trop grosse
 const toiles = new Map(); // classe -> canvas | null (en cours ou échec)
 
 function decoupe(cls, img) {
   const f = prerenduMeta(cls)?.frames?.[FACE];
   if (!f) return null;
   const [x, y, w, h] = f;
+  // Agrandi une fois pour toutes à la résolution de l'écran, en lissé (interpolation de qualité), puis un peu
+  // renforcé : ni pixels en escalier ni flou de l'agrandissement par le navigateur.
+  const k = ZOOM * Math.min(3, Math.max(1, window.devicePixelRatio || 1));
   const c = document.createElement('canvas');
   c.className = 'mq-perso';
-  c.width = w; c.height = h;
+  c.width = Math.round(w * k); c.height = Math.round(h * k);
   c.style.width = `${w * ZOOM}px`; c.style.height = `${h * ZOOM}px`;
   c.setAttribute('aria-hidden', 'true');
-  c.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h);
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, x, y, w, h, 0, 0, c.width, c.height);
+  try { renforcer(g, c.width, c.height, 0.5); } catch { /* canvas illisible : tel quel */ }
   return c;
+}
+
+// Masque flou (accentuation) : couleur + a × (couleur − moyenne des 4 voisins), sur les pixels opaques ; l'alpha
+// ne bouge pas (contours de la silhouette intacts).
+function renforcer(g, w, h, a) {
+  const im = g.getImageData(0, 0, w, h);
+  const s = im.data, d = new Uint8ClampedArray(s);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = (y * w + x) * 4;
+    if (s[i + 3] < 128) continue;
+    for (let ch = 0; ch < 3; ch++) {
+      const m = (s[i - 4 + ch] + s[i + 4 + ch] + s[i - w * 4 + ch] + s[i + w * 4 + ch]) / 4;
+      d[i + ch] = s[i + ch] + a * (s[i + ch] - m);
+    }
+  }
+  im.data.set(d);
+  g.putImageData(im, 0, 0);
 }
 
 // Met le canvas de sa classe dans chaque mannequin qui l'attend (un seul à la fois : le canvas est déplacé).

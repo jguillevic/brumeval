@@ -84,7 +84,7 @@ export function mannequinHtml(char, stats, opts = {}) {
     const it = id && ITEMS[id];
     return `<button type="button" class="mq-slot${it ? ' plein' : ''}${opts.sel === slot ? ' sel' : ''}" data-slot="${slot}"${it ? ` data-id="${id}"${attrRarete(id, eq[slot])}` : ''}`
       + ` style="grid-area:${slot}" title="${esc(e.nom)}${it ? ` : ${esc(it.name)}` : ' (vide)'}">`
-      + `<span class="ico">${it ? iconeObjet(id) : SLOT_ICONS[slot]}</span></button>`;
+      + `<span class="ico">${it ? iconeObjet(id, true) : SLOT_ICONS[slot]}</span></button>`;
   }).join('');
   const w = stats.weapon;
   const tir = stats.ranged ? ` · tir ${fmtMod(stats.ranged.attack)}` : '';
