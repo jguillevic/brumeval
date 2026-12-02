@@ -4,6 +4,7 @@
 // ou une pile du sac vers le marchand (vente d'une unité).
 // Le serveur fait autorité (or, stock, distance, horaires) ; il envoie { t: 'shop' } à l'ouverture et à chaque échange.
 import { ITEMS } from '../shared/rules.js';
+import { attrRarete } from '../shared/raretes.js';
 import { iconeObjet } from './icones-objets.js';
 import { gabaritTexte, grilleHtml, jaugeHtml } from './ui-sac.js';
 import { disposition, refusAjout } from '../shared/inventaire.js';
@@ -22,7 +23,7 @@ export function createShopUi({ net, game, $ }) {
     if (sel && (sel.side === 'buy' ? !s.stock[sel.id] : !(c.inventory[sel.id] > 0))) game.shopSel = null;
     // Pile vendue jusqu'au bout : on garde l'objet choisi, sur une autre pile s'il en reste.
     else if (sel?.side === 'sell' && disposition(c)[sel.i]?.id !== sel.id) sel.i = disposition(c).findIndex((e) => e.id === sel.id);
-    const cell = (side, id, n, price, no) => `<button type="button" class="cell${no ? ' no' : ''}${game.shopSel?.side === side && game.shopSel.id === id ? ' sel' : ''}" data-${side}="${id}" data-fiche="${id}" title="${esc(nameOf(id))}${price != null ? ` — ${price} po` : ''}">${iconeObjet(id)}${price != null ? `<span class="pr">${price}</span>` : ''}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`;
+    const cell = (side, id, n, price, no) => `<button type="button" class="cell${no ? ' no' : ''}${game.shopSel?.side === side && game.shopSel.id === id ? ' sel' : ''}" data-${side}="${id}" data-fiche="${id}"${attrRarete(id)} title="${esc(nameOf(id))}${price != null ? ` — ${price} po` : ''}">${iconeObjet(id)}${price != null ? `<span class="pr">${price}</span>` : ''}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`;
     const empty = (k) => Array.from({ length: k }, () => '<div class="cell empty"></div>');
     const fill = (cells, min) => [...cells, ...empty(Math.max(0, min - cells.length))].join('');
     const theirs = Object.entries(s.stock).map(([id, { n, price }]) => cell('buy', id, n, price, price > c.gold));
@@ -34,10 +35,10 @@ export function createShopUi({ net, game, $ }) {
         const price = s.stock[cur.id].price, short = price > c.gold;
         // Le sac doit pouvoir le recevoir (place, poids, l'or payé en moins) : le serveur refusera sinon.
         const full = !short && refusAjout({ ...c, gold: c.gold - price }, cur.id);
-        detail = `<div class="detail">${iconeObjet(cur.id)}<div><b>${esc(it?.name ?? cur.id)} — ${price} po</b><small class="gab">${gabaritTexte(cur.id)}</small><small>${esc(it?.desc ?? '')}</small>${short ? `<small class="short">Il vous manque ${price - c.gold} po.</small>` : ''}${full ? `<small class="short">${esc(full)}</small>` : ''}</div><button type="button" class="use do-buy"${short || full ? ' disabled' : ''}>Acheter</button></div>`;
+        detail = `<div class="detail"${attrRarete(cur.id)}>${iconeObjet(cur.id)}<div><b>${esc(it?.name ?? cur.id)} — ${price} po</b><small class="gab">${gabaritTexte(cur.id)}</small><small>${esc(it?.desc ?? '')}</small>${short ? `<small class="short">Il vous manque ${price - c.gold} po.</small>` : ''}${full ? `<small class="short">${esc(full)}</small>` : ''}</div><button type="button" class="use do-buy"${short || full ? ' disabled' : ''}>Acheter</button></div>`;
       } else {
         const offer = s.sell?.[cur.id];
-        detail = `<div class="detail">${iconeObjet(cur.id)}<div><b>${esc(it?.name ?? cur.id)}${offer?.price ? ` — ${offer.price} po` : ''}</b><small class="gab">${gabaritTexte(cur.id)}</small><small>${esc(offer?.no ?? it?.desc ?? '')}</small></div><button type="button" class="use do-sell"${offer?.price ? '' : ' disabled'}>Vendre</button></div>`;
+        detail = `<div class="detail"${attrRarete(cur.id)}>${iconeObjet(cur.id)}<div><b>${esc(it?.name ?? cur.id)}${offer?.price ? ` — ${offer.price} po` : ''}</b><small class="gab">${gabaritTexte(cur.id)}</small><small>${esc(offer?.no ?? it?.desc ?? '')}</small></div><button type="button" class="use do-sell"${offer?.price ? '' : ' disabled'}>Vendre</button></div>`;
       }
     }
     box().innerHTML = `<div class="bag-head"><b>Commerce</b><span class="gold" title="Vos pièces d'or">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="close">Fermer</button></div>

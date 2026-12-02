@@ -15,6 +15,7 @@
 import { ITEMS, fmtMod } from '../shared/rules.js';
 import { SAC_H, SAC_L, besace, deplacer, dims, disposition, encombrement, gabarit, livres, placeLibre } from '../shared/inventaire.js';
 import { EMPLACEMENTS, apercuTexte, emplacementsPossibles, refusEquiper } from '../shared/equipement.js';
+import { attrRarete, rangRarete, rarete } from '../shared/raretes.js';
 import { SLOT_ICONS } from './icons.js';
 import { aRendu, iconeObjet } from './icones-objets.js';
 import { persoHtml } from './ui-perso.js';
@@ -43,7 +44,7 @@ export function grilleHtml(char, opts = {}) {
     const { w, h } = dims(e);
     const price = opts.price?.(e.id);
     const no = opts.no?.(e.id);
-    return `<button type="button" class="pile${opts.sel === i ? ' sel' : ''}${no ? ' no' : ''}" data-pile="${i}" data-id="${e.id}"`
+    return `<button type="button" class="pile${opts.sel === i ? ' sel' : ''}${no ? ' no' : ''}" data-pile="${i}" data-id="${e.id}"${attrRarete(e.id)}`
       + ` style="grid-area:${e.y + 1}/${e.x + 1}/span ${h}/span ${w}" title="${esc(nameOf(e.id))}${price != null ? ` — ${price} po` : ''}">`
       + `${grandeIcone(e.id, e.rot)}${price != null ? `<span class="pr">${price}</span>` : ''}${e.n > 1 ? `<span class="n">${e.n}</span>` : ''}</button>`;
   });
@@ -79,7 +80,7 @@ export function mannequinHtml(char, stats, opts = {}) {
   const slots = Object.entries(EMPLACEMENTS).map(([slot, e]) => {
     const id = eq[slot]?.id;
     const it = id && ITEMS[id];
-    return `<button type="button" class="mq-slot${it ? ' plein' : ''}${opts.sel === slot ? ' sel' : ''}" data-slot="${slot}"${it ? ` data-id="${id}"` : ''}`
+    return `<button type="button" class="mq-slot${it ? ' plein' : ''}${opts.sel === slot ? ' sel' : ''}" data-slot="${slot}"${it ? ` data-id="${id}"${attrRarete(id, eq[slot])}` : ''}`
       + ` style="grid-area:${slot}" title="${esc(e.nom)}${it ? ` : ${esc(it.name)}` : ' (vide)'}">`
       + `<span class="ico">${it ? iconeObjet(id) : SLOT_ICONS[slot]}</span></button>`;
   }).join('');
@@ -156,6 +157,7 @@ export function installBagDrag({ net, game, onSelectCell, onEnd }) {
     const { w, h } = ghostSize();
     d.ghost.style.width = `${w * d.cell}px`;
     d.ghost.style.height = `${h * d.cell}px`;
+    if (rangRarete(d.id)) { d.ghost.dataset.rar = rarete(d.id); d.ghost.dataset.rang = rangRarete(d.id); }
     d.ghost.innerHTML = grandeIcone(d.id, d.rot) + (d.n > 1 ? `<span class="n">${d.n}</span>` : '');
   }
 
@@ -250,7 +252,7 @@ export function installBagDrag({ net, game, onSelectCell, onEnd }) {
     else if (t.kind !== 'slot' && was.from !== 'slot') sonObjet('poser', was.id); // équiper et ôter sonnent à la réponse du serveur
     const at = t.kind === 'sac' ? { x: t.x, y: t.y, rot: was.rot } : null;
     if (was.from === 'sac' && t.kind === 'sac') {
-      if (t.ok) net.send({ t: 'bagMove', i: was.i, ...at });
+      if (t.ok) net.send({ t: 'bagMove', i: was.i, item: was.id, ...at });
     } else if (was.from === 'sac' && t.kind === 'slot') {
       // Même refusé, l'ordre part : le serveur explique le refus dans le journal.
       annoncerEquipement('equiper', was.id);
