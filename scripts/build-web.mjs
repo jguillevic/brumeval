@@ -21,7 +21,7 @@ await build({
 const assets = join(out, 'assets');
 const python = process.env.PYTHON ?? 'python3';
 const renamed = execFileSync(python, ['scripts/webp.py', assets], { encoding: 'utf8' })
-  .trim().split('\n').filter(Boolean).map((l) => l.split(' '));
+  .trim().split(/\r?\n/).filter(Boolean).map((l) => l.split(' ')); // \r : Python sous Windows
 const texts = [join(out, 'index.html'), ...readdirSync(assets).filter((f) => /\.(js|css)$/.test(f)).map((f) => join(assets, f))];
 for (const file of texts) {
   let s = readFileSync(file, 'utf8');
@@ -33,9 +33,10 @@ const html = readFileSync(join(out, 'index.html'), 'utf8').replace('<title>Brume
 
 // Service worker : version = empreinte de la page et des noms (hachés) des fichiers. La page porte cette version
 // (<meta name="brumeval-version">) : le service worker ne range dans son cache que la page de sa propre version.
-// Installation : la page, le JS, le CSS et les polices ; textures et sons viennent à la demande (voir sw-template.js).
+// Installation : la page, le JS, le CSS, les polices, les ambiances et les bruitages (quelques centaines de Ko, pour que le
+// jeu hors ligne ne soit jamais muet) ; textures et musiques viennent à la demande (voir sw-template.js).
 const all = readdirSync(assets).sort().map((f) => `assets/${f}`);
-const list = all.filter((f) => /\.(js|css|woff2)$/.test(f));
+const list = all.filter((f) => /\.(js|css|woff2)$/.test(f) || /\/(amb|sfx|pas)-[^/]+\.mp3$/.test(f));
 const version = createHash('sha1').update(html).update(all.join('\n')).digest('hex').slice(0, 12);
 writeFileSync(join(out, 'index.html'), html.replace('<head>', `<head>\n    <meta name="brumeval-version" content="${version}">`));
 const sw = readFileSync('scripts/sw-template.js', 'utf8')

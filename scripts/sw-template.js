@@ -3,7 +3,7 @@
 //  - fichiers à empreinte de Vite (assets/nom-<hash>.ext) : cache d'abord (leur contenu ne change jamais) ;
 //  - la page (index.html) : réseau d'abord, avec repli sur la dernière version en cache (jeu solo hors ligne) ;
 //  - tout le reste (PeerJS et sa mise en relation, serveur WebSocket…) n'est pas touché.
-// À l'installation : la page, le JS, le CSS et les polices (ASSETS). Les textures et les sons sont mis en cache à la demande
+// À l'installation : la page, le JS, le CSS, les polices et les bruitages (ASSETS). Les textures et les musiques sont mis en cache à la demande
 // (cache d'abord) ; la page y ajoute les textures du démarrage par un message { precache: [urls] }. Le jeu solo reste
 // donc jouable hors ligne pour tout ce qui a déjà été joué.
 // Une nouvelle version n'écrase pas un onglet ouvert : elle ne bascule d'elle-même qu'à la toute première installation ;
