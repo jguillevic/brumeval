@@ -9,6 +9,7 @@ import { prerenduMeta } from './prerendu.js';
 import { urlOf } from './textures.js';
 
 const FACE = 6 * 16; // ligne 6 (face caméra), colonne 0 (attente)
+const ZOOM = 2; // agrandissement entier : au-delà, l'image (environ 45 × 63 px) devient floue ou trop grosse
 const toiles = new Map(); // classe -> canvas | null (en cours ou échec)
 
 function decoupe(cls, img) {
@@ -18,6 +19,7 @@ function decoupe(cls, img) {
   const c = document.createElement('canvas');
   c.className = 'mq-perso';
   c.width = w; c.height = h;
+  c.style.width = `${w * ZOOM}px`; c.style.height = `${h * ZOOM}px`;
   c.setAttribute('aria-hidden', 'true');
   c.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h);
   return c;
