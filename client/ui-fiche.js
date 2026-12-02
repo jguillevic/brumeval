@@ -20,7 +20,8 @@ export function impactHtml(im) {
 export function ficheHtml(f, opts = {}) {
   const dl = f.lignes.length ? `<dl class="fiche">${f.lignes.map(([k, v]) => tag('dt', null, k) + tag('dd', null, v)).join('')}</dl>` : '';
   return (opts.titre === false ? '' : tag('b', null, f.titre)) + tag('span', 'sous', f.sous)
-    + (f.rarete && RARETES.indexOf(f.rarete) > 0 ? tag('span', 'rar', nomRarete(f.rarete)) : '') + dl
+    + (f.rarete && RARETES.indexOf(f.rarete) > 0
+      ? `<span class="rar" data-rar="${f.rarete}" data-rang="${RARETES.indexOf(f.rarete)}">${esc(nomRarete(f.rarete))}</span>` : '') + dl
     + (f.effet ? tag('p', 'effet', f.effet) : '')
     + (f.impact ? impactHtml(f.impact) : f.compare ? tag('p', 'compare', f.compare) : '')
     + f.alertes.map((a) => tag('p', 'alerte', a)).join('')

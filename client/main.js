@@ -783,7 +783,7 @@ function itemDetail(id, buttons = '', slot = null) {
   const titre = f?.titre ?? ITEMS[id]?.name ?? LORE_ITEMS[id]?.title ?? id;
   const corps = f ? ficheHtml(f, { titre: false }) : `<span class="sous">${gabaritTexte(id)}</span>`;
   const fermer = TOUCH ? '<button type="button" class="close close-x d-fermer" data-desel title="Fermer" aria-label="Fermer">×</button>' : '';
-  return `<div class="detail fiche-detail"><div class="d-tete">${iconeObjet(id)}<b>${titre.replace(/</g, '&lt;')}</b>${fermer}</div>`
+  return `<div class="detail fiche-detail"${attrRarete(id)}><div class="d-tete">${iconeObjet(id)}<b>${titre.replace(/</g, '&lt;')}</b>${fermer}</div>`
     + `<div class="d-fiche">${corps}</div>${buttons ? `<div class="d-actions">${buttons}</div>` : ''}</div>`;
 }
 let bagDrag = null, bagEnAttente = false;
