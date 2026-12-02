@@ -76,7 +76,6 @@ Code : `client/online/`, `shared/online.js`, `client/local-net.js`. Tests : `tes
 ## À faire ensuite
 Priorité au téléphone : performances d’abord, puis interface.
 
-- **Icônes d’objets rendues** : faut-il interdire le quart de tour des arcs dans le sac (ils restent verticaux) ? Question posée au joueur, sans réponse.
 
 - **Optimisation, priorité : saccades EN MARCHANT sur téléphone** (constaté par le joueur ; à confirmer après le lot 1). Cause probable : premier téléversement GPU des grandes images (17-24 ms par planche/intérieur mesurés en WebGL logiciel) et libération/rechargement des textures en mémoire limitée. Toutes les mesures jusqu'ici sont sans GPU (Canvas et SwiftShader) : **profiler sur le vrai téléphone** (Android : `chrome://inspect` depuis le PC en USB ; iPhone : Safari Web Inspector depuis un Mac). Pistes par gain/effort :
   1. ~~planches serrées~~, ~~préchargement, libération retardée~~, ~~ombres en demi-résolution~~ et ~~bâtiments rognés~~ : faits (voir « Fait », décembre 2026) ;
