@@ -288,7 +288,7 @@ def mat_fer_forge(name='fer_forge'):
 def epee_longue():
     """Épée longue, pointe en haut : lame à gouttière et tranchants affûtés, garde droite à quillons tombants,
     fusée gainée de cuir ligaturée de cordelette, pommeau en roue."""
-    acier, fer = mat_acier_photo(), mat_fer_forge()
+    acier, fer = mat_lame(), mat_fer_forge()
     cuir = mat_cuir('cuir_fusee', (0.12, 0.075, 0.05), bandes=55.0)
     cordon = mat_plat('cordelette', (0.20, 0.15, 0.10), 0.85)
     rnd = random.Random(11)
@@ -951,94 +951,6 @@ def mat_laine(name, base, taches=None, fibre=1.0, couche=False):
     return t.m
 
 
-TEX = os.path.join(HERE, 'textures')
-
-
-def scan(t, nom, echelle=1.0, normale=1.0):
-    """Matière photographiée (Poly Haven, CC0, tools/blender/textures/<nom>_*_1k.jpg) plaquée en projection cubique
-    sur la position : renvoie (couleur, rugosité, occlusion) ; la carte de normales est branchée sur le BSDF."""
-    vec = t.n('ShaderNodeMapping')
-    t.link(t.geo.outputs['Position'], vec.inputs['Vector'])
-    vec.inputs['Scale'].default_value = (echelle, echelle, echelle)
-
-    def img(suffixe, couleur=False):
-        f = next((x for x in sorted(os.listdir(TEX)) if x.startswith(nom + '_' + suffixe)), None)
-        if f is None:
-            return None
-        im = bpy.data.images.get(f) or bpy.data.images.load(os.path.join(TEX, f))
-        if not couleur:
-            im.colorspace_settings.name = 'Non-Color'
-        n = t.n('ShaderNodeTexImage', projection='BOX', extension='REPEAT', interpolation='Cubic')
-        n.projection_blend = 0.3
-        n.image = im
-        t.link(vec.outputs[0], n.inputs['Vector'])
-        return n.outputs['Color']
-    col = img('diff', True) or img('albedo', True)
-    rough, ao, nor = img('rough'), img('ao'), img('nor_gl')
-    if nor is not None and normale:
-        nm = t.n('ShaderNodeNormalMap')
-        nm.inputs['Strength'].default_value = normale
-        t.link(nor, nm.inputs['Color'])
-        t.link(nm.outputs['Normal'], t.bsdf.inputs['Normal'])
-    return col, rough, ao
-
-
-def teinter(t, col, teinte, ao=None, gain=1.0):
-    """Ramène la photo à la palette du jeu : luminance de la photo × teinte (terreuse, sombre), creux de l'AO."""
-    bw = t.n('ShaderNodeRGBToBW')
-    t.link(col, bw.inputs[0])
-    lum = t.math('MULTIPLY', bw.outputs[0], gain)
-    m = t.n('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY')
-    m.inputs[0].default_value = 1.0
-    t.link(t.comb(lum, lum, lum), m.inputs[6])
-    m.inputs[7].default_value = (*teinte, 1)
-    out = t.mix(0.35, m.outputs[2], col)   # garde un peu de la couleur vraie de la photo
-    if ao is not None:
-        mm = t.n('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY')
-        mm.inputs[0].default_value = 1.0
-        t.link(out, mm.inputs[6])
-        t.link(ao, mm.inputs[7])
-        out = mm.outputs[2]
-    return out
-
-
-def mat_cuir_photo(name, teinte=(0.55, 0.36, 0.2), echelle=2.2):
-    """Cuir photographié (« brown_leather ») : grain, plis et éraflures réels, ciré, creux sombres."""
-    t = _NT(name)
-    col, rough, ao = scan(t, 'brown_leather', echelle, 1.2)
-    col = patine(t, teinter(t, col, teinte, ao, 1.1), 0.6, 0.3, tuple(min(1, c * 0.9) for c in teinte))
-    t.out(col, rough if rough is not None else 0.6)
-    t.bsdf.inputs['Coat Weight'].default_value = 0.15
-    t.bsdf.inputs['Coat Roughness'].default_value = 0.5
-    return t.m
-
-
-def mat_laine_photo(name, teinte=(0.3, 0.24, 0.17), echelle=3.0):
-    """Drap de laine photographié (« caban ») : vraie trame feutrée, bouloches, creux sombres."""
-    t = _NT(name)
-    col, rough, ao = scan(t, 'caban', echelle, 1.0)
-    col = patine(t, teinter(t, col, teinte, ao, 1.4), 0.7, 0.2, tuple(min(1, c * 1.6) for c in teinte))
-    t.out(col, 0.95)
-    t.bsdf.inputs['Sheen Weight'].default_value = 0.2
-    return t.m
-
-
-def mat_acier_photo(name='acier_photo', echelle=1.6):
-    """Acier de lame sur photo (« metal_plate » pour les rayures et le terni, « rust_coarse_01 » pour la rouille)."""
-    t = _NT(name)
-    col, rough, _ = scan(t, 'metal_plate', echelle, 0.25)
-    rcol, _, _ = scan(t, 'rust_coarse_01', echelle * 0.7, 0)
-    bw = t.n('ShaderNodeRGBToBW')
-    t.link(col, bw.inputs[0])
-    acier = t.ramp(bw.outputs[0], [(0.1, (0.38, 0.38, 0.39)), (0.6, (0.78, 0.78, 0.79))])
-    rouille = t.math('MULTIPLY', t.math('GREATER_THAN', t.noise(None, 5.0, 5.0, 0.65).outputs[0], 0.6),
-                     t.noise(None, 30.0, 3.0).outputs[0])
-    acier = t.mix(t.math('MULTIPLY', rouille, 1.2), acier, rcol)
-    t.out(acier, t.math('ADD', t.math('MULTIPLY', rough, 0.6), t.math('MULTIPLY', rouille, 0.6)) if rough is not None else 0.35)
-    t.bsdf.inputs['Metallic'].default_value = 0.75
-    return t.m
-
-
 def mat_cuir_bouilli(name, base=(0.30, 0.17, 0.08)):
     """Cuir bouilli : brun marbré, éraflures plus claires, ciré (léger vernis)."""
     t = _NT(name)
@@ -1315,7 +1227,7 @@ def _pourpoint(name, cuir, rivets=False):
 
 
 def armure_cuir():
-    return _pourpoint('armure_cuir', mat_cuir_photo('cuir_bouilli', (0.5, 0.3, 0.15)))
+    return _pourpoint('armure_cuir', mat_cuir_bouilli('cuir_bouilli', (0.16, 0.085, 0.04)))
 
 
 def cuir_cloute():
@@ -1395,7 +1307,7 @@ def chaperon():
 
 def cape():
     """Cape de voyage en bure doublée, jetée par terre : grand drapé, fibule de bronze au col."""
-    bure = mat_laine_photo('bure', (0.3, 0.24, 0.17))
+    bure = mat_laine('bure', (0.08, 0.058, 0.04), couche=True)
     demi = [(0.0, 1.5), (0.22, 1.54), (0.5, 1.42), (0.78, 0.9), (0.98, 0.24), (0.9, 0.02), (0.5, -0.1), (0.0, -0.12)]
     ob = etoffe('cape', miroir(demi), bure, raideur=8.0, masse=0.3, retrait=0.03, froisse=0.05, seed=4)
     p = dessus(ob, 0.0, 1.38, 0.0)
