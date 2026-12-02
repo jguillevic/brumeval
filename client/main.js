@@ -34,6 +34,8 @@ import { attrRarete } from '../shared/raretes.js';
 import { ficheObjet } from '../shared/fiche-objet.js';
 import { catalogKeys, urlOf, warm } from './textures.js';
 import { createMapPanel } from './carte.js';
+import { boutonFermer, boutonFermerHtml } from './ui-fermer.js';
+import { createPanneaux } from './panneaux.js';
 
 const $ = (s) => document.querySelector(s);
 // Typographie française : espaces insécables avant « ; : ! ? » et à l'intérieur des guillemets.
@@ -46,8 +48,15 @@ const el = (tag, props = {}, ...children) => {
 
 // Mode solo (démo jouable hors ligne : le serveur tourne dans la page).
 const SOLO = import.meta.env.MODE === 'solo';
+// Icônes des boutons d'une sauvegarde (accueil) : corbeille et flèche vers le bas, au trait, couleur du texte.
+// La croix n'y sert plus : elle est réservée au bouton « Fermer » (client/ui-fermer.js).
+const ICO_SUPPRIMER = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.8 9h6.4l.8-9M6.7 7v4.5M9.3 7v4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICO_EXPORTER = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8M4.5 7.5L8 11l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const TOUCH = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
 if (TOUCH) document.body.classList.add('touch');
+// Registre des panneaux (client/panneaux.js) : Échap, panneaux de gauche exclusifs, ce qui se ferme quand on agit.
+// Rempli plus bas (« registre des panneaux »), une fois tous les panneaux créés.
+const panneaux = createPanneaux();
 
 // ------------------------------------------------------------------ réseau
 const net = {
@@ -370,14 +379,14 @@ async function setupSoloLobby() {
           el('b', { textContent: x.name }),
           el('span', { textContent: `${CLASSES[x.cls]?.name ?? ''} ${SPECIES[x.species]?.name?.toLowerCase() ?? ''}, niveau ${x.level}` }),
           el('small', { textContent: `Dernière partie : ${when(x.updated)}` })));
-      const del = el('button', { type: 'button', className: 'save-del', title: `Supprimer ${x.name}`, ariaLabel: `Supprimer ${x.name}`, textContent: '✕' });
+      const del = el('button', { type: 'button', className: 'save-del', title: `Supprimer ${x.name}`, ariaLabel: `Supprimer ${x.name}`, innerHTML: ICO_SUPPRIMER });
       del.addEventListener('click', (e) => {
         e.stopPropagation();
         if (!confirm(`Supprimer ${x.name}, niveau ${x.level}, et sa partie ? C'est définitif.`)) return;
         saves.remove(x.id);
         render();
       });
-      const exp = el('button', { type: 'button', className: 'save-exp', title: `Exporter ${x.name} dans un fichier`, ariaLabel: `Exporter ${x.name}`, textContent: '⇩' });
+      const exp = el('button', { type: 'button', className: 'save-exp', title: `Exporter ${x.name} dans un fichier`, ariaLabel: `Exporter ${x.name}`, innerHTML: ICO_EXPORTER });
       exp.addEventListener('click', (e) => { e.stopPropagation(); exportSave(x); });
       card.append(exp, del);
       const pick = () => { saves.select(x.id); render(); };
@@ -485,7 +494,7 @@ net.handlers.welcome = async () => {
     onShown: () => showGame(),
     onBuildProgress: (k) => loading.progress(0.8 + 0.2 * k),
     // Un clic reprend la main sur le clavier : le serveur oublie la direction en cours.
-    onClickGround: (x, y) => { closePanels(); keyboard.forget(); net.send({ t: 'move', x, y }); say('move'); },
+    onClickGround: (x, y) => { panneaux.fermerJeu(); keyboard.forget(); net.send({ t: 'move', x, y }); say('move'); },
     onClickMonster: (id) => { keyboard.forget(); net.send({ t: 'target', id }); say('attack'); },
     onHover: (info, cx, cy) => showTip(info, cx, cy),
     onClickLoot: (id) => { keyboard.forget(); net.send({ t: 'pickup', id }); },
@@ -494,7 +503,7 @@ net.handlers.welcome = async () => {
     onThunder: () => audio.sfx('tonnerre'),
     onClickLore: (id) => { keyboard.forget(); net.send({ t: 'read', id }); },
     // Porte : on y va, puis on passe dans l'autre zone (intérieur ou dehors), comme dans Baldur's Gate.
-    onClickDoor: (id) => { closePanels(); keyboard.forget(); net.send({ t: 'door', id }); },
+    onClickDoor: (id) => { panneaux.fermerJeu(); keyboard.forget(); net.send({ t: 'door', id }); },
   });
   if (game.myId) game.scene.setMyId(game.myId, game.self?.name);
   if (SOLO && game.mode === 'solo') startFog();
@@ -590,7 +599,7 @@ net.handlers.container = (m) => {
 const shopUi = createShopUi({ net, game, $ });
 net.handlers.shop = (m) => { if (!m.closed && game.loot) closeLoot(true); shopUi.onMessage(m); };
 // Porte franchie : fondu au noir, la nouvelle zone apparaît (le serveur n'envoie plus que ce qui s'y trouve).
-net.handlers.area = () => { closePanels(); game.scene?.enterArea(); };
+net.handlers.area = () => { panneaux.fermerJeu(); game.scene?.enterArea(); };
 net.handlers.reading = (m) => { if (m.isNew) audio.sfx('fragment'); openReading(m); };
 net.handlers.log = (m) => {
   addLog(m.text, m.kind, !m.fx);
@@ -782,7 +791,7 @@ function itemDetail(id, buttons = '', slot = null) {
   const f = ficheObjet(id, game.self, slot);
   const titre = f?.titre ?? ITEMS[id]?.name ?? LORE_ITEMS[id]?.title ?? id;
   const corps = f ? ficheHtml(f, { titre: false }) : `<span class="sous">${gabaritTexte(id)}</span>`;
-  const fermer = TOUCH ? '<button type="button" class="close close-x d-fermer" data-desel title="Fermer" aria-label="Fermer">×</button>' : '';
+  const fermer = TOUCH ? boutonFermerHtml({ classe: 'd-fermer', data: 'desel', titre: 'Fermer la fiche de l’objet', label: 'Fermer la fiche de l’objet' }) : '';
   return `<div class="detail fiche-detail"${attrRarete(id)}><div class="d-tete">${iconeObjet(id)}<b>${titre.replace(/</g, '&lt;')}</b>${fermer}</div>`
     + `<div class="d-fiche">${corps}</div>${buttons ? `<div class="d-actions">${buttons}</div>` : ''}</div>`;
 }
@@ -831,7 +840,7 @@ function renderBag() {
   ].join('');
   const detail = id ? itemDetail(id, buttons, sel.slot ?? null)
     : `<div class="detail hint">${TOUCH ? 'Touchez un objet pour le choisir, puis une case vide pour l’y poser, ou un emplacement du mannequin pour l’équiper.' : 'Clic droit sur un objet : l’équiper, le boire ou le lire (sur le mannequin : le ranger). Double-clic : équiper ou retirer. Glissez un objet pour le déplacer (clic droit ou R pendant le glissement : le tourner).'}</div>`;
-  $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or (50 pièces pèsent une livre)">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button><button type="button" class="close close-x" title="Fermer (Échap)" aria-label="Fermer">×</button></div>
+  $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or (50 pièces pèsent une livre)">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button>${boutonFermerHtml()}</div>
     <div class="bag-corps"><div class="bag-mq">${mannequinHtml(c, game.stats, { sel: sel?.slot, porter: pile ? id : null })}</div>
     <div class="bag-sac">${grilleHtml(c, { sel: sel?.besace || sel?.slot ? null : sel?.i })}${jaugeHtml(c)}${besaceHtml(c, sel?.besace)}${detail}</div></div>
     <p class="warn-death">À votre mort, l'or et le contenu du sac tombent dans votre dépouille. La besace et l'équipement porté restent sur vous.</p>`;
@@ -848,7 +857,7 @@ function renderBag() {
 function toggleBag() {
   const open = $('#bag').classList.toggle('hidden') === false;
   $('#bag-toggle').classList.toggle('on', open);
-  if (open) { $('#sheet').classList.add('hidden'); $('#sheet-toggle').classList.remove('on'); }
+  if (open) panneaux.ouvrirLateral('sac');
   renderBag();
 }
 $('#bag-toggle').addEventListener('click', toggleBag);
@@ -869,7 +878,7 @@ bagDrag = installBagDrag({
 });
 $('#bag').addEventListener('click', (e) => {
   if (e.target.closest('[data-desel]')) { game.bagSel = null; return renderBag(); }
-  if (e.target.closest('.close')) return toggleBag();
+  if (e.target.closest('.fermer')) return toggleBag();
   if (e.target.closest('[data-sort]')) return net.send({ t: 'bagSort' });
   const rd = e.target.closest('[data-read]');
   if (rd) return net.send({ t: 'readItem', item: rd.dataset.read });
@@ -966,14 +975,14 @@ function layoutHud() {
 }
 addEventListener('resize', layoutHud);
 function toggleSheet() {
-  $('#bag').classList.add('hidden'); $('#bag-toggle').classList.remove('on');
-  $('#sheet').classList.toggle('hidden');
-  $('#sheet-toggle').classList.toggle('on', !$('#sheet').classList.contains('hidden'));
+  const open = $('#sheet').classList.toggle('hidden') === false;
+  $('#sheet-toggle').classList.toggle('on', open);
+  if (open) panneaux.ouvrirLateral('fiche');
   renderSheet();
 }
 $('#sheet-toggle').addEventListener('click', toggleSheet);
 $('#h-medal').addEventListener('click', toggleSheet);
-$('#sheet').addEventListener('click', (e) => { if (e.target.closest('.close')) toggleSheet(); });
+$('#sheet').addEventListener('click', (e) => { if (e.target.closest('.fermer')) toggleSheet(); });
 $('#log-toggle').addEventListener('click', () => {
   const open = $('#log').classList.toggle('open');
   $('#log-toggle').classList.toggle('on', open);
@@ -1055,14 +1064,15 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'm' || e.key === 'M') $('#sound-toggle').click();
   if (e.key === 'j' || e.key === 'J') $('#log-toggle').click();
   if (e.key === 'l' || e.key === 'L') toggleMap();
+  // Échap : la montée de niveau se ferme seule, avant tout le reste (elle remet à plus tard).
+  if (e.key === 'Escape' && panneaux.echapPrioritaire()) return;
   if (e.key === 'Escape' && game.scene?.aim) { game.scene.cancelAim(); return; } // visée d'un sort de zone
   if (e.key === 'Escape') {
     // Dialogue obligatoire : Échap ne ferme rien et n'ouvre pas le menu, il rappelle seulement qu'il faut répondre.
     if (game.dlgLocked && !$('#dialogue').classList.contains('hidden')) { net.handlers.dlgLocked(); return; }
     // Échap : ferme d'abord ce qui est ouvert (menu, panneaux, dialogue), sinon ouvre le menu.
     game.allyTarget = null; game.scene?.clearTarget();
-    if (menuOpen()) setMenu(false);
-    else if (!closeAllPanels()) setMenu(true);
+    if (!panneaux.echap()) setMenu(true);
   }
 });
 
@@ -1081,11 +1091,11 @@ $('#reveal-btn').addEventListener('click', () => {
 });
 
 // Déplacement au clavier (ZQSD / WASD / flèches), sauf pendant une saisie ou sous un panneau modal
-// (élément [data-modal] visible). Se mettre en marche ferme le dialogue ou l'écrit ouvert et lâche la cible.
+// (panneau modal du registre ouvert). Se mettre en marche ferme le dialogue ou l'écrit ouvert et lâche la cible.
 const keyboard = installKeyboardMove({
   send: (msg) => net.send(msg),
-  enabled: () => game.started && !document.querySelector('[data-modal]:not(.hidden)'),
-  onStart: () => { closePanels(); game.scene?.clearTarget(); },
+  enabled: () => game.started && !panneaux.modalOuvert(),
+  onStart: () => { panneaux.fermerJeu(); game.scene?.clearTarget(); },
 });
 installJoystick($('#joystick'), (dirs) => keyboard.setStick(dirs));
 
@@ -1102,27 +1112,6 @@ $('#toggles').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (b && b.id !== 'sound-toggle') setMenu(false);
 });
-// Ferme les panneaux, dialogues et écrits ouverts ; renvoie true s'il y en avait un.
-function closeAllPanels() {
-  let closed = false;
-  if (game.loot) { closeLoot(true); closed = true; }
-  if (game.map?.hide()) closed = true;
-  if (game.shop) { shopUi.close(true); closed = true; }
-  for (const [panel, btn] of [['#sheet', '#sheet-toggle'], ['#bag', '#bag-toggle'], ['#notes', '#notes-toggle'], ['#dialogue'], ['#reading'], ['#pause-opts', '#pause-opts-toggle']]) {
-    const p = $(panel);
-    if (!p || p.classList.contains('hidden')) continue;
-    if (panel === '#dialogue') { if (hideDialogue()) closed = true; continue; }
-    p.classList.add('hidden'); if (btn) $(btn)?.classList.remove('on');
-    if (panel === '#notes') $('#quests-toggle').classList.remove('on');
-    closed = true;
-  }
-  for (const [panel, btn] of [['#log', '#log-toggle'], ['#chat', '#chat-toggle']]) {
-    if (!TOUCH || !$(panel).classList.contains('open')) continue;
-    $(panel).classList.remove('open'); $(btn).classList.remove('on');
-    closed = true;
-  }
-  return closed;
-}
 // Retour à l'écran titre : la partie est enregistrée au déchargement de la page (local-net.js), puis la page repart à zéro.
 $('#title-btn').addEventListener('click', () => {
   const ask = game.mode === 'host' ? "Revenir à l'écran titre ? La partie en ligne s'arrêtera pour tous les joueurs."
@@ -1150,7 +1139,7 @@ function renderLoot() {
     ...(l.gold ? [cell('data-take', 'or', l.gold, `${l.gold} pièces d'or`)] : []),
     ...Object.entries(l.items).map(([id, n]) => cell('data-take', id, n, ITEMS[id]?.name ?? id)),
   ];
-  $('#loot').innerHTML = `<div class="bag-head"><b>Fouiller</b><span class="gold" title="Vos pièces d'or">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="close">Fermer</button></div>
+  $('#loot').innerHTML = `<div class="bag-head"><b>Fouiller</b><span class="gold" title="Vos pièces d'or">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span>${boutonFermerHtml()}</div>
     <div class="xfer">
       <section data-drop="loot"><h5>${l.label}</h5><div class="grid">${fill(there, 10)}</div>
         <button type="button" class="use take-all"${there.length ? '' : ' disabled'}>Tout prendre</button></section>
@@ -1161,7 +1150,7 @@ function renderLoot() {
 $('#loot').addEventListener('click', (e) => {
   const l = game.loot;
   if (!l) return;
-  if (e.target.closest('.close')) return closeLoot(true);
+  if (e.target.closest('.fermer')) return closeLoot(true);
   if (e.target.closest('.take-all')) return net.send({ t: 'take', id: l.id, item: 'tout' });
   const take = e.target.closest('[data-take]');
   if (take) return net.send({ t: 'take', id: l.id, item: take.dataset.take });
@@ -1174,14 +1163,6 @@ function closeLoot(tellServer) {
   $('#loot').classList.add('hidden');
 }
 
-function closePanels() {
-  if (game.loot) closeLoot(true);
-  game.map?.hide();
-  if (game.shop) shopUi.close(true);
-  hideDialogue();
-  $('#reading').classList.add('hidden');
-  setMenu(false);
-}
 
 // ------------------------------------------------------------------ dialogues
 // Comme dans Baldur's Gate : la caméra se pose sur le PNJ qui parle. Le joueur choisit une réplique, qu'il dit en bulle
@@ -1192,7 +1173,6 @@ function hideDialogue() {
   const box = $('#dialogue');
   if (box.classList.contains('hidden') || game.dlgLocked) return false;
   box.classList.add('hidden');
-  box.removeAttribute('data-modal');
   game.scene?.focusOn(null);
   return true;
 }
@@ -1231,7 +1211,6 @@ function renderDialogue(m) {
   const pid = npcPortraitId(npc);
   box.classList.add('has-portrait'); // portrait du PNJ, ou repli à son initiale
   box.classList.toggle('locked', game.dlgLocked);
-  box.toggleAttribute('data-modal', game.dlgLocked); // pas de déplacement au clavier pendant un dialogue obligatoire
   box.replaceChildren(
     el('figure', { className: `dlg-portrait${pid ? '' : ' none'}` }, pid ? portraitImg(pid, portraitEntry(pid)?.name ?? '') : portraitFallback(m.name)),
     el('div', { className: 'dlg-head' }, el('b', { textContent: m.name }), el('span', { textContent: m.title ? m.title : '' })),
@@ -1265,15 +1244,16 @@ function dialogueKey(e) {
 // ------------------------------------------------------------------ écrits et fragments
 function openReading(m) {
   const box = $('#reading');
-  const close = el('button', { type: 'button', className: 'close', textContent: 'Fermer' });
-  close.addEventListener('click', () => box.classList.add('hidden'));
   box.replaceChildren(el('div', { className: 'scroll' },
+    boutonFermer(() => box.classList.add('hidden')),
     el('div', { className: 'rod', ariaHidden: 'true' }),
-    el('div', { className: 'parchment' }, el('h4', { textContent: m.title }), el('div', { className: 'orn-rule', ariaHidden: 'true' }), el('p', { textContent: fr(m.text) }), close),
+    el('div', { className: 'parchment' }, el('h4', { textContent: m.title }), el('div', { className: 'orn-rule', ariaHidden: 'true' }), el('p', { textContent: fr(m.text) })),
     el('div', { className: 'rod', ariaHidden: 'true' })));
   box.classList.remove('hidden');
   audio.ui('parchemin'); // aussi quand un écrit en remplace un autre déjà ouvert
 }
+// Clic sur le fond assombri, autour du rouleau : fermer (comme la carte).
+$('#reading').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.classList.add('hidden'); });
 
 const fragmentText = (id) => fragmentOf(id, game.self);
 
@@ -1281,8 +1261,7 @@ function renderNotes() {
   const c = game.self;
   if (!c || $('#notes').classList.contains('hidden')) return;
   const tab = game.notesTab ?? 'fragments';
-  const close = el('button', { type: 'button', className: 'close', textContent: 'Fermer' });
-  close.addEventListener('click', () => toggleNotes(tab));
+  const close = boutonFermer(() => toggleNotes(tab));
   const tabBtn = (id, label) => {
     const b = el('button', { type: 'button', className: `notes-tab${tab === id ? ' on' : ''}`, textContent: label });
     b.addEventListener('click', () => { game.notesTab = id; renderNotes(); });
@@ -1321,7 +1300,7 @@ function toggleNotes(tab = 'fragments') {
   box.classList.toggle('hidden', !open);
   $('#notes-toggle').classList.toggle('on', open && tab === 'fragments');
   $('#quests-toggle').classList.toggle('on', open && tab === 'quetes');
-  if (open) { $('#bag').classList.add('hidden'); $('#sheet').classList.add('hidden'); $('#bag-toggle').classList.remove('on'); $('#sheet-toggle').classList.remove('on'); }
+  if (open) panneaux.ouvrirLateral('journal');
   if (open && !wasOpen) box.replaceChildren(); // pas de détails « ouverts » hérités d'un autre onglet
   renderNotes();
 }
@@ -1363,7 +1342,7 @@ setToggleLabel(barksBtn, barksLabel());
 barksBtn.addEventListener('click', () => { setBarks(!barksOn()); setToggleLabel(barksBtn, barksLabel()); addLog(barksLabel(), 'system'); });
 
 // ------------------------------------------------------------------ pause tactique (voir pause-ui.js)
-const pauseUi = createPauseUi({ send: (m) => net.send(m), scene: () => game.scene, log: addLog, touch: TOUCH });
+const pauseUi = createPauseUi({ send: (m) => net.send(m), scene: () => game.scene, log: addLog, touch: TOUCH, onOpenPanel: () => panneaux.ouvrirLateral('pauses') });
 for (const [t, extra] of [['welcome', (m) => pauseUi.start(m.solo)], ['state', (m) => pauseUi.onState(m)]]) {
   const base = net.handlers[t];
   net.handlers[t] = (m) => { base(m); extra(m); };
@@ -1413,10 +1392,36 @@ function startFog() {
 }
 function toggleMap() {
   if (!game.map) return addLog('La carte de zone : en solo seulement.', 'warn');
-  if (!game.map.isOpen()) closeAllPanels();
+  if (!game.map.isOpen()) panneaux.fermerTout();
   game.map.toggle();
 }
 $('#map-toggle').addEventListener('click', () => toggleMap());
 // ------------------------------------------------------------------ montée de niveau (voir ui-niveau.js)
-const levelUi = createLevelUi({ send: (m) => net.send(m), onOpen: () => closePanels() });
+const levelUi = createLevelUi({ send: (m) => net.send(m), onOpen: () => panneaux.fermerJeu() });
 net.handlers.levelRefused = (m) => levelUi.onRefused(m);
+
+// ------------------------------------------------------------------ registre des panneaux (voir panneaux.js)
+// L'ordre compte : Échap ferme dans cet ordre, et un panneau « prioritaire » ou « seul » passe avant les autres.
+{
+  const vu = (sel) => () => !$(sel).classList.contains('hidden');
+  const cacher = (sel, ...boutons) => () => { $(sel).classList.add('hidden'); for (const b of boutons) $(b)?.classList.remove('on'); };
+  const ouvertTactile = (sel) => () => TOUCH && $(sel).classList.contains('open');
+  const replier = (sel, bouton) => () => { $(sel).classList.remove('open'); $(bouton).classList.remove('on'); };
+  panneaux.ajouter(
+    { id: 'niveau', ouvert: () => levelUi.isOpen(), fermer: () => levelUi.close(), modal: true, echap: 'prioritaire' },
+    { id: 'menu', ouvert: menuOpen, fermer: () => setMenu(false), jeu: true, echap: 'seul' },
+    { id: 'fouille', ouvert: () => !!game.loot, fermer: () => closeLoot(true), jeu: true, echap: true },
+    { id: 'carte', ouvert: () => !!game.map?.isOpen(), fermer: () => game.map.hide(), modal: true, jeu: true, echap: true },
+    { id: 'commerce', ouvert: () => !!game.shop, fermer: () => shopUi.close(true), jeu: true, echap: true },
+    { id: 'fiche', ouvert: vu('#sheet'), fermer: cacher('#sheet', '#sheet-toggle'), lateral: true, echap: true },
+    { id: 'sac', ouvert: vu('#bag'), fermer: cacher('#bag', '#bag-toggle'), lateral: true, echap: true },
+    { id: 'journal', ouvert: vu('#notes'), fermer: cacher('#notes', '#notes-toggle', '#quests-toggle'), lateral: true, echap: true },
+    { id: 'dialogue', ouvert: vu('#dialogue'), fermer: hideDialogue, modal: () => game.dlgLocked, jeu: true, echap: true },
+    { id: 'lecture', ouvert: vu('#reading'), fermer: cacher('#reading'), jeu: true, echap: true },
+    { id: 'pauses', ouvert: () => pauseUi.panelOpen(), fermer: () => pauseUi.closePanel(), lateral: true, echap: true },
+    { id: 'partie', ouvert: vu('#party'), fermer: cacher('#party', '#party-toggle'), echap: true },
+    { id: 'journal-tactile', ouvert: ouvertTactile('#log'), fermer: replier('#log', '#log-toggle'), echap: true },
+    { id: 'chat-tactile', ouvert: ouvertTactile('#chat'), fermer: replier('#chat', '#chat-toggle'), echap: true },
+    { id: 'mort', ouvert: vu('#death'), modal: true }, // ni fermable ni fermée par Échap : on se relève
+  );
+}

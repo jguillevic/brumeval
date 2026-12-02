@@ -6,6 +6,7 @@ import { ABILITIES, ABILITY_LABELS, CLASSES, FEATS, fmtMod } from '../shared/rul
 import {
   SUBCLASSES, TALENTS, choiceKind, featAbility, generalFeatsFor, hasFeat, levelSummary, pendingCount, pendingLevel, subclassesFor, validateLevelChoice,
 } from '../shared/niveaux.js';
+import { boutonFermerHtml } from './ui-fermer.js';
 
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.6 6.3 6.8.5-5.2 4.4 1.6 6.6L12 16.8l-5.8 3.5 1.6-6.6-5.2-4.4 6.8-.5z" fill="currentColor" stroke="#3e0d07" stroke-width="1.1" stroke-linejoin="round"/></svg>';
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
@@ -25,7 +26,6 @@ export function createLevelUi({ send, onOpen = () => {} }) {
   const box = Object.assign(document.createElement('div'), { id: 'levelup', className: 'hidden' });
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', 'Montée de niveau');
-  box.dataset.modal = '';
   document.querySelector('#hud')?.append(box);
 
   const isOpen = () => !box.classList.contains('hidden');
@@ -38,10 +38,7 @@ export function createLevelUi({ send, onOpen = () => {} }) {
   function close() { box.classList.add('hidden'); }
 
   btn.addEventListener('click', () => (isOpen() ? close() : open()));
-  // Échap : remet à plus tard (avant le gestionnaire général de main.js, qui ouvrirait le menu).
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && isOpen()) { e.stopImmediatePropagation(); close(); }
-  }, true);
+  // Échap : remet à plus tard. Géré par le registre des panneaux de main.js (client/panneaux.js), avant tout le reste.
 
   function update(c) {
     char = c;
@@ -68,12 +65,12 @@ export function createLevelUi({ send, onOpen = () => {} }) {
     const v = validateLevelChoice(char, lvl, choice);
     const hp = `<p class="lv-hp"><b>+${s.hpGain} points de vie</b> <span>(${s.hpBefore} → ${s.hpAfter})</span><br><small>Moyenne du d${s.hitDie} : ${s.avg}, Constitution ${fmtMod(s.conMod)}${s.hpGain !== s.avg + s.conMod ? ', bonus compris' : ''}</small></p>`;
     const news = s.news.length ? `<h5>Nouveautés</h5><ul class="lv-news">${s.news.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '';
-    box.innerHTML = `<div class="scroll"><div class="rod" aria-hidden="true"></div><div class="parchment lv-page">
+    box.innerHTML = `<div class="scroll">${boutonFermerHtml()}<div class="rod" aria-hidden="true"></div><div class="parchment lv-page">
       <h4>Niveau ${lvl}</h4><p class="lv-sub">${esc(char.name)}, ${cls.name.toLowerCase()}${more > 0 ? ` · encore ${more} niveau${more > 1 ? 'x' : ''} ensuite` : ''}</p>
       <div class="orn-rule" aria-hidden="true"></div>
       ${hp}${news}${choiceHtml(s.kind)}
       <p class="lv-err" aria-live="polite">${esc(error)}</p>
-      <div class="lv-actions"><button type="button" class="btn lv-later">Plus tard</button><button type="button" class="primary lv-ok"${v.ok ? '' : ' disabled'}>Valider</button></div>
+      <div class="lv-actions"><button type="button" class="btn-secondaire lv-later">Plus tard</button><button type="button" class="btn-primaire btn-bloc lv-ok"${v.ok ? '' : ' disabled'}>Valider</button></div>
     </div><div class="rod" aria-hidden="true"></div></div>`;
   }
 
@@ -102,8 +99,8 @@ export function createLevelUi({ send, onOpen = () => {} }) {
     const rows = ABILITIES.map((a) => {
       const n = asi[a] ?? 0, sc = char.scores[a];
       return `<li><span>${ABILITY_LABELS[a]}</span><b>${sc}${n ? ` → <em>${sc + n}</em>` : ''}</b>
-        <button type="button" class="lv-step" data-dec="${a}"${n ? '' : ' disabled'} aria-label="Retirer un point en ${ABILITY_LABELS[a]}">−</button>
-        <button type="button" class="lv-step" data-inc="${a}"${left > 0 && n < 2 && sc + n < 20 ? '' : ' disabled'} aria-label="Ajouter un point en ${ABILITY_LABELS[a]}">+</button></li>`;
+        <button type="button" class="btn-primaire lv-step" data-dec="${a}"${n ? '' : ' disabled'} aria-label="Retirer un point en ${ABILITY_LABELS[a]}">−</button>
+        <button type="button" class="btn-primaire lv-step" data-inc="${a}"${left > 0 && n < 2 && sc + n < 20 ? '' : ' disabled'} aria-label="Ajouter un point en ${ABILITY_LABELS[a]}">+</button></li>`;
     }).join('');
     return `<h5>Amélioration ou don</h5>${tabs}<p class="lv-left">${left ? `${left} point${left > 1 ? 's' : ''} à répartir (+2, ou +1 et +1 ; 20 au plus)` : 'Points répartis.'}</p><ul class="lv-asi">${rows}</ul>`;
   }
@@ -111,7 +108,7 @@ export function createLevelUi({ send, onOpen = () => {} }) {
   box.addEventListener('click', (e) => {
     const t = e.target.closest('button');
     if (!t || t.disabled) return;
-    if (t.classList.contains('lv-later')) return close();
+    if (t.classList.contains('lv-later') || t.classList.contains('fermer')) return close();
     if (t.classList.contains('lv-ok')) {
       error = '';
       return send({ t: 'levelUp', level, choice });

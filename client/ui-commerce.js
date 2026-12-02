@@ -6,6 +6,7 @@
 import { ITEMS } from '../shared/rules.js';
 import { attrRarete } from '../shared/raretes.js';
 import { iconeObjet } from './icones-objets.js';
+import { boutonFermerHtml } from './ui-fermer.js';
 import { gabaritTexte, grilleHtml, jaugeHtml } from './ui-sac.js';
 import { disposition, refusAjout } from '../shared/inventaire.js';
 
@@ -41,7 +42,7 @@ export function createShopUi({ net, game, $ }) {
         detail = `<div class="detail"${attrRarete(cur.id)}>${iconeObjet(cur.id)}<div><b>${esc(it?.name ?? cur.id)}${offer?.price ? ` — ${offer.price} po` : ''}</b><small class="gab">${gabaritTexte(cur.id)}</small><small>${esc(offer?.no ?? it?.desc ?? '')}</small></div><button type="button" class="use do-sell"${offer?.price ? '' : ' disabled'}>Vendre</button></div>`;
       }
     }
-    box().innerHTML = `<div class="bag-head"><b>Commerce</b><span class="gold" title="Vos pièces d'or">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="close">Fermer</button></div>
+    box().innerHTML = `<div class="bag-head"><b>Commerce</b><span class="gold" title="Vos pièces d'or">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span>${boutonFermerHtml()}</div>
       <div class="xfer">
         <section data-drop="shop"><h5>${esc(s.name)}</h5><div class="grid">${fill(theirs, 10)}</div></section>
         <section><h5>Votre sac</h5>${grilleHtml(c, { sel: game.shopSel?.side === 'sell' ? game.shopSel.i : null, price: (id) => s.sell?.[id]?.price ?? null, no: (id) => !s.sell?.[id]?.price })}${jaugeHtml(c)}</section>
@@ -67,7 +68,7 @@ export function createShopUi({ net, game, $ }) {
   box().addEventListener('click', (e) => {
     const s = game.shop;
     if (!s) return;
-    if (e.target.closest('.close')) return close(true);
+    if (e.target.closest('.fermer')) return close(true);
     if (e.target.closest('.do-buy') && game.shopSel) return net.send({ t: 'buy', shop: s.id, item: game.shopSel.id });
     if (e.target.closest('.do-sell') && game.shopSel) return net.send({ t: 'sell', shop: s.id, item: game.shopSel.id, i: game.shopSel.i });
     const b = e.target.closest('[data-buy], [data-pile]');

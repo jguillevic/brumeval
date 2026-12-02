@@ -5,6 +5,7 @@
 import { T, regionName } from '../shared/map.js';
 import { isSeen } from '../shared/brouillard.js';
 import { mapMarkers } from '../shared/carte.js';
+import { boutonFermer } from './ui-fermer.js';
 
 const S = 4; // pixels par case dans l'image du terrain (agrandie ensuite, lissée)
 // Couleurs d'encre et de lavis par type de case.
@@ -62,12 +63,11 @@ export function createMapPanel({ root, button, world, getFog, getChar, getPos, o
   tools.append(btn('+', 'Grossir', () => setZoom(zoom + 1)), btn('−', 'Réduire', () => setZoom(zoom - 1)), btn('◎', 'Centrer sur le personnage', () => { center = null; draw(); }));
   const legend = Object.assign(document.createElement('div'), { className: 'carte-legende' });
   legend.innerHTML = '<span><i class="lg-moi"></i>Vous</span><span><i class="lg-pnj"></i>Personne connue</span><span><i class="lg-ecrit"></i>Écrit lu</span>';
-  const close = btn('Fermer', 'Fermer la carte (L)', () => hide());
-  close.className = 'close';
+  const close = boutonFermer(() => hide());
   const wrap = Object.assign(document.createElement('div'), { className: 'carte-cadre' });
   wrap.append(canvas, tools);
   const sheet = Object.assign(document.createElement('div'), { className: 'parchment carte-parchemin' });
-  sheet.append(title, place, wrap, legend, close);
+  sheet.append(close, title, place, wrap, legend);
   root.replaceChildren(sheet);
   root.addEventListener('click', (e) => { if (e.target === root) hide(); }); // clic sur le fond : fermer
 
