@@ -6,6 +6,7 @@ import { ABILITIES, ABILITY_LABELS, CLASSES, FEATS, fmtMod } from '../shared/rul
 import {
   SUBCLASSES, TALENTS, choiceKind, featAbility, generalFeatsFor, hasFeat, levelSummary, pendingCount, pendingLevel, subclassesFor, validateLevelChoice,
 } from '../shared/niveaux.js';
+import { boutonFermerHtml } from './ui-fermer.js';
 
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.6 6.3 6.8.5-5.2 4.4 1.6 6.6L12 16.8l-5.8 3.5 1.6-6.6-5.2-4.4 6.8-.5z" fill="currentColor" stroke="#3e0d07" stroke-width="1.1" stroke-linejoin="round"/></svg>';
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
@@ -68,7 +69,7 @@ export function createLevelUi({ send, onOpen = () => {} }) {
     const v = validateLevelChoice(char, lvl, choice);
     const hp = `<p class="lv-hp"><b>+${s.hpGain} points de vie</b> <span>(${s.hpBefore} → ${s.hpAfter})</span><br><small>Moyenne du d${s.hitDie} : ${s.avg}, Constitution ${fmtMod(s.conMod)}${s.hpGain !== s.avg + s.conMod ? ', bonus compris' : ''}</small></p>`;
     const news = s.news.length ? `<h5>Nouveautés</h5><ul class="lv-news">${s.news.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '';
-    box.innerHTML = `<div class="scroll"><div class="rod" aria-hidden="true"></div><div class="parchment lv-page">
+    box.innerHTML = `<div class="scroll">${boutonFermerHtml({ classe: 'en-coin' })}<div class="rod" aria-hidden="true"></div><div class="parchment lv-page">
       <h4>Niveau ${lvl}</h4><p class="lv-sub">${esc(char.name)}, ${cls.name.toLowerCase()}${more > 0 ? ` · encore ${more} niveau${more > 1 ? 'x' : ''} ensuite` : ''}</p>
       <div class="orn-rule" aria-hidden="true"></div>
       ${hp}${news}${choiceHtml(s.kind)}
@@ -111,7 +112,7 @@ export function createLevelUi({ send, onOpen = () => {} }) {
   box.addEventListener('click', (e) => {
     const t = e.target.closest('button');
     if (!t || t.disabled) return;
-    if (t.classList.contains('lv-later')) return close();
+    if (t.classList.contains('lv-later') || t.classList.contains('fermer')) return close();
     if (t.classList.contains('lv-ok')) {
       error = '';
       return send({ t: 'levelUp', level, choice });

@@ -3,6 +3,7 @@
 // image figée et légèrement désaturée, et panneau des pauses automatiques (désactivées par défaut).
 // Le serveur fait autorité : le client demande la pause ({ t: 'pause', on }), envoie ses réglages
 // de pauses automatiques ({ t: 'autopause', prefs }) et affiche l'état reçu (state.paused, message 'pause').
+import { boutonFermer } from './ui-fermer.js';
 
 const AUTO = [
   ['enemy', 'Ennemi en vue', 'Une créature hostile apparaît ou vous prend pour cible.'],
@@ -66,8 +67,7 @@ export function createPauseUi({ send, scene, log, touch }) {
   }
 
   function renderPanel() {
-    const close = el('button', { type: 'button', className: 'close', textContent: 'Fermer' });
-    close.addEventListener('click', () => togglePanel(false));
+    const close = boutonFermer(() => togglePanel(false));
     const rows = AUTO.filter(([, , , soloOnly]) => solo || !soloOnly).map(([k, label, help]) => {
       const box = el('input', { type: 'checkbox', checked: !!prefs[k] });
       box.addEventListener('change', () => { prefs[k] = box.checked; savePrefs(); send({ t: 'autopause', prefs }); });

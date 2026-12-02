@@ -10,6 +10,7 @@ import { EMPLACEMENTS } from '../shared/equipement.js';
 import { SUBCLASSES, choiceLabel, pendingLevel, subclassOf } from '../shared/niveaux.js';
 import { iconeObjet } from './icones-objets.js';
 import { charPortraitUrl, focusPosition } from './ui-portraits.js';
+import { boutonFermerHtml } from './ui-fermer.js';
 
 const ABBR = { for: 'FOR', dex: 'DEX', con: 'CON', int: 'INT', sag: 'SAG', cha: 'CHA' };
 // Maîtrise des jets de sauvegarde par classe (SRD 5.2.1).
@@ -85,7 +86,7 @@ export function sheetHtml(c, s, calHtml = '') {
     + (s.armor?.heavy ? '<p class="doll-warn">Armure trop lourde pour votre Force : vous avancez moins vite.</p>' : '')
     + (s.armor?.stealthDis ? '<p class="doll-warn">Armure bruyante : désavantage en Discrétion.</p>' : '');
 
-  return `<div class="sheet-page"><button type="button" class="close" aria-label="Fermer">Fermer</button>
+  return `<div class="sheet-page">${boutonFermerHtml({ classe: 'en-coin' })}
   <div class="sh-cols">
     <div class="sh-left">
       <figure class="sh-portrait">${url ? `<img src="${url}" alt="Portrait de ${esc(c.name)}" style="object-position:${focusPosition(portraitOf(c))}">` : `<div class="pf-fallback" aria-hidden="true">${esc(c.name.charAt(0).toUpperCase())}</div>`}<span class="sh-lvl" title="Niveau">${c.level}</span></figure>

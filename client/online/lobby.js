@@ -2,6 +2,7 @@
 // Choisit le transport : local (solo), local + invités WebRTC (hôte), ou relais vers l'hôte (invité).
 import { createLocalNet } from '../local-net.js';
 import { saves } from '../saves.js';
+import { boutonFermer } from '../ui-fermer.js';
 import { MAX_PLAYERS, formatCode, generateCode, normalizeCode } from '../../shared/online.js';
 
 const $ = (s) => document.querySelector(s);
@@ -164,7 +165,7 @@ function renderHostPanel() {
   const roster = online.host.roster();
   const rates = online.rates ?? {};
   const head = el('div', { className: 'party-head' }, el('b', { textContent: 'Partie en ligne' }),
-    el('span', { className: 'count', textContent: `${online.host.count()} / ${MAX_PLAYERS}` }));
+    el('span', { className: 'count', textContent: `${online.host.count()} / ${MAX_PLAYERS}` }), fermerPartie());
   const code = online.code
     ? el('div', { className: 'party-code' }, el('small', { textContent: 'Code à partager' }), el('strong', { id: 'party-code', textContent: formatCode(online.code) }))
     : el('p', { className: 'party-status', textContent: online.status ?? '' });
@@ -195,10 +196,15 @@ function showGuestPanel() {
   const leave = el('button', { type: 'button', className: 'btn', textContent: 'Quitter la partie' });
   leave.addEventListener('click', () => { online.guestNet.leave(); });
   $('#party').replaceChildren(el('div', { className: 'party-page' },
-    el('div', { className: 'party-head' }, el('b', { textContent: `Partie de ${online.hello.host}` })),
+    el('div', { className: 'party-head' }, el('b', { textContent: `Partie de ${online.hello.host}` }), fermerPartie()),
     el('div', { className: 'orn-rule', ariaHidden: 'true' }),
     el('p', { className: 'party-hint', textContent: 'Votre personnage est enregistré dans ce navigateur, avec l\'expérience, l\'or et les objets gagnés ici.' }),
     leave));
+}
+
+// Croix du panneau « Partie » (même bouton que les autres panneaux) : le replie, le bouton du menu le rouvre.
+function fermerPartie() {
+  return boutonFermer(() => { $('#party').classList.add('hidden'); $('#party-toggle').classList.remove('on'); });
 }
 
 export function setupPartyToggle() {

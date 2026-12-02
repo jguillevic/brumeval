@@ -34,6 +34,7 @@ import { attrRarete } from '../shared/raretes.js';
 import { ficheObjet } from '../shared/fiche-objet.js';
 import { catalogKeys, urlOf, warm } from './textures.js';
 import { createMapPanel } from './carte.js';
+import { boutonFermer, boutonFermerHtml } from './ui-fermer.js';
 
 const $ = (s) => document.querySelector(s);
 // Typographie française : espaces insécables avant « ; : ! ? » et à l'intérieur des guillemets.
@@ -46,6 +47,10 @@ const el = (tag, props = {}, ...children) => {
 
 // Mode solo (démo jouable hors ligne : le serveur tourne dans la page).
 const SOLO = import.meta.env.MODE === 'solo';
+// Icônes des boutons d'une sauvegarde (accueil) : corbeille et flèche vers le bas, au trait, couleur du texte.
+// La croix n'y sert plus : elle est réservée au bouton « Fermer » (client/ui-fermer.js).
+const ICO_SUPPRIMER = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.8 9h6.4l.8-9M6.7 7v4.5M9.3 7v4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICO_EXPORTER = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8M4.5 7.5L8 11l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const TOUCH = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
 if (TOUCH) document.body.classList.add('touch');
 
@@ -370,14 +375,14 @@ async function setupSoloLobby() {
           el('b', { textContent: x.name }),
           el('span', { textContent: `${CLASSES[x.cls]?.name ?? ''} ${SPECIES[x.species]?.name?.toLowerCase() ?? ''}, niveau ${x.level}` }),
           el('small', { textContent: `Dernière partie : ${when(x.updated)}` })));
-      const del = el('button', { type: 'button', className: 'save-del', title: `Supprimer ${x.name}`, ariaLabel: `Supprimer ${x.name}`, textContent: '✕' });
+      const del = el('button', { type: 'button', className: 'save-del', title: `Supprimer ${x.name}`, ariaLabel: `Supprimer ${x.name}`, innerHTML: ICO_SUPPRIMER });
       del.addEventListener('click', (e) => {
         e.stopPropagation();
         if (!confirm(`Supprimer ${x.name}, niveau ${x.level}, et sa partie ? C'est définitif.`)) return;
         saves.remove(x.id);
         render();
       });
-      const exp = el('button', { type: 'button', className: 'save-exp', title: `Exporter ${x.name} dans un fichier`, ariaLabel: `Exporter ${x.name}`, textContent: '⇩' });
+      const exp = el('button', { type: 'button', className: 'save-exp', title: `Exporter ${x.name} dans un fichier`, ariaLabel: `Exporter ${x.name}`, innerHTML: ICO_EXPORTER });
       exp.addEventListener('click', (e) => { e.stopPropagation(); exportSave(x); });
       card.append(exp, del);
       const pick = () => { saves.select(x.id); render(); };
@@ -782,7 +787,7 @@ function itemDetail(id, buttons = '', slot = null) {
   const f = ficheObjet(id, game.self, slot);
   const titre = f?.titre ?? ITEMS[id]?.name ?? LORE_ITEMS[id]?.title ?? id;
   const corps = f ? ficheHtml(f, { titre: false }) : `<span class="sous">${gabaritTexte(id)}</span>`;
-  const fermer = TOUCH ? '<button type="button" class="close close-x d-fermer" data-desel title="Fermer" aria-label="Fermer">×</button>' : '';
+  const fermer = TOUCH ? boutonFermerHtml({ classe: 'd-fermer', data: 'desel', titre: 'Fermer la fiche de l’objet', label: 'Fermer la fiche de l’objet' }) : '';
   return `<div class="detail fiche-detail"${attrRarete(id)}><div class="d-tete">${iconeObjet(id)}<b>${titre.replace(/</g, '&lt;')}</b>${fermer}</div>`
     + `<div class="d-fiche">${corps}</div>${buttons ? `<div class="d-actions">${buttons}</div>` : ''}</div>`;
 }
@@ -831,7 +836,7 @@ function renderBag() {
   ].join('');
   const detail = id ? itemDetail(id, buttons, sel.slot ?? null)
     : `<div class="detail hint">${TOUCH ? 'Touchez un objet pour le choisir, puis une case vide pour l’y poser, ou un emplacement du mannequin pour l’équiper.' : 'Clic droit sur un objet : l’équiper, le boire ou le lire (sur le mannequin : le ranger). Double-clic : équiper ou retirer. Glissez un objet pour le déplacer (clic droit ou R pendant le glissement : le tourner).'}</div>`;
-  $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or (50 pièces pèsent une livre)">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button><button type="button" class="close close-x" title="Fermer (Échap)" aria-label="Fermer">×</button></div>
+  $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or (50 pièces pèsent une livre)">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button>${boutonFermerHtml()}</div>
     <div class="bag-corps"><div class="bag-mq">${mannequinHtml(c, game.stats, { sel: sel?.slot, porter: pile ? id : null })}</div>
     <div class="bag-sac">${grilleHtml(c, { sel: sel?.besace || sel?.slot ? null : sel?.i })}${jaugeHtml(c)}${besaceHtml(c, sel?.besace)}${detail}</div></div>
     <p class="warn-death">À votre mort, l'or et le contenu du sac tombent dans votre dépouille. La besace et l'équipement porté restent sur vous.</p>`;
@@ -869,7 +874,7 @@ bagDrag = installBagDrag({
 });
 $('#bag').addEventListener('click', (e) => {
   if (e.target.closest('[data-desel]')) { game.bagSel = null; return renderBag(); }
-  if (e.target.closest('.close')) return toggleBag();
+  if (e.target.closest('.fermer')) return toggleBag();
   if (e.target.closest('[data-sort]')) return net.send({ t: 'bagSort' });
   const rd = e.target.closest('[data-read]');
   if (rd) return net.send({ t: 'readItem', item: rd.dataset.read });
@@ -973,7 +978,7 @@ function toggleSheet() {
 }
 $('#sheet-toggle').addEventListener('click', toggleSheet);
 $('#h-medal').addEventListener('click', toggleSheet);
-$('#sheet').addEventListener('click', (e) => { if (e.target.closest('.close')) toggleSheet(); });
+$('#sheet').addEventListener('click', (e) => { if (e.target.closest('.fermer')) toggleSheet(); });
 $('#log-toggle').addEventListener('click', () => {
   const open = $('#log').classList.toggle('open');
   $('#log-toggle').classList.toggle('on', open);
@@ -1108,7 +1113,7 @@ function closeAllPanels() {
   if (game.loot) { closeLoot(true); closed = true; }
   if (game.map?.hide()) closed = true;
   if (game.shop) { shopUi.close(true); closed = true; }
-  for (const [panel, btn] of [['#sheet', '#sheet-toggle'], ['#bag', '#bag-toggle'], ['#notes', '#notes-toggle'], ['#dialogue'], ['#reading'], ['#pause-opts', '#pause-opts-toggle']]) {
+  for (const [panel, btn] of [['#sheet', '#sheet-toggle'], ['#bag', '#bag-toggle'], ['#notes', '#notes-toggle'], ['#dialogue'], ['#reading'], ['#pause-opts', '#pause-opts-toggle'], ['#party', '#party-toggle']]) {
     const p = $(panel);
     if (!p || p.classList.contains('hidden')) continue;
     if (panel === '#dialogue') { if (hideDialogue()) closed = true; continue; }
@@ -1150,7 +1155,7 @@ function renderLoot() {
     ...(l.gold ? [cell('data-take', 'or', l.gold, `${l.gold} pièces d'or`)] : []),
     ...Object.entries(l.items).map(([id, n]) => cell('data-take', id, n, ITEMS[id]?.name ?? id)),
   ];
-  $('#loot').innerHTML = `<div class="bag-head"><b>Fouiller</b><span class="gold" title="Vos pièces d'or">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="close">Fermer</button></div>
+  $('#loot').innerHTML = `<div class="bag-head"><b>Fouiller</b><span class="gold" title="Vos pièces d'or">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span>${boutonFermerHtml()}</div>
     <div class="xfer">
       <section data-drop="loot"><h5>${l.label}</h5><div class="grid">${fill(there, 10)}</div>
         <button type="button" class="use take-all"${there.length ? '' : ' disabled'}>Tout prendre</button></section>
@@ -1161,7 +1166,7 @@ function renderLoot() {
 $('#loot').addEventListener('click', (e) => {
   const l = game.loot;
   if (!l) return;
-  if (e.target.closest('.close')) return closeLoot(true);
+  if (e.target.closest('.fermer')) return closeLoot(true);
   if (e.target.closest('.take-all')) return net.send({ t: 'take', id: l.id, item: 'tout' });
   const take = e.target.closest('[data-take]');
   if (take) return net.send({ t: 'take', id: l.id, item: take.dataset.take });
@@ -1265,15 +1270,16 @@ function dialogueKey(e) {
 // ------------------------------------------------------------------ écrits et fragments
 function openReading(m) {
   const box = $('#reading');
-  const close = el('button', { type: 'button', className: 'close', textContent: 'Fermer' });
-  close.addEventListener('click', () => box.classList.add('hidden'));
   box.replaceChildren(el('div', { className: 'scroll' },
+    boutonFermer(() => box.classList.add('hidden'), { classe: 'en-coin' }),
     el('div', { className: 'rod', ariaHidden: 'true' }),
-    el('div', { className: 'parchment' }, el('h4', { textContent: m.title }), el('div', { className: 'orn-rule', ariaHidden: 'true' }), el('p', { textContent: fr(m.text) }), close),
+    el('div', { className: 'parchment' }, el('h4', { textContent: m.title }), el('div', { className: 'orn-rule', ariaHidden: 'true' }), el('p', { textContent: fr(m.text) })),
     el('div', { className: 'rod', ariaHidden: 'true' })));
   box.classList.remove('hidden');
   audio.ui('parchemin'); // aussi quand un écrit en remplace un autre déjà ouvert
 }
+// Clic sur le fond assombri, autour du rouleau : fermer (comme la carte).
+$('#reading').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.classList.add('hidden'); });
 
 const fragmentText = (id) => fragmentOf(id, game.self);
 
@@ -1281,8 +1287,7 @@ function renderNotes() {
   const c = game.self;
   if (!c || $('#notes').classList.contains('hidden')) return;
   const tab = game.notesTab ?? 'fragments';
-  const close = el('button', { type: 'button', className: 'close', textContent: 'Fermer' });
-  close.addEventListener('click', () => toggleNotes(tab));
+  const close = boutonFermer(() => toggleNotes(tab));
   const tabBtn = (id, label) => {
     const b = el('button', { type: 'button', className: `notes-tab${tab === id ? ' on' : ''}`, textContent: label });
     b.addEventListener('click', () => { game.notesTab = id; renderNotes(); });
