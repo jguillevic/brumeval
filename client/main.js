@@ -807,7 +807,7 @@ function renderBag() {
   ].join('');
   const detail = id ? itemDetail(id, buttons, equipNote(c, sel, id))
     : `<div class="detail hint">${TOUCH ? 'Touchez un objet pour le choisir, puis une case vide pour l’y poser, ou un emplacement du mannequin pour l’équiper.' : 'Glissez un objet pour le ranger (clic droit ou R : le tourner), ou sur le mannequin pour l’équiper. Double-clic : équiper ou retirer.'}</div>`;
-  $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or (50 pièces pèsent une livre)">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button><button type="button" class="close">Fermer</button></div>
+  $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or (50 pièces pèsent une livre)">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button><button type="button" class="close close-x" title="Fermer (Échap)" aria-label="Fermer">×</button></div>
     <div class="bag-corps"><div class="bag-mq">${mannequinHtml(c, game.stats, { sel: sel?.slot, porter: pile ? id : null })}</div>
     <div class="bag-sac">${grilleHtml(c, { sel: sel?.besace || sel?.slot ? null : sel?.i })}${jaugeHtml(c)}${besaceHtml(c, sel?.besace)}</div></div>${detail}
     <p class="warn-death">À votre mort, l'or et le contenu du sac tombent dans votre dépouille. La besace et l'équipement porté restent sur vous.</p>`;
