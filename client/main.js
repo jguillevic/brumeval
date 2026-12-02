@@ -16,7 +16,7 @@ import { focusPosition, npcPortraitId, portraitChoices, portraitEntry, portraitF
 import { sheetHtml } from './ui-sheet.js';
 import { createShopUi } from './ui-commerce.js';
 import { besaceHtml, gabaritTexte, grilleHtml, installBagDrag, jaugeHtml, mannequinHtml } from './ui-sac.js';
-import { EMPLACEMENTS, apercuTexte, avertissements, emplacementPour, equipable, refusEquiper } from '../shared/equipement.js';
+import { emplacementPour, equipable, refusEquiper } from '../shared/equipement.js';
 import { disposition, encombrement, gabarit, livres } from '../shared/inventaire.js';
 import { createLevelUi } from './ui-niveau.js';
 import { audio, themeFor } from './audio.js';
@@ -28,6 +28,7 @@ import { barChoices, barksOn, loadBar, orderBark, saveBar, setBarks, showChapter
 import { saves } from './saves.js';
 import { installCursors } from './curseurs.js';
 import { installTooltips } from './ui-bulle.js';
+import { ficheHtml } from './ui-fiche.js';
 import { ficheObjet } from '../shared/fiche-objet.js';
 import { catalogKeys, urlOf, warm } from './textures.js';
 import { createMapPanel } from './carte.js';
@@ -772,19 +773,16 @@ function bagSelection(c) {
   const i = items.findIndex((e) => e.id === s.id); // la pile a changé de rang (vente, fusion) : on la suit
   return i >= 0 ? { i, id: s.id } : null;
 }
-function itemDetail(id, extra = '', note = '') {
-  const it = ITEMS[id] ?? { name: LORE_ITEMS[id]?.title ?? id, desc: '' };
-  return `<div class="detail">${iconeObjet(id)}<div><b>${it.name}</b><small class="gab">${gabaritTexte(id)}</small><small>${it.desc}</small>${note}</div>${extra}</div>`;
-}
-// Ce que l'équipement change, pour l'objet choisi : où il irait, l'aperçu de CA et d'attaque, ou pourquoi il ne va pas.
-function equipNote(c, sel, id) {
-  if (sel?.slot) return `<small class="mq-note">Porté (${EMPLACEMENTS[sel.slot].nom.toLowerCase()}). Si vous le retirez : ${apercuTexte(c, sel.slot, null)}.</small>`;
-  if (!id || !equipable(id)) return '';
-  const slot = emplacementPour(c, id);
-  const no = refusEquiper(c, slot, id);
-  if (no) return `<small class="mq-note ko">${no}</small>`;
-  const warn = avertissements(c, id).map((w) => `<small class="mq-note warn">${w}</small>`).join('');
-  return `<small class="mq-note">Équipé (${EMPLACEMENTS[slot].nom.toLowerCase()}) : ${apercuTexte(c, slot, id)}.</small>${warn}`;
+// Détail de l'objet choisi : sa fiche complète (client/ui-fiche.js, la même que l'infobulle au survol : caractéristiques,
+// « Si vous l'équipez / l'ôtez », alertes), et ce qu'on peut en faire. slot : l'objet est porté à cet emplacement.
+// Sur téléphone, c'est un volet collé en bas de l'écran (en paysage, à droite), qu'une croix referme.
+function itemDetail(id, buttons = '', slot = null) {
+  const f = ficheObjet(id, game.self, slot);
+  const titre = f?.titre ?? ITEMS[id]?.name ?? LORE_ITEMS[id]?.title ?? id;
+  const corps = f ? ficheHtml(f, { titre: false }) : `<span class="sous">${gabaritTexte(id)}</span>`;
+  const fermer = TOUCH ? '<button type="button" class="close close-x d-fermer" data-desel title="Fermer" aria-label="Fermer">×</button>' : '';
+  return `<div class="detail fiche-detail"><div class="d-tete">${iconeObjet(id)}<b>${titre.replace(/</g, '&lt;')}</b>${fermer}</div>`
+    + `<div class="d-fiche">${corps}</div>${buttons ? `<div class="d-actions">${buttons}</div>` : ''}</div>`;
 }
 let bagDrag = null, bagEnAttente = false;
 function renderBag() {
@@ -805,12 +803,20 @@ function renderBag() {
     LORE_ITEMS[id] ? `<button type="button" class="use" data-read="${id}">Lire</button>` : '',
     pile && g.w !== g.h ? '<button type="button" class="use" data-turn>Tourner</button>' : '',
   ].join('');
-  const detail = id ? itemDetail(id, buttons, equipNote(c, sel, id))
+  const detail = id ? itemDetail(id, buttons, sel.slot ?? null)
     : `<div class="detail hint">${TOUCH ? 'Touchez un objet pour le choisir, puis une case vide pour l’y poser, ou un emplacement du mannequin pour l’équiper.' : 'Glissez un objet pour le ranger (clic droit ou R : le tourner), ou sur le mannequin pour l’équiper. Double-clic : équiper ou retirer.'}</div>`;
   $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or (50 pièces pèsent une livre)">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button><button type="button" class="close close-x" title="Fermer (Échap)" aria-label="Fermer">×</button></div>
     <div class="bag-corps"><div class="bag-mq">${mannequinHtml(c, game.stats, { sel: sel?.slot, porter: pile ? id : null })}</div>
-    <div class="bag-sac">${grilleHtml(c, { sel: sel?.besace || sel?.slot ? null : sel?.i })}${jaugeHtml(c)}${besaceHtml(c, sel?.besace)}</div></div>${detail}
+    <div class="bag-sac">${grilleHtml(c, { sel: sel?.besace || sel?.slot ? null : sel?.i })}${jaugeHtml(c)}${besaceHtml(c, sel?.besace)}${detail}</div></div>
     <p class="warn-death">À votre mort, l'or et le contenu du sac tombent dans votre dépouille. La besace et l'équipement porté restent sur vous.</p>`;
+  // Téléphone : le volet du détail couvre le bas du sac ; on réserve sa hauteur (--volet) pour pouvoir tout faire
+  // défiler au-dessus, et l'objet choisi reste visible au-dessus du volet.
+  const bag = $('#bag');
+  bag.classList.toggle('avec-volet', !!id);
+  if (!TOUCH) return;
+  const volet = id ? bag.querySelector('.fiche-detail') : null;
+  bag.style.setProperty('--volet', `${volet ? volet.offsetHeight : 0}px`);
+  if (volet && matchMedia('(orientation: portrait)').matches) bag.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
 }
 function toggleBag() {
   const open = $('#bag').classList.toggle('hidden') === false;
@@ -834,6 +840,7 @@ bagDrag = installBagDrag({
   },
 });
 $('#bag').addEventListener('click', (e) => {
+  if (e.target.closest('[data-desel]')) { game.bagSel = null; return renderBag(); }
   if (e.target.closest('.close')) return toggleBag();
   if (e.target.closest('[data-sort]')) return net.send({ t: 'bagSort' });
   const rd = e.target.closest('[data-read]');
