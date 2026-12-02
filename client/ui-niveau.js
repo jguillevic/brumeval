@@ -70,7 +70,7 @@ export function createLevelUi({ send, onOpen = () => {} }) {
       <div class="orn-rule" aria-hidden="true"></div>
       ${hp}${news}${choiceHtml(s.kind)}
       <p class="lv-err" aria-live="polite">${esc(error)}</p>
-      <div class="lv-actions"><button type="button" class="btn lv-later">Plus tard</button><button type="button" class="primary lv-ok"${v.ok ? '' : ' disabled'}>Valider</button></div>
+      <div class="lv-actions"><button type="button" class="btn-secondaire lv-later">Plus tard</button><button type="button" class="btn-primaire btn-bloc lv-ok"${v.ok ? '' : ' disabled'}>Valider</button></div>
     </div><div class="rod" aria-hidden="true"></div></div>`;
   }
 
@@ -99,8 +99,8 @@ export function createLevelUi({ send, onOpen = () => {} }) {
     const rows = ABILITIES.map((a) => {
       const n = asi[a] ?? 0, sc = char.scores[a];
       return `<li><span>${ABILITY_LABELS[a]}</span><b>${sc}${n ? ` → <em>${sc + n}</em>` : ''}</b>
-        <button type="button" class="lv-step" data-dec="${a}"${n ? '' : ' disabled'} aria-label="Retirer un point en ${ABILITY_LABELS[a]}">−</button>
-        <button type="button" class="lv-step" data-inc="${a}"${left > 0 && n < 2 && sc + n < 20 ? '' : ' disabled'} aria-label="Ajouter un point en ${ABILITY_LABELS[a]}">+</button></li>`;
+        <button type="button" class="btn-primaire lv-step" data-dec="${a}"${n ? '' : ' disabled'} aria-label="Retirer un point en ${ABILITY_LABELS[a]}">−</button>
+        <button type="button" class="btn-primaire lv-step" data-inc="${a}"${left > 0 && n < 2 && sc + n < 20 ? '' : ' disabled'} aria-label="Ajouter un point en ${ABILITY_LABELS[a]}">+</button></li>`;
     }).join('');
     return `<h5>Amélioration ou don</h5>${tabs}<p class="lv-left">${left ? `${left} point${left > 1 ? 's' : ''} à répartir (+2, ou +1 et +1 ; 20 au plus)` : 'Points répartis.'}</p><ul class="lv-asi">${rows}</ul>`;
   }

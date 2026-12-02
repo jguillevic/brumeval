@@ -176,7 +176,7 @@ function renderHostPanel() {
   }
   const me = el('li', {}, el('span', { textContent: `${online.host.hostName()} (vous, MJ)` }));
   const items = roster.map((g) => {
-    const kick = el('button', { type: 'button', className: 'kick', textContent: 'Exclure', title: `Exclure ${g.name}` });
+    const kick = el('button', { type: 'button', className: 'btn-danger btn-petit', textContent: 'Exclure', title: `Exclure ${g.name}` });
     kick.addEventListener('click', () => online.host.kick(g.id));
     const rate = rates[g.name ?? g.id];
     const li = el('li', {},
