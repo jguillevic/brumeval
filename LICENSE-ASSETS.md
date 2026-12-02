@@ -193,3 +193,9 @@ réverbération : aucune ressource tierce, même licence que le code.
 **Musique de l'écran titre** (« Les Cloches de Cendre », `renderTitleTheme`) : composée pour Brumeval et synthétisée dans le navigateur
 (glas lointain, bourdon de vielle et d'orgue, luth, orgue, sept coups de cloche à rebours, souffle de la cendre) ; aucun fichier audio,
 même licence que le code.
+
+## Polices (`client/assets/polices/`)
+
+Cinzel (Natanael Gama), EB Garamond (Georg Duffner, Octavio Pardo) et IM Fell English (Igino Marini), sous **SIL Open Font License 1.1**
+(https://openfontlicense.org). Fichiers woff2 du sous-ensemble latin repris tels quels des paquets Fontsource 5.3.0
+(`@fontsource/cinzel`, `@fontsource/eb-garamond`, `@fontsource/im-fell-english`, https://fontsource.org), eux-mêmes tirés de Google Fonts.

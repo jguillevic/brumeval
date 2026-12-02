@@ -2,6 +2,18 @@
    Brumeval — interface « pierre, fer, cuir et parchemin »
    Matières en CSS (dégradés, ombres internes) + petits ornements SVG en ligne.
    ========================================================================== */
+/* Polices hébergées avec le jeu (OFL, via Fontsource 5.3.0) : sous-ensemble latin (accents français, œ, guillemets,
+   apostrophe typographique, tirets), woff2 seulement. Mises en cache par le service worker : lisibles hors ligne. */
+@font-face { font-family: 'Cinzel'; font-style: normal; font-weight: 500; font-display: swap; src: url('./assets/polices/cinzel-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Cinzel'; font-style: normal; font-weight: 600; font-display: swap; src: url('./assets/polices/cinzel-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Cinzel'; font-style: normal; font-weight: 700; font-display: swap; src: url('./assets/polices/cinzel-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'EB Garamond'; font-style: normal; font-weight: 400; font-display: swap; src: url('./assets/polices/eb-garamond-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'EB Garamond'; font-style: normal; font-weight: 500; font-display: swap; src: url('./assets/polices/eb-garamond-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'EB Garamond'; font-style: normal; font-weight: 600; font-display: swap; src: url('./assets/polices/eb-garamond-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'EB Garamond'; font-style: italic; font-weight: 400; font-display: swap; src: url('./assets/polices/eb-garamond-latin-400-italic.woff2') format('woff2'); }
+@font-face { font-family: 'IM Fell English'; font-style: normal; font-weight: 400; font-display: swap; src: url('./assets/polices/im-fell-english-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'IM Fell English'; font-style: italic; font-weight: 400; font-display: swap; src: url('./assets/polices/im-fell-english-latin-400-italic.woff2') format('woff2'); }
+
 :root {
   color-scheme: dark;
   --bg: #0b0a09;
