@@ -78,8 +78,8 @@ test('pièces à trouver ou à acheter : chez Garin et Fennec, et dans le butin,
 
 test('emplacements : chaque objet a sa place, et le refus dit laquelle', () => {
   const c = buildCharacter(guerrier);
-  assert.match(refusEquiper(c, 'main', 'cotte_mailles'), /ne va pas là.*torse/i);
-  assert.match(refusEquiper(c, 'main', 'arc_court'), /arme à distance/i);
+  assert.match(refusEquiper(c, 'main', 'cotte_mailles'), /cotte de mailles s’enfile sur le torse, pas dans la main principale/);
+  assert.match(refusEquiper(c, 'main', 'arc_court'), /arc court se porte en bandoulière, pas dans la main principale/);
   assert.match(refusEquiper(c, 'tete', 'bottes'), /bottes/i);
   assert.match(refusEquiper(c, 'torse', 'potion_soins'), /ne se porte pas/);
   assert.equal(refusEquiper(c, 'anneau1', 'anneau_fer'), null);
@@ -99,8 +99,8 @@ test('emplacements : chaque objet a sa place, et le refus dit laquelle', () => {
 test('deux mains et deux armes : la main secondaire suit les règles', () => {
   const c = buildCharacter(guerrier);
   // Seconde arme : deux armes légères seulement.
-  assert.match(refusEquiper({ ...c, equipment: { main: { id: 'epee_longue' } } }, 'secondaire', 'dague'), /main principale doit aussi tenir une arme légère/);
-  assert.match(refusEquiper({ ...c, equipment: { main: { id: 'dague' } } }, 'secondaire', 'rapiere'), /pas une arme légère/);
+  assert.match(refusEquiper({ ...c, equipment: { main: { id: 'epee_longue' } } }, 'secondaire', 'dague'), /aussi une arme légère dans la main principale/);
+  assert.match(refusEquiper({ ...c, equipment: { main: { id: 'dague' } } }, 'secondaire', 'rapiere'), /rapière pèse trop pour la main secondaire/);
   const deux = { ...c, equipment: { main: { id: 'dague' }, secondaire: { id: 'dague' } } };
   assert.equal(refusEquiper({ ...c, equipment: { main: { id: 'dague' } } }, 'secondaire', 'dague'), null);
   assert.match(refusEquiper(deux, 'main', 'epee_longue'), /deux armes légères/);
@@ -172,8 +172,8 @@ test('bonus d’équipement (butin à raretés à venir) : CA, attaque, dégâts
 // ------------------------------------------------------------------ maîtrises
 test('maîtrises : armures et boucliers interdits sans formation, armes sans maîtrise désavantagées', () => {
   const m = buildCharacter(magicien), c = buildCharacter(clerc), g = buildCharacter(guerrier);
-  assert.match(refusEquiper(m, 'torse', 'armure_cuir'), /Magicien.*armure légère/);
-  assert.match(refusEquiper(m, 'secondaire', 'bouclier'), /de bouclier/);
+  assert.match(refusEquiper(m, 'torse', 'armure_cuir'), /jamais appris à porter une armure légère/);
+  assert.match(refusEquiper(m, 'secondaire', 'bouclier'), /à vous servir d’un bouclier/);
   assert.equal(refusEquiper(m, 'torse', 'robe'), null, 'un vêtement : tout le monde');
   assert.match(refusEquiper(c, 'torse', 'cotte_mailles'), /armure lourde/);
   assert.equal(refusEquiper(c, 'torse', 'chemise_mailles'), null);
@@ -183,12 +183,12 @@ test('maîtrises : armures et boucliers interdits sans formation, armes sans ma�
   const s = deriveStats({ ...c, equipment: { ...c.equipment, main: { id: 'epee_longue' } } });
   assert.equal(s.weaponAttack, mod(c.scores.for), 'pas de +2 de maîtrise');
   assert.equal(s.weaponProficient, false);
-  assert.match(avertissements(c, 'epee_longue')[0], /Sans maîtrise des armes de guerre/);
-  assert.match(avertissements(m, 'arc_long')[0], /Sans maîtrise/);
+  assert.match(avertissements(c, 'epee_longue')[0], /ne maîtrisez pas les armes de guerre/);
+  assert.match(avertissements(m, 'arc_long')[0], /ne maîtrisez pas/);
   assert.deepEqual(avertissements(g, 'epee_longue'), []);
   // Armure lourde sans la Force : plus lent ; bruyante : désavantage en Discrétion (affiché).
   const faible = { ...g, scores: { ...g.scores, for: 12 } };
-  assert.ok(avertissements(faible, 'cotte_mailles').some((w) => /Force 13/.test(w)));
+  assert.ok(avertissements(faible, 'cotte_mailles').some((w) => /13 en Force/.test(w)));
   assert.ok(avertissements(g, 'cotte_mailles').some((w) => /Discrétion/.test(w)));
   assert.equal(deriveStats(faible).speedMul, 2 / 3);
   assert.equal(deriveStats(g).speedMul, 1);
@@ -227,7 +227,7 @@ test('sac plein : on ne retire pas ce qui n’y tient pas, et un échange qui ne
   delete c.bag;
   const e = equiper(c, 'main', 'dague');
   assert.equal(e.ok, false);
-  assert.match(e.raison, /pas de place pour ranger Épée longue/);
+  assert.match(e.raison, /pas de place pour y remettre l’épée longue/);
   assert.equal(c.equipment.main.id, 'epee_longue');
   assert.equal(c.inventory.dague, 1, 'la dague est restée dans le sac');
   assert.equal(c.inventory.epee_longue, undefined);
@@ -294,10 +294,10 @@ test('serveur : « equip » et « unequip » validés, statistiques recalculées
   ajouter(p.char, 'armure_cuir', 1);
   ajouter(p.char, 'arc_long', 1);
   zone.handle(p, { t: 'equip', item: 'armure_cuir', slot: 'main' });
-  assert.match(logs(msgs).at(-1), /ne va pas là/);
+  assert.match(logs(msgs).at(-1), /s’enfile sur le torse, pas/);
   assert.equal(p.char.equipment.main.id, 'epee_longue', 'rien n’a changé');
   zone.handle(p, { t: 'equip', item: 'chemise_mailles', slot: 'torse' });
-  assert.match(logs(msgs).at(-1), /pas dans votre sac/);
+  assert.match(logs(msgs).at(-1), /n’est plus dans votre sac/);
   // Équiper l'armure de cuir à sa place naturelle (double-clic : pas d'emplacement donné).
   zone.handle(p, { t: 'equip', item: 'armure_cuir' });
   assert.equal(p.char.equipment.torse.id, 'armure_cuir');
@@ -305,7 +305,7 @@ test('serveur : « equip » et « unequip » validés, statistiques recalculées
   const self = msgs.filter((m) => m.t === 'self').at(-1);
   assert.equal(self.stats.ac, 15, 'la fiche envoyée suit');
   assert.equal(self.char.equipment.torse.id, 'armure_cuir');
-  assert.match(logs(msgs).at(-1), /Vous équipez : Armure de cuir.*Cotte de mailles retourne au sac/);
+  assert.match(logs(msgs).at(-1), /Vous enfilez l’armure de cuir, et rangez la cotte de mailles dans votre sac/);
   // Retirer le bouclier vers une case précise du sac.
   zone.handle(p, { t: 'unequip', slot: 'secondaire', at: { x: 8, y: 4 } });
   assert.equal(p.char.equipment.secondaire, undefined);
@@ -323,7 +323,7 @@ test('serveur : un magicien ne peut pas enfiler de cotte de mailles, et on ne ch
   const { zone, msgs, p } = setup(magicien);
   ajouter(p.char, 'cotte_mailles', 1);
   zone.handle(p, { t: 'equip', item: 'cotte_mailles' });
-  assert.match(logs(msgs).at(-1), /Magicien : vous n’avez pas appris à porter d’armure lourde/);
+  assert.match(logs(msgs).at(-1), /jamais appris à porter une armure lourde/);
   assert.equal(p.char.equipment.torse.id, 'robe');
   const g = setup();
   ajouter(g.p.char, 'armure_cuir', 1);

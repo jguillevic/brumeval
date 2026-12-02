@@ -23,7 +23,7 @@ test('une arme : dégâts, propriétés, maîtrise ; sans maîtrise, l’avertis
   assert.equal(ligne(f, 'Dégâts'), '1d8 tranchant (1d10 à deux mains)');
   assert.match(f.effet, /^Sape/);
   assert.match(f.compare, /attaque/);
-  assert.ok(f.alertes.some((a) => /Sans maîtrise/.test(a)));
+  assert.ok(f.alertes.some((a) => /ne maîtrisez pas/.test(a)));
   const arc = ficheObjet('arc_court', magicien);
   assert.match(ligne(arc, 'Portée'), /10 cases/);
 });
@@ -104,7 +104,7 @@ test('rendu HTML de la fiche (client/ui-fiche.js) : une seule source pour la bul
   assert.match(html, /^<b>Épée longue<\/b>/);
   assert.match(html, /<dl class="fiche"><dt>Dégâts<\/dt><dd>1d8 tranchant/);
   assert.match(html, /<div class="impact"><h4>Si vous l’équipez<\/h4>/);
-  assert.match(html, /<p class="alerte">Sans maîtrise/);
+  assert.match(html, /<p class="alerte">Vous ne maîtrisez pas/);
   assert.doesNotMatch(ficheHtml(f, { titre: false }), /^<b>/);
   assert.match(ficheHtml({ ...f, desc: '<i>"x" & y</i>' }), /&lt;i&gt;&quot;x&quot; &amp; y&lt;\/i&gt;/);
 });

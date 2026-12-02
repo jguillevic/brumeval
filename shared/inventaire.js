@@ -251,21 +251,21 @@ export function retirer(char, id, n, i = -1) {
 export function deplacer(char, i, x, y, rot = false, id = null) {
   ranger(char);
   const items = char.bag.items, e = items[i];
-  if (!e) return { ok: false, raison: 'Rien à déplacer.' };
-  if (id != null && e.id !== id) return { ok: false, raison: 'Le sac a changé entre-temps : reprenez l’objet.' };
+  if (!e) return { ok: false, raison: 'Il n’y a plus rien à déplacer ici.' };
+  if (id != null && e.id !== id) return { ok: false, raison: 'Votre sac a bougé entre-temps : reprenez l’objet.' };
   const g = gabarit(e.id);
   const r = !!rot && g.w !== g.h;
   const w = r ? g.h : g.w, h = r ? g.w : g.h;
   const t = sous(carte(items, i), x, y, w, h);
-  if (!t) return { ok: false, raison: 'Hors du sac.' };
+  if (!t) return { ok: false, raison: 'Ça déborderait du sac.' };
   if (t.length === 1 && items[t[0]].id === e.id && g.pile > 1) {
     const j = t[0], k = Math.min(e.n, g.pile - items[j].n);
-    if (!k) return { ok: false, raison: 'Cette pile est pleine.' };
+    if (!k) return { ok: false, raison: 'Cette pile est déjà pleine.' };
     items[j].n += k; e.n -= k;
     if (!e.n) items.splice(i, 1);
     return { ok: true };
   }
-  if (t.length) return { ok: false, raison: 'La place est prise.' };
+  if (t.length) return { ok: false, raison: 'Il y a déjà quelque chose à cette place.' };
   Object.assign(e, { x, y, rot: r });
   return { ok: true };
 }

@@ -594,7 +594,7 @@ net.handlers.area = () => { closePanels(); game.scene?.enterArea(); };
 net.handlers.reading = (m) => { if (m.isNew) audio.sfx('fragment'); openReading(m); };
 net.handlers.log = (m) => {
   addLog(m.text, m.kind, !m.fx);
-  if (reponseJournal(m.text, m.kind)) { /* équiper, ôter ou refus : son d'objet */ } else if (m.kind === 'loot') audio.sfx('or');
+  if (reponseJournal(m)) { /* équiper, ôter ou refus : son d'objet */ } else if (m.kind === 'loot') audio.sfx('or');
   if (m.kind === 'level' && m.text.startsWith('Niveau')) audio.sfx('niveau');
 };
 net.handlers.chat = (m) => {

@@ -6,7 +6,8 @@ import {
   ABILITY_DEFS, ACTION_COOLDOWN, BACKGROUNDS, CLASSES, CONDITIONS, CONDITION_ORDER, CONE_HALF_ANGLE, DEATH, ITEMS, REST_AMBUSH, SPECIES, USABLES,
   cantripDice, d20, deriveStats, hpMaxFor, levelForXp, maxResources, mod, resistsCondition, roll, shotWeapon, weaponStats, XP_TABLE,
 } from '../shared/rules.js';
-import { EMPLACEMENTS, emplacementPour, equiper, genre, oter, reprendre } from '../shared/equipement.js';
+import { EMPLACEMENTS, emplacementPour, equiper, genre, oter, phraseEquipement, reprendre } from '../shared/equipement.js';
+import { leNom } from '../shared/grammaire.js';
 import { regionName } from '../shared/map.js';
 import { applyLevelChoice, choiceLabel, pendingCount, pendingLevel, validateLevelChoice } from '../shared/niveaux.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
@@ -1493,11 +1494,11 @@ export class Zone {
   equip(p, msg) {
     const c = p.char, id = String(msg.item ?? '');
     const slot = msg.slot != null ? String(msg.slot) : emplacementPour(c, id);
-    if (!slot) return this.log(p, `${ITEMS[id]?.name ?? 'Cet objet'} ne se porte pas.`, 'warn');
+    if (!slot) return this.log(p, `${Object.hasOwn(ITEMS, id) ? leNom(id, true) : 'Cet objet'} ne se porte pas sur soi.`, 'warn');
     if (this.armorLocked(p, slot, id)) return;
     const r = equiper(c, slot, id, Number.isInteger(msg.i) ? msg.i : -1);
     if (!r.ok) { this.refusSac(p, r.raison, { slot, i: Number.isInteger(msg.i) ? msg.i : undefined, id }); return this.sendSelf(p); }
-    this.log(p, `Vous équipez : ${ITEMS[id].name} (${EMPLACEMENTS[slot].nom.toLowerCase()})${r.avant ? ` ; ${ITEMS[r.avant].name} retourne au sac` : ''}.`, 'loot');
+    p.send({ t: 'log', text: phraseEquipement(slot, id, r.avant), kind: 'loot', son: 'equiper', item: id });
     this.equipmentChanged(p);
   }
 
@@ -1508,7 +1509,7 @@ export class Zone {
     if (this.armorLocked(p, slot, id)) return;
     const r = oter(c, slot, cellOf(msg.at));
     if (!r.ok) { this.refusSac(p, r.raison, { slot }); return this.sendSelf(p); }
-    this.log(p, `Vous rangez : ${ITEMS[id].name}.`, 'loot');
+    p.send({ t: 'log', text: phraseEquipement(null, id), kind: 'loot', son: 'oter', item: id });
     this.equipmentChanged(p);
   }
 
