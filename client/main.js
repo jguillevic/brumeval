@@ -35,6 +35,7 @@ import { ficheObjet } from '../shared/fiche-objet.js';
 import { catalogKeys, urlOf, warm } from './textures.js';
 import { createMapPanel } from './carte.js';
 import { boutonFermer, boutonFermerHtml } from './ui-fermer.js';
+import { createPanneaux } from './panneaux.js';
 
 const $ = (s) => document.querySelector(s);
 // Typographie française : espaces insécables avant « ; : ! ? » et à l'intérieur des guillemets.
@@ -53,6 +54,9 @@ const ICO_SUPPRIMER = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5
 const ICO_EXPORTER = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8M4.5 7.5L8 11l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const TOUCH = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
 if (TOUCH) document.body.classList.add('touch');
+// Registre des panneaux (client/panneaux.js) : Échap, panneaux de gauche exclusifs, ce qui se ferme quand on agit.
+// Rempli plus bas (« registre des panneaux »), une fois tous les panneaux créés.
+const panneaux = createPanneaux();
 
 // ------------------------------------------------------------------ réseau
 const net = {
@@ -490,7 +494,7 @@ net.handlers.welcome = async () => {
     onShown: () => showGame(),
     onBuildProgress: (k) => loading.progress(0.8 + 0.2 * k),
     // Un clic reprend la main sur le clavier : le serveur oublie la direction en cours.
-    onClickGround: (x, y) => { closePanels(); keyboard.forget(); net.send({ t: 'move', x, y }); say('move'); },
+    onClickGround: (x, y) => { panneaux.fermerJeu(); keyboard.forget(); net.send({ t: 'move', x, y }); say('move'); },
     onClickMonster: (id) => { keyboard.forget(); net.send({ t: 'target', id }); say('attack'); },
     onHover: (info, cx, cy) => showTip(info, cx, cy),
     onClickLoot: (id) => { keyboard.forget(); net.send({ t: 'pickup', id }); },
@@ -499,7 +503,7 @@ net.handlers.welcome = async () => {
     onThunder: () => audio.sfx('tonnerre'),
     onClickLore: (id) => { keyboard.forget(); net.send({ t: 'read', id }); },
     // Porte : on y va, puis on passe dans l'autre zone (intérieur ou dehors), comme dans Baldur's Gate.
-    onClickDoor: (id) => { closePanels(); keyboard.forget(); net.send({ t: 'door', id }); },
+    onClickDoor: (id) => { panneaux.fermerJeu(); keyboard.forget(); net.send({ t: 'door', id }); },
   });
   if (game.myId) game.scene.setMyId(game.myId, game.self?.name);
   if (SOLO && game.mode === 'solo') startFog();
@@ -595,7 +599,7 @@ net.handlers.container = (m) => {
 const shopUi = createShopUi({ net, game, $ });
 net.handlers.shop = (m) => { if (!m.closed && game.loot) closeLoot(true); shopUi.onMessage(m); };
 // Porte franchie : fondu au noir, la nouvelle zone apparaît (le serveur n'envoie plus que ce qui s'y trouve).
-net.handlers.area = () => { closePanels(); game.scene?.enterArea(); };
+net.handlers.area = () => { panneaux.fermerJeu(); game.scene?.enterArea(); };
 net.handlers.reading = (m) => { if (m.isNew) audio.sfx('fragment'); openReading(m); };
 net.handlers.log = (m) => {
   addLog(m.text, m.kind, !m.fx);
@@ -853,7 +857,7 @@ function renderBag() {
 function toggleBag() {
   const open = $('#bag').classList.toggle('hidden') === false;
   $('#bag-toggle').classList.toggle('on', open);
-  if (open) { $('#sheet').classList.add('hidden'); $('#sheet-toggle').classList.remove('on'); }
+  if (open) panneaux.ouvrirLateral('sac');
   renderBag();
 }
 $('#bag-toggle').addEventListener('click', toggleBag);
@@ -971,9 +975,9 @@ function layoutHud() {
 }
 addEventListener('resize', layoutHud);
 function toggleSheet() {
-  $('#bag').classList.add('hidden'); $('#bag-toggle').classList.remove('on');
-  $('#sheet').classList.toggle('hidden');
-  $('#sheet-toggle').classList.toggle('on', !$('#sheet').classList.contains('hidden'));
+  const open = $('#sheet').classList.toggle('hidden') === false;
+  $('#sheet-toggle').classList.toggle('on', open);
+  if (open) panneaux.ouvrirLateral('fiche');
   renderSheet();
 }
 $('#sheet-toggle').addEventListener('click', toggleSheet);
@@ -1060,14 +1064,15 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'm' || e.key === 'M') $('#sound-toggle').click();
   if (e.key === 'j' || e.key === 'J') $('#log-toggle').click();
   if (e.key === 'l' || e.key === 'L') toggleMap();
+  // Échap : la montée de niveau se ferme seule, avant tout le reste (elle remet à plus tard).
+  if (e.key === 'Escape' && panneaux.echapPrioritaire()) return;
   if (e.key === 'Escape' && game.scene?.aim) { game.scene.cancelAim(); return; } // visée d'un sort de zone
   if (e.key === 'Escape') {
     // Dialogue obligatoire : Échap ne ferme rien et n'ouvre pas le menu, il rappelle seulement qu'il faut répondre.
     if (game.dlgLocked && !$('#dialogue').classList.contains('hidden')) { net.handlers.dlgLocked(); return; }
     // Échap : ferme d'abord ce qui est ouvert (menu, panneaux, dialogue), sinon ouvre le menu.
     game.allyTarget = null; game.scene?.clearTarget();
-    if (menuOpen()) setMenu(false);
-    else if (!closeAllPanels()) setMenu(true);
+    if (!panneaux.echap()) setMenu(true);
   }
 });
 
@@ -1086,11 +1091,11 @@ $('#reveal-btn').addEventListener('click', () => {
 });
 
 // Déplacement au clavier (ZQSD / WASD / flèches), sauf pendant une saisie ou sous un panneau modal
-// (élément [data-modal] visible). Se mettre en marche ferme le dialogue ou l'écrit ouvert et lâche la cible.
+// (panneau modal du registre ouvert). Se mettre en marche ferme le dialogue ou l'écrit ouvert et lâche la cible.
 const keyboard = installKeyboardMove({
   send: (msg) => net.send(msg),
-  enabled: () => game.started && !document.querySelector('[data-modal]:not(.hidden)'),
-  onStart: () => { closePanels(); game.scene?.clearTarget(); },
+  enabled: () => game.started && !panneaux.modalOuvert(),
+  onStart: () => { panneaux.fermerJeu(); game.scene?.clearTarget(); },
 });
 installJoystick($('#joystick'), (dirs) => keyboard.setStick(dirs));
 
@@ -1107,27 +1112,6 @@ $('#toggles').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (b && b.id !== 'sound-toggle') setMenu(false);
 });
-// Ferme les panneaux, dialogues et écrits ouverts ; renvoie true s'il y en avait un.
-function closeAllPanels() {
-  let closed = false;
-  if (game.loot) { closeLoot(true); closed = true; }
-  if (game.map?.hide()) closed = true;
-  if (game.shop) { shopUi.close(true); closed = true; }
-  for (const [panel, btn] of [['#sheet', '#sheet-toggle'], ['#bag', '#bag-toggle'], ['#notes', '#notes-toggle'], ['#dialogue'], ['#reading'], ['#pause-opts', '#pause-opts-toggle'], ['#party', '#party-toggle']]) {
-    const p = $(panel);
-    if (!p || p.classList.contains('hidden')) continue;
-    if (panel === '#dialogue') { if (hideDialogue()) closed = true; continue; }
-    p.classList.add('hidden'); if (btn) $(btn)?.classList.remove('on');
-    if (panel === '#notes') $('#quests-toggle').classList.remove('on');
-    closed = true;
-  }
-  for (const [panel, btn] of [['#log', '#log-toggle'], ['#chat', '#chat-toggle']]) {
-    if (!TOUCH || !$(panel).classList.contains('open')) continue;
-    $(panel).classList.remove('open'); $(btn).classList.remove('on');
-    closed = true;
-  }
-  return closed;
-}
 // Retour à l'écran titre : la partie est enregistrée au déchargement de la page (local-net.js), puis la page repart à zéro.
 $('#title-btn').addEventListener('click', () => {
   const ask = game.mode === 'host' ? "Revenir à l'écran titre ? La partie en ligne s'arrêtera pour tous les joueurs."
@@ -1179,14 +1163,6 @@ function closeLoot(tellServer) {
   $('#loot').classList.add('hidden');
 }
 
-function closePanels() {
-  if (game.loot) closeLoot(true);
-  game.map?.hide();
-  if (game.shop) shopUi.close(true);
-  hideDialogue();
-  $('#reading').classList.add('hidden');
-  setMenu(false);
-}
 
 // ------------------------------------------------------------------ dialogues
 // Comme dans Baldur's Gate : la caméra se pose sur le PNJ qui parle. Le joueur choisit une réplique, qu'il dit en bulle
@@ -1197,7 +1173,6 @@ function hideDialogue() {
   const box = $('#dialogue');
   if (box.classList.contains('hidden') || game.dlgLocked) return false;
   box.classList.add('hidden');
-  box.removeAttribute('data-modal');
   game.scene?.focusOn(null);
   return true;
 }
@@ -1236,7 +1211,6 @@ function renderDialogue(m) {
   const pid = npcPortraitId(npc);
   box.classList.add('has-portrait'); // portrait du PNJ, ou repli à son initiale
   box.classList.toggle('locked', game.dlgLocked);
-  box.toggleAttribute('data-modal', game.dlgLocked); // pas de déplacement au clavier pendant un dialogue obligatoire
   box.replaceChildren(
     el('figure', { className: `dlg-portrait${pid ? '' : ' none'}` }, pid ? portraitImg(pid, portraitEntry(pid)?.name ?? '') : portraitFallback(m.name)),
     el('div', { className: 'dlg-head' }, el('b', { textContent: m.name }), el('span', { textContent: m.title ? m.title : '' })),
@@ -1326,7 +1300,7 @@ function toggleNotes(tab = 'fragments') {
   box.classList.toggle('hidden', !open);
   $('#notes-toggle').classList.toggle('on', open && tab === 'fragments');
   $('#quests-toggle').classList.toggle('on', open && tab === 'quetes');
-  if (open) { $('#bag').classList.add('hidden'); $('#sheet').classList.add('hidden'); $('#bag-toggle').classList.remove('on'); $('#sheet-toggle').classList.remove('on'); }
+  if (open) panneaux.ouvrirLateral('journal');
   if (open && !wasOpen) box.replaceChildren(); // pas de détails « ouverts » hérités d'un autre onglet
   renderNotes();
 }
@@ -1368,7 +1342,7 @@ setToggleLabel(barksBtn, barksLabel());
 barksBtn.addEventListener('click', () => { setBarks(!barksOn()); setToggleLabel(barksBtn, barksLabel()); addLog(barksLabel(), 'system'); });
 
 // ------------------------------------------------------------------ pause tactique (voir pause-ui.js)
-const pauseUi = createPauseUi({ send: (m) => net.send(m), scene: () => game.scene, log: addLog, touch: TOUCH });
+const pauseUi = createPauseUi({ send: (m) => net.send(m), scene: () => game.scene, log: addLog, touch: TOUCH, onOpenPanel: () => panneaux.ouvrirLateral('pauses') });
 for (const [t, extra] of [['welcome', (m) => pauseUi.start(m.solo)], ['state', (m) => pauseUi.onState(m)]]) {
   const base = net.handlers[t];
   net.handlers[t] = (m) => { base(m); extra(m); };
@@ -1418,10 +1392,36 @@ function startFog() {
 }
 function toggleMap() {
   if (!game.map) return addLog('La carte de zone : en solo seulement.', 'warn');
-  if (!game.map.isOpen()) closeAllPanels();
+  if (!game.map.isOpen()) panneaux.fermerTout();
   game.map.toggle();
 }
 $('#map-toggle').addEventListener('click', () => toggleMap());
 // ------------------------------------------------------------------ montée de niveau (voir ui-niveau.js)
-const levelUi = createLevelUi({ send: (m) => net.send(m), onOpen: () => closePanels() });
+const levelUi = createLevelUi({ send: (m) => net.send(m), onOpen: () => panneaux.fermerJeu() });
 net.handlers.levelRefused = (m) => levelUi.onRefused(m);
+
+// ------------------------------------------------------------------ registre des panneaux (voir panneaux.js)
+// L'ordre compte : Échap ferme dans cet ordre, et un panneau « prioritaire » ou « seul » passe avant les autres.
+{
+  const vu = (sel) => () => !$(sel).classList.contains('hidden');
+  const cacher = (sel, ...boutons) => () => { $(sel).classList.add('hidden'); for (const b of boutons) $(b)?.classList.remove('on'); };
+  const ouvertTactile = (sel) => () => TOUCH && $(sel).classList.contains('open');
+  const replier = (sel, bouton) => () => { $(sel).classList.remove('open'); $(bouton).classList.remove('on'); };
+  panneaux.ajouter(
+    { id: 'niveau', ouvert: () => levelUi.isOpen(), fermer: () => levelUi.close(), modal: true, echap: 'prioritaire' },
+    { id: 'menu', ouvert: menuOpen, fermer: () => setMenu(false), jeu: true, echap: 'seul' },
+    { id: 'fouille', ouvert: () => !!game.loot, fermer: () => closeLoot(true), jeu: true, echap: true },
+    { id: 'carte', ouvert: () => !!game.map?.isOpen(), fermer: () => game.map.hide(), modal: true, jeu: true, echap: true },
+    { id: 'commerce', ouvert: () => !!game.shop, fermer: () => shopUi.close(true), jeu: true, echap: true },
+    { id: 'fiche', ouvert: vu('#sheet'), fermer: cacher('#sheet', '#sheet-toggle'), lateral: true, echap: true },
+    { id: 'sac', ouvert: vu('#bag'), fermer: cacher('#bag', '#bag-toggle'), lateral: true, echap: true },
+    { id: 'journal', ouvert: vu('#notes'), fermer: cacher('#notes', '#notes-toggle', '#quests-toggle'), lateral: true, echap: true },
+    { id: 'dialogue', ouvert: vu('#dialogue'), fermer: hideDialogue, modal: () => game.dlgLocked, jeu: true, echap: true },
+    { id: 'lecture', ouvert: vu('#reading'), fermer: cacher('#reading'), jeu: true, echap: true },
+    { id: 'pauses', ouvert: () => pauseUi.panelOpen(), fermer: () => pauseUi.closePanel(), lateral: true, echap: true },
+    { id: 'partie', ouvert: vu('#party'), fermer: cacher('#party', '#party-toggle'), echap: true },
+    { id: 'journal-tactile', ouvert: ouvertTactile('#log'), fermer: replier('#log', '#log-toggle'), echap: true },
+    { id: 'chat-tactile', ouvert: ouvertTactile('#chat'), fermer: replier('#chat', '#chat-toggle'), echap: true },
+    { id: 'mort', ouvert: vu('#death'), modal: true }, // ni fermable ni fermée par Échap : on se relève
+  );
+}

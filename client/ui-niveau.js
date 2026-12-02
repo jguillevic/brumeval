@@ -26,7 +26,6 @@ export function createLevelUi({ send, onOpen = () => {} }) {
   const box = Object.assign(document.createElement('div'), { id: 'levelup', className: 'hidden' });
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', 'Montée de niveau');
-  box.dataset.modal = '';
   document.querySelector('#hud')?.append(box);
 
   const isOpen = () => !box.classList.contains('hidden');
@@ -39,10 +38,7 @@ export function createLevelUi({ send, onOpen = () => {} }) {
   function close() { box.classList.add('hidden'); }
 
   btn.addEventListener('click', () => (isOpen() ? close() : open()));
-  // Échap : remet à plus tard (avant le gestionnaire général de main.js, qui ouvrirait le menu).
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && isOpen()) { e.stopImmediatePropagation(); close(); }
-  }, true);
+  // Échap : remet à plus tard. Géré par le registre des panneaux de main.js (client/panneaux.js), avant tout le reste.
 
   function update(c) {
     char = c;

@@ -24,7 +24,7 @@ const ICON_HOURGLASS = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" 
 
 const REASONS = { enemy: 'ennemi en vue', wounded: 'gravement blessé', kill: 'cible tuée', ability: 'fin de capacité', bag: 'ouverture du sac' };
 
-export function createPauseUi({ send, scene, log, touch }) {
+export function createPauseUi({ send, scene, log, touch, onOpenPanel = () => {} }) {
   const el = (tag, props = {}, ...children) => {
     const e = Object.assign(document.createElement(tag), props);
     for (const c of children) e.append(c);
@@ -84,7 +84,7 @@ export function createPauseUi({ send, scene, log, touch }) {
   function togglePanel(open = panel.classList.contains('hidden')) {
     panel.classList.toggle('hidden', !open);
     optsBtn.classList.toggle('on', open);
-    if (open) renderPanel();
+    if (open) { onOpenPanel(); renderPanel(); }
   }
 
   function toggle() {
@@ -134,6 +134,9 @@ export function createPauseUi({ send, scene, log, touch }) {
     },
     // Sac ouvert ou fermé (le serveur ne réagit qu'en solo, si la pause « sac » est cochée).
     bagOpen(open) { if (started && solo) send({ t: 'bagopen', open: !!open }); },
+    // Panneau des pauses automatiques, pour le registre des panneaux (client/panneaux.js).
+    panelOpen: () => !panel.classList.contains('hidden'),
+    closePanel: () => togglePanel(false),
     onPause(m) { apply(m.paused); },
     onState(m) {
       canPause = m.me?.canPause !== false;
