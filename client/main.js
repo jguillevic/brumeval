@@ -806,7 +806,7 @@ function renderBag() {
     pile && g.w !== g.h ? '<button type="button" class="use" data-turn>Tourner</button>' : '',
   ].join('');
   const detail = id ? itemDetail(id, buttons, equipNote(c, sel, id))
-    : `<div class="detail hint">${TOUCH ? 'Touchez un objet pour le choisir, puis une case vide pour l’y poser, ou un emplacement du mannequin pour l’équiper.' : 'Glissez un objet pour le ranger (clic droit ou R : le tourner), ou sur le mannequin pour l’équiper. Double-clic : équiper ou retirer.'}</div>`;
+    : `<div class="detail hint">${TOUCH ? 'Touchez un objet pour le choisir, puis une case vide pour l’y poser, ou un emplacement du mannequin pour l’équiper.' : 'Clic droit sur un objet : l’équiper, le boire ou le lire (sur le mannequin : le ranger). Double-clic : équiper ou retirer. Glissez un objet pour le déplacer (clic droit ou R pendant le glissement : le tourner).'}</div>`;
   $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or (50 pièces pèsent une livre)">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button><button type="button" class="close close-x" title="Fermer (Échap)" aria-label="Fermer">×</button></div>
     <div class="bag-corps"><div class="bag-mq">${mannequinHtml(c, game.stats, { sel: sel?.slot, porter: pile ? id : null })}</div>
     <div class="bag-sac">${grilleHtml(c, { sel: sel?.besace || sel?.slot ? null : sel?.i })}${jaugeHtml(c)}${besaceHtml(c, sel?.besace)}</div></div>${detail}
@@ -892,6 +892,27 @@ $('#bag').addEventListener('dblclick', (e) => {
     game.bagSel = null;
     return;
   }
+  const slot = e.target.closest('[data-slot][data-id]');
+  if (slot) { net.send({ t: 'unequip', slot: slot.dataset.slot }); game.bagSel = null; }
+});
+
+// Clic droit (PC) : l'action principale de l'objet, comme dans Diablo — équiper, boire ou utiliser, lire (besace),
+// ranger un objet porté. Pendant un glisser, le clic droit tourne l'objet (ui-sac.js) ; jamais de menu du navigateur ici.
+$('#bag').addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (bagDrag?.dragging()) return;
+  const pile = e.target.closest('[data-pile]');
+  if (pile) {
+    const id = pile.dataset.id;
+    game.bagSel = null;
+    if (equipable(id)) return net.send({ t: 'equip', item: id, i: Number(pile.dataset.pile) });
+    if (id === 'potion_soins') return useKey('9');
+    if (ITEMS[id]?.usable) return net.send({ t: 'useItem', item: id });
+    if (LORE_ITEMS[id]) return net.send({ t: 'readItem', item: id });
+    return;
+  }
+  const bes = e.target.closest('[data-besace]');
+  if (bes) return net.send({ t: 'readItem', item: bes.dataset.besace });
   const slot = e.target.closest('[data-slot][data-id]');
   if (slot) { net.send({ t: 'unequip', slot: slot.dataset.slot }); game.bagSel = null; }
 });
@@ -1308,6 +1329,14 @@ for (const [t, extra] of [['welcome', (m) => pauseUi.start(m.solo)], ['state', (
   net.handlers[t] = (m) => { base(m); extra(m); };
 }
 net.handlers.pause = (m) => pauseUi.onPause(m);
+// Pause automatique à l'ouverture du sac (solo) : on suit l'état visible du sac, quelle que soit la façon dont il se ferme.
+{
+  let bagWasOpen = false;
+  new MutationObserver(() => {
+    const open = !$('#bag').classList.contains('hidden');
+    if (open !== bagWasOpen) { bagWasOpen = open; pauseUi.bagOpen(open); }
+  }).observe($('#bag'), { attributes: true, attributeFilter: ['class'] });
+}
 
 // ------------------------------------------------------------------ brouillard de guerre et carte (solo)
 // Ce que le personnage a vu (shared/brouillard.js) : voile dans la scène, carte de zone (L), rangé avec sa partie.

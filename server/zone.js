@@ -1644,6 +1644,14 @@ export class Zone {
   handlePause(p, msg) {
     if (msg.t === 'pause') { this.setPause(p, msg.on === undefined ? !this.pause.paused : !!msg.on); return true; }
     if (msg.t === 'autopause') { p.autoPause = sanitizeAutoPause(msg.prefs); return true; }
+    // Sac ouvert ou fermé : en solo seulement, pause automatique (si réglée) et reprise à la fermeture,
+    // mais uniquement si c'est la pause du sac qui a figé la partie (une pause manuelle ou autre reste en place).
+    if (msg.t === 'bagopen') {
+      if (!this.solo || p.kind !== 'player') return true;
+      if (msg.open) this.autoPause(p, 'bag');
+      else if (this.pause.state?.reason === 'bag') this.setPause(p, false);
+      return true;
+    }
     // Actions instantanées : pendant la pause, on les note sans les résoudre (pas d'attaque ni de soin gratuits).
     // Déplacements et cibles, eux, ne font que poser une intention que tick() exécutera à la reprise.
     if (this.pause.paused && (msg.t === 'ability' || msg.t === 'rest' || msg.t === 'useItem') && !p.dead) {
@@ -1666,7 +1674,7 @@ export class Zone {
       this.pause.state = { by: name, reason, detail };
       const why = reason ? `${AUTO_PAUSES[reason]}${detail ? ` : ${detail}` : ''}` : null;
       // En solo, le bandeau suffit pour une pause manuelle ; le journal garde la raison des pauses automatiques.
-      if (this.solo) { if (why) this.log(p, `Pause automatique (${why}).`, 'system'); }
+      if (this.solo) { if (why && reason !== 'bag') this.log(p,`Pause automatique (${why}).`, 'system'); }
       else this.broadcastChat(null, why ? `⏸ Pause automatique pour ${name} (${why}).` : `⏸ ${name} met la partie en pause.`);
     } else {
       this.pause.state = null;
