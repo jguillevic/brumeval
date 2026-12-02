@@ -28,9 +28,9 @@ const FONT_LIEU = 'Cinzel, "Times New Roman", Georgia, serif';
 import { makeFeu } from './prerendu-feu.js';
 import { createPrerenduAnims, removePrerenduAnims, prerenduKey, prerenduMeta, flareDir } from './prerendu.js';
 import { PrerenduDecor } from './prerendu-decor.js';
-import { declared, ensureTexture, hasFailed, release, request } from './textures.js';
+import { declared, ensureTexture, forget, hasFailed, heldImages, release, request } from './textures.js';
 import { ZONE, ENTER_MARGIN, LEAVE_MARGIN, TALL, indexWorld, planZones, zoneBox, zonesNear } from './zones.js';
-import { BASE_KEYS as BASE_TEXTURES } from './preload.js';
+import { BASE_KEYS as BASE_TEXTURES, frugal } from './preload.js';
 import { buildingKeys, buildingRender, opacityMask, forgetMask, exteriorStrips, interiorImage, interiorMask, propTexture, shadowImage, viewRect, renderGlows, decorImage } from './prerendu-batiments.js';
 
 // Couleur du contour des éléments interactifs, par type de vue.
@@ -38,12 +38,18 @@ const HIGHLIGHT = { monster: 0xe0503c, npc: 0xf0dca0, loot: 0xffd060, lore: 0xa8
 // Ouverture des portes dans les rendus (voir doorQuad) ; l'église a un grand portail.
 const DOOR_SHAPE = { defaut: { w0: 0.08, w1: 0.92, h: 66, lift: 0 }, eglise: { w0: 0.05, w1: 1.5, h: 98, lift: 6 } };
 const TW = 64, TH = 32;
+// Obscurité : recalculée au plus toutes les DARK_PERIOD ms dehors ; texture plus grande que l'écran de DARK_MARGIN px
+// de chaque côté, décalée du défilement de la caméra entre deux calculs (voir drawDarkness).
+const DARK_PERIOD = 33, DARK_MARGIN = 24;
 const AREA_DEPTH = 200010; // aperçu et effet des sorts de zone : au-dessus de l’obscurité (200000), comme un repère de visée
 const FAR = 26; // au-delà (en cases), une entité n'a pas de vue : elle est hors de l'écran
 const FAR_PREFETCH = 42; // jusque-là (en cases), la planche d'une entité lointaine est déjà téléchargée et décodée
 // Délai avant de libérer une texture devenue inutile (ms) : un villageois qui sort de l'écran et revient, ou un bâtiment
 // au bord de la vue, ne repassent pas par un nouveau téléversement (une vingtaine de ms, soit une saccade).
 const HOLD_SHEET = 45000, HOLD_BUILDING = 15000;
+// Plafond des textures libérables (bâtiments, planches) sur téléphone, en octets (voir collectTextures) ; sans plafond
+// sur ordinateur.
+const TEX_BUDGET = { touch: 96 * 2 ** 20, frugal: 48 * 2 ** 20 };
 const iso = (x, y) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
 const unIso = (sx, sy) => ({ x: (sx / (TW / 2) + sy / (TH / 2)) / 2, y: (sy / (TH / 2) - sx / (TW / 2)) / 2 });
 // Points de test des silhouettes (tableau réutilisé à chaque appel).
@@ -98,6 +104,7 @@ class WorldScene extends Phaser.Scene {
         .then(() => document.fonts.ready).then(() => this.refreshFonts()).catch(() => {});
     } catch { /* pas de document.fonts */ }
     this.makeTextures();
+    this.texBudget = frugal() ? TEX_BUDGET.frugal : this.sys.game.device.input.touch ? TEX_BUDGET.touch : 0;
     for (const k of BASE_TEXTURES) ensureTexture(this, k, 0); // chargées avant l'entrée en jeu (voir preload.js)
     this.decor = new PrerenduDecor(this);
     this.setupWorld();
@@ -118,9 +125,17 @@ class WorldScene extends Phaser.Scene {
       const w = this.scale.width, h = this.scale.height;
       this.cameras.main.setSize(w, h);
       this.uiCam.setSize(w, h);
-      this.makeDarkness();
-      // Pendant un dialogue, la fenêtre change de taille avec l'écran : on recalcule la place de celui qui parle.
-      if (this.followed) this.focusOn(this.focusId); else this.applyFollowOffset();
+      // Rotation, barre d'adresse qui glisse : une rafale d'évènements. L'obscurité (deux textures plein écran) est
+      // recréée au premier, puis une seule fois quand la taille est stable (150 ms sans changement).
+      const settle = () => {
+        if (!this.sys.game) return; // jeu détruit entre-temps
+        this.makeDarkness();
+        // Pendant un dialogue, la fenêtre change de taille avec l'écran : on recalcule la place de celui qui parle.
+        if (this.followed) this.focusOn(this.focusId); else this.applyFollowOffset();
+      };
+      if (!this.resizeTimer) settle();
+      clearTimeout(this.resizeTimer);
+      this.resizeTimer = setTimeout(() => { this.resizeTimer = null; settle(); }, 150);
     });
     // Idem quand la fenêtre de dialogue s'ouvre, se ferme ou change de hauteur (texte, portrait, polices chargées).
     const dlg = document.getElementById('dialogue');
@@ -509,6 +524,8 @@ class WorldScene extends Phaser.Scene {
   }
 
   // Libère les textures de bâtiments et les planches de personnages dont plus rien ne se sert (toutes les 3 s).
+  // Sur téléphone, plafond (TEX_BUDGET) : au-delà, les textures inutiles partent sans attendre leur délai, et les
+  // planches décodées d'avance sont oubliées, les plus lointaines (ou inutiles depuis le plus longtemps) d'abord.
   collectTextures(time) {
     if (time - (this.gcAt ?? 0) < 3000) return;
     this.gcAt = time;
@@ -519,17 +536,48 @@ class WorldScene extends Phaser.Scene {
     }
     for (const v of this.views.values()) if (v.pr || v.sheet) used.add(`pr_${v.pr ?? v.sheet}`);
     const lastUse = (this.texLastUse ??= new Map());
-    for (const key of this.textures.getTextureKeys()) {
-      if (used.has(key) || !declared(key) || BASE_TEXTURES.includes(key)) { lastUse.delete(key); continue; }
-      if (!key.startsWith('bat_') && !key.startsWith('pr_')) continue;
-      // Inutile depuis peu : gardée encore un moment.
-      if (!lastUse.has(key)) lastUse.set(key, time);
-      if (time - lastUse.get(key) < (key.startsWith('pr_') ? HOLD_SHEET : HOLD_BUILDING)) continue;
+    const drop = (key) => {
       lastUse.delete(key);
       if (key.startsWith('pr_')) removePrerenduAnims(this, key.slice(3));
       else forgetMask(key);
       release(this, key);
+    };
+    const spare = []; // inutiles mais gardées : [clé, octets, éloignement]
+    let total = 0;
+    for (const key of this.textures.getTextureKeys()) {
+      if (!key.startsWith('bat_') && !key.startsWith('pr_')) continue;
+      const bytes = this.textures.get(key).source.reduce((n, s) => n + s.width * s.height * 4, 0);
+      total += bytes;
+      if (used.has(key) || !declared(key) || BASE_TEXTURES.includes(key)) { lastUse.delete(key); continue; }
+      // Inutile depuis peu : gardée encore un moment.
+      if (!lastUse.has(key)) lastUse.set(key, time);
+      if (time - lastUse.get(key) < (key.startsWith('pr_') ? HOLD_SHEET : HOLD_BUILDING)) { spare.push([key, bytes, this.texDistance(key, time - lastUse.get(key))]); continue; }
+      total -= bytes;
+      drop(key);
     }
+    const held = heldImages().filter(([k]) => !used.has(k));
+    for (const [, bytes] of held) total += bytes;
+    if (!this.texBudget || total <= this.texBudget) return;
+    for (const [key, bytes] of held) spare.push([key, bytes, this.texDistance(key, Infinity), true]);
+    spare.sort((a, b) => b[2] - a[2]);
+    for (const [key, bytes, , img] of spare) {
+      if (total <= this.texBudget) break;
+      total -= bytes;
+      if (img) forget(key); else drop(key);
+    }
+  }
+
+  // Éloignement d'une texture inutile (pour le plafond) : distance en cases du bâtiment le plus proche qui s'en sert ;
+  // une planche n'a plus de personnage visible, la plus anciennement inutile passe d'abord.
+  texDistance(key, idle) {
+    if (key.startsWith('pr_')) return 1000 + Math.min(idle, 1e6) / 1000;
+    const me = this.focus ?? { x: 0, y: 0 };
+    let d = Infinity;
+    for (const bl of this.buildings.values()) {
+      const k = bl.keys;
+      if (k && (k.ext === key || k.int === key || k.ombre === key)) d = Math.min(d, Math.hypot((bl.def.x0 + bl.def.x1) / 2 - me.x, (bl.def.y0 + bl.def.y1) / 2 - me.y));
+    }
+    return Math.min(d, 999);
   }
 
   // Lumières du décor (lanternes, vitraux) des zones et bâtiments vivants.
@@ -576,6 +624,15 @@ class WorldScene extends Phaser.Scene {
     const m = 260;
     this.cullRect = { x0: v.x - m, y0: v.y - m, x1: v.right + m, y1: v.bottom + m };
     for (const o of this.statics) this.cullOne(o);
+    // Flammes hors du champ : animation suspendue.
+    const r = this.cullRect;
+    for (const f of this.fires) {
+      const s = f.objs[0];
+      if (!s?.anims) continue;
+      const on = f.x >= r.x0 && f.x <= r.x1 && f.y >= r.y0 && f.y <= r.y1;
+      if (on === !s.anims.isPaused) continue;
+      if (on) s.anims.resume(); else s.anims.pause();
+    }
   }
 
   makeAsh() {
@@ -681,12 +738,13 @@ class WorldScene extends Phaser.Scene {
   // Dehors, l'obscurité est un dégradé doux : calculée en demi-résolution (4 fois moins de pixels à effacer et
   // remplir à chaque image), puis agrandie (écart mesuré : 2/255 au plus). Dans un bâtiment, la découpe suit
   // exactement l'image de l'intérieur : pleine résolution. Deux textures de taille fixe, recréées si la fenêtre
-  // change de taille (rétrécir une texture de rendu existante la décale en WebGL).
+  // change de taille (rétrécir une texture de rendu existante la décale en WebGL). Elles débordent de l'écran de
+  // DARK_MARGIN pixels de chaque côté : entre deux calculs, on les décale du défilement de la caméra.
   makeDarkness() {
-    const w = this.scale.width, h = this.scale.height;
+    const w = this.scale.width, h = this.scale.height, m = DARK_MARGIN;
     for (const rt of [this.darkFull, this.darkHalf]) rt?.destroy();
     const make = (k) => {
-      const rt = this.add.renderTexture(0, 0, Math.ceil(w * k), Math.ceil(h * k)).setOrigin(0).setScale(1 / k).setDepth(200000);
+      const rt = this.add.renderTexture(-m, -m, Math.ceil((w + 2 * m) * k), Math.ceil((h + 2 * m) * k)).setOrigin(0).setScale(1 / k).setDepth(200000);
       rt.cameraFilter = 0; // vue par la seule caméra d'interface
       this.cameras.main.ignore(rt);
       return rt;
@@ -694,6 +752,7 @@ class WorldScene extends Phaser.Scene {
     this.darkFull = make(1);
     this.darkHalf = make(0.5);
     this.darkK = null;
+    this.darkAt = null; // dernier calcul : { time, x, y, zoom, key }
     this.sizeDarkness();
   }
 
@@ -704,15 +763,31 @@ class WorldScene extends Phaser.Scene {
     this.darkRT = k === 1 ? this.darkFull : this.darkHalf;
     this.darkFull.setVisible(k === 1);
     this.darkHalf.setVisible(k !== 1);
+    this.darkAt = null;
   }
 
+  // Obscurité recalculée au plus 30 fois par seconde dehors (les flammes vacillent lentement, les lumières du décor
+  // sont fixes : entre deux calculs, la texture suit simplement le défilement), et seulement quand la caméra bouge
+  // dans un intérieur (rien d'autre n'y change). Toutes les lumières sont dessinées d'un seul lot, puis effacées
+  // de l'obscurité en une fois (au lieu d'un passage complet de la texture par lumière).
   drawDarkness(time) {
     this.sizeDarkness();
-    const cam = this.cameras.main, k = this.darkK, z = cam.zoom * k, rt = this.darkRT;
+    const cam = this.cameras.main, k = this.darkK, z = cam.zoom * k, rt = this.darkRT, m = DARK_MARGIN;
+    const wv = cam.worldView, last = this.darkAt;
+    const key = this.space ? `${this.space}|${!!this.buildings.get(this.space)?.mask}` : 'dehors';
+    const dx = last ? (wv.x - last.x) * cam.zoom : 0, dy = last ? (wv.y - last.y) * cam.zoom : 0;
+    const fresh = last && last.key === key && last.zoom === cam.zoom && last.lit === (this.weatherFx?.flashLight ?? 0);
+    if (fresh && (this.space ? !dx && !dy : time - last.time < DARK_PERIOD && Math.abs(dx) < m && Math.abs(dy) < m)) {
+      rt.setPosition(-m - dx, -m - dy);
+      return;
+    }
+    this.darkAt = { time, x: wv.x, y: wv.y, zoom: cam.zoom, key, lit: this.weatherFx?.flashLight ?? 0 };
+    rt.setPosition(-m, -m);
+    const ox = m * k, oy = m * k; // coin de l'écran dans la texture
     const season = SEASONS.find((x) => x.id === this.cal?.season) ?? SEASONS[2];
     const wdark = { couvert: 0.05, brume: 0.05, pluie: 0.1, orage: 0.18, neige: 0.04, cendres: 0.12 }[this.meteo?.type] ?? 0;
     const dark = this.space ? 0.35 : Math.min(0.95, skyDarkness(this.hour, season) + wdark * (this.meteo?.intensity ?? 0));
-    const lit = this.weatherFx?.flashLight ?? 0; // l'éclair illumine un instant toute la scène
+    const lit = this.darkAt.lit; // l'éclair illumine un instant toute la scène
     rt.clear();
     if (this.space) {
       // Dedans : tout est noir sauf l'intérieur du bâtiment (même empreinte que dehors).
@@ -720,12 +795,12 @@ class WorldScene extends Phaser.Scene {
       const bl = this.buildings.get(this.space), b = bl.def;
       if (bl.mask) {
         // Intérieur rendu : la zone visible est exactement celle de l'image (son alpha), faiblement voilée.
-        const { img, m } = bl.mask;
+        const { img, m: r } = bl.mask;
         img.setScale(z).setAlpha(0.8);
-        rt.erase(img, (m.left - cam.worldView.x) * z, (m.top - cam.worldView.y) * z);
+        rt.erase(img, (r.left - wv.x) * z + ox, (r.top - wv.y) * z + oy);
         return;
       }
-      const sc = (x, y, up = 0) => { const p = iso(x, y); return { x: (p.x - cam.worldView.x) * z, y: (p.y - up - cam.worldView.y) * z }; };
+      const sc = (x, y, up = 0) => { const p = iso(x, y); return { x: (p.x - wv.x) * z + ox, y: (p.y - up - wv.y) * z + oy }; };
       this.maskG ??= this.make.graphics({ add: false });
       // Intérieur éclairé à la lanterne, uniformément ; aucune lumière ne déborde dehors.
       this.maskG.clear().fillStyle(0xffffff, 0.78);
@@ -737,11 +812,18 @@ class WorldScene extends Phaser.Scene {
       return;
     }
     rt.fill(0x030408, dark * (1 - 0.75 * lit));
+    if (dark * (1 - 0.75 * lit) <= 0) return;
+    // Un seul lot : les lumières sont empilées normalement dans une image de travail (opacités composées comme des
+    // effacements successifs : 1 - (1 - a1)(1 - a2)…), qui efface ensuite l'obscurité en une fois.
+    const tex = rt.texture, webgl = !!tex.renderTarget, W = rt.width, H = rt.height;
+    tex.beginDraw();
+    if (!webgl) tex._eraseMode = true; // Canvas : chaque image est dessinée en mode « effacer »
+    const img = this.lightImg;
     const light = (wx, wy, radius, strength = 1) => {
-      const sx = (wx - cam.worldView.x) * z, sy = (wy - cam.worldView.y) * z;
-      if (sx < -radius * z || sy < -radius * z || sx > cam.width * k + radius * z || sy > cam.height * k + radius * z) return;
-      this.lightImg.setScale((radius * 2 * z) / 256).setAlpha(strength);
-      rt.erase(this.lightImg, sx, sy);
+      const sx = (wx - wv.x) * z + ox, sy = (wy - wv.y) * z + oy, r = radius * z;
+      if (sx < -r || sy < -r || sx > W + r || sy > H + r) return;
+      img.setScale((radius * 2 * z) / 256).setAlpha(strength);
+      tex.batchDraw(img, sx, sy);
     };
     const flick = (seed) => 1 + Math.sin(time / 130 + seed) * 0.03 + Math.sin(time / 57 + seed * 3) * 0.02;
     const me = this.views.get(this.myId);
@@ -755,6 +837,8 @@ class WorldScene extends Phaser.Scene {
       else if (v.kind === 'loot' && !v.data.empty) light(v.container.x, v.container.y, 70, 0.7);
       else if (v.kind === 'lore' && !v.data.read) light(v.container.x, v.container.y - 10, 55 * flick(v.y), 0.6);
     }
+    tex.endDraw(true);
+    tex._eraseMode = false;
   }
 
   // Distance (en cases) d'une entité au point de référence.
@@ -1016,9 +1100,10 @@ class WorldScene extends Phaser.Scene {
       // Lanternes allumées du soir à l'aube.
       const on = !!this.cal && this.cal.period !== 'jour';
       if (on !== this.lampsOn) { this.lampsOn = on; const hide = this.hideWorld(); for (const l of this.lamps) this.want(l.glow, on && !hide); }
-      // Nouvelle saison : la teinte du sol est repeinte dans les zones existantes.
+      // Nouvelle saison : la teinte du sol est repeinte dans les zones existantes, une zone par image en jeu (toutes
+      // d'un coup feraient une saccade).
       const tint = this.weatherFx?.groundTint;
-      for (const z of this.zones.values()) if (z.tint !== tint) this.paintGround(z);
+      for (const z of this.zones.values()) if (z.tint !== tint) { this.paintGround(z); if (this.shown) break; }
       if (this.followed) this.updateZones();
       this.cull();
       this.collectTextures(time);
@@ -1028,7 +1113,9 @@ class WorldScene extends Phaser.Scene {
     for (const v of this.views.values()) {
       const c = v.container;
       const near = c.x > wv.x - vm && c.x < wv.right + vm && c.y > wv.y - vm && c.y < wv.bottom + vm + 100;
-      c.setVisible(near && buildingAt(v.x, v.y) === this.space && (!this.fogLayer || v === meV || this.fogLayer.shows(v)));
+      const vis = near && buildingAt(v.x, v.y) === this.space && (!this.fogLayer || v === meV || this.fogLayer.shows(v));
+      c.setVisible(vis);
+      if (vis !== v.awake) this.wakeView(v, vis);
     }
     if (this.darkRT) this.drawDarkness(time);
     // Chaque nouvelle position serveur est rejointe à vitesse constante en un peu plus d'un intervalle d'état :
@@ -1058,6 +1145,14 @@ class WorldScene extends Phaser.Scene {
     const t = this.targetId && this.views.get(this.targetId);
     this.ring.setVisible(!!t);
     if (t) { this.ring.setPosition(t.container.x, t.container.y); if (this.ring.depth !== t.container.depth - 1) this.ring.setDepth(t.container.depth - 1); }
+  }
+
+  // Vue hors champ (ou dans un autre espace) : ses animations et ses tweens (halo, rebond, lueur) sont suspendus.
+  wakeView(v, on) {
+    v.awake = on;
+    const a = v.sprite?.anims;
+    if (a) { if (on) a.resume(); else a.pause(); }
+    for (const t of this.tweens.getTweensOf(v.container.list)) { if (on) t.resume(); else t.pause(); }
   }
 
   // Silhouette à travers les bâtiments (comme dans Baldur's Gate) : si un bâtiment situé devant un joueur

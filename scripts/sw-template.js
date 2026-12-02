@@ -2,9 +2,8 @@
 // généré par scripts/build-web.mjs, qui remplace VERSION et ASSETS. Tous les chemins sont relatifs à sa portée.
 //  - fichiers à empreinte de Vite (assets/nom-<hash>.ext) : cache d'abord (leur contenu ne change jamais) ;
 //  - la page (index.html) : réseau d'abord, avec repli sur la dernière version en cache (jeu solo hors ligne) ;
-//  - polices Google : cache d'abord (les feuilles de style de Google : réseau d'abord) ;
 //  - tout le reste (PeerJS et sa mise en relation, serveur WebSocket…) n'est pas touché.
-// À l'installation : la page, le JS et le CSS seulement (ASSETS). Les textures et les sons sont mis en cache à la demande
+// À l'installation : la page, le JS, le CSS, les polices et les bruitages (ASSETS). Les textures et les musiques sont mis en cache à la demande
 // (cache d'abord) ; la page y ajoute les textures du démarrage par un message { precache: [urls] }. Le jeu solo reste
 // donc jouable hors ligne pour tout ce qui a déjà été joué.
 // Une nouvelle version n'écrase pas un onglet ouvert : elle ne bascule d'elle-même qu'à la toute première installation ;
@@ -14,7 +13,6 @@ const VERSION = '__VERSION__';
 const ASSETS = __ASSETS__;
 const PREFIX = 'brumeval-';
 const CACHE = `${PREFIX}${VERSION}`;
-const FONTS = `${PREFIX}polices`;
 const scope = new URL(self.registration.scope);
 const INDEX = new URL('index.html', scope).href;
 const MARK = `name="brumeval-version" content="${VERSION}"`; // posée dans index.html par le build
@@ -44,7 +42,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     // Des onglets de l'ancienne version peuvent encore avoir besoin de leur cache : on ne l'efface que si personne ne l'utilise.
     const used = (await self.clients.matchAll({ type: 'window' })).length > 0;
-    if (!used) for (const k of await caches.keys()) if (k.startsWith(PREFIX) && k !== CACHE && k !== FONTS) await caches.delete(k);
+    if (!used) for (const k of await caches.keys()) if (k.startsWith(PREFIX) && k !== CACHE) await caches.delete(k); // dont l'ancien cache des polices Google
     await self.clients.claim();
   })());
 });
@@ -111,8 +109,5 @@ self.addEventListener('fetch', (event) => {
       return;
     }
     if (HASHED.test(url.pathname)) event.respondWith(cacheFirst(req, CACHE));
-    return;
   }
-  if (url.hostname === 'fonts.gstatic.com') event.respondWith(cacheFirst(req, FONTS));
-  else if (url.hostname === 'fonts.googleapis.com') event.respondWith(networkFirst(req, FONTS, req.url, 3000));
 });

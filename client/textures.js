@@ -14,7 +14,8 @@ export const catalogKeys = () => [...CATALOG.keys()];
 export const urlOf = (key) => CATALOG.get(key)?.url;
 
 const MAX_PARALLEL = 6;
-const images = new Map();   // clé -> HTMLImageElement décodée
+const images = new Map();   // clé -> HTMLImageElement décodée, pas encore dans Phaser
+const uploaded = new Set(); // clés passées dans Phaser (qui garde lui-même l'image source)
 const pending = new Map();  // clé -> { promise, resolve, reject, priority }
 const queue = [];           // clés en attente de départ
 const failed = new Map();   // clé -> nombre d'échecs
@@ -56,6 +57,7 @@ function pump() {
 // Demande une image (promesse de l'élément décodé). `priority` : plus petit = plus urgent ; une nouvelle demande
 // plus urgente remonte un fichier déjà en file.
 export function request(key, priority = 10) {
+  if (uploaded.has(key)) return Promise.resolve(null); // déjà dans Phaser : rien à refaire
   if (images.has(key)) return Promise.resolve(images.get(key));
   if (!CATALOG.has(key)) return Promise.reject(new Error(`Texture inconnue : ${key}`));
   let p = pending.get(key);
@@ -70,10 +72,15 @@ export function request(key, priority = 10) {
   return p.promise;
 }
 
-export const isLoaded = (key) => images.has(key);
+export const isLoaded = (key) => images.has(key) || uploaded.has(key);
 export const isPending = (key) => pending.has(key);
 // Échec de chargement (fichier introuvable) et plus de demande en cours.
-export const hasFailed = (key) => !images.has(key) && !pending.has(key) && (failed.get(key) ?? 0) > 0;
+export const hasFailed = (key) => !isLoaded(key) && !pending.has(key) && (failed.get(key) ?? 0) > 0;
+
+// Images décodées d'avance mais pas encore dans Phaser (préchargement des PNJ…) : [clé, octets estimés].
+export const heldImages = () => [...images].map(([k, img]) => [k, img.naturalWidth * img.naturalHeight * 4]);
+// Oublie une image décodée d'avance (elle sera redemandée au besoin ; le fichier reste en cache).
+export const forget = (key) => images.delete(key);
 
 // Charge un groupe de clés ; onProgress(fait, total) à chaque fichier. Les échecs comptent comme faits.
 export function loadGroup(keys, onProgress, priority = 0) {
@@ -86,6 +93,7 @@ export function loadGroup(keys, onProgress, priority = 0) {
 // Rend la texture disponible dans Phaser si l'image est chargée ; sinon lance le chargement et renvoie false.
 export function ensureTexture(scene, key, priority = 10) {
   if (scene.textures.exists(key)) return true;
+  uploaded.delete(key); // retirée de Phaser autrement que par release (nouveau jeu…) : à recharger
   const img = images.get(key);
   if (!img) { request(key, priority).catch(() => {}); return false; }
   // Une seule nouvelle texture par image une fois en jeu : le téléversement GPU d'une grande planche coûte une
@@ -106,6 +114,9 @@ export function ensureTexture(scene, key, priority = 10) {
       if (f.trim) fr.setTrim(f.trim.w, f.trim.h, f.trim.x, f.trim.y, f.w, f.h);
     }
   }
+  // Phaser garde l'image source : on ne garde pas une seconde référence (release ou un échec ne la retiendrait pas).
+  images.delete(key);
+  uploaded.add(key);
   return true;
 }
 
@@ -113,6 +124,7 @@ export function ensureTexture(scene, key, priority = 10) {
 export function release(scene, key) {
   if (scene.textures.exists(key)) scene.textures.remove(key);
   images.delete(key);
+  uploaded.delete(key);
 }
 
 // Chargement d'arrière-plan sans décodage : remplit le cache du navigateur (et du service worker) pour plus tard.
