@@ -163,17 +163,32 @@ export function exteriorStrips(scene, b, render) {
   // les bandes se chevaucheraient et l'ombre semi-transparente ferait des traits sombres. On compense.
   const fix = scene.renderer.type === Phaser.CANVAS;
   const k0 = Math.floor((m.left + 16) / 32), k1 = Math.ceil((m.left + m.width + 16) / 32);
+  const strips = [];
   for (let k = k0; k <= k1; k++) {
     const sx0 = Math.max(0, Math.round(32 * k - 16 - m.left)), sx1 = Math.min(src.width, Math.round(32 * k + 16 - m.left));
     if (sx1 <= sx0) continue;
     let y0 = src.height, y1 = -1;
     for (let x = sx0; x < sx1; x++) { if (top[x] < y0) y0 = top[x]; if (bot[x] > y1) y1 = bot[x]; }
     if (y1 < y0) continue;
-    const name = `c${sx0}`; // cadre partagé par tous les exemplaires (le décalage est un multiple de 32 px)
-    if (!tex.has(name)) tex.add(name, 0, sx0, y0, sx1 - sx0, y1 - y0 + 1);
     // Bande hors de l'empreinte (débord du toit, avant-toit) : même profondeur que la colonne la plus proche
     // du bâtiment, sinon le bord du toit passerait derrière le voisin alors que le reste passe devant.
     const depth = depthOf.get(depthOf.has(k) ? k : nearest(k));
+    // Bandes voisines de même profondeur : une seule image (même tri avec tout le reste, une image de moins), si
+    // le rectangle commun n'ajoute pas trop de pixels transparents à dessiner (au plus 40 % ; en tout, 700 bandes
+    // → 534 pour 7 % de surface en plus).
+    const prev = strips.at(-1), area = (sx1 - sx0) * (y1 - y0 + 1);
+    if (prev && prev.depth === depth && prev.sx1 === sx0) {
+      const ny0 = Math.min(prev.y0, y0), ny1 = Math.max(prev.y1, y1);
+      if ((sx1 - prev.sx0) * (ny1 - ny0 + 1) <= (prev.area + area) * 1.4) {
+        Object.assign(prev, { sx1, y0: ny0, y1: ny1, area: prev.area + area });
+        continue;
+      }
+    }
+    strips.push({ sx0, sx1, y0, y1, depth, area });
+  }
+  for (const { sx0, sx1, y0, y1, depth } of strips) {
+    const name = `c${sx0}-${sx1}`; // cadre partagé par tous les exemplaires (le décalage est un multiple de 32 px)
+    if (!tex.has(name)) tex.add(name, 0, sx0, y0, sx1 - sx0, y1 - y0 + 1);
     const img = scene.add.image(m.left + sx0, m.top + y0, key, name).setOrigin(0).setDepth(depth);
     if (fix) img.setScale((sx1 - sx0) / (sx1 - sx0 + 0.5), (y1 - y0 + 1) / (y1 - y0 + 1.5));
     out.push(img);
