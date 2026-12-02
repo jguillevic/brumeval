@@ -8,7 +8,7 @@ import { icon } from './icons.js';
 
 // Version autonome (un seul fichier HTML) : l'atlas y est une URL data: ; on la change une fois en URL blob:, courte,
 // pour ne pas répéter des kilo-octets de base64 dans chaque icône.
-function urlCourte(u) {
+export function urlCourte(u) {
   if (!u.startsWith('data:')) return u;
   try {
     const [tete, b64] = u.split(',');
@@ -44,6 +44,26 @@ export function iconeObjet(id, serre = false) {
     const [x, y, w, hh] = c;
     const [bx, by, bw, bh] = (serre && ATLAS.boites?.[id]) || [0, 0, w, hh];
     h = `<svg class="rendu" viewBox="${bx} ${by} ${bw} ${bh}" aria-hidden="true"><svg width="${w}" height="${hh}" style="overflow:hidden"><image href="${url}" x="${-x}" y="${-y}" width="${AW}" height="${AH}"/></svg></svg>`;
+    html.set(cle, h);
+  }
+  return h;
+}
+
+// Arme couchée en diagonale, pointe en haut à droite, dans un carré (bouton rond de la barre d'action : l'attaque
+// montre l'arme tenue). Recadrée sur l'objet (ATLAS.boites) puis tournée de 45° : elle remplit le bouton.
+export function iconeObjetPenchee(id) {
+  const c = ATLAS.cadres[id];
+  if (!c) return icon(id);
+  const cle = `${id}|penchee`;
+  let h = html.get(cle);
+  if (!h) {
+    const [x, y, w, hh] = c;
+    const [bx, by, bw, bh] = ATLAS.boites?.[id] ?? [0, 0, w, hh];
+    const k = (100 / ((bw + bh) / Math.SQRT2)) * 0.98; // un rectangle tourné de 45° tient dans (bw + bh) / √2
+    const W = bw * k, H = bh * k;
+    h = `<svg class="rendu penchee" viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(45 50 50)">`
+      + `<svg x="${(50 - W / 2).toFixed(2)}" y="${(50 - H / 2).toFixed(2)}" width="${W.toFixed(2)}" height="${H.toFixed(2)}" viewBox="${bx} ${by} ${bw} ${bh}">`
+      + `<svg width="${w}" height="${hh}" style="overflow:hidden"><image href="${url}" x="${-x}" y="${-y}" width="${AW}" height="${AH}"/></svg></svg></g></svg>`;
     html.set(cle, h);
   }
   return h;

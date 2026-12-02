@@ -10,8 +10,9 @@ import { decodeFog, encodeFog } from '../shared/brouillard.js';
 import { chargerNotes, serialiserNotes } from '../shared/notes-carte.js';
 
 import { startGame } from './scene.js';
-import { icon, uiIcon } from './icons.js';
+import { uiIcon } from './icons.js';
 import { iconeObjet, urlAtlasObjets } from './icones-objets.js';
+import { iconeAction, urlAtlasActions } from './icones-actions.js';
 import { drawPortrait } from './ui-portrait.js';
 import { focusPosition, npcPortraitId, portraitChoices, portraitEntry, portraitFallback, portraitImg, portraitUrl } from './ui-portraits.js';
 import { sheetHtml } from './ui-sheet.js';
@@ -275,7 +276,7 @@ function warmFallback() {
 // Nouvelle version : bandeau discret ; l'activation n'a lieu que si le joueur le demande (ou à la fermeture des onglets).
 function watchUpdates(reg) {
   // Les textures du démarrage, déjà chargées avant l'enregistrement, rejoignent le cache hors ligne (sans nouveau téléchargement).
-  navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ precache: [...(preloadState()?.keys ?? []).map(urlOf).filter(Boolean), urlAtlasObjets] })).catch(() => {});
+  navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ precache: [...(preloadState()?.keys ?? []).map(urlOf).filter(Boolean), urlAtlasObjets, urlAtlasActions] })).catch(() => {});
   const offer = (worker) => {
     if (!navigator.serviceWorker.controller || document.getElementById('maj-sw')) return;
     const bar = document.createElement('div');
@@ -698,7 +699,7 @@ function renderHotbar() {
       className: `slot${auto ? ' auto' : ''}${timed ? ' timed' : ''}${count !== '' && !count ? ' spent' : ''}`,
       title: auto ? `${def.name} (automatique : touchez un ennemi)` : `${def.name} (touche ${key} ; clic droit pour changer)`,
     });
-    b.innerHTML = `<span class="face">${icon(id)}</span><span class="cd"></span><span class="key">${auto ? 'auto' : key}</span>`
+    b.innerHTML = `<span class="face">${iconeAction(id, game.stats)}</span><span class="cd"></span><span class="key">${auto ? 'auto' : key}</span>`
       + `<span class="name">${def.name}</span>${count !== '' ? `<span class="count">${count ?? 0}</span>` : ''}`;
     if (!auto) {
       b.setAttribute('role', 'button');
@@ -729,7 +730,7 @@ function openBarMenu(index, anchor) {
   };
   for (const id of barChoices(c.cls, c)) {
     const b = el('button', { type: 'button', className: game.bar[index] === id ? 'on' : '', role: 'menuitem' });
-    b.innerHTML = `<span class="face">${icon(id)}</span><span>${ABILITY_DEFS[id].name}</span>`;
+    b.innerHTML = `<span class="face">${iconeAction(id, game.stats)}</span><span>${ABILITY_DEFS[id].name}</span>`;
     b.addEventListener('click', () => pick(id));
     menu.append(b);
   }
