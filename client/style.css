@@ -1204,6 +1204,8 @@ body.touch .po-row small { font-size: 12.5px; }
 @media (prefers-reduced-motion: reduce) { #pause-badge { animation: none; } #game canvas { transition: none; } }
 /* Chat ouvert sur téléphone : il occupe cette hauteur ; le liseré suffit alors à signaler la pause. */
 body.touch #chat.open ~ #pause-btn, body.touch #chat.open ~ #pause-badge { display: none; }
+
+/* ==========================================================================
    Partie en ligne : accueil (solo / héberger / rejoindre) et panneau « Partie »
    ========================================================================== */
 .modes { display: grid; gap: 10px; }
