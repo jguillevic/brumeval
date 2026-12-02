@@ -181,14 +181,24 @@ export class Zone {
       return;
     }
     if (p.etats.peur && ['target', 'rest'].includes(msg.t)) return this.log(p, 'La peur vous tient : vous ne pensez qu’à fuir.', 'warn');
+    // Voyage depuis la carte : tout autre ordre de marche ou d'action l'interrompt (le fanion et le repère s'effacent).
+    if (p.voyage && ['move', 'dir', 'target', 'talk', 'read', 'pickup', 'door'].includes(msg.t) && !(msg.t === 'move' && msg.voyage)
+      && !(msg.t === 'dir' && !Number(msg.x) && !Number(msg.y))) this.finVoyage(p, 'annule');
     switch (msg.t) {
       case 'move': {
         const x = Number(msg.x), y = Number(msg.y);
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
         p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = null; p.pendingDoor = null; p.dir = null;
         const dest = nearestWalkable(this.pworld, x, y);
-        if (!dest) return;
+        if (!dest) { if (msg.voyage) this.log(p, 'Vous ne voyez pas comment vous y rendre.', 'warn'); return; }
         p.path = findPath(this.pworld, p.x, p.y, dest.x, dest.y) ?? [];
+        // Voyage demandé depuis la carte : le client reçoit le chemin (tracé et fanion) jusqu'à l'arrivée ou l'arrêt.
+        if (msg.voyage) {
+          if (p.path.length) {
+            p.voyage = { x: dest.x + 0.5, y: dest.y + 0.5 };
+            p.send({ t: 'voyage', x: p.voyage.x, y: p.voyage.y, path: p.path.flatMap((q) => [Math.floor(q.x), Math.floor(q.y)]) });
+          } else if (dist(p, { x: dest.x + 0.5, y: dest.y + 0.5 }) > 1) this.log(p, 'Vous ne voyez pas comment vous y rendre.', 'warn');
+        }
         break;
       }
       // Déplacement au clavier (ou joystick) : direction dans la grille, appliquée à chaque tick
@@ -387,6 +397,7 @@ export class Zone {
     this.quests.tick(dt);
     for (const l of this.loot.values()) if (this.time > l.expiresAt) { this.refreshContainer(l, true); this.loot.delete(l.id); }
     this.checkEnemySight();
+    this.checkVoyages();
     this.broadcastState();
   }
 
@@ -1705,7 +1716,23 @@ export class Zone {
     this.setPause(p, true, reason, detail);
   }
 
+  // Fin d'un voyage demandé depuis la carte : arrivé, interrompu (autre ordre, chemin perdu) ou ennemi en vue.
+  finVoyage(p, fin) {
+    if (!p.voyage) return;
+    p.voyage = null;
+    p.send({ t: 'voyage', fin });
+  }
+
+  // Voyage dont le chemin est épuisé : arrivé s'il est au bout, sinon interrompu (porte, mort, attaque…).
+  checkVoyages() {
+    for (const p of this.players.values()) {
+      if (!p.voyage || p.path.length) continue;
+      this.finVoyage(p, dist(p, p.voyage) <= 1.5 ? 'arrivee' : 'annule');
+    }
+  }
+
   // « Ennemi en vue » : un monstre vivant entre dans le champ de vision du joueur, ou l'engage.
+  // En voyage depuis la carte, le personnage s'arrête (la pause automatique, si elle est cochée, fige en plus la partie).
   checkEnemySight() {
     for (const p of this.players.values()) {
       if (p.dead) { p.seenEnemies.clear(); continue; }
@@ -1717,6 +1744,11 @@ export class Zone {
         const d = dist(p, m);
         if (!seen && (m.target === p.id || (!safe && d <= ENEMY_SIGHT))) { p.seenEnemies.add(m.id); spotted ??= m; }
         else if (seen && d > ENEMY_FORGET && m.target !== p.id) p.seenEnemies.delete(m.id);
+      }
+      if (spotted && p.voyage) {
+        p.path = [];
+        this.finVoyage(p, 'ennemi');
+        this.log(p, `Vous vous arrêtez en chemin : ${spotted.def.name} en vue.`, 'warn');
       }
       if (spotted) this.autoPause(p, 'enemy', spotted.def.name);
     }
