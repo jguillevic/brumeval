@@ -18,6 +18,7 @@ import { EMPLACEMENTS, apercuTexte, emplacementsPossibles, refusEquiper } from '
 import { SLOT_ICONS } from './icons.js';
 import { aRendu, iconeObjet } from './icones-objets.js';
 import { persoHtml } from './ui-perso.js';
+import { annoncerEquipement, sonObjet, sonOr, sonRefus } from './sons-objets.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const nameOf = (id) => ITEMS[id]?.name ?? id;
@@ -165,6 +166,7 @@ export function installBagDrag({ net, game, onSelectCell, onEnd }) {
     document.body.append(d.ghost);
     document.body.classList.add('glisse');
     d.el.classList.add('levee');
+    sonObjet('prendre', d.id);
     if (d.from === 'sac') surlignerMannequin(document.getElementById('bag'), game.self, d.id);
     drawGhost();
   }
@@ -243,14 +245,18 @@ export function installBagDrag({ net, game, onSelectCell, onEnd }) {
     d = null;
     onEnd?.(); // le sac redessiné pendant le glisser l'est maintenant
     if (cancel || !t) return;
+    if (!t.ok && (t.kind === 'sac' || t.kind === 'slot')) sonRefus(); // lâché là où il ne va pas
+    else if (t.kind === 'shop' || (was.from === 'shop' && t.kind === 'sac')) sonOr(); // vendre, acheter
+    else if (t.kind !== 'slot' && was.from !== 'slot') sonObjet('poser', was.id); // équiper et ôter sonnent à la réponse du serveur
     const at = t.kind === 'sac' ? { x: t.x, y: t.y, rot: was.rot } : null;
     if (was.from === 'sac' && t.kind === 'sac') {
       if (t.ok) net.send({ t: 'bagMove', i: was.i, ...at });
     } else if (was.from === 'sac' && t.kind === 'slot') {
       // Même refusé, l'ordre part : le serveur explique le refus dans le journal.
+      annoncerEquipement('equiper', was.id);
       net.send({ t: 'equip', item: was.id, slot: t.slot, i: was.i });
     } else if (was.from === 'slot' && t.kind === 'sac') {
-      if (t.ok) net.send({ t: 'unequip', slot: was.slot, at });
+      if (t.ok) { annoncerEquipement('oter', was.id); net.send({ t: 'unequip', slot: was.slot, at }); }
     } else if (was.from === 'sac' && t.kind === 'loot' && game.loot) net.send({ t: 'put', id: game.loot.id, item: was.id, i: was.i });
     else if (was.from === 'sac' && t.kind === 'shop' && game.shop) net.send({ t: 'sell', shop: game.shop.id, item: was.id, i: was.i });
     else if (was.from === 'loot' && t.kind === 'sac' && game.loot) net.send({ t: 'take', id: game.loot.id, item: was.id, at });

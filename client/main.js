@@ -15,6 +15,7 @@ import { drawPortrait } from './ui-portrait.js';
 import { focusPosition, npcPortraitId, portraitChoices, portraitEntry, portraitFallback, portraitImg, portraitUrl } from './ui-portraits.js';
 import { sheetHtml } from './ui-sheet.js';
 import { createShopUi } from './ui-commerce.js';
+import { annoncerEquipement, reponseJournal, sonObjet } from './sons-objets.js';
 import { besaceHtml, gabaritTexte, grilleHtml, installBagDrag, jaugeHtml, mannequinHtml } from './ui-sac.js';
 import { EMPLACEMENTS, apercuTexte, avertissements, emplacementPour, equipable, refusEquiper } from '../shared/equipement.js';
 import { disposition, encombrement, gabarit, livres } from '../shared/inventaire.js';
@@ -591,7 +592,7 @@ net.handlers.area = () => { closePanels(); game.scene?.enterArea(); };
 net.handlers.reading = (m) => { if (m.isNew) audio.sfx('fragment'); openReading(m); };
 net.handlers.log = (m) => {
   addLog(m.text, m.kind, !m.fx);
-  if (m.kind === 'loot') audio.sfx('or');
+  if (reponseJournal(m.text, m.kind)) { /* équiper, ôter ou refus : son d'objet */ } else if (m.kind === 'loot') audio.sfx('or');
   if (m.kind === 'level' && m.text.startsWith('Niveau')) audio.sfx('niveau');
 };
 net.handlers.chat = (m) => {
@@ -826,10 +827,11 @@ bagDrag = installBagDrag({
   onSelectCell: (x, y) => {
     const s = game.bagSel;
     // Un objet porté choisi, puis une case vide : il retourne au sac, à cette place.
-    if (s?.slot) { net.send({ t: 'unequip', slot: s.slot, at: { x, y } }); game.bagSel = null; return; }
+    if (s?.slot) { annoncerEquipement('oter', s.id); net.send({ t: 'unequip', slot: s.slot, at: { x, y } }); game.bagSel = null; return; }
     const p = s && !s.besace ? disposition(game.self)[s.i] : null;
     if (!p) return;
     net.send({ t: 'bagMove', i: s.i, x, y, rot: p.rot });
+    sonObjet('poser', s.id);
     game.bagSel = null;
   },
 });
@@ -852,16 +854,18 @@ $('#bag').addEventListener('click', (e) => {
   if (b) { game.bagSel = game.bagSel?.besace === b.dataset.besace ? null : { besace: b.dataset.besace }; return renderBag(); }
   // Mannequin : Équiper / Retirer depuis le détail ; toucher un emplacement avec un objet du sac en main l'y équipe.
   if (e.target.closest('[data-equip]') && game.bagSel?.id && game.bagSel.i != null) {
+    annoncerEquipement('equiper', game.bagSel.id);
     net.send({ t: 'equip', item: game.bagSel.id, i: game.bagSel.i });
     game.bagSel = null;
     return;
   }
   const un = e.target.closest('[data-unequip]');
-  if (un) { net.send({ t: 'unequip', slot: un.dataset.unequip }); game.bagSel = null; return; }
+  if (un) { annoncerEquipement('oter', game.bagSel?.id); net.send({ t: 'unequip', slot: un.dataset.unequip }); game.bagSel = null; return; }
   const slotEl = e.target.closest('[data-slot]');
   if (slotEl) {
     const s = game.bagSel, slot = slotEl.dataset.slot;
     if (s && !s.besace && !s.slot) { // un objet du sac en main : on l'équipe ici (le serveur explique un refus)
+      annoncerEquipement('equiper', s.id);
       net.send({ t: 'equip', item: s.id, slot, i: s.i });
       game.bagSel = null;
       return;
@@ -877,10 +881,12 @@ $('#bag').addEventListener('click', (e) => {
     if (s && !s.besace && !s.slot && s.i !== i && s.id === id) {
       const p = disposition(game.self)[i];
       net.send({ t: 'bagMove', i: s.i, x: p.x, y: p.y, rot: disposition(game.self)[s.i]?.rot });
+      sonObjet('poser', id);
       game.bagSel = null;
       return;
     }
     game.bagSel = s && !s.besace && !s.slot && s.i === i ? null : { i, id };
+    if (game.bagSel) sonObjet('prendre', id); // l'objet est choisi : on le prend en main
     renderBag();
   }
 });
@@ -888,12 +894,13 @@ $('#bag').addEventListener('click', (e) => {
 $('#bag').addEventListener('dblclick', (e) => {
   const pile = e.target.closest('[data-pile]');
   if (pile && equipable(pile.dataset.id)) {
+    annoncerEquipement('equiper', pile.dataset.id);
     net.send({ t: 'equip', item: pile.dataset.id, i: Number(pile.dataset.pile) });
     game.bagSel = null;
     return;
   }
   const slot = e.target.closest('[data-slot][data-id]');
-  if (slot) { net.send({ t: 'unequip', slot: slot.dataset.slot }); game.bagSel = null; }
+  if (slot) { annoncerEquipement('oter', slot.dataset.id); net.send({ t: 'unequip', slot: slot.dataset.slot }); game.bagSel = null; }
 });
 
 // Place journal et notifications entre le portrait et les boutons (écrans tactiles).
