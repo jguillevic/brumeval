@@ -96,3 +96,15 @@ test('consommables et écrits : ce qu’ils font', () => {
   assert.match(lettre.effet, /Se lit/);
   assert.equal(ligne(lettre, 'Valeur'), 'ne se vend pas');
 });
+
+test('rendu HTML de la fiche (client/ui-fiche.js) : une seule source pour la bulle et le détail du sac', async () => {
+  const { ficheHtml } = await import('../client/ui-fiche.js');
+  const f = ficheObjet('epee_longue', magicien);
+  const html = ficheHtml(f);
+  assert.match(html, /^<b>Épée longue<\/b>/);
+  assert.match(html, /<dl class="fiche"><dt>Dégâts<\/dt><dd>1d8 tranchant/);
+  assert.match(html, /<div class="impact"><h4>Si vous l’équipez<\/h4>/);
+  assert.match(html, /<p class="alerte">Sans maîtrise/);
+  assert.doesNotMatch(ficheHtml(f, { titre: false }), /^<b>/);
+  assert.match(ficheHtml({ ...f, desc: '<i>"x" & y</i>' }), /&lt;i&gt;&quot;x&quot; &amp; y&lt;\/i&gt;/);
+});

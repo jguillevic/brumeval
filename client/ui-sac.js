@@ -5,6 +5,8 @@
 // Gestes :
 //   - glisser un objet (souris ou doigt) pour le ranger ailleurs, le vendre, le déposer ou le prendre ;
 //     pendant le glissement, clic droit ou touche R : un quart de tour ;
+//   - au doigt, le glisser ne part qu'après un appui long (APPUI_LONG, petite vibration) : un balayage commencé sur un
+//     objet fait défiler le sac, comme ailleurs ;
 //   - toucher pour prendre, toucher pour poser : un objet touché est choisi (détail), une case vide touchée le reçoit.
 //
 // Mannequin (shared/equipement.js) : les emplacements autour d'une silhouette, à côté de la grille.
@@ -126,6 +128,9 @@ export function gabaritTexte(id) {
 // [data-slot] (un objet porté, sur le mannequin).
 // cibles : .sac-grille (ranger, prendre, acheter, retirer), [data-drop=loot] (déposer), [data-drop=shop] (vendre),
 // [data-slot] (équiper). Ce qu'on porte ne se vend ni ne se dépose : il faut d'abord le ranger dans le sac.
+const APPUI_LONG = 250; // ms : au doigt, tenir un objet aussi longtemps le soulève
+const BOUGE_DOIGT = 10; // px : un doigt qui bouge plus avant l'appui long fait défiler, il ne soulève rien
+
 export function installBagDrag({ net, game, onSelectCell, onEnd }) {
   let d = null; // glissement en cours
 
@@ -234,6 +239,7 @@ export function installBagDrag({ net, game, onSelectCell, onEnd }) {
   }
 
   function finish(cancel) {
+    clearTimeout(d.timer);
     const t = d.target;
     showHint(null);
     document.querySelectorAll('.mq-slot.ok, .mq-slot.ko').forEach((n) => n.classList.remove('ok', 'ko'));
@@ -279,28 +285,47 @@ export function installBagDrag({ net, game, onSelectCell, onEnd }) {
     if (!el || !el.closest('#bag, #loot, #shop')) return;
     if (el.dataset.slot && !el.closest('#bag')) return;
     d = begin(ev, el);
+    if (!d || ev.pointerType !== 'touch') return;
+    // Au doigt : on attend l'appui long pour soulever l'objet ; d'ici là, un balayage fait défiler.
+    d.touch = true;
+    d.timer = setTimeout(() => {
+      if (!d || d.started) return;
+      navigator.vibrate?.(12);
+      start();
+      d.ghost.classList.add('prise');
+      d.held = { x: d.x0, y: d.y0 };
+      aim(d.x0, d.y0);
+    }, APPUI_LONG);
   });
+  // Le défilement est coupé dès que l'objet est soulevé (sinon le navigateur ferait défiler le sac sous le doigt).
+  document.addEventListener('touchmove', (ev) => { if (d?.started && d.touch && ev.cancelable) ev.preventDefault(); }, { passive: false });
   document.addEventListener('pointermove', (ev) => {
     if (!d || ev.pointerId !== d.pointer) return;
     if (!d.started) {
-      if (Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) < 7) return;
+      const bouge = Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0);
+      if (d.touch) { if (bouge > BOUGE_DOIGT) { clearTimeout(d.timer); d = null; } return; } // balayage : défilement
+      if (bouge < 7) return;
       start();
     }
+    if (d.held && Math.hypot(ev.clientX - d.held.x, ev.clientY - d.held.y) > BOUGE_DOIGT) d.held = null;
     ev.preventDefault();
     aim(ev.clientX, ev.clientY);
   }, { passive: false });
   document.addEventListener('pointerup', (ev) => {
     if (!d || ev.pointerId !== d.pointer) return;
-    if (!d.started) { d = null; return; } // simple toucher : le clic fait le reste
+    if (!d.started) { clearTimeout(d.timer); d = null; return; } // simple toucher : le clic fait le reste
     // Le clic qui suit un glissement ne doit rien déclencher (choisir, prendre, déposer).
     const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };
     window.addEventListener('click', swallow, { capture: true, once: true });
     setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
-    finish(false);
+    finish(!!d.held); // soulevé puis relâché sans bouger : on le repose, rien d'autre
   });
-  document.addEventListener('pointercancel', () => { if (d) finish(true); });
+  document.addEventListener('pointercancel', () => {
+    if (d && !d.started) { clearTimeout(d.timer); d = null; } else if (d) finish(true);
+  });
   // Un quart de tour : clic droit ou touche R pendant le glissement.
   document.addEventListener('contextmenu', (ev) => {
+    if (d?.touch) { ev.preventDefault(); return; } // l'appui long au doigt n'ouvre pas de menu
     if (!d?.started) return;
     ev.preventDefault();
     rotate();
