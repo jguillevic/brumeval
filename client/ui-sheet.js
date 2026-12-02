@@ -8,7 +8,6 @@ import {
 } from '../shared/rules.js';
 import { EMPLACEMENTS } from '../shared/equipement.js';
 import { SUBCLASSES, choiceLabel, pendingLevel, subclassOf } from '../shared/niveaux.js';
-import { icon } from './icons.js';
 import { iconeObjet } from './icones-objets.js';
 import { charPortraitUrl, focusPosition } from './ui-portraits.js';
 
@@ -97,7 +96,7 @@ export function sheetHtml(c, s, calHtml = '') {
       </div>
       <h4 class="eq-h">Équipement</h4>
       <div class="doll">${doll}
-        <div class="doll-slot gold"><span class="doll-ico">${icon('or')}</span><span class="doll-txt"><small>Bourse</small>${c.gold} pièces d'or</span></div>
+        <div class="doll-slot gold"><span class="doll-ico">${iconeObjet('or')}</span><span class="doll-txt"><small>Bourse</small>${c.gold} pièces d'or</span></div>
       </div>
     </div>
     <div class="sh-right">

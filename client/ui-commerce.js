@@ -4,7 +4,6 @@
 // ou une pile du sac vers le marchand (vente d'une unité).
 // Le serveur fait autorité (or, stock, distance, horaires) ; il envoie { t: 'shop' } à l'ouverture et à chaque échange.
 import { ITEMS } from '../shared/rules.js';
-import { icon } from './icons.js';
 import { iconeObjet } from './icones-objets.js';
 import { gabaritTexte, grilleHtml, jaugeHtml } from './ui-sac.js';
 import { disposition, refusAjout } from '../shared/inventaire.js';
@@ -41,7 +40,7 @@ export function createShopUi({ net, game, $ }) {
         detail = `<div class="detail">${iconeObjet(cur.id)}<div><b>${esc(it?.name ?? cur.id)}${offer?.price ? ` — ${offer.price} po` : ''}</b><small class="gab">${gabaritTexte(cur.id)}</small><small>${esc(offer?.no ?? it?.desc ?? '')}</small></div><button type="button" class="use do-sell"${offer?.price ? '' : ' disabled'}>Vendre</button></div>`;
       }
     }
-    box().innerHTML = `<div class="bag-head"><b>Commerce</b><span class="gold" title="Vos pièces d'or">${icon('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="close">Fermer</button></div>
+    box().innerHTML = `<div class="bag-head"><b>Commerce</b><span class="gold" title="Vos pièces d'or">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="close">Fermer</button></div>
       <div class="xfer">
         <section data-drop="shop"><h5>${esc(s.name)}</h5><div class="grid">${fill(theirs, 10)}</div></section>
         <section><h5>Votre sac</h5>${grilleHtml(c, { sel: game.shopSel?.side === 'sell' ? game.shopSel.i : null, price: (id) => s.sell?.[id]?.price ?? null, no: (id) => !s.sell?.[id]?.price })}${jaugeHtml(c)}</section>
