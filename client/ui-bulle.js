@@ -3,6 +3,8 @@
 // data-tip (ce qui empêche la bulle native), puis affiché dans #ui-tip près du curseur. Rien sur écran tactile.
 // Un titre de la forme « Torse : Cotte de mailles » est mis en deux lignes : l'objet en titre, l'emplacement dessous.
 
+import { RARETES, nomRarete } from '../shared/raretes.js';
+
 const DELAY = 350; // ms avant d'afficher, comme une infobulle native (pas de clignotement en passant la souris)
 
 // opts.fiche(id) → fiche de l'objet (shared/fiche-objet.js) : un élément qui désigne un objet (data-fiche, data-id ou
@@ -48,7 +50,11 @@ export function installTooltips(doc = document, opts = {}) {
   const showFiche = (f) => {
     const dl = el('dl', 'fiche');
     dl.append(...f.lignes.flatMap(([k, v]) => [el('dt', null, k), el('dd', null, v)]));
+    const rang = f.rarete ? RARETES.indexOf(f.rarete) : 0;
+    tip.dataset.rar = rang ? f.rarete : '';
+    tip.dataset.rang = rang || '';
     tip.replaceChildren(el('b', null, f.titre), el('span', 'sous', f.sous),
+      ...(rang ? [el('span', 'rar', nomRarete(f.rarete))] : []),
       ...(f.lignes.length ? [dl] : []),
       ...(f.effet ? [el('p', 'effet', f.effet)] : []),
       ...(f.impact ? [showImpact(f.impact)] : f.compare ? [el('p', 'compare', f.compare)] : []),
@@ -61,6 +67,7 @@ export function installTooltips(doc = document, opts = {}) {
     const f = id && opts.fiche?.(id, target.dataset.slot ?? null); // data-slot : objet porté sur le mannequin
     if (f) { textOf(target); showFiche(f); tip.classList.remove('hidden'); place(); return; }
     tip.classList.remove('riche');
+    tip.dataset.rar = ''; tip.dataset.rang = '';
     const text = target && textOf(target);
     if (!text) return;
     const i = text.indexOf(' : ');
