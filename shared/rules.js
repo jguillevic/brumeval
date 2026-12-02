@@ -81,7 +81,7 @@ export const WEAPONS = {
   marteau: { name: 'Marteau de guerre', cat: 'guerre', dice: [1, 8], versatile: [1, 10], dmgType: 'contondant', mastery: 'repoussement', range: 1.6, props: ['polyvalente'] },
   arc_court: { name: 'Arc court', cat: 'simple', dice: [1, 6], dmgType: 'perforant', mastery: 'vexation', range: 10, long: 16,
     props: ['munitions', 'deux_mains'], ranged: true, famille: 'arc', proj: 'fleche' },
-  arc_long: { rarete: 'peu_commun', name: 'Arc long', cat: 'guerre', dice: [1, 8], dmgType: 'perforant', mastery: 'ralentissement', range: 12, long: 19,
+  arc_long: { name: 'Arc long', cat: 'guerre', dice: [1, 8], dmgType: 'perforant', mastery: 'ralentissement', range: 12, long: 19,
     props: ['munitions', 'deux_mains', 'lourde'], ranged: true, famille: 'arc', proj: 'fleche' },
   arbalete_legere: { name: 'Arbalète légère', cat: 'simple', dice: [1, 8], dmgType: 'perforant', mastery: 'ralentissement', range: 10, long: 16,
     props: ['munitions', 'chargement', 'deux_mains'], ranged: true, famille: 'arbalete', proj: 'carreau' },
