@@ -73,7 +73,7 @@ const net = {
   },
 };
 
-installTooltips(document, { fiche: (id) => ficheObjet(id, game.self) }); // infobulles du jeu, et fiche des objets au survol (client/ui-bulle.js)
+installTooltips(document, { fiche: (id, slot) => ficheObjet(id, game.self, slot) }); // infobulles du jeu, et fiche des objets au survol (client/ui-bulle.js)
 installCursors(); // gantelet doré façon Baldur's Gate (sur ordinateur), dès l'écran titre
 const game = { started: false, self: null, stats: null, scene: null, state: null, mode: 'solo' };
 

@@ -32,20 +32,33 @@ export function installTooltips(doc = document, opts = {}) {
     tip.style.left = `${x}px`; tip.style.top = `${y}px`;
   };
   const el = (tag, cls, text) => Object.assign(doc.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
+  // Section « Si vous l'équipez » : ce qui change, avant → après, en vert (mieux) ou en rouge (moins bien).
+  const showImpact = (im) => {
+    const sec = el('div', 'impact');
+    sec.append(el('h4', null, im.titre));
+    if (im.refus) sec.append(el('p', 'refus', im.refus));
+    else if (!im.lignes.length) sec.append(el('p', 'rien', 'Rien ne change.'));
+    for (const l of im.lignes) {
+      const row = el('div', `ligne ${l.sens > 0 ? 'mieux' : l.sens < 0 ? 'moins' : ''}`);
+      row.append(el('span', 'k', l.k), el('span', 'avant', l.avant), el('span', 'fl', '→'), el('span', 'apres', l.apres));
+      sec.append(row);
+    }
+    return sec;
+  };
   const showFiche = (f) => {
     const dl = el('dl', 'fiche');
     dl.append(...f.lignes.flatMap(([k, v]) => [el('dt', null, k), el('dd', null, v)]));
     tip.replaceChildren(el('b', null, f.titre), el('span', 'sous', f.sous),
       ...(f.lignes.length ? [dl] : []),
       ...(f.effet ? [el('p', 'effet', f.effet)] : []),
-      ...(f.compare ? [el('p', 'compare', f.compare)] : []),
+      ...(f.impact ? [showImpact(f.impact)] : f.compare ? [el('p', 'compare', f.compare)] : []),
       ...f.alertes.map((a) => el('p', 'alerte', a)),
       ...(f.desc ? [el('p', 'desc', f.desc)] : []));
     tip.classList.add('riche');
   };
   const show = () => {
     const id = target && (target.dataset.fiche ?? target.dataset.id ?? target.dataset.besace);
-    const f = id && opts.fiche?.(id);
+    const f = id && opts.fiche?.(id, target.dataset.slot ?? null); // data-slot : objet porté sur le mannequin
     if (f) { textOf(target); showFiche(f); tip.classList.remove('hidden'); place(); return; }
     tip.classList.remove('riche');
     const text = target && textOf(target);
