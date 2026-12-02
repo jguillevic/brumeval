@@ -13,6 +13,7 @@ import {
   ARMORS, ARMOR_CATS, CLASSES, ITEMS, WEAPONS, WEAPON_CATS, armorTrained, deriveStats, fmtMod, kitOf, weaponProficient,
 } from './rules.js';
 import { ajouter, placePour, retirer } from './inventaire.js';
+import { leNom, pluriel } from './grammaire.js';
 
 // Emplacements, dans l'ordre où l'on vérifie leur cohérence (la main principale avant la secondaire).
 // accepte : les genres d'objets qui y vont (voir genre()).
@@ -33,6 +34,20 @@ export const EMPLACEMENTS = {
 export const ORDRE = Object.keys(EMPLACEMENTS);
 // Où va naturellement chaque genre (double-clic, message de refus).
 const PLACE = { armure: 'torse', bouclier: 'secondaire', arme: 'main', distance: 'distance', anneau: 'anneau1' };
+// Pour les messages : comment se porte chaque genre d'objet (singulier, pluriel), et où est chaque emplacement.
+const FACON = {
+  tete: ['se porte sur la tête', 'se portent sur la tête'], cou: ['se porte au cou', 'se portent au cou'],
+  armure: ['s’enfile sur le torse', 's’enfilent sur le torse'], cape: ['se jette sur les épaules', 'se jettent sur les épaules'],
+  mains: ['s’enfile aux mains', 's’enfilent aux mains'], anneau: ['se passe au doigt', 'se passent au doigt'],
+  ceinture: ['se boucle à la taille', 'se bouclent à la taille'], bottes: ['se porte aux pieds', 'se portent aux pieds'],
+  arme: ['se tient à la main', 'se tiennent à la main'], bouclier: ['se tient au bras', 'se tiennent au bras'],
+  distance: ['se porte en bandoulière', 'se portent en bandoulière'],
+};
+const LIEU = {
+  tete: 'sur la tête', cou: 'au cou', torse: 'sur le torse', cape: 'sur les épaules', mains: 'aux mains',
+  anneau1: 'au doigt', anneau2: 'au doigt', ceinture: 'à la taille', bottes: 'aux pieds',
+  main: 'dans la main principale', secondaire: 'dans la main secondaire', distance: 'en bandoulière',
+};
 
 const nom = (id) => ITEMS[id]?.name ?? id;
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -67,6 +82,19 @@ export function emplacementPour(char, id) {
   return PLACE[g] ?? g;
 }
 
+// Phrase du journal quand on équipe un objet (avant : ce qui retourne au sac) ou qu'on le range (slot null).
+const GESTE = {
+  tete: ['Vous mettez', ''], cou: ['Vous passez', ' à votre cou'], torse: ['Vous enfilez', ''],
+  cape: ['Vous jetez', ' sur vos épaules'], mains: ['Vous enfilez', ''], anneau1: ['Vous passez', ' à votre doigt'],
+  anneau2: ['Vous passez', ' à votre doigt'], ceinture: ['Vous bouclez', ''], bottes: ['Vous chaussez', ''],
+  main: ['Vous prenez', ' en main'], secondaire: ['Vous prenez', ' dans l’autre main'], distance: ['Vous passez', ' en bandoulière'],
+};
+export function phraseEquipement(slot, id, avant = null) {
+  if (!slot) return `Vous rangez ${leNom(id)} dans votre sac.`;
+  const [v, ou] = genre(id) === 'bouclier' ? ['Vous passez', ' à votre bras'] : GESTE[slot] ?? ['Vous équipez', ''];
+  return `${v} ${leNom(id)}${ou}${avant ? `, et rangez ${leNom(avant)} dans votre sac` : ''}.`;
+}
+
 // Pourquoi on ne peut pas porter cet objet à cet emplacement (null : on peut). Les règles :
 //   - chaque objet a sa place (une armure au torse, un arc à l'emplacement d'arme à distance…) ;
 //   - armures et bouclier demandent la formation de la classe (SRD 5.2.1 : sans elle, désavantage à tout jet de
@@ -74,33 +102,34 @@ export function emplacementPour(char, id) {
 //   - une arme à deux mains laisse la main secondaire libre ; une seconde arme demande deux armes légères.
 // Une arme sans maîtrise se porte : on perd seulement le bonus de maîtrise à l'attaque (voir avertissements()).
 export function refusEquiper(char, slot, id) {
-  if (!Object.hasOwn(EMPLACEMENTS, slot)) return 'Emplacement inconnu.';
-  if (!Object.hasOwn(ITEMS, id)) return 'Objet inconnu.';
+  if (!Object.hasOwn(EMPLACEMENTS, slot)) return 'Cet emplacement n’existe pas.';
+  if (!Object.hasOwn(ITEMS, id)) return 'Vous ne reconnaissez pas cet objet.';
   const g = genre(id);
-  if (!g) return `${nom(id)} ne se porte pas.`;
+  if (!g) return `${leNom(id, true)} ne se porte pas sur soi.`;
   if (!EMPLACEMENTS[slot].accepte.includes(g)) {
-    const ou = EMPLACEMENTS[PLACE[g] ?? ORDRE.find((s) => EMPLACEMENTS[s].accepte.includes(g))].nom.toLowerCase();
-    return `${nom(id)} ne va pas là (${EMPLACEMENTS[slot].nom.toLowerCase()}) : sa place est « ${ou} ».`;
+    const pl = pluriel(id);
+    return `${leNom(id, true)} ${pl ? FACON[g][1] : FACON[g][0]}, pas ${LIEU[slot]}.`;
   }
   const cls = CLASSES[char.cls];
   if ((g === 'armure' || g === 'bouclier') && !armorTrained(char.cls, ITEMS[id].armor)) {
     const cat = ARMOR_CATS[ARMORS[ITEMS[id].armor].cat];
-    return `${cls?.name ?? 'Votre classe'} : vous n’avez pas appris à porter ${g === 'bouclier' ? 'de bouclier' : `d’${cat}`}. Sans formation, chaque geste serait désavantagé et vous ne pourriez plus lancer de sorts.`;
+    const quoi = g === 'bouclier' ? 'à vous servir d’un bouclier' : `à porter une ${cat}`;
+    return `Vous n’avez jamais appris ${quoi} : chaque geste y serait gauche, et aucun sort ne viendrait.`;
   }
   const eq = porte(char);
   if (slot === 'main') {
     const w = ITEMS[id].weapon;
-    if (props(w).includes('deux_mains') && eq.secondaire) return `${nom(id)} se tient à deux mains : libérez d’abord la main secondaire.`;
+    if (props(w).includes('deux_mains') && eq.secondaire) return `${leNom(id, true)} se ${pluriel(id) ? 'tiennent' : 'tient'} à deux mains : libérez d’abord l’autre main (${leNom(eq.secondaire)}).`;
     if (eq.secondaire && genre(eq.secondaire) === 'arme' && !props(w).includes('legere')) {
-      return `${nom(eq.secondaire)} est en main secondaire : il faut deux armes légères. Retirez-la d’abord.`;
+      return `Avec ${leNom(eq.secondaire)} dans l’autre main, il faudrait deux armes légères. Rangez d’abord ${leNom(eq.secondaire)}.`;
     }
   }
   if (slot === 'secondaire') {
     const m = eq.main && ITEMS[eq.main]?.weapon;
-    if (m && props(m).includes('deux_mains')) return `${nom(eq.main)} se tient à deux mains : la main secondaire n’est pas libre.`;
+    if (m && props(m).includes('deux_mains')) return `${leNom(eq.main, true)} vous prend les deux mains : l’autre n’est pas libre.`;
     if (g === 'arme') {
-      if (!props(ITEMS[id].weapon).includes('legere')) return `${nom(id)} n’est pas une arme légère : en main secondaire, seule une arme légère convient.`;
-      if (!m || !props(m).includes('legere')) return `Pour se battre à deux armes, la main principale doit aussi tenir une arme légère (une dague…).`;
+      if (!props(ITEMS[id].weapon).includes('legere')) return `${leNom(id, true)} pèse trop pour la main secondaire : seule une arme légère s’y manie.`;
+      if (!m || !props(m).includes('legere')) return 'Pour vous battre à deux armes, il vous faut aussi une arme légère dans la main principale, une dague par exemple.';
     }
   }
   return null;
@@ -122,10 +151,10 @@ export function avertissements(char, id) {
   const it = ITEMS[id];
   const out = [];
   if (it?.weapon && !weaponProficient(char.cls, it.weapon)) {
-    out.push(`Sans maîtrise des ${WEAPON_CATS[WEAPONS[it.weapon].cat]} : pas de bonus de maîtrise à l’attaque.`);
+    out.push(`Vous ne maîtrisez pas les ${WEAPON_CATS[WEAPONS[it.weapon].cat]} : vous frapperez sans votre bonus de maîtrise.`);
   }
   const a = it?.armor && ARMORS[it.armor];
-  if (a?.force && char.scores.for < a.force) out.push(`Force ${a.force} requise : vous avancez moins vite (−3 m).`);
+  if (a?.force && char.scores.for < a.force) out.push(`Il faut ${a.force} en Force pour porter ${leNom(id)} sans peine : vous avancerez moins vite (−3 m).`);
   if (a?.discretion) out.push('Désavantage en Discrétion : on vous entend venir.');
   return out;
 }
@@ -166,12 +195,12 @@ export function equiper(char, slot, id, i = -1) {
   reprendre(char);
   const no = refusEquiper(char, slot, id);
   if (no) return { ok: false, raison: no };
-  if (!((char.inventory?.[id] ?? 0) > 0)) return { ok: false, raison: `${nom(id)} n’est pas dans votre sac.` };
+  if (!((char.inventory?.[id] ?? 0) > 0)) return { ok: false, raison: `${leNom(id, true)} n’est plus dans votre sac.` };
   const avant = char.equipment[slot];
   retirer(char, id, 1, i);
   if (avant && ajouter(char, avant.id, 1) < 1) {
     ajouter(char, id, 1);
-    return { ok: false, raison: `Votre sac est plein : pas de place pour ranger ${nom(avant.id)}.` };
+    return { ok: false, raison: `Votre sac est plein : pas de place pour y remettre ${leNom(avant.id)}.` };
   }
   char.equipment[slot] = { id };
   return { ok: true, avant: avant?.id ?? null };
@@ -181,8 +210,8 @@ export function equiper(char, slot, id, i = -1) {
 export function oter(char, slot, at = null) {
   reprendre(char);
   const e = char.equipment[slot];
-  if (!e) return { ok: false, raison: 'Rien à retirer ici.' };
-  if (placePour(char, e.id, 1, at) < 1) return { ok: false, raison: `Votre sac est plein : ${nom(e.id)} n’y tient pas.` };
+  if (!e) return { ok: false, raison: 'Il n’y a rien à retirer ici.' };
+  if (placePour(char, e.id, 1, at) < 1) return { ok: false, raison: `Votre sac est plein : ${leNom(e.id)} n’y ${pluriel(e.id) ? 'entrent' : 'entre'} pas.` };
   ajouter(char, e.id, 1, at);
   delete char.equipment[slot];
   return { ok: true, id: e.id };

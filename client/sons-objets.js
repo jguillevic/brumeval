@@ -14,11 +14,12 @@ export const sonOr = () => audio.objet('or');
 // Un ordre equip / unequip vient de partir : on attend la réponse du serveur pour savoir quel son jouer.
 export function annoncerEquipement(geste, id) { attente = { geste, id, at: performance.now() }; }
 
-// Ligne de journal reçue. Renvoie true si elle a été « consommée » (pas de son de butin par-dessus).
-export function reponseJournal(text, kind) {
+// Ligne de journal reçue (m : { text, kind, son?, item? }). Le serveur marque l'équipement réussi (son : 'equiper' ou
+// 'oter') ; un avertissement juste après un ordre d'équipement est un refus. Renvoie true si la ligne a été
+// « consommée » (pas de son de butin par-dessus).
+export function reponseJournal(m) {
   const a = attente && performance.now() - attente.at < FRAICHEUR ? attente : null;
-  if (/^Vous équipez :/.test(text)) { sonObjet('equiper', a?.id); attente = null; return true; }
-  if (/^Vous rangez :/.test(text)) { sonObjet('oter', a?.id); attente = null; return true; }
-  if (a && kind === 'warn') { sonRefus(); attente = null; return true; }
+  if (m.son === 'equiper' || m.son === 'oter') { sonObjet(m.son, m.item ?? a?.id); attente = null; return true; }
+  if (a && m.kind === 'warn') { sonRefus(); attente = null; return true; }
   return false;
 }
