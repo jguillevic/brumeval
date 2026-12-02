@@ -41,7 +41,7 @@ export class WeatherFx {
     this.grade = scene.add.rectangle(0, 0, w, h, 0xffffff).setOrigin(0).setDepth(top - 20).setAlpha(0)
       .setBlendMode(Phaser.BlendModes.MULTIPLY);
     this.fogFar = scene.add.tileSprite(0, 0, w, h, 'brouillard').setOrigin(0).setDepth(top - 10).setAlpha(0).setTileScale(4);
-    this.fogNear = scene.add.tileSprite(0, 0, w, h, 'brouillard').setOrigin(0).setDepth(top - 9).setAlpha(0).setTileScale(2.2);
+    this.fogNear = scene.add.tileSprite(0, 0, w, h, 'brouillard').setOrigin(0).setDepth(top - 9).setAlpha(0).setTileScale(2.9);
     const rainLayer = (len, speed, alpha, depth) => scene.add.particles(0, 0, `goutte${len}`, {
       x: { min: -200, max: w + 200 }, y: -30, lifespan: 1400, speedY: { min: speed * 0.9, max: speed * 1.1 },
       alpha: { start: alpha, end: alpha * 0.6 }, tint: 0xc4d0e4, frequency: -1, quantity: 1, emitting: false,
@@ -97,7 +97,8 @@ export class WeatherFx {
     actx.fillStyle = 'rgba(70,64,60,0.9)'; // cendre sombre, pas de la neige
     actx.beginPath(); actx.moveTo(1, 3); actx.lineTo(5, 0); actx.lineTo(7, 4); actx.lineTo(3, 7); actx.closePath(); actx.fill();
     ash.refresh();
-    this.noiseTexture('brouillard', 256, [176, 180, 186], 0.3, 2.2, 6);
+    // Brume : un voile continu, à peine plus dense par endroits (pas de trous, sinon des taches dures).
+    this.noiseTexture('brouillard', 256, [176, 180, 186], -1.2, 0.5, 10);
     this.noiseTexture('neige_sol', 256, [236, 242, 250], 0.42, 3.2, 1.5);
   }
 
@@ -120,10 +121,15 @@ export class WeatherFx {
       img.data[i] = rgb[0]; img.data[i + 1] = rgb[1]; img.data[i + 2] = rgb[2];
       img.data[i + 3] = Math.max(0, Math.min(1, (v - cut) * gain)) * 255;
     }
+    // Flou raccordé : la texture est posée 3 × 3 fois, floutée, puis on garde la case du milieu (sans cela, le flou
+    // s'éclaircit au bord et la répétition dessine un quadrillage).
     const tmp = document.createElement('canvas'); tmp.width = S; tmp.height = S;
     tmp.getContext('2d').putImageData(img, 0, 0);
-    ctx.filter = `blur(${blur}px)`;
-    for (const [dx, dy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) ctx.drawImage(tmp, dx, dy);
+    const big = document.createElement('canvas'); big.width = 3 * S; big.height = 3 * S;
+    const bctx = big.getContext('2d');
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) bctx.drawImage(tmp, i * S, j * S);
+    ctx.filter = `blur(${blur}px)`; // un seul tracé flouté : le flou voit les voisins
+    ctx.drawImage(big, -S, -S);
     ctx.filter = 'none';
     tex.refresh();
   }
@@ -176,8 +182,8 @@ export class WeatherFx {
     // Brume : deux nappes accrochées au monde, qui dérivent à des vitesses différentes.
     const fogK = (t === 'brume' ? 0.7 : t === 'pluie' || t === 'orage' ? 0.2 : t === 'cendres' ? 0.3 : t === 'neige' ? 0.15 : 0) * k;
     this.fogDrift = (this.fogDrift ?? 0) + dt * (6 + Math.abs(this.wind) * 25);
-    this.fogFar.setAlpha(fogK * 0.7).setTilePosition(cam.scrollX * 0.9 / 4 + this.fogDrift / 4, cam.scrollY * 0.9 / 4);
-    this.fogNear.setAlpha(fogK).setTilePosition(cam.scrollX / 2.2 + this.fogDrift / 1.5, cam.scrollY / 2.2 + this.fogDrift / 6);
+    this.fogFar.setAlpha(fogK * 0.4).setTilePosition(cam.scrollX * 0.9 / 4 + this.fogDrift / 4, cam.scrollY * 0.9 / 4);
+    this.fogNear.setAlpha(fogK * 0.55).setTilePosition(cam.scrollX / 2.9 + this.fogDrift / 1.5, cam.scrollY / 2.9 + this.fogDrift / 6);
 
     // Éclair : flash, la scène s'éclaire un instant (voir drawDarkness), puis le tonnerre.
     this.flashLight = Math.max(0, this.flashLight - dt * 2.2);
