@@ -786,9 +786,13 @@ function equipNote(c, sel, id) {
   const warn = avertissements(c, id).map((w) => `<small class="mq-note warn">${w}</small>`).join('');
   return `<small class="mq-note">Équipé (${EMPLACEMENTS[slot].nom.toLowerCase()}) : ${apercuTexte(c, slot, id)}.</small>${warn}`;
 }
+let bagDrag = null, bagEnAttente = false;
 function renderBag() {
   const c = game.self;
   if (!c || $('#bag').classList.contains('hidden')) return;
+  // Pas de redessin au milieu d'un glisser (une fiche arrive à chaque coup reçu) : il effacerait surbrillance et cadre.
+  if (bagDrag?.dragging()) { bagEnAttente = true; return; }
+  bagEnAttente = false;
   game.bagSel = bagSelection(c);
   const sel = game.bagSel, id = sel?.id ?? sel?.besace;
   const pile = sel?.besace || sel?.slot ? null : disposition(c)[sel?.i];
@@ -816,8 +820,9 @@ function toggleBag() {
 }
 $('#bag-toggle').addEventListener('click', toggleBag);
 // Glisser-déposer entre le sac, la dépouille et le marchand ; toucher une case vide y pose la pile choisie.
-installBagDrag({
+bagDrag = installBagDrag({
   net, game,
+  onEnd: () => { if (bagEnAttente) renderBag(); },
   onSelectCell: (x, y) => {
     const s = game.bagSel;
     // Un objet porté choisi, puis une case vide : il retourne au sac, à cette place.

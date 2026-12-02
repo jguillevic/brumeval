@@ -122,7 +122,7 @@ export function gabaritTexte(id) {
 // [data-slot] (un objet porté, sur le mannequin).
 // cibles : .sac-grille (ranger, prendre, acheter, retirer), [data-drop=loot] (déposer), [data-drop=shop] (vendre),
 // [data-slot] (équiper). Ce qu'on porte ne se vend ni ne se dépose : il faut d'abord le ranger dans le sac.
-export function installBagDrag({ net, game, onSelectCell }) {
+export function installBagDrag({ net, game, onSelectCell, onEnd }) {
   let d = null; // glissement en cours
 
   const source = (t) => t.closest?.('[data-pile], [data-take], [data-buy], [data-slot][data-id]');
@@ -239,6 +239,7 @@ export function installBagDrag({ net, game, onSelectCell }) {
     d.el.classList.remove('levee');
     const was = d;
     d = null;
+    onEnd?.(); // le sac redessiné pendant le glisser l'est maintenant
     if (cancel || !t) return;
     const at = t.kind === 'sac' ? { x: t.x, y: t.y, rot: was.rot } : null;
     if (was.from === 'sac' && t.kind === 'sac') {
