@@ -547,7 +547,7 @@ body:not(.touch) #log-toggle, body:not(.touch) #chat-toggle { display: none; }
    ========================================================================== */
 #sheet, #bag, #notes { position: absolute; top: calc(78px + env(safe-area-inset-top, 0px)); left: calc(342px + env(safe-area-inset-left, 0px)); z-index: 4; }
 .close { min-width: 44px; }
-body:not(.touch) #sheet .close, body:not(.touch) #bag .bag-head .close { display: none; }
+body:not(.touch) #sheet .close { display: none; }
 
 /* --- Fiche : parchemin, bloc de caractéristiques 2×3 --- */
 #sheet { width: 360px; max-height: calc(100% - 210px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8a6a3a transparent; }
@@ -699,7 +699,10 @@ body.glisse, body.glisse * { user-select: none; }
 .bag-head .sort + .close { margin-left: 0; }
 body.touch #bag .bag-head { gap: 8px; }
 body.touch #bag .bag-head > b { padding: 7px 10px 6px; letter-spacing: 0.08em; }
-body.touch #bag .bag-head .sort, body.touch #bag .bag-head .close { padding: 6px 9px; min-width: 0; }
+body.touch #bag .bag-head .sort { padding: 6px 9px; min-width: 0; }
+/* Croix de fermeture du sac : toujours visible, assez grande au doigt (44 px). */
+#bag .bag-head .close-x { font-size: 20px; line-height: 1; padding: 4px 10px; min-width: 36px; }
+body.touch #bag .bag-head .close-x { min-width: 44px; min-height: 44px; font-size: 24px; }
 /* Jauge de poids : capacité = Force × 15 lb, repères au tiers et aux deux tiers. */
 .charge { margin-top: 8px; font-size: 13px; color: #c8b48a; }
 .charge .barre { position: relative; height: 9px; margin-bottom: 4px; border-radius: 5px; background: rgba(0, 0, 0, 0.55); box-shadow: inset 0 1px 3px #000; }
@@ -720,15 +723,23 @@ body.touch #bag .bag-head .sort, body.touch #bag .bag-head .close { padding: 6px
 /* --- Mannequin (client/ui-sac.js, shared/equipement.js) : emplacements autour d'une silhouette, la grille à côté --- */
 #bag { width: min(680px, calc(100vw - 360px)); }
 .bag-corps { display: flex; gap: 12px; align-items: flex-start; }
-.bag-mq { flex: 0 0 196px; }
+.bag-mq { flex: 0 0 220px; }
 .bag-sac { flex: 1 1 auto; min-width: 0; }
 .mannequin {
   display: grid; gap: 5px; padding: 8px; border-radius: 3px; background: rgba(0, 0, 0, 0.38); box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.85);
-  grid-template-columns: 1fr 1.25fr 1fr; grid-template-rows: repeat(6, auto);
+  grid-template-columns: 1fr 1.5fr 1fr; grid-template-rows: repeat(6, auto);
   grid-template-areas: "tete sil cou" "cape sil torse" "mains sil ceinture" "anneau1 sil anneau2" ". sil bottes" "main secondaire distance";
 }
 .mq-corps { display: flex; align-items: center; justify-content: center; min-height: 0; }
 .mq-sil { width: 100%; height: 100%; max-height: 210px; opacity: 0.9; }
+/* Personnage du joueur (client/ui-perso.js) : l'image de la planche, agrandie deux fois (taille fixée par le script),
+   pixels nets, centrée ; s'il dépasse de sa colonne, il passe derrière les emplacements sans recevoir les clics. */
+.mq-corps.perso { position: relative; z-index: 0; pointer-events: none; }
+.mq-perso {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8));
+}
+.mannequin .mq-slot { z-index: 1; }
 .mq-slot {
   position: relative; aspect-ratio: 1; min-width: 0; padding: 0; border-radius: 3px; touch-action: none;
   background: radial-gradient(circle at 50% 40%, #1a1511, #0c0907 80%); border: 1px solid #3a2c18;
@@ -744,6 +755,16 @@ body.touch #bag .bag-head .sort, body.touch #bag .bag-head .close { padding: 6px
 .mq-slot.levee { opacity: 0.3; }
 .mq-slot.ok { border-color: rgba(240, 214, 144, 0.95); box-shadow: 0 0 0 2px rgba(240, 214, 144, 0.6), inset 0 0 10px rgba(240, 214, 144, 0.25); }
 .mq-slot.ko { border-color: rgba(200, 60, 40, 0.95); box-shadow: 0 0 0 2px rgba(200, 60, 40, 0.6), inset 0 0 10px rgba(160, 30, 20, 0.4); }
+/* Objet en main (glisser ou toucher) : emplacements possibles en or qui pulse, refusés en rouge pâle, les autres estompés.
+   Le cadre vert/rouge de l'emplacement survolé (.ok / .ko) passe par-dessus. */
+.mannequin.vise .mq-slot.mq-ok { border-color: rgba(240, 214, 144, 0.95); box-shadow: 0 0 0 1px rgba(240, 214, 144, 0.55), 0 0 10px rgba(240, 214, 144, 0.55), inset 0 0 8px rgba(240, 214, 144, 0.3); animation: mq-pulse 1.1s ease-in-out infinite; }
+.mannequin.vise .mq-slot.mq-ok:not(.plein) .ico { opacity: 0.45; }
+.mannequin.vise .mq-slot.mq-refus { border-color: rgba(190, 90, 80, 0.6); box-shadow: inset 0 0 8px rgba(120, 30, 25, 0.45); filter: grayscale(0.6); }
+.mannequin.vise .mq-slot.mq-loin { opacity: 0.4; }
+@keyframes mq-pulse { 50% { box-shadow: 0 0 0 1px rgba(240, 214, 144, 0.85), 0 0 16px rgba(240, 214, 144, 0.85), inset 0 0 10px rgba(240, 214, 144, 0.4); } }
+@media (prefers-reduced-motion: reduce) { .mannequin.vise .mq-slot.mq-ok { animation: none; } }
+.mannequin.vise .mq-slot.ok { opacity: 1; animation: none; border-color: rgba(240, 214, 144, 0.95); box-shadow: 0 0 0 2px rgba(240, 214, 144, 0.6), inset 0 0 10px rgba(240, 214, 144, 0.25); }
+.mannequin.vise .mq-slot.ko { opacity: 1; filter: none; border-color: rgba(200, 60, 40, 0.95); box-shadow: 0 0 0 2px rgba(200, 60, 40, 0.6), inset 0 0 10px rgba(160, 30, 20, 0.4); }
 .mq-stats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; margin-top: 6px; font-size: 13px; color: #c8b48a; }
 .mq-stats b { color: #f0d690; font: 700 13.5px var(--f-title); }
 .mq-hint {

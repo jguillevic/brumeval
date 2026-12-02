@@ -106,6 +106,17 @@ export function refusEquiper(char, slot, id) {
   return null;
 }
 
+// Où cet objet peut aller, emplacement par emplacement (surbrillance du mannequin pendant qu'on le déplace) :
+//   'ok'    : on peut l'équiper là ;
+//   'refus' : le genre convient mais les règles refusent (formation, deux mains…) ; refusEquiper() dit pourquoi ;
+//   'loin'  : ce n'est pas sa place.
+// null : l'objet ne se porte pas (rien à surligner).
+export function emplacementsPossibles(char, id) {
+  const g = genre(id);
+  if (!g) return null;
+  return Object.fromEntries(ORDRE.map((s) => [s, !EMPLACEMENTS[s].accepte.includes(g) ? 'loin' : refusEquiper(char, s, id) ? 'refus' : 'ok']));
+}
+
 // Ce qui va moins bien sans être interdit : arme sans maîtrise, armure lourde trop lourde, armure bruyante.
 export function avertissements(char, id) {
   const it = ITEMS[id];

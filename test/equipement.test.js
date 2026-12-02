@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ARMORS, ITEMS, WEAPONS, buildCharacter, deriveStats, mod, profBonus } from '../shared/rules.js';
 import {
-  EMPLACEMENTS, apercu, apercuTexte, avertissements, emplacementPour, equipable, equiper, genre, oter, refusEquiper, reprendre,
+  EMPLACEMENTS, apercu, apercuTexte, avertissements, emplacementPour, emplacementsPossibles, equipable, equiper, genre, oter,
+  refusEquiper, reprendre,
 } from '../shared/equipement.js';
 import { GABARITS, ajouter, encombrement, poids } from '../shared/inventaire.js';
 import { SHOPS, VALUE } from '../shared/commerce.js';
@@ -433,3 +434,25 @@ test('import : l’équipement est vérifié, un ancien personnage reçoit son k
   assert.equal(rv.char.inventory.arc_court, undefined);
   assert.equal(deriveStats(rv.char).ac, statsAvant(ancien(guerrier)).ac);
 });
+
+test('emplacementsPossibles : où surligner le mannequin pendant qu’on déplace un objet', () => {
+  const c = buildCharacter(guerrier);
+  const p = emplacementsPossibles(c, 'anneau_fer');
+  assert.deepEqual(ORDRE_OK(p), ['anneau1', 'anneau2']);
+  assert.equal(p.torse, 'loin');
+  // Une armure lourde : le torse seulement, et refusé à un magicien sans formation (genre bon, règles contre).
+  assert.deepEqual(ORDRE_OK(emplacementsPossibles(c, 'cotte_mailles')), ['torse']);
+  const m = emplacementsPossibles(buildCharacter(magicien), 'cotte_mailles');
+  assert.equal(m.torse, 'refus');
+  assert.deepEqual(ORDRE_OK(m), []);
+  assert.equal(m.main, 'loin');
+  // Une arme à distance n'a qu'un emplacement ; une potion ne se porte pas.
+  assert.deepEqual(ORDRE_OK(emplacementsPossibles(c, 'arc_court')), ['distance']);
+  assert.equal(emplacementsPossibles(c, 'potion_soins'), null);
+  // Tout accord avec refusEquiper : 'ok' exactement quand il ne refuse rien.
+  for (const id of ['epee_longue', 'bouclier', 'anneau_fer', 'arc_long']) {
+    const q = emplacementsPossibles(c, id);
+    for (const s of Object.keys(EMPLACEMENTS)) assert.equal(q[s] === 'ok', refusEquiper(c, s, id) === null && q[s] !== 'loin');
+  }
+});
+const ORDRE_OK = (p) => Object.keys(p).filter((s) => p[s] === 'ok');
