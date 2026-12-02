@@ -69,6 +69,8 @@ Chargé automatiquement par `client/prerendu-batiments.js` (aucun code à ajoute
   gabarit `GABARITS` de `shared/inventaire.js` (w × h cases, `PX` = 64 px par case, soit ×2 de la case CSS du sac).
   Fond transparent, pas d'ombre portée (le CSS en ajoute une). Lune pâle du haut-gauche (couleur de `iso_common`),
   contre-jour et chaleur discrets, ciel couvert visible dans les seuls reflets (sinon l'acier paraît en plastique).
+- Objets rendus : lot d'essai (`epee_longue`, `potion_soins`, `arc_court`, `chandelle`, `eclat_cloche`), lot 2 des armes
+  (`dague`, `rapiere`, `masse`, `baton`, `arc_long`, `hache`, `marteau`, `arbalete_legere`).
 - Pour ajouter un objet : une fonction qui modèle l'objet (aides `loft`, `ring`, `cyl`, `torus`, matériaux `mat_*`)
   et l'entrée dans `OBJETS`. Un lot de 5 objets se rend en quelques dizaines de secondes sur 4 fils.
 

@@ -1,1 +1,1 @@
-{"taille":[332,196],"cadres":{"arc_court":[2,2,64,192],"chandelle":[134,2,64,64],"eclat_cloche":[200,2,64,64],"epee_longue":[68,2,64,192],"potion_soins":[266,2,64,64]}}
+{"taille":[462,520],"cadres":{"arbalete_legere":[134,2,128,192],"arc_court":[132,260,64,192],"arc_long":[2,2,64,256],"baton":[68,2,64,256],"chandelle":[2,454,64,64],"dague":[396,260,64,128],"eclat_cloche":[68,454,64,64],"epee_longue":[198,260,64,192],"hache":[264,2,128,192],"marteau":[2,260,128,192],"masse":[264,260,64,192],"potion_soins":[134,454,64,64],"rapiere":[330,260,64,192]}}
