@@ -1,0 +1,46 @@
+// Icônes d'objets rendues dans Blender (tools/blender/icones.py) : UN atlas WebP et ses cadres (JSON intégré au code).
+// Chaque icône est un petit <svg> dont la viewBox découpe sa case dans l'atlas : elle prend la place et les styles des
+// icônes SVG dessinées à la main (taille, ombre, grisé, quart de tour) et se loge sans déformation (meet).
+// L'image n'est téléchargée et décodée qu'une fois (même URL partout) ; repli sur le SVG de icons.js sans rendu.
+import urlBrute from './assets/icones/objets.webp';
+import ATLAS from './assets/icones/objets.json';
+import { icon } from './icons.js';
+
+// Version autonome (un seul fichier HTML) : l'atlas y est une URL data: ; on la change une fois en URL blob:, courte,
+// pour ne pas répéter des kilo-octets de base64 dans chaque icône.
+function urlCourte(u) {
+  if (!u.startsWith('data:')) return u;
+  try {
+    const [tete, b64] = u.split(',');
+    const bin = atob(b64);
+    const octets = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) octets[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([octets], { type: tete.slice(5).split(';')[0] }));
+  } catch { return u; }
+}
+
+export const urlAtlasObjets = urlBrute;
+const url = urlCourte(urlBrute);
+const [AW, AH] = ATLAS.taille;
+// Décodée dès le chargement (et gardée) : la première ouverture du sac n'attend rien.
+const img = new Image();
+img.src = url;
+img.decode?.().catch(() => {});
+
+const html = new Map();
+export const aRendu = (id) => Object.hasOwn(ATLAS.cadres, id);
+
+// Icône d'un objet : le rendu de l'atlas s'il existe, sinon le SVG dessiné à la main.
+export function iconeObjet(id) {
+  const c = ATLAS.cadres[id];
+  if (!c) return icon(id);
+  let h = html.get(id);
+  if (!h) {
+    // Le <svg> intérieur découpe exactement le cadre : logée dans une place d'autres proportions (meet), l'icône
+    // ne laisse pas voir ses voisines de l'atlas sur les côtés.
+    const [x, y, w, hh] = c;
+    h = `<svg class="rendu" viewBox="0 0 ${w} ${hh}" aria-hidden="true"><svg width="${w}" height="${hh}"><image href="${url}" x="${-x}" y="${-y}" width="${AW}" height="${AH}"/></svg></svg>`;
+    html.set(id, h);
+  }
+  return h;
+}

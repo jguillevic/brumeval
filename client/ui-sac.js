@@ -15,15 +15,17 @@
 import { ITEMS, fmtMod } from '../shared/rules.js';
 import { SAC_H, SAC_L, besace, deplacer, dims, disposition, encombrement, gabarit, livres, placeLibre } from '../shared/inventaire.js';
 import { EMPLACEMENTS, apercuTexte, refusEquiper } from '../shared/equipement.js';
-import { SLOT_ICONS, icon } from './icons.js';
+import { SLOT_ICONS } from './icons.js';
+import { aRendu, iconeObjet } from './icones-objets.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const nameOf = (id) => ITEMS[id]?.name ?? id;
 
 // Icône d'un objet de w × h cases, tournée d'un quart de tour si rot : dessinée en grand sur toute sa place.
+// Un rendu de l'atlas a déjà les proportions de son gabarit : jamais étiré ; un vieux SVG carré l'est encore.
 export function grandeIcone(id, rot = false) {
   const g = gabarit(id);
-  const svg = g.w === g.h ? icon(id) : icon(id).replace('<svg ', '<svg preserveAspectRatio="none" ');
+  const svg = g.w === g.h || aRendu(id) ? iconeObjet(id) : iconeObjet(id).replace('<svg ', '<svg preserveAspectRatio="none" ');
   if (!rot) return `<span class="ico">${svg}</span>`;
   // Tournée : la boîte garde la taille de l'objet debout (w × h), centrée sur sa place couchée (h × w), puis pivote.
   return `<span class="ico rot" style="width:${(g.w / g.h) * 100}%;height:${(g.h / g.w) * 100}%">${svg}</span>`;
@@ -62,7 +64,7 @@ export function mannequinHtml(char, stats, opts = {}) {
     const it = id && ITEMS[id];
     return `<button type="button" class="mq-slot${it ? ' plein' : ''}${opts.sel === slot ? ' sel' : ''}" data-slot="${slot}"${it ? ` data-id="${id}"` : ''}`
       + ` style="grid-area:${slot}" title="${esc(e.nom)}${it ? ` : ${esc(it.name)}` : ' (vide)'}">`
-      + `<span class="ico">${it ? icon(id) : SLOT_ICONS[slot]}</span></button>`;
+      + `<span class="ico">${it ? iconeObjet(id) : SLOT_ICONS[slot]}</span></button>`;
   }).join('');
   const w = stats.weapon;
   const tir = stats.ranged ? ` · tir ${fmtMod(stats.ranged.attack)}` : '';
@@ -85,7 +87,7 @@ export function jaugeHtml(char) {
 export function besaceHtml(char, sel = null) {
   const b = Object.keys(besace(char));
   if (!b.length) return '';
-  return `<div class="besace"><small>Besace</small>${b.map((id) => `<button type="button" class="cell${sel === id ? ' sel' : ''}" data-besace="${id}" title="${esc(nameOf(id))}">${icon(id)}</button>`).join('')}</div>`;
+  return `<div class="besace"><small>Besace</small>${b.map((id) => `<button type="button" class="cell${sel === id ? ' sel' : ''}" data-besace="${id}" title="${esc(nameOf(id))}">${iconeObjet(id)}</button>`).join('')}</div>`;
 }
 
 // Ligne de détail d'un objet : taille, poids, pile.

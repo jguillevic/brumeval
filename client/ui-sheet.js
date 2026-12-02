@@ -9,6 +9,7 @@ import {
 import { EMPLACEMENTS } from '../shared/equipement.js';
 import { SUBCLASSES, choiceLabel, pendingLevel, subclassOf } from '../shared/niveaux.js';
 import { icon } from './icons.js';
+import { iconeObjet } from './icones-objets.js';
 import { charPortraitUrl, focusPosition } from './ui-portraits.js';
 
 const ABBR = { for: 'FOR', dex: 'DEX', con: 'CON', int: 'INT', sag: 'SAG', cha: 'CHA' };
@@ -81,7 +82,7 @@ export function sheetHtml(c, s, calHtml = '') {
     return '';
   };
   const doll = Object.entries(EMPLACEMENTS).filter(([k]) => eq[k]?.id || ['main', 'secondaire', 'torse'].includes(k))
-    .map(([k, e]) => { const id = eq[k]?.id; return slot(e.nom, id ? icon(id) : '', id ? ITEMS[id].name : '', id ? noteOf(id) : ''); }).join('')
+    .map(([k, e]) => { const id = eq[k]?.id; return slot(e.nom, id ? iconeObjet(id) : '', id ? ITEMS[id].name : '', id ? noteOf(id) : ''); }).join('')
     + (s.armor?.heavy ? '<p class="doll-warn">Armure trop lourde pour votre Force : vous avancez moins vite.</p>' : '')
     + (s.armor?.stealthDis ? '<p class="doll-warn">Armure bruyante : désavantage en Discrétion.</p>' : '');
 

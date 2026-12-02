@@ -10,6 +10,7 @@ import { decodeFog, encodeFog } from '../shared/brouillard.js';
 
 import { startGame } from './scene.js';
 import { icon, uiIcon } from './icons.js';
+import { iconeObjet, urlAtlasObjets } from './icones-objets.js';
 import { drawPortrait } from './ui-portrait.js';
 import { focusPosition, npcPortraitId, portraitChoices, portraitEntry, portraitFallback, portraitImg, portraitUrl } from './ui-portraits.js';
 import { sheetHtml } from './ui-sheet.js';
@@ -261,7 +262,7 @@ function warmFallback() {
 // Nouvelle version : bandeau discret ; l'activation n'a lieu que si le joueur le demande (ou à la fermeture des onglets).
 function watchUpdates(reg) {
   // Les textures du démarrage, déjà chargées avant l'enregistrement, rejoignent le cache hors ligne (sans nouveau téléchargement).
-  navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ precache: (preloadState()?.keys ?? []).map(urlOf).filter(Boolean) })).catch(() => {});
+  navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ precache: [...(preloadState()?.keys ?? []).map(urlOf).filter(Boolean), urlAtlasObjets] })).catch(() => {});
   const offer = (worker) => {
     if (!navigator.serviceWorker.controller || document.getElementById('maj-sw')) return;
     const bar = document.createElement('div');
@@ -636,7 +637,7 @@ function renderHud() {
   $('#h-level').textContent = `${CLASSES[c.cls].name} niv. ${c.level}`;
   $('#h-lvl').textContent = c.level;
   $('#h-medal').classList.toggle('has-face', drawPortrait(game.scene, $('#h-face'), c));
-  if ($('#h-face-ico').dataset.w !== s.weapon.id) { $('#h-face-ico').innerHTML = icon(s.weapon.id); $('#h-face-ico').dataset.w = s.weapon.id; } // l'arme en main
+  if ($('#h-face-ico').dataset.w !== s.weapon.id) { $('#h-face-ico').innerHTML = iconeObjet(s.weapon.id); $('#h-face-ico').dataset.w = s.weapon.id; } // l'arme en main
   $('#h-hp').textContent = `${Math.max(0, c.hp)} / ${s.hpMax} PV · CA ${s.ac}`;
   const hpRatio = Math.max(0, c.hp / s.hpMax);
   $('#h-hp-fill').style.width = `${hpRatio * 100}%`;
@@ -773,7 +774,7 @@ function bagSelection(c) {
 }
 function itemDetail(id, extra = '', note = '') {
   const it = ITEMS[id] ?? { name: LORE_ITEMS[id]?.title ?? id, desc: '' };
-  return `<div class="detail">${icon(id)}<div><b>${it.name}</b><small class="gab">${gabaritTexte(id)}</small><small>${it.desc}</small>${note}</div>${extra}</div>`;
+  return `<div class="detail">${iconeObjet(id)}<div><b>${it.name}</b><small class="gab">${gabaritTexte(id)}</small><small>${it.desc}</small>${note}</div>${extra}</div>`;
 }
 // Ce que l'équipement change, pour l'objet choisi : où il irait, l'aperçu de CA et d'attaque, ou pourquoi il ne va pas.
 function equipNote(c, sel, id) {
@@ -1076,7 +1077,7 @@ new MutationObserver(() => {
 function renderLoot() {
   const l = game.loot, c = game.self;
   if (!l || !c || $('#loot').classList.contains('hidden')) return;
-  const cell = (attr, id, n, name) => `<button type="button" class="cell" ${attr}="${id}" data-fiche="${id}" title="${name}">${icon(id)}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`;
+  const cell = (attr, id, n, name) => `<button type="button" class="cell" ${attr}="${id}" data-fiche="${id}" title="${name}">${iconeObjet(id)}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`;
   const empty = (k) => Array.from({ length: k }, () => '<div class="cell empty"></div>');
   const fill = (cells, min) => [...cells, ...empty(Math.max(0, min - cells.length))].join('');
   const there = [
