@@ -7,6 +7,7 @@ import { journalOf } from '../shared/quests.js';
 import { ordinal } from '../shared/calendar.js';
 import { buildingAt } from '../shared/map.js';
 import { decodeFog, encodeFog } from '../shared/brouillard.js';
+import { chargerNotes, serialiserNotes } from '../shared/notes-carte.js';
 
 import { startGame } from './scene.js';
 import { icon, uiIcon } from './icons.js';
@@ -1362,6 +1363,7 @@ net.handlers.pause = (m) => pauseUi.onPause(m);
 function startFog() {
   const world = game.scene.world;
   game.fog = decodeFog(saves.loadFog(), world.W, world.H);
+  game.notes = chargerNotes(saves.loadNotes(), world); // notes punaisées sur la carte (rangées à chaque changement)
   let dirty = false;
   game.saveFog = () => {
     if (!dirty || game.fogFrozen) return;
@@ -1381,15 +1383,25 @@ function startFog() {
       if (game.scene?.space) { addLog('Sortez d’abord : la carte ne montre que les chemins du dehors.', 'warn'); return false; }
       if (game.dlgLocked) { net.handlers.dlgLocked?.(); return false; }
       keyboard.forget();
-      net.send({ t: 'move', x, y });
+      net.send({ t: 'move', x, y, voyage: true }); // le serveur renvoie le chemin (message voyage), puis sa fin
       say('move');
       return true;
     },
     log: addLog,
+    getVoyage: () => game.voyage,
+    getNotes: () => game.notes,
+    setNotes: (notes) => { game.notes = notes; saves.storeNotes(serialiserNotes(notes)); },
   });
   $('#map-toggle').classList.remove('hidden');
   if (new URLSearchParams(location.search).has('debug')) window.__carte = game.map;
 }
+// Voyage lancé depuis la carte : { x, y, path } au départ (tracé sur la carte, fanion au sol), { fin } à l'arrivée,
+// à l'annulation (autre ordre) ou quand un ennemi est en vue.
+net.handlers.voyage = (m) => {
+  game.voyage = m.fin ? null : { x: m.x, y: m.y, path: m.path ?? [] };
+  game.scene?.setDestination(game.voyage);
+  game.map?.refresh();
+};
 function toggleMap() {
   if (!game.map) return addLog('La carte de zone : en solo seulement.', 'warn');
   if (!game.map.isOpen()) panneaux.fermerTout();
@@ -1409,6 +1421,8 @@ net.handlers.levelRefused = (m) => levelUi.onRefused(m);
   const replier = (sel, bouton) => () => { $(sel).classList.remove('open'); $(bouton).classList.remove('on'); };
   panneaux.ajouter(
     { id: 'niveau', ouvert: () => levelUi.isOpen(), fermer: () => levelUi.close(), modal: true, echap: 'prioritaire' },
+    // Note ouverte sur la carte (ou punaise en main) : Échap la referme seule, la carte reste ouverte.
+    { id: 'note-carte', ouvert: () => !!game.map?.noteOuverte(), fermer: () => game.map.fermerNote(), modal: true, echap: 'prioritaire' },
     { id: 'menu', ouvert: menuOpen, fermer: () => setMenu(false), jeu: true, echap: 'seul' },
     { id: 'fouille', ouvert: () => !!game.loot, fermer: () => closeLoot(true), jeu: true, echap: true },
     { id: 'carte', ouvert: () => !!game.map?.isOpen(), fermer: () => game.map.hide(), modal: true, jeu: true, echap: true },

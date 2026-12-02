@@ -116,6 +116,7 @@ class WorldScene extends Phaser.Scene {
     if (this.renderer.type === Phaser.WEBGL && !dbg.has('novfx')) this.cameras.main.postFX.addVignette(0.5, 0.5, 0.85, 0.45);
     if (!dbg.has('noash')) this.makeAsh();
     this.ring = this.add.ellipse(0, 0, 44, 22).setStrokeStyle(2, 0xc9a45c).setVisible(false).setDepth(1);
+    this.makeDestMark();
     this.input.on('pointerdown', (p) => this.onClick(p));
     // Survol à la souris : contour de l'élément sous le pointeur (pas sur écran tactile, où le doigt glisse).
     if (!this.sys.game.device.input.touch) this.input.on('pointermove', (p) => this.onHover(p));
@@ -1142,9 +1143,31 @@ class WorldScene extends Phaser.Scene {
       if ((this.shownFrames = (this.shownFrames ?? 0) + 1) >= 3) { this.shown = true; this.cb.onShown?.(); }
     }
     this.updateHighlights();
+    if (this.destMark) this.destMark.setVisible(!!this.dest && !this.space); // dehors seulement
     const t = this.targetId && this.views.get(this.targetId);
     this.ring.setVisible(!!t);
     if (t) { this.ring.setPosition(t.container.x, t.container.y); if (this.ring.depth !== t.container.depth - 1) this.ring.setDepth(t.container.depth - 1); }
+  }
+
+  // Repère au sol de la destination d'un voyage lancé depuis la carte (L) : un petit fanion rouge sur un anneau de
+  // laiton, discret, qui respire. setDestination(null) l'efface (arrivée, ordre qui interrompt, ennemi en vue).
+  makeDestMark() {
+    const g = this.add.graphics();
+    g.lineStyle(1.5, 0xc9a45c, 0.85).strokeEllipse(0, 0, 30, 15);
+    g.lineStyle(1, 0xc9a45c, 0.45).strokeEllipse(0, 0, 18, 9);
+    g.fillStyle(0x1a120a, 0.35).fillEllipse(1, 1, 8, 4); // ombre du pied
+    g.lineStyle(2, 0x3a2614, 1).lineBetween(0, 0, 0, -26); // hampe
+    g.fillStyle(0xa3332b, 1).fillTriangle(1, -26, 15, -21, 1, -16); // fanion (--blood)
+    g.lineStyle(1, 0x5a1810, 1).strokeTriangle(1, -26, 15, -21, 1, -16);
+    g.fillStyle(0xc9a45c, 1).fillCircle(0, -27, 1.8); // pommeau de laiton
+    this.destMark = g.setVisible(false);
+    this.tweens.add({ targets: g, alpha: { from: 1, to: 0.55 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+  setDestination(pt) {
+    this.dest = pt ? { x: pt.x, y: pt.y } : null;
+    if (!this.dest) { this.destMark.setVisible(false); return; }
+    const p = iso(this.dest.x, this.dest.y);
+    this.destMark.setPosition(p.x, p.y).setDepth((this.dest.x + this.dest.y) * 10 - 2);
   }
 
   // Vue hors champ (ou dans un autre espace) : ses animations et ses tweens (halo, rebond, lueur) sont suspendus.

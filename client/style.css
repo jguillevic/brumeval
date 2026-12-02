@@ -1583,6 +1583,34 @@ body.touch .carte-parchemin { padding: 8px 8px 8px; gap: 4px; }
 body.touch .carte-parchemin h4 { font-size: 1rem; padding: 0 52px; min-height: 36px; display: flex; align-items: center; justify-content: center; }
 body.touch .carte-outils button { width: 42px; height: 42px; }
 @media (max-height: 480px) { .carte-legende, .carte-lieu { display: none; } .carte-parchemin h4 { font-size: 0.95rem; } }
+/* Voyage et notes punaisées : outil punaise, infobulle de survol, petite fenêtre de note en parchemin. */
+.carte-outils button.on { border-color: var(--blood); background: #f1e2bd; box-shadow: 0 0 0 2px rgba(163, 51, 43, 0.35), 0 1px 3px rgba(0, 0, 0, 0.4); }
+.carte-outils .carte-outil-punaise { display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.carte-outils .carte-outil-punaise svg { width: 20px; height: 20px; }
+.carte-canvas.mode-punaise { cursor: crosshair; }
+.carte-canvas.sur-note { cursor: pointer; }
+.carte-legende .lg-note { background: radial-gradient(circle at 35% 35%, #d4675a, var(--blood) 55%, #5e1712); box-shadow: 0 0 0 1.5px var(--brass); }
+.carte-bulle { position: absolute; z-index: 2; max-width: 240px; padding: 3px 8px; pointer-events: none; border-radius: 3px;
+  font: italic 14px/1.3 var(--f-hand); color: var(--ink); background: rgba(240, 226, 192, 0.95);
+  border: 1px solid rgba(94, 70, 32, 0.6); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); white-space: nowrap; }
+.carte-bulle.note { white-space: normal; font-size: 15px; border-color: var(--blood); border-left-width: 3px; }
+.carte-note { position: absolute; z-index: 4; width: min(300px, calc(100% - 16px)); margin: 0; padding: 12px 14px 12px; overflow: visible;
+  border-radius: 3px; border: 1px solid var(--brass-dk);
+  box-shadow: inset 0 0 22px rgba(110, 65, 20, 0.45), 0 0 0 1px #3e2f17, 0 8px 22px rgba(0, 0, 0, 0.55); }
+.carte-note h5 { margin: 0 40px 8px 0; min-height: 26px; display: flex; align-items: center; color: var(--ink-red); font: 700 0.95rem/1.2 var(--f-title); letter-spacing: 0.06em; }
+.carte-note .fermer { --fermer: 30px; top: 8px; right: 8px; }
+.carte-note p.carte-note-texte { margin: 0 0 10px; font: 17px/1.4 var(--f-hand); white-space: normal; overflow-wrap: anywhere; }
+.carte-note-corps { position: relative; margin-bottom: 8px; }
+.carte-note-saisie { box-sizing: border-box; width: 100%; resize: none; padding: 6px 8px; border-radius: 3px; font: 17px/1.35 var(--f-hand); color: var(--ink);
+  background: rgba(255, 248, 228, 0.55); border: 1px solid rgba(94, 70, 32, 0.55); box-shadow: inset 0 1px 3px rgba(60, 30, 5, 0.3); }
+.carte-note-saisie:focus { outline: none; border-color: var(--blood); box-shadow: inset 0 1px 3px rgba(60, 30, 5, 0.3), 0 0 0 2px rgba(163, 51, 43, 0.25); }
+.carte-note-compte { display: block; text-align: right; font: italic 12px var(--f-text); color: var(--ink-soft); }
+.carte-note p.carte-note-erreur { margin: 0 0 8px; font: italic 14px/1.3 var(--f-text); color: var(--ink-red); }
+.carte-note-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+body.touch .carte-note { left: 8px !important; right: 8px; top: auto !important; bottom: 8px; width: auto; }
+body.touch .carte-note .fermer { --fermer: 40px; }
+body.touch .carte-note h5 { min-height: 40px; margin-right: 48px; }
+body.touch .carte-note-actions button { min-height: 40px; flex: 1 1 auto; }
 /* --- Fiche : réputation du bourg --- */
 .sheet-page .sh-rep-bar { display: block; height: 6px; margin: 4px 0 3px; border-radius: 3px; background: rgba(91, 67, 41, 0.25); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4); overflow: hidden; }
 .sheet-page .sh-rep-bar i { display: block; height: 100%; background: linear-gradient(90deg, #7a2a1e, #b98a35 50%, #e0c070); }

@@ -6,6 +6,7 @@
 //   brumeval-perso-<id>     le personnage
 //   brumeval-monde-<id>     son monde (absent pour un personnage qui n'a joué qu'en invité)
 //   brumeval-brouillard-<id> ce qu'il a déjà vu (solo : shared/brouillard.js, encodeFog)
+//   brumeval-notes-<id>     ses notes punaisées sur la carte de zone (shared/notes-carte.js, serialiserNotes)
 //
 // Ancienne sauvegarde unique (brumeval-solo-v1 et brumeval-solo-v1-monde) : reprise comme premier emplacement.
 
@@ -15,6 +16,7 @@ const charKey = (id) => `brumeval-perso-${id}`;
 const worldKey = (id) => `brumeval-monde-${id}`;
 const quickKey = (id) => `brumeval-rapide-${id}`;
 const fogKey = (id) => `brumeval-brouillard-${id}`;
+const notesKey = (id) => `brumeval-notes-${id}`;
 
 // storage : objet à la manière de localStorage (getItem, setItem, removeItem). Toutes les erreurs de stockage
 // (navigation privée, quota, aperçu) sont ignorées : le jeu continue, sans sauvegarde.
@@ -74,6 +76,9 @@ export function createSaves(storage, { now = () => Date.now(), newId } = {}) {
     // Brouillard de guerre (solo) : { v, W, H, b } (shared/brouillard.js).
     loadFog: (id = index().current) => (id ? get(fogKey(id)) : null),
     storeFog(f, id = index().current) { if (id) set(fogKey(id), f); },
+    // Notes punaisées sur la carte : celles du joueur, hors de la sauvegarde rapide (F9 ne les efface pas).
+    loadNotes: (id = index().current) => (id ? get(notesKey(id)) : null),
+    storeNotes(n, id = index().current) { if (id) set(notesKey(id), n); },
     // Sauvegarde rapide (F5 / F9, en solo) : une copie du personnage et de son monde, à côté de l'emplacement.
     quickSave(id = index().current) {
       const c = get(charKey(id));
@@ -96,7 +101,7 @@ export function createSaves(storage, { now = () => Date.now(), newId } = {}) {
     // Fichier d'un personnage (export) : à garder ailleurs ou à importer dans un autre navigateur.
     exportSlot(id) {
       const c = get(charKey(id));
-      return c ? { format: 'brumeval-personnage', v: 1, char: c, world: get(worldKey(id)), fog: get(fogKey(id)) } : null;
+      return c ? { format: 'brumeval-personnage', v: 1, char: c, world: get(worldKey(id)), fog: get(fogKey(id)), notes: get(notesKey(id)) } : null;
     },
     // Import : validate(char) → { ok, char, errors } (shared/online.js, validateImport). Nouvel emplacement, sans rien écraser.
     importSlot(data, validate) {
@@ -109,11 +114,12 @@ export function createSaves(storage, { now = () => Date.now(), newId } = {}) {
       this.storeChar(v.char, id);
       if (data.world && typeof data.world === 'object') set(worldKey(id), data.world);
       if (data.fog && typeof data.fog === 'object') set(fogKey(id), data.fog); // relu par decodeFog, qui écarte l'illisible
+      if (data.notes && typeof data.notes === 'object') set(notesKey(id), data.notes); // relu par chargerNotes
       return { ok: true, id, char: v.char };
     },
     remove(id) {
       const idx = index();
-      del(charKey(id)); del(worldKey(id)); del(quickKey(id)); del(fogKey(id));
+      del(charKey(id)); del(worldKey(id)); del(quickKey(id)); del(fogKey(id)); del(notesKey(id));
       idx.list = idx.list.filter((s) => s.id !== id);
       if (idx.current === id) idx.current = idx.list.sort((a, b) => b.updated - a.updated)[0]?.id ?? null;
       write(idx);
