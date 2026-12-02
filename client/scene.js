@@ -125,9 +125,17 @@ class WorldScene extends Phaser.Scene {
       const w = this.scale.width, h = this.scale.height;
       this.cameras.main.setSize(w, h);
       this.uiCam.setSize(w, h);
-      this.makeDarkness();
-      // Pendant un dialogue, la fenêtre change de taille avec l'écran : on recalcule la place de celui qui parle.
-      if (this.followed) this.focusOn(this.focusId); else this.applyFollowOffset();
+      // Rotation, barre d'adresse qui glisse : une rafale d'évènements. L'obscurité (deux textures plein écran) est
+      // recréée au premier, puis une seule fois quand la taille est stable (150 ms sans changement).
+      const settle = () => {
+        if (!this.sys.game) return; // jeu détruit entre-temps
+        this.makeDarkness();
+        // Pendant un dialogue, la fenêtre change de taille avec l'écran : on recalcule la place de celui qui parle.
+        if (this.followed) this.focusOn(this.focusId); else this.applyFollowOffset();
+      };
+      if (!this.resizeTimer) settle();
+      clearTimeout(this.resizeTimer);
+      this.resizeTimer = setTimeout(() => { this.resizeTimer = null; settle(); }, 150);
     });
     // Idem quand la fenêtre de dialogue s'ouvre, se ferme ou change de hauteur (texte, portrait, polices chargées).
     const dlg = document.getElementById('dialogue');
@@ -616,6 +624,15 @@ class WorldScene extends Phaser.Scene {
     const m = 260;
     this.cullRect = { x0: v.x - m, y0: v.y - m, x1: v.right + m, y1: v.bottom + m };
     for (const o of this.statics) this.cullOne(o);
+    // Flammes hors du champ : animation suspendue.
+    const r = this.cullRect;
+    for (const f of this.fires) {
+      const s = f.objs[0];
+      if (!s?.anims) continue;
+      const on = f.x >= r.x0 && f.x <= r.x1 && f.y >= r.y0 && f.y <= r.y1;
+      if (on === !s.anims.isPaused) continue;
+      if (on) s.anims.resume(); else s.anims.pause();
+    }
   }
 
   makeAsh() {
@@ -1083,9 +1100,10 @@ class WorldScene extends Phaser.Scene {
       // Lanternes allumées du soir à l'aube.
       const on = !!this.cal && this.cal.period !== 'jour';
       if (on !== this.lampsOn) { this.lampsOn = on; const hide = this.hideWorld(); for (const l of this.lamps) this.want(l.glow, on && !hide); }
-      // Nouvelle saison : la teinte du sol est repeinte dans les zones existantes.
+      // Nouvelle saison : la teinte du sol est repeinte dans les zones existantes, une zone par image en jeu (toutes
+      // d'un coup feraient une saccade).
       const tint = this.weatherFx?.groundTint;
-      for (const z of this.zones.values()) if (z.tint !== tint) this.paintGround(z);
+      for (const z of this.zones.values()) if (z.tint !== tint) { this.paintGround(z); if (this.shown) break; }
       if (this.followed) this.updateZones();
       this.cull();
       this.collectTextures(time);
@@ -1095,7 +1113,9 @@ class WorldScene extends Phaser.Scene {
     for (const v of this.views.values()) {
       const c = v.container;
       const near = c.x > wv.x - vm && c.x < wv.right + vm && c.y > wv.y - vm && c.y < wv.bottom + vm + 100;
-      c.setVisible(near && buildingAt(v.x, v.y) === this.space && (!this.fogLayer || v === meV || this.fogLayer.shows(v)));
+      const vis = near && buildingAt(v.x, v.y) === this.space && (!this.fogLayer || v === meV || this.fogLayer.shows(v));
+      c.setVisible(vis);
+      if (vis !== v.awake) this.wakeView(v, vis);
     }
     if (this.darkRT) this.drawDarkness(time);
     // Chaque nouvelle position serveur est rejointe à vitesse constante en un peu plus d'un intervalle d'état :
@@ -1125,6 +1145,14 @@ class WorldScene extends Phaser.Scene {
     const t = this.targetId && this.views.get(this.targetId);
     this.ring.setVisible(!!t);
     if (t) { this.ring.setPosition(t.container.x, t.container.y); if (this.ring.depth !== t.container.depth - 1) this.ring.setDepth(t.container.depth - 1); }
+  }
+
+  // Vue hors champ (ou dans un autre espace) : ses animations et ses tweens (halo, rebond, lueur) sont suspendus.
+  wakeView(v, on) {
+    v.awake = on;
+    const a = v.sprite?.anims;
+    if (a) { if (on) a.resume(); else a.pause(); }
+    for (const t of this.tweens.getTweensOf(v.container.list)) { if (on) t.resume(); else t.pause(); }
   }
 
   // Silhouette à travers les bâtiments (comme dans Baldur's Gate) : si un bâtiment situé devant un joueur
