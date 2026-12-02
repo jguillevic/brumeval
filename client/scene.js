@@ -38,6 +38,9 @@ const HIGHLIGHT = { monster: 0xe0503c, npc: 0xf0dca0, loot: 0xffd060, lore: 0xa8
 // Ouverture des portes dans les rendus (voir doorQuad) ; l'église a un grand portail.
 const DOOR_SHAPE = { defaut: { w0: 0.08, w1: 0.92, h: 66, lift: 0 }, eglise: { w0: 0.05, w1: 1.5, h: 98, lift: 6 } };
 const TW = 64, TH = 32;
+// Obscurité : recalculée au plus toutes les DARK_PERIOD ms dehors ; texture plus grande que l'écran de DARK_MARGIN px
+// de chaque côté, décalée du défilement de la caméra entre deux calculs (voir drawDarkness).
+const DARK_PERIOD = 33, DARK_MARGIN = 24;
 const AREA_DEPTH = 200010; // aperçu et effet des sorts de zone : au-dessus de l’obscurité (200000), comme un repère de visée
 const FAR = 26; // au-delà (en cases), une entité n'a pas de vue : elle est hors de l'écran
 const FAR_PREFETCH = 42; // jusque-là (en cases), la planche d'une entité lointaine est déjà téléchargée et décodée
@@ -681,12 +684,13 @@ class WorldScene extends Phaser.Scene {
   // Dehors, l'obscurité est un dégradé doux : calculée en demi-résolution (4 fois moins de pixels à effacer et
   // remplir à chaque image), puis agrandie (écart mesuré : 2/255 au plus). Dans un bâtiment, la découpe suit
   // exactement l'image de l'intérieur : pleine résolution. Deux textures de taille fixe, recréées si la fenêtre
-  // change de taille (rétrécir une texture de rendu existante la décale en WebGL).
+  // change de taille (rétrécir une texture de rendu existante la décale en WebGL). Elles débordent de l'écran de
+  // DARK_MARGIN pixels de chaque côté : entre deux calculs, on les décale du défilement de la caméra.
   makeDarkness() {
-    const w = this.scale.width, h = this.scale.height;
+    const w = this.scale.width, h = this.scale.height, m = DARK_MARGIN;
     for (const rt of [this.darkFull, this.darkHalf]) rt?.destroy();
     const make = (k) => {
-      const rt = this.add.renderTexture(0, 0, Math.ceil(w * k), Math.ceil(h * k)).setOrigin(0).setScale(1 / k).setDepth(200000);
+      const rt = this.add.renderTexture(-m, -m, Math.ceil((w + 2 * m) * k), Math.ceil((h + 2 * m) * k)).setOrigin(0).setScale(1 / k).setDepth(200000);
       rt.cameraFilter = 0; // vue par la seule caméra d'interface
       this.cameras.main.ignore(rt);
       return rt;
@@ -694,6 +698,7 @@ class WorldScene extends Phaser.Scene {
     this.darkFull = make(1);
     this.darkHalf = make(0.5);
     this.darkK = null;
+    this.darkAt = null; // dernier calcul : { time, x, y, zoom, key }
     this.sizeDarkness();
   }
 
@@ -704,15 +709,31 @@ class WorldScene extends Phaser.Scene {
     this.darkRT = k === 1 ? this.darkFull : this.darkHalf;
     this.darkFull.setVisible(k === 1);
     this.darkHalf.setVisible(k !== 1);
+    this.darkAt = null;
   }
 
+  // Obscurité recalculée au plus 30 fois par seconde dehors (les flammes vacillent lentement, les lumières du décor
+  // sont fixes : entre deux calculs, la texture suit simplement le défilement), et seulement quand la caméra bouge
+  // dans un intérieur (rien d'autre n'y change). Toutes les lumières sont dessinées d'un seul lot, puis effacées
+  // de l'obscurité en une fois (au lieu d'un passage complet de la texture par lumière).
   drawDarkness(time) {
     this.sizeDarkness();
-    const cam = this.cameras.main, k = this.darkK, z = cam.zoom * k, rt = this.darkRT;
+    const cam = this.cameras.main, k = this.darkK, z = cam.zoom * k, rt = this.darkRT, m = DARK_MARGIN;
+    const wv = cam.worldView, last = this.darkAt;
+    const key = this.space ? `${this.space}|${!!this.buildings.get(this.space)?.mask}` : 'dehors';
+    const dx = last ? (wv.x - last.x) * cam.zoom : 0, dy = last ? (wv.y - last.y) * cam.zoom : 0;
+    const fresh = last && last.key === key && last.zoom === cam.zoom && last.lit === (this.weatherFx?.flashLight ?? 0);
+    if (fresh && (this.space ? !dx && !dy : time - last.time < DARK_PERIOD && Math.abs(dx) < m && Math.abs(dy) < m)) {
+      rt.setPosition(-m - dx, -m - dy);
+      return;
+    }
+    this.darkAt = { time, x: wv.x, y: wv.y, zoom: cam.zoom, key, lit: this.weatherFx?.flashLight ?? 0 };
+    rt.setPosition(-m, -m);
+    const ox = m * k, oy = m * k; // coin de l'écran dans la texture
     const season = SEASONS.find((x) => x.id === this.cal?.season) ?? SEASONS[2];
     const wdark = { couvert: 0.05, brume: 0.05, pluie: 0.1, orage: 0.18, neige: 0.04, cendres: 0.12 }[this.meteo?.type] ?? 0;
     const dark = this.space ? 0.35 : Math.min(0.95, skyDarkness(this.hour, season) + wdark * (this.meteo?.intensity ?? 0));
-    const lit = this.weatherFx?.flashLight ?? 0; // l'éclair illumine un instant toute la scène
+    const lit = this.darkAt.lit; // l'éclair illumine un instant toute la scène
     rt.clear();
     if (this.space) {
       // Dedans : tout est noir sauf l'intérieur du bâtiment (même empreinte que dehors).
@@ -720,12 +741,12 @@ class WorldScene extends Phaser.Scene {
       const bl = this.buildings.get(this.space), b = bl.def;
       if (bl.mask) {
         // Intérieur rendu : la zone visible est exactement celle de l'image (son alpha), faiblement voilée.
-        const { img, m } = bl.mask;
+        const { img, m: r } = bl.mask;
         img.setScale(z).setAlpha(0.8);
-        rt.erase(img, (m.left - cam.worldView.x) * z, (m.top - cam.worldView.y) * z);
+        rt.erase(img, (r.left - wv.x) * z + ox, (r.top - wv.y) * z + oy);
         return;
       }
-      const sc = (x, y, up = 0) => { const p = iso(x, y); return { x: (p.x - cam.worldView.x) * z, y: (p.y - up - cam.worldView.y) * z }; };
+      const sc = (x, y, up = 0) => { const p = iso(x, y); return { x: (p.x - wv.x) * z + ox, y: (p.y - up - wv.y) * z + oy }; };
       this.maskG ??= this.make.graphics({ add: false });
       // Intérieur éclairé à la lanterne, uniformément ; aucune lumière ne déborde dehors.
       this.maskG.clear().fillStyle(0xffffff, 0.78);
@@ -737,11 +758,18 @@ class WorldScene extends Phaser.Scene {
       return;
     }
     rt.fill(0x030408, dark * (1 - 0.75 * lit));
+    if (dark * (1 - 0.75 * lit) <= 0) return;
+    // Un seul lot : les lumières sont empilées normalement dans une image de travail (opacités composées comme des
+    // effacements successifs : 1 - (1 - a1)(1 - a2)…), qui efface ensuite l'obscurité en une fois.
+    const tex = rt.texture, webgl = !!tex.renderTarget, W = rt.width, H = rt.height;
+    tex.beginDraw();
+    if (!webgl) tex._eraseMode = true; // Canvas : chaque image est dessinée en mode « effacer »
+    const img = this.lightImg;
     const light = (wx, wy, radius, strength = 1) => {
-      const sx = (wx - cam.worldView.x) * z, sy = (wy - cam.worldView.y) * z;
-      if (sx < -radius * z || sy < -radius * z || sx > cam.width * k + radius * z || sy > cam.height * k + radius * z) return;
-      this.lightImg.setScale((radius * 2 * z) / 256).setAlpha(strength);
-      rt.erase(this.lightImg, sx, sy);
+      const sx = (wx - wv.x) * z + ox, sy = (wy - wv.y) * z + oy, r = radius * z;
+      if (sx < -r || sy < -r || sx > W + r || sy > H + r) return;
+      img.setScale((radius * 2 * z) / 256).setAlpha(strength);
+      tex.batchDraw(img, sx, sy);
     };
     const flick = (seed) => 1 + Math.sin(time / 130 + seed) * 0.03 + Math.sin(time / 57 + seed * 3) * 0.02;
     const me = this.views.get(this.myId);
@@ -755,6 +783,8 @@ class WorldScene extends Phaser.Scene {
       else if (v.kind === 'loot' && !v.data.empty) light(v.container.x, v.container.y, 70, 0.7);
       else if (v.kind === 'lore' && !v.data.read) light(v.container.x, v.container.y - 10, 55 * flick(v.y), 0.6);
     }
+    tex.endDraw(true);
+    tex._eraseMode = false;
   }
 
   // Distance (en cases) d'une entité au point de référence.
