@@ -39,7 +39,7 @@ export function iconeObjet(id) {
     // Le <svg> intérieur découpe exactement le cadre : logée dans une place d'autres proportions (meet), l'icône
     // ne laisse pas voir ses voisines de l'atlas sur les côtés.
     const [x, y, w, hh] = c;
-    h = `<svg class="rendu" viewBox="0 0 ${w} ${hh}" aria-hidden="true"><svg width="${w}" height="${hh}"><image href="${url}" x="${-x}" y="${-y}" width="${AW}" height="${AH}"/></svg></svg>`;
+    h = `<svg class="rendu" viewBox="0 0 ${w} ${hh}" aria-hidden="true"><svg width="${w}" height="${hh}" style="overflow:hidden"><image href="${url}" x="${-x}" y="${-y}" width="${AW}" height="${AH}"/></svg></svg>`;
     html.set(id, h);
   }
   return h;
