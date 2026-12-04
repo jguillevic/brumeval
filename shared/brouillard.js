@@ -98,6 +98,35 @@ export function decodeFog(data, W = 128, H = 128) {
   return fog;
 }
 
+// --- Plusieurs cartes (shared/map.js, MAPS) : un brouillard par carte, rangés ensemble ------------------------------
+// Format rangé : { v: 2, cartes: { <id>: encodeFog(…) } }. L'ancien format (un seul brouillard, { v: 1, W, H, b })
+// est celui du monde ouvert : il est relu tel quel, rien de ce qu'on avait vu n'est perdu.
+export const FOGS_VERSION = 2;
+export const FOG_MAIN_MAP = 'cendrefort'; // MAIN_MAP de shared/map.js (ce module reste sans dépendance)
+
+// Données rangées -> Map(id de carte -> données encodées d'une carte), décodées à la demande par fogOf.
+export function decodeFogs(data) {
+  const out = new Map();
+  if (!data || typeof data !== 'object') return out;
+  if (data.v === FOGS_VERSION && data.cartes && typeof data.cartes === 'object') {
+    for (const [id, f] of Object.entries(data.cartes)) if (f && typeof f === 'object') out.set(id, f);
+  } else if (data.v === FOG_VERSION) out.set(FOG_MAIN_MAP, data);
+  return out;
+}
+
+// Brouillard d'une carte (créé neuf la première fois) ; fogs : la Map de decodeFogs, complétée sur place.
+export function fogOf(fogs, id, W, H) {
+  const f = fogs.get(id);
+  if (f?.bits) return f;
+  const fog = decodeFog(f, W, H);
+  fogs.set(id, fog);
+  return fog;
+}
+
+export function encodeFogs(fogs) {
+  return { v: FOGS_VERSION, cartes: Object.fromEntries([...fogs].map(([id, f]) => [id, f?.bits ? encodeFog(f) : f])) };
+}
+
 // --- Ce qui est visible maintenant (pour le rendu de la scène) ----------------------------------------------------
 // Opacité du voile d'une case (0 = en vue, 1 = jamais vue) : les cases vues mais hors de vue sont assombries de
 // `dim` ; le bord du cercle de vision se fond sur `soft` cases. inside : l'ensemble des cases visibles quand on est

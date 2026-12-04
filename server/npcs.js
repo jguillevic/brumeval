@@ -13,15 +13,16 @@ import { reputationOf } from '../shared/commerce.js';
 const SPEED = 1.6;
 const BARK_RANGE = 4.5;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-import { buildingAt } from '../shared/map.js';
-// Deux entités se voient et s'entendent seulement si elles sont dans le même espace (dehors, ou le même bâtiment).
-const sameSpace = (a, b) => buildingAt(a.x, a.y) === buildingAt(b.x, b.y);
 const pick = (arr, rng) => arr[Math.floor(rng() * arr.length)];
 
 // Période de la journée selon l'heure (printemps par défaut ; le monde utilise calendarAt).
 export function periodOf(hour, season = SEASONS[0]) { return periodAt(hour, season); }
 
 export class NpcSystem {
+  // Deux entités se voient et s'entendent seulement si elles sont dans le même espace : la même carte, puis dehors
+  // ou le même bâtiment (server/zone.js, spaceOf).
+  same(a, b) { return this.zone.spaceOf(a) === this.zone.spaceOf(b); }
+
   constructor(zone) {
     this.zone = zone;
     this.npcs = new Map();
@@ -120,7 +121,7 @@ export class NpcSystem {
     for (const n of this.npcs.values()) {
       if (n.hidden || n.villager) continue;
       for (const p of this.zone.players.values()) {
-        if (p.dead || dist(n, p) > BARK_RANGE || !sameSpace(n, p)) continue;
+        if (p.dead || dist(n, p) > BARK_RANGE || !this.same(n, p)) continue;
         const c = p.char;
         c.flags ??= {};
         if (n.def.setsOnSight && !c.flags[n.def.setsOnSight] && dist(n, p) < 3.5) {
@@ -144,7 +145,7 @@ export class NpcSystem {
     this.exchangeIn = 25 + this.zone.rng() * 25;
     const near = NPC_EXCHANGES.filter((e) => {
       const a = this.npcs.get(e.a), b = this.npcs.get(e.b);
-      return !a.hidden && !b.hidden && dist(a, b) < 4 && sameSpace(a, b) && !a.speaking && !b.speaking;
+      return !a.hidden && !b.hidden && dist(a, b) < 4 && this.same(a, b) && !a.speaking && !b.speaking;
     });
     if (!near.length) return;
     const ex = pick(near, this.zone.rng);
@@ -157,7 +158,7 @@ export class NpcSystem {
   bark(n, text, ambient = false) {
     n.speaking = Math.max(n.speaking, 1.5);
     const msg = { t: 'bark', id: n.id, name: n.def.name, text, ...(ambient ? { ambient: true } : {}) };
-    for (const p of this.zone.players.values()) if (dist(p, n) < 14 && sameSpace(p, n)) p.send(msg);
+    for (const p of this.zone.players.values()) if (dist(p, n) < 14 && this.same(p, n)) p.send(msg);
   }
 
   // --- Dialogue ---------------------------------------------------------------
@@ -171,7 +172,7 @@ export class NpcSystem {
     if (p.dlgLock && p.dlgLock !== n.id) return;
     // Une réponse dans une conversation déjà ouverte (le PNJ a pu l'engager de loin) n'exige pas d'être à côté.
     const replying = p.dlgOpen?.npc === n.id && String(topicId ?? '').includes('.');
-    if (!force && !replying && (dist(n, p) > 2.6 || !sameSpace(n, p))) return this.zone.log(p, 'Approchez-vous pour parler.', 'warn');
+    if (!force && !replying && (dist(n, p) > 2.6 || !this.same(n, p))) return this.zone.log(p, 'Approchez-vous pour parler.', 'warn');
     if (n.villager) return this.village.talk(p, n, topicId);
     const c = p.char;
     c.flags ??= {}; c.met ??= {};

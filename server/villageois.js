@@ -6,14 +6,12 @@ import { findPath, nearestWalkable } from './pathfinding.js';
 import { SPRITES, SPRITE_BASE, LOOKS, METIERS, PRENOMS, SALUTS, METEO, SAISONS, PAR_TYPE, RUMEURS, SUJETS, CAUSERIES, PAR_REPUTATION, AUMONE } from '../shared/villageois.js';
 import { ALMS_COST, ALMS_MAX_REP, reputationOf } from '../shared/commerce.js';
 import { cendres } from '../shared/cendre.js';
-import { buildingAt } from '../shared/map.js';
 import { accorder } from '../shared/grammaire.js';
 
 const PATHS_PER_TICK = 3;     // calculs de chemin au plus par tick
 const PATH_NODES = 6000;      // le bourg tient largement dans ce budget
 const GREET_RANGE = 3.2;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const sameSpace = (a, b) => buildingAt(a.x, a.y) === buildingAt(b.x, b.y);
 
 function mulberry32(seed) {
   return () => {
@@ -27,6 +25,10 @@ function mulberry32(seed) {
 const roll = (a, b, c = 0) => mulberry32((a * 73856093) ^ (b * 19349663) ^ (c * 83492791))();
 
 export class Villageois {
+  // Deux entités se voient et s'entendent seulement si elles sont dans le même espace : la même carte, puis dehors
+  // ou le même bâtiment (server/zone.js, spaceOf).
+  same(a, b) { return this.zone.spaceOf(a) === this.zone.spaceOf(b); }
+
   constructor(sys) {
     this.sys = sys;
     this.zone = sys.zone;
@@ -150,7 +152,7 @@ export class Villageois {
     v.idleIn = 4 + this.zone.rng() * 9;
     const r = a.name === 'travail' && (v.def.metier.work === 'etal' || v.def.metier.work === 'four') ? 0.7 : 1.6;
     const tx = a.target.x + (this.zone.rng() * 2 - 1) * r, ty = a.target.y + (this.zone.rng() * 2 - 1) * r;
-    if (this.world.walkable(Math.floor(tx), Math.floor(ty)) && buildingAt(tx, ty) === buildingAt(a.target.x, a.target.y)) {
+    if (this.world.walkable(Math.floor(tx), Math.floor(ty)) && this.world.buildingAt(tx, ty) === this.world.buildingAt(a.target.x, a.target.y)) {
       v.goal = a.target;
       const p = findPath(this.world, v.x, v.y, tx, ty, 120);
       if (p) v.path = p;
@@ -174,7 +176,7 @@ export class Villageois {
     const ctx = this.context();
     const idle = this.list.filter((v) => !v.hidden && !v.speaking && v.chatCd <= 0 && v.activity !== 'ronde' && v.activity !== 'logis');
     for (const a of idle) {
-      const b = idle.find((o) => o !== a && dist(a, o) < 2.6 && sameSpace(a, o));
+      const b = idle.find((o) => o !== a && dist(a, o) < 2.6 && this.same(a, o));
       if (!b) continue;
       const options = CAUSERIES.filter((c) => !c.cond || c.cond(ctx));
       const c = options[Math.floor(this.zone.rng() * options.length)];
@@ -218,7 +220,7 @@ export class Villageois {
     for (const p of this.zone.players.values()) {
       if (p.dead || (p.vGreetAt ?? 0) > now) continue;
       for (const v of this.list) {
-        if (v.hidden || v.speaking || dist(v, p) > GREET_RANGE || !sameSpace(v, p)) continue;
+        if (v.hidden || v.speaking || dist(v, p) > GREET_RANGE || !this.same(v, p)) continue;
         if ((v.greetCd[p.id] ?? -1) > now) continue;
         v.greetCd[p.id] = now + 90 + this.zone.rng() * 60;
         p.vGreetAt = now + 7 + this.zone.rng() * 6;

@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCharacter, validateCreation, deriveStats, levelForXp, pointBuyCost } from '../shared/rules.js';
-import { buildWorld, BUILDINGS, DECOR, TEMPLATES } from '../shared/map.js';
+import { buildWorld, TEMPLATES } from '../shared/map.js';
+
+const { buildings: BUILDINGS, decor: DECOR } = buildWorld();
 import { findPath } from '../server/pathfinding.js';
 import { Zone } from '../server/zone.js';
 

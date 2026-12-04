@@ -5,6 +5,8 @@ import { LORE_ITEMS, fragmentOf } from '../shared/lore.js';
 import { QUESTS, TRIGGERS, firstStep, questHelpers } from '../shared/quests.js';
 import { COMMUNION } from '../shared/communion.js';
 import { cendres } from '../shared/cendre.js';
+import { at } from '../shared/lieux.js';
+import { MAIN_MAP } from '../shared/map.js';
 
 const CHECK_EVERY = 0.5; // secondes entre deux vérifications des étapes et déclencheurs
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -52,7 +54,12 @@ export class QuestSystem {
     if (done.kill) return (st?.n ?? 0) >= (done.count ?? 1);
     if (done.has) return (c.inventory[done.has] ?? 0) > 0;
     if (done.flag) return !!c.flags?.[done.flag];
-    if (done.near) return dist(p, done.near) <= (done.near.r ?? 2);
+    if (done.near) {
+      // Lieu nommé (shared/lieux.js) sur sa carte : on doit être sur la même carte, à moins de r cases.
+      const n = done.near, map = n.map ?? MAIN_MAP;
+      if ((p.map ?? MAIN_MAP) !== map) return false;
+      return dist(p, n.place ? at(n.place, map) : n) <= (n.r ?? 2);
+    }
     return false;
   }
 

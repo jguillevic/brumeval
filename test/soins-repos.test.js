@@ -7,7 +7,7 @@ import { ABILITY_DEFS, CLASSES, FIOLES_DEPART, FRAGMENTS_CLOCHE, abilityLocked, 
 import { COMMUNION } from '../shared/communion.js';
 import { SHOPS } from '../shared/commerce.js';
 import { LORE_OBJECTS } from '../shared/lore.js';
-import { WALLS, buildWorld, regionName } from '../shared/map.js';
+import { WALLS, buildWorld } from '../shared/map.js';
 import { QUESTS } from '../shared/quests.js';
 import { levelSummary } from '../shared/niveaux.js';
 import { validateImport } from '../shared/online.js';
@@ -73,7 +73,7 @@ test('éclats d’Ossanne : un au camp gobelin, un aux ruines ; dans le sac, pui
   const near = (o, type) => Math.min(...world.spawns.filter((s) => s.type === type).map((s) => dist(o, s)));
   assert.ok(near(camp, 'gobelin') < 8, 'au camp gobelin');
   assert.ok(near(ruines, 'squelette') < 8, 'aux ruines');
-  assert.match(regionName(ruines.x, ruines.y), /Ruines/);
+  assert.match(world.regionName(ruines.x, ruines.y), /Ruines/);
   for (const o of [camp, ruines]) assert.ok(world.walkable(Math.floor(o.x), Math.floor(o.y)), `${o.id} accessible`);
 
   const { zone, msgs, p } = setup();
@@ -178,7 +178,7 @@ test('zone d’apprentissage : deux loups isolés devant la porte nord, vers les
     assert.equal(s.type, 'loup');
     assert.equal(s.count, 1, 'seul : pas de meute');
     assert.ok(dist(s, gate) < 22, 'près de la porte nord');
-    assert.match(regionName(s.x, s.y), /Forêt/, 'à la lisière, pas dans le faubourg');
+    assert.match(world.regionName(s.x, s.y), /Forêt/, 'à la lisière, pas dans le faubourg');
     assert.ok(s.y < WALLS.y0, 'hors les murs, au nord');
     for (const o of world.spawns) if (o !== s && o.type === 'loup') assert.ok(dist(s, o) > 10, 'loin des meutes');
   }

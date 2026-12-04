@@ -5,7 +5,7 @@
 // déplace la carte, la molette ou les boutons + et − la grossissent.
 // Notes punaisées (shared/notes-carte.js) : la punaise des outils, un clic droit ou un appui long posent une note ;
 // toucher ou cliquer une punaise l'ouvre (S'y rendre, Modifier, Supprimer). Elles ne s'affichent que sur la carte.
-import { T, regionName } from '../shared/map.js';
+import { T } from '../shared/map.js';
 import { isSeen } from '../shared/brouillard.js';
 import { mapMarkers } from '../shared/carte.js';
 import { NOTE_MAX, ajouterNote, modifierNote, noteSous, supprimerNote } from '../shared/notes-carte.js';
@@ -54,6 +54,7 @@ function terrainCanvas(world) {
 
 // getVoyage() → { x, y, path: [x0, y0, x1, y1…] } ou null : voyage en cours (chemin envoyé par le serveur).
 // getNotes() / setNotes(liste) : notes du personnage (le rangement est à la charge de l'appelant).
+// La carte change avec celle du personnage (setWorld) : terrain, brouillard et notes de la nouvelle carte.
 export function createMapPanel({ root, button, world, getFog, getChar, getPos, onTravel, log, getVoyage = () => null, getNotes = () => [], setNotes = () => {} }) {
   let terrain = null, comp = null, maskC = null, compCount = -1, bounds = null;
   let placed = []; // étiquettes déjà écrites (rectangles), pour ne pas en superposer deux
@@ -418,7 +419,7 @@ export function createMapPanel({ root, button, world, getFog, getChar, getPos, o
     if ((n?.id ?? null) !== (survol?.id ?? null)) { survol = n; redraw(); }
     canvas.classList.toggle('sur-note', !!n);
     const vu = dansMonde(t) && isSeen(getFog(), t.x, t.y);
-    if (!modePunaise) place.textContent = vu ? regionName(t.x, t.y) : '';
+    if (!modePunaise) place.textContent = vu ? world.regionName(t.x, t.y) : '';
     if (n) montrerBulle(n.texte, sx, sy, true);
     else if (fiche || !dansMonde(t)) cacherBulle();
     else montrerBulle(modePunaise ? 'Cliquer pour planter la punaise' : vu ? 'Cliquer pour s’y rendre' : 'Terre inconnue', sx, sy);
@@ -463,8 +464,18 @@ export function createMapPanel({ root, button, world, getFog, getChar, getPos, o
     button?.classList.remove('on');
     return true;
   }
+  // Autre carte (escalier, mort, commande du MJ) : on oublie le terrain et le cadrage de l'ancienne.
+  function setWorld(w) {
+    if (w === world) return;
+    world = w;
+    terrain = null; comp = null; maskC = null; compCount = -1; bounds = null; center = null;
+    title.textContent = world.name ?? 'Carte';
+    if (fiche) ouvrirFiche(null);
+    if (open) draw();
+  }
+
   return {
-    show, hide, toggle: () => (open ? hide() : show()), isOpen: () => open, refresh: redraw, draw, canvas,
+    show, hide, toggle: () => (open ? hide() : show()), isOpen: () => open, refresh: redraw, draw, canvas, setWorld,
     // Fenêtre d'une note (ou mode punaise) : Échap la referme d'abord, la carte reste ouverte.
     versEcran: (x, y) => frame().to(x, y), // case → point du canevas (pixels CSS), pour les essais
     noteOuverte: () => open && (!!fiche || modePunaise),

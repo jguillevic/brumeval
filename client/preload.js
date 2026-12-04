@@ -1,7 +1,7 @@
 // Préchargement : dès l'écran titre, les textures nécessaires à l'arrivée en jeu se chargent en arrière-plan
 // (décor de base, planches des personnages jouables, bâtiments visibles depuis le point d'arrivée).
 // L'écran de chargement (main.js) n'attend plus que ce qui manque encore au moment d'entrer.
-import { buildWorld } from '../shared/map.js';
+import { MAIN_MAP, MAPS, buildWorld } from '../shared/map.js';
 import { catalogKeys, loadGroup, request } from './textures.js';
 import { buildingKeys } from './prerendu-batiments.js';
 import { startupKeys, ENTER_MARGIN, TALL } from './zones.js';
@@ -9,22 +9,25 @@ import { startupKeys, ENTER_MARGIN, TALL } from './zones.js';
 export const BASE_KEYS = ['pr_sol', 'pr_obj', 'props', 'pr_feu'];
 const CLASS_SHEETS = ['pr_guerrier', 'pr_magicien', 'pr_clerc'];
 
-let world = null;
+const worlds = new Map(); // carte -> monde (construit une fois ici)
+const worldOf = (id) => { if (!worlds.has(id)) worlds.set(id, buildWorld(id)); return worlds.get(id); };
 let current = null; // { keys, done, total, promise, listeners }
 
-// Position d'arrivée : celle de la sauvegarde si elle date de la carte actuelle, sinon le point de réapparition.
+// Arrivée : la carte et la position de la sauvegarde si elles valent encore (même règle que server/zone.js, savedPos),
+// sinon le point de réapparition du monde ouvert. Les textures préchargées sont celles de cette carte-là.
 function arrival(save) {
-  world ??= buildWorld();
-  const pos = save?.pos;
-  if (pos && (pos.v ?? 1) === (world.version ?? 1) && world.walkable(Math.floor(pos.x), Math.floor(pos.y))) return pos;
-  return world.respawn;
+  const pos = save?.pos, map = typeof pos?.map === 'string' && MAPS[pos.map] ? pos.map : MAIN_MAP;
+  const world = worldOf(map);
+  if (pos && (pos.map ?? MAIN_MAP) === map && (pos.v ?? 1) === (world.version ?? 1) && world.playerWalkable(Math.floor(pos.x), Math.floor(pos.y))) return { world, pos };
+  const main = worldOf(MAIN_MAP);
+  return { world: main, pos: main.respawn };
 }
 
 // Liste ordonnée des textures du démarrage (le personnage sauvegardé d'abord, s'il y en a un).
 export function startupList(save, view = { w: innerWidth, h: innerHeight }) {
-  world ??= buildWorld();
   const sheets = save?.cls ? [`pr_${save.cls}`, ...CLASS_SHEETS] : CLASS_SHEETS;
-  return startupKeys({ world, pos: arrival(save), view, base: BASE_KEYS, sheets, keysOf: buildingKeys, margin: ENTER_MARGIN, tall: TALL });
+  const { world, pos } = arrival(save);
+  return startupKeys({ world, pos, view, base: BASE_KEYS, sheets, keysOf: buildingKeys, margin: ENTER_MARGIN, tall: TALL });
 }
 
 // Lance (une fois) le préchargement ; `onProgress(fait, total)` est rappelé à chaque fichier.

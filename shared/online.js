@@ -7,7 +7,7 @@ import {
   ABILITIES, BACKGROUNDS, ECLATS_RENDUS, ITEMS, MAX_LEVEL, PORTRAITS, buildCharacter, finalScores, hpMaxFor, maxResources, validateCreation,
 } from './rules.js';
 import { MAX_CENDRE } from './cendre.js';
-import { CHAR_VERSION, migrer, transmettreNotes } from './migrations.js';
+import { CARTE_PRINCIPALE, CHAR_VERSION, migrer, transmettreNotes } from './migrations.js';
 import { LORE_ITEMS, LORE_NOTES, LORE_OBJECTS, NPCS, NPC_EXCHANGES } from './lore.js';
 import { QUESTS, TRIGGERS, sanitizeQuests } from './quests.js';
 import { REP_MAX, REP_MIN } from './commerce.js';
@@ -231,7 +231,10 @@ export function validateImport(input) {
   char.trig = Object.fromEntries(Object.keys(boolMap(raw.trig)).filter((id) => TRIGGERS.some((t) => t.id === id)).map((id) => [id, true]));
   char.deaths = isInt(raw.deaths) && raw.deaths >= 0 ? raw.deaths : 0;
   const p = raw.pos;
-  char.pos = p && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: p.x, y: p.y, v: isInt(p.v) ? p.v : 1 } : null;
+  // La carte : un identifiant court (la Zone vérifie ensuite qu'elle existe, dans la même version, et que la case est
+  // praticable ; sinon retour à la Veille).
+  const map = typeof p?.map === 'string' && /^[a-z0-9_]{1,40}$/.test(p.map) ? p.map : CARTE_PRINCIPALE;
+  char.pos = p && Number.isFinite(p.x) && Number.isFinite(p.y) ? { map, x: p.x, y: p.y, v: isInt(p.v) ? p.v : 1 } : null;
   for (const a of ABILITIES) if (!isInt(char.scores[a])) return { ok: false, errors: ['Scores invalides.'] };
   if (!BACKGROUNDS[char.background]) return { ok: false, errors: ['Historique inconnu.'] };
   return { ok: true, char, errors: [] };
@@ -311,7 +314,9 @@ export class StateEncoder {
   encode(state) {
     const prev = this.prev;
     this.prev = state;
-    if (!prev) return { t: 'sd', k: 1, s: stripT(state) };
+    // Changement de carte : tout ce qu'on voyait disparaît et tout est nouveau ; une image complète part, plutôt
+    // qu'une longue liste de retraits et d'ajouts.
+    if (!prev || prev.me?.map !== state.me?.map) return { t: 'sd', k: 1, s: stripT(state) };
     const s = {};
     for (const [key, val] of Object.entries(state)) {
       if (key === 't') continue;

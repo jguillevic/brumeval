@@ -35,7 +35,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 - [x] **design-3** (S) Le repos court automatique (+50 % des PV après 30 s) supprime l'usure entre les combats. Dés de vie du SRD, ou repos courts limités. **Cap décidé** : plus de repos court, fioles de cendre et repos à la Veille (lot 6b).
 - [x] **narration-accords-genre** (M) Personnage féminin : le journal et les PNJ restent au masculin. Fonction partagée `accorder(texte, char)` pour `{e}`, `{il|elle}`…
 - [x] **narration-un-des-sept-en-ligne** (L) L'histoire « l'un des sept » ne tient pas à plusieurs joueurs. Réveil différent à partir du 8e Rendu, vocabulaire du multijoueur.
-- [ ] **monde-3** (L) Aucune infrastructure multi-cartes : un donjon casserait sauvegardes et rendu. Registre `MAPS`, `char.pos.map`, une Zone par carte, id stables des points d'apparition. **Prérequis du donjon.**
+- [x] **monde-3** (L) Aucune infrastructure multi-cartes : un donjon casserait sauvegardes et rendu. Registre `MAPS`, `char.pos.map`, une Zone par carte, id stables des points d'apparition. **Prérequis du donjon.**
 
 ## C : mineurs
 
@@ -79,7 +79,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 
 **DA et level design**
 - [ ] monde-2 (M) Camp, ruines et forêt sont du bruit aléatoire : dessiner à la main au moins le camp et l'entrée des ruines.
-- [ ] monde-4 (M) Coordonnées en dur dupliquées entre fichiers → `PLACES` seule source d'ancres.
+- [x] monde-4 (M) Coordonnées en dur dupliquées entre fichiers → `PLACES` seule source d'ancres.
 - [ ] monde-5 (M) Lac Noir vide, routes qui finissent dans le vide.
 - [ ] monde-6 (M) Les portraits Wesnoth contredisent sprite et rôle des PNJ.
 - [x] monde-7 (S) Assets originaux non déclarés, sources Wesnoth non épinglées.
@@ -95,7 +95,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 
 ## D : finitions
 
-tech-8 (spawns sans version de carte) · reseau-8 (préfixe des fichiers statiques, MJ par nom) · ~~reseau-9 (limites de taille incohérentes)~~ fait · ~~qa-7 (formulaire serveur affiché un instant en solo)~~ fait · ~~qa-9 (coquilles d'interface)~~ fait · design-8 (écarts au SRD du bestiaire) · ~~narration-finitions (apostrophes, tutoiement)~~ fait · monde-9 (deux familles d'arbres) · perf-7 (petits coûts par image) · perf-8 (démo un seul fichier de 16 Mo).
+~~tech-8 (spawns sans version de carte)~~ fait · reseau-8 (préfixe des fichiers statiques, MJ par nom) · ~~reseau-9 (limites de taille incohérentes)~~ fait · ~~qa-7 (formulaire serveur affiché un instant en solo)~~ fait · ~~qa-9 (coquilles d'interface)~~ fait · design-8 (écarts au SRD du bestiaire) · ~~narration-finitions (apostrophes, tutoiement)~~ fait · monde-9 (deux familles d'arbres) · perf-7 (petits coûts par image) · perf-8 (démo un seul fichier de 16 Mo).
 
 ## Lots proposés
 
