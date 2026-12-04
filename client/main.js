@@ -26,6 +26,7 @@ import { audio, themeFor } from './audio.js';
 import { installTitleMusic, installUiSounds } from './ui-sons.js';
 import { installJoystick, installKeyboardMove } from './clavier.js';
 import { createPauseUi } from './pause-ui.js';
+import { installCredits } from './credits.js';
 import { startPreload, preloadState } from './preload.js';
 import { barChoices, barksOn, loadBar, orderBark, saveBar, setBarks, showChapter, tipContent } from './ui-jeu.js';
 import { saves } from './saves.js';
@@ -1340,6 +1341,7 @@ titleSound.addEventListener('click', () => {
 });
 installTitleMusic(audio, () => !game.started && !$('#lobby').classList.contains('hidden'));
 installUiSounds(audio);
+installCredits();
 // Répliques du personnage aux ordres (bulle au-dessus de lui), comme les voix de Baldur's Gate.
 const barksBtn = $('#barks-toggle');
 const barksLabel = () => `Répliques : ${barksOn() ? 'oui' : 'non'}`;

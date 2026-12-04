@@ -1,0 +1,16 @@
+/* Écran « Crédits » (client/credits.js) : une page de livre défilante par-dessus l'accueil, sur PC comme au doigt. */
+#credits { z-index: 2500; }
+.credits-book { width: min(720px, 100%); margin: auto; text-align: left; font-size: 15px; line-height: 1.4; }
+.credits-book h2 { margin: 0 34px 6px 0; font-family: var(--f-title); font-size: 1.35rem; color: var(--ink-red); }
+.credits-book h3 { margin: 14px 0 3px; font-family: var(--f-title); font-size: 1rem; color: var(--ink); }
+.credits-book p { margin: 0 0 6px; color: var(--ink); }
+.credits-book .cr-intro { font-style: italic; color: var(--ink-soft); }
+.credits-book a { color: var(--ink-red); overflow-wrap: anywhere; }
+.credits-book code { font-size: 0.88em; }
+.credits-book .btn-bloc { margin-top: 14px; }
+.credits-lien {
+  display: inline; margin: 0; padding: 4px 2px; border: 0; background: none; color: var(--ink-red);
+  font: inherit; text-decoration: underline; cursor: pointer;
+}
+.credits-lien:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+body.touch .credits-lien { padding: 12px 8px; }

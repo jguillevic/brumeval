@@ -22,7 +22,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 ## A : bloquants
 
 - [ ] **tech-1** (S) Un deuxième onglet écrase un autre personnage : toutes les écritures visent l'emplacement « courant » partagé (`client/saves.js:64-73`, `local-net.js`, `guest.js`). Figer l'emplacement à l'ouverture, le passer explicitement, verrou par emplacement (`navigator.locks`), test de non-régression.
-- [ ] **monde-1** (S) La démo publique ne crédite aucun asset tiers (Flare CC-BY-SA, Wesnoth GPL, CC-BY) : non-conformité de licence. Copier `LICENSE-ASSETS.md` dans les builds web et solo, écran « Crédits » à l'accueil.
+- [x] **monde-1** (S) La démo publique ne crédite aucun asset tiers (Flare CC-BY-SA, Wesnoth GPL, CC-BY) : non-conformité de licence. Copier `LICENSE-ASSETS.md` dans les builds web et solo, écran « Crédits » à l'accueil.
 
 ## B : majeurs
 
@@ -82,7 +82,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 - [ ] monde-4 (M) Coordonnées en dur dupliquées entre fichiers → `PLACES` seule source d'ancres.
 - [ ] monde-5 (M) Lac Noir vide, routes qui finissent dans le vide.
 - [ ] monde-6 (M) Les portraits Wesnoth contredisent sprite et rôle des PNJ.
-- [ ] monde-7 (S) Assets originaux non déclarés, sources Wesnoth non épinglées.
+- [x] monde-7 (S) Assets originaux non déclarés, sources Wesnoth non épinglées.
 - [ ] monde-8 (M) 6 bâtiments ouverts sur 68 : aucun signe des entrées praticables, aucune réponse au clic sur les autres.
 
 **Performance**

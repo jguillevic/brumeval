@@ -1,5 +1,5 @@
 {
- "about": "Portraits du jeu (seule liste lue par le code). Générés par tools/portraits/wesnoth.py depuis Battle for Wesnoth (GPL v2 ou ultérieure). Images de taille quelconque : le code recadre le buste (4:5, object-fit) et le médaillon (carré autour de focus). Champs : id, file, small (facultatif), name, species/gender/classes (portraits proposés aux joueurs : ceux sans npc), npc (clé de shared/lore.js, villageois:<type>, monstre:<id>), focus {x, y, size} en fractions de l'image, author, license, source.",
+ "about": "Portraits du jeu (seule liste lue par le code). Générés par tools/portraits/wesnoth.py depuis Battle for Wesnoth (GPL v2 ou ultérieure), commit 48d648ab92fa9f85cbd29c109b41475d7a58e01d. Images de taille quelconque : le code recadre le buste (4:5, object-fit) et le médaillon (carré autour de focus). Champs : id, file, small (facultatif), name, species/gender/classes (portraits proposés aux joueurs : ceux sans npc), npc (clé de shared/lore.js, villageois:<type>, monstre:<id>), focus {x, y, size} en fractions de l'image, author, license, source.",
  "portraits": [
   {
    "id": "humain_epeiste",
@@ -20,7 +20,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/swordsman-2.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/humans/swordsman-2.webp"
   },
   {
    "id": "humain_fantassin",
@@ -41,7 +41,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/swordsman.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/humans/swordsman.webp"
   },
   {
    "id": "humaine_coupe_jarret",
@@ -62,7 +62,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/thief+female.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/humans/thief+female.webp"
   },
   {
    "id": "humain_mage",
@@ -83,7 +83,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/mage.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/humans/mage.webp"
   },
   {
    "id": "humaine_mage",
@@ -104,7 +104,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/mage+female.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/humans/mage+female.webp"
   },
   {
    "id": "humaine_pretresse",
@@ -125,7 +125,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/mage-light+female.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/humans/mage-light+female.webp"
   },
   {
    "id": "humain_pretre",
@@ -146,7 +146,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/mage-white.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/humans/mage-white.webp"
   },
   {
    "id": "elfe_combattant",
@@ -167,7 +167,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/elves/fighter.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/elves/fighter.webp"
   },
   {
    "id": "elfe_tireuse",
@@ -188,7 +188,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/elves/marksman+female.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/elves/marksman+female.webp"
   },
   {
    "id": "elfe_seigneur",
@@ -209,7 +209,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/elves/lord.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/elves/lord.webp"
   },
   {
    "id": "elfe_ensorceleuse",
@@ -230,7 +230,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/elves/sorceress.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/elves/sorceress.webp"
   },
   {
    "id": "elfe_druidesse",
@@ -251,7 +251,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/elves/druid.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/elves/druid.webp"
   },
   {
    "id": "elfe_haut_seigneur",
@@ -272,7 +272,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/elves/high-lord.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/elves/high-lord.webp"
   },
   {
    "id": "nain_combattant",
@@ -293,7 +293,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/dwarves/fighter.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/dwarves/fighter.webp"
   },
   {
    "id": "nain_garde",
@@ -314,7 +314,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/dwarves/guard.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/dwarves/guard.webp"
   },
   {
    "id": "nain_ulfserker",
@@ -335,7 +335,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/dwarves/ulfserker.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/dwarves/ulfserker.webp"
   },
   {
    "id": "nain_runiste",
@@ -356,7 +356,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/dwarves/runemaster.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/dwarves/runemaster.webp"
   },
   {
    "id": "nain_seigneur",
@@ -377,7 +377,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/dwarves/lord.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/dwarves/lord.webp"
   },
   {
    "id": "nain_ancien",
@@ -399,7 +399,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/dwarves/fighter-2.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/dwarves/fighter-2.webp"
   },
   {
    "id": "orc_grognard",
@@ -420,7 +420,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/orcs/grunt.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/orcs/grunt.webp"
   },
   {
    "id": "orc_balafre",
@@ -441,7 +441,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/orcs/grunt-2.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/orcs/grunt-2.webp"
   },
   {
    "id": "orc_cogneur",
@@ -462,7 +462,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/orcs/grunt-5.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/orcs/grunt-5.webp"
   },
   {
    "id": "orc_guerrier",
@@ -483,7 +483,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/orcs/warrior.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/orcs/warrior.webp"
   },
   {
    "id": "orc_chef_de_guerre",
@@ -504,7 +504,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/orcs/warlord.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/orcs/warlord.webp"
   },
   {
    "id": "orc_porte_cranes",
@@ -525,7 +525,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/orcs/ruler.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/orcs/ruler.webp"
   },
   {
    "id": "npc_garin",
@@ -541,7 +541,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/thug.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/humans/thug.webp"
   },
   {
    "id": "npc_aldegonde",
@@ -557,7 +557,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/mage-white+female.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/humans/mage-white+female.webp"
   },
   {
    "id": "npc_hugues",
@@ -573,7 +573,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/bowman.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/humans/bowman.webp"
   },
   {
    "id": "npc_bertil",
@@ -589,7 +589,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/ranger.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/humans/ranger.webp"
   },
   {
    "id": "npc_fennec",
@@ -605,7 +605,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/duelist.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/humans/duelist.webp"
   },
   {
    "id": "npc_ysabeau",
@@ -621,7 +621,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/humans/footpad+female.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/humans/footpad+female.webp"
   },
   {
    "id": "mon_squelette",
@@ -636,7 +636,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/undead/skeleton.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/undead/skeleton.webp"
   },
   {
    "id": "mon_zombie",
@@ -651,7 +651,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/undead/walking-corpse.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/undead/walking-corpse.webp"
   },
   {
    "id": "mon_goule",
@@ -666,7 +666,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/undead/ghoul.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/undead/ghoul.webp"
   },
   {
    "id": "mon_gobelin",
@@ -681,7 +681,7 @@
    },
    "author": "Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)",
    "license": "GPL-2.0-or-later",
-   "source": "https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits/goblins/spearman.webp"
+   "source": "https://github.com/wesnoth/wesnoth/tree/48d648ab92fa9f85cbd29c109b41475d7a58e01d/data/core/images/portraits/goblins/spearman.webp"
   }
  ]
 }
