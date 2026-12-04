@@ -7,6 +7,7 @@ import {
   cantripDice, fmtMod, mod, portraitOf,
 } from '../shared/rules.js';
 import { EMPLACEMENTS } from '../shared/equipement.js';
+import { accorder } from '../shared/grammaire.js';
 import { SUBCLASSES, choiceLabel, pendingLevel, subclassOf } from '../shared/niveaux.js';
 import { iconeObjet } from './icones-objets.js';
 import { charPortraitUrl, focusPosition } from './ui-portraits.js';
@@ -114,9 +115,9 @@ export function sheetHtml(c, s, calHtml = '') {
       ${prog ? `<h4>Progression</h4><ul class="sh-prog">${prog}</ul>${sub ? `<p><b>${sub.feature}</b> — ${sub.desc}</p>` : ''}` : ''}
       <h4>Don d'origine</h4><p><b>${s.feat.name}</b> — ${s.feat.desc}</p>
       <h4>${SPECIES[c.species].name}</h4><p>${SPECIES[c.species].trait}</p>
-      ${communionStage(c) ? `<h4>Communion</h4><p>${STAGES.slice(1, communionStage(c) + 1).map((st) => `<b>${st.name}</b> — ${st.sign}`).join("<br>")}</p>` : ""}
+      ${communionStage(c) ? `<h4>Communion</h4><p>${STAGES.slice(1, communionStage(c) + 1).map((st) => `<b>${st.name}</b> — ${accorder(st.sign, c)}`).join("<br>")}</p>` : ""}
       <h4>Réputation du bourg</h4><p class="sh-rep"><b>${rep.name}</b> <small>(${repVal} / ${REP_MAX})</small><span class="sh-rep-bar" aria-hidden="true"><i style="width:${((repVal / REP_MAX) * 100).toFixed(0)}%"></i></span><small>${rep.desc}</small></p>
-      <h4>Registre des vivants</h4><p>Inscrit par Hugues le Veilleur${c.chapter ? ` · chapitre ${esc(c.chapter)}` : ''}<br><small>${c.deaths ? `En marge : « rendu ${c.deaths} fois ».` : 'Pas encore de note en marge.'}</small></p>
+      <h4>Registre des vivants</h4><p>Inscrit par Hugues le Veilleur${c.chapter ? ` · chapitre ${esc(c.chapter)}` : ''}<br><small>${c.deaths ? `En marge : « rendu${accorder('{e}', c)} ${c.deaths} fois ».` : 'Pas encore de note en marge.'}</small></p>
       ${calHtml}
     </div>
   </div></div>`;

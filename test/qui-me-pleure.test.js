@@ -5,6 +5,7 @@ import { buildCharacter, BACKGROUNDS } from '../shared/rules.js';
 import { buildWorld } from '../shared/map.js';
 import { QUESTS, journalOf } from '../shared/quests.js';
 import { LORE_OBJECTS } from '../shared/lore.js';
+import { accorder } from '../shared/grammaire.js';
 import { Zone } from '../server/zone.js';
 import { DAY } from '../shared/calendar.js';
 
@@ -93,7 +94,7 @@ test('acolyte : Aldegonde, le rouleau des morts sur le lutrin, puis complies dan
   zone.quests.tick(1);
   assert.equal(quest(p).st, 'fini');
   assert.equal(p.char.xp, xp + 100);
-  assert.equal(ending(p).entries.at(-1), QUESTS.qui_me_pleure.endBy.acolyte);
+  assert.equal(ending(p).entries.at(-1), accorder(QUESTS.qui_me_pleure.endBy.acolyte, p.char));
   assert.deepEqual(quest(p).j, ['acolyte_heures', 'acolyte_rouleau', 'acolyte_complies']);
 });
 
@@ -112,7 +113,7 @@ test('criminel : Bertil ouvre la main fermée, la moitié de denier, puis Ysabea
   talk(zone, p, 'ysabeau', 'pleure');
   assert.equal(quest(p).st, 'fini');
   assert.equal(p.char.inventory.demi_denier, 1, 'la pièce reste au Rendu');
-  assert.equal(ending(p).entries.at(-1), QUESTS.qui_me_pleure.endBy.criminel);
+  assert.equal(ending(p).entries.at(-1), accorder(QUESTS.qui_me_pleure.endBy.criminel, p.char));
   assert.equal(ending(p).entries.length, 4, 'trois étapes + la fin');
 });
 
@@ -133,7 +134,7 @@ test('sage : la lettre en miroir de Fennec, puis la porte nord, la nuit', () => 
   zone.quests.tick(1);
   assert.equal(quest(p).st, 'fini');
   assert.match(msgs.filter((m) => m.t === 'log' && m.kind === 'story').at(-1).text, /une lueur/);
-  assert.equal(ending(p).entries.at(-1), QUESTS.qui_me_pleure.endBy.sage);
+  assert.equal(ending(p).entries.at(-1), accorder(QUESTS.qui_me_pleure.endBy.sage, p.char));
 });
 
 test('soldat : Hugues, les gambisons sous l’appentis de Bertil, puis Garin', () => {
@@ -150,5 +151,5 @@ test('soldat : Hugues, les gambisons sous l’appentis de Bertil, puis Garin', (
   assert.equal(quest(p).s, 'soldat_garin');
   talk(zone, p, 'garin', 'pleure');
   assert.equal(quest(p).st, 'fini');
-  assert.equal(ending(p).entries.at(-1), QUESTS.qui_me_pleure.endBy.soldat);
+  assert.equal(ending(p).entries.at(-1), accorder(QUESTS.qui_me_pleure.endBy.soldat, p.char));
 });

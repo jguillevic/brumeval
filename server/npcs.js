@@ -6,6 +6,7 @@ import { NPCS, NPC_EXCHANGES } from '../shared/lore.js';
 import { SEASONS, periodAt } from '../shared/calendar.js';
 import { Villageois } from './villageois.js';
 import { resolveNode } from '../shared/quests.js';
+import { accorder, genreDe } from '../shared/grammaire.js';
 import { communionStage } from '../shared/communion.js';
 import { reputationOf } from '../shared/commerce.js';
 
@@ -57,7 +58,7 @@ export class NpcSystem {
     c.flags ??= {};
     return {
       night: cal.period === 'nuit', period: cal.period, hour, season: cal.season, weather: this.zone.weather.intensity > 0.3 ? this.zone.weather.type : 'clair',
-      hpLow: c.hp < p.stats.hpMax * 0.4, deaths: c.deaths ?? 0, level: c.level, name: c.name, cls: c.cls, background: c.background,
+      hpLow: c.hp < p.stats.hpMax * 0.4, deaths: c.deaths ?? 0, level: c.level, name: c.name, genre: genreDe(c), cls: c.cls, background: c.background,
       prologue: !!c.prologue && !c.flags.reveil_fini, // nouveau personnage, scène du réveil pas encore jouée
       communion: communionStage(c), // stade de la Communion (shared/communion.js) : 0 à 4
       reputation: reputationOf(c), // réputation du bourg (shared/commerce.js) : 1 à 20
@@ -65,7 +66,7 @@ export class NpcSystem {
     };
   }
 
-  fill(text, ctx) { return text.replace('{deaths}', ctx.deaths).replace('{name}', ctx.name); }
+  fill(text, ctx) { return accorder(text.replace('{deaths}', ctx.deaths).replace('{name}', ctx.name), ctx.genre); }
 
   tick(dt) {
     const hour = this.zone.hour();
@@ -192,7 +193,7 @@ export class NpcSystem {
       node = resolveNode(n.def.topics, topicId, ctx, cut >= 0 ? topicId.split('.').length - 1 : 0);
       if (!node) return;
       text = node.rumor ? pick(n.def.rumors, this.zone.rng) : this.fill(node.text ?? '', ctx);
-      after = node.after;
+      after = node.after && accorder(node.after, c);
       if (node.sets) c.flags[node.sets] = true;
       c.met[n.key] = true;
       c.heard ??= {};
@@ -204,11 +205,11 @@ export class NpcSystem {
     const root = topicId ? n.def.topics.find((x) => x.id === topicId.split('.')[0]) : null;
     const ctx2 = { ...this.zone.quests.ctx(p), known: true };
     const replies = (node?.replies ?? []).filter((x) => !x.cond || x.cond(ctx2))
-      .map((x) => ({ id: `${topicId}.${x.id}`, label: x.label }));
+      .map((x) => ({ id: `${topicId}.${x.id}`, label: accorder(x.label, c) }));
     p.dlgOpen = replies.length ? { npc: n.id, path: topicId } : null;
     p.dlgLock = replies.length && root?.lock ? n.id : null;
     const topics = replies.length ? [] : n.def.topics.filter((x) => !x.cond || x.cond(ctx2)).map((x) => ({
-      id: x.id, label: x.label, heard: !!c.heard?.[`${n.key}:${x.id}`] && !x.rumor && !x.does && !x.replies,
+      id: x.id, label: accorder(x.label, c), heard: !!c.heard?.[`${n.key}:${x.id}`] && !x.rumor && !x.does && !x.replies,
     }));
     p.send({ t: 'dialogue', id: n.id, name: n.def.name, title: n.def.title, text, after, topics, ...(replies.length ? { replies } : {}), ...(p.dlgLock ? { locked: true } : {}) });
     // Sujet « commerce » : la fenêtre du marchand s'ouvre une fois sa réplique envoyée.

@@ -247,10 +247,10 @@ export const USABLES = {
 // Durée en secondes ; dice/every : dégâts infligés toutes les `every` secondes tant que l'état dure.
 // color : teinte de l'entité ; short : mot affiché au-dessus d'elle et sur le HUD.
 export const CONDITIONS = {
-  poison: { name: 'Empoisonné', short: 'poison', dice: [1, 4], every: 2, dmgType: 'poison', color: 0x9ad06a, css: '#9ad06a' },
+  poison: { name: 'Empoisonné{e}', short: 'poison', dice: [1, 4], every: 2, dmgType: 'poison', color: 0x9ad06a, css: '#9ad06a' },
   saignement: { name: 'Saigne', short: 'saigne', dice: [1, 3], every: 1.5, dmgType: 'tranchant', color: 0xff8a7a, css: '#e0604f' },
-  peur: { name: 'Effrayé', short: 'peur', color: 0xc8a0ff, css: '#b89ae8' },
-  etourdi: { name: 'Étourdi', short: 'étourdi', color: 0xfff0a0, css: '#e8d27a' },
+  peur: { name: 'Effrayé{e}', short: 'peur', color: 0xc8a0ff, css: '#b89ae8' },
+  etourdi: { name: 'Étourdi{e}', short: 'étourdi', color: 0xfff0a0, css: '#e8d27a' },
 };
 // Ordre d'affichage (et de priorité de la teinte).
 export const CONDITION_ORDER = ['etourdi', 'peur', 'poison', 'saignement'];

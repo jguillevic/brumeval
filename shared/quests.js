@@ -28,6 +28,8 @@
 //   { near: { x, y, r } }            s'approcher d'un lieu (en cases)
 // Une étape sans « done » s'achève par un effet (le plus souvent une réponse de dialogue).
 
+import { accorder } from './grammaire.js';
+
 export const QUESTS = {
   // Les deux objectifs du réveil (docs/narration/pitch-introduction.md, « Première scène jouable »).
   les_six: {
@@ -35,7 +37,7 @@ export const QUESTS = {
     giver: 'aldegonde',
     steps: {
       suivre: {
-        text: "Je me suis relevé du septième linceul, dans l'église de la Veille. Les six autres étaient vides. Sur la cendre de la nef, six séries de pas partaient du chœur vers le portail ; aucune ne revenait. Mère Aldegonde dit que les six sont partis avant matines, vers le sud-ouest. Vers les ruines du Glas.",
+        text: "Je me suis relevé{e} du septième linceul, dans l'église de la Veille. Les six autres étaient vides. Sur la cendre de la nef, six séries de pas partaient du chœur vers le portail ; aucune ne revenait. Mère Aldegonde dit que les six sont partis avant matines, vers le sud-ouest. Vers les ruines du Glas.",
         done: { near: { x: 44.5, y: 101.5, r: 6 } }, next: 'ruines',
       },
       ruines: {
@@ -81,7 +83,7 @@ export const QUESTS = {
         text: 'Trois loups de moins. Prévenir Hugues, qui fait sa ronde dans le bourg le jour et garde la porte nord la nuit.',
       },
     },
-    end: 'Hugues m\'a compté « deux fois » dans son registre des vivants. Venant de lui, c\'est presque un remerciement.',
+    end: 'Hugues m\'a compté{e} « deux fois » dans son registre des vivants. Venant de lui, c\'est presque un remerciement.',
     reward: { xp: 100, gold: 15, reputation: 1 },
   },
   // Quête personnelle, ouverte à la fin du réveil : une piste par historique (BACKGROUNDS de shared/rules.js),
@@ -106,7 +108,7 @@ export const QUESTS = {
         text: "Au bas du rouleau, d'une main jeune : on prie pour le frère monté au Glas avec les gens du régent, chaque soir, à complies, et l'on ne cessera pas. Être dans l'église à l'heure de complies, à la tombée de la nuit (entre la vingtième et la vingt-deuxième heure).",
       },
       criminel_main: {
-        text: "Je ne sais pas qui me pleure. Aldegonde dit que quelqu'un le fait. Je me suis réveillé le poing serré, comme on tient une chose qu'on a peur de se faire prendre. Il était vide. Bertil, qui nous a couchés, a dû l'ouvrir avant moi. Lui demander, au cimetière.",
+        text: "Je ne sais pas qui me pleure. Aldegonde dit que quelqu'un le fait. Je me suis réveillé{e} le poing serré, comme on tient une chose qu'on a peur de se faire prendre. Il était vide. Bertil, qui nous a couchés, a dû l'ouvrir avant moi. Lui demander, au cimetière.",
       },
       criminel_denier: {
         text: "Bertil m'a rendu ce qu'il avait trouvé dans ma main : la moitié d'un denier, coupée au ciseau. Il l'a gardée « parce qu'on n'enterre pas les gens avec la moitié de quelque chose ». La regarder de près.",
@@ -138,7 +140,7 @@ export const QUESTS = {
     },
     endBy: {
       acolyte: "À complies, la flamme de la Veille s'est couchée vers le nord, vers le col, comme sous un souffle que personne n'avait poussé. Puis elle s'est redressée. Quelque part, quelqu'un venait de finir de dire mon nom. Il recommencera demain. Aldegonde ne s'est pas retournée. Ses lèvres bougeaient.",
-      criminel: "Ysabeau dit qu'en prison on coupe un denier la veille du gibet : une moitié pour celui qui part, une pour celui qui attend. « …ENS » : reviens, peut-être. Je n'ai pas été pendu. Le régent paie ses sales besognes en lettres de rémission. L'autre moitié, quelqu'un la tient encore. On ne revient pas pour une moitié de denier, dit Ysabeau. Je crois que si.",
+      criminel: "Ysabeau dit qu'en prison on coupe un denier la veille du gibet : une moitié pour celui qui part, une pour celui qui attend. « …ENS » : reviens, peut-être. Je n'ai pas été pendu{e}. Le régent paie ses sales besognes en lettres de rémission. L'autre moitié, quelqu'un la tient encore. On ne revient pas pour une moitié de denier, dit Ysabeau. Je crois que si.",
       sage: "De la porte nord, sur le col, là où il n'y a ni maison ni chemin, une lueur tient dans la nuit. Une seule. Hugues l'a vue aussi ; il ne l'a pas inscrite dans son registre. Une chandelle à une fenêtre, à dix lieues, on ne la voit pas. Je la vois.",
       soldat: "Garin a tenu la mèche longtemps. « Chez nous, on coud ça dans la doublure de ceux qui partent. Celle qui l'a cousue ne l'a pas décousue. Tant qu'on ne découd pas, on attend. » Il me l'a rendue. Il ne m'a pas demandé à qui elle était. Je ne le sais pas. Elle, si.",
     },
@@ -198,7 +200,7 @@ export function journalOf(char) {
     if (st.st === 'echec' && def.failed) entries.push(def.failed);
     const step = def.steps[st.s];
     const goal = st.st === 'actif' && step?.done?.count ? `${Math.min(st.n ?? 0, step.done.count)} / ${step.done.count}` : null;
-    out.push({ id, title: def.title, state: st.st, entries, goal });
+    out.push({ id, title: def.title, state: st.st, entries: entries.map((t) => accorder(t, char)), goal });
   }
   const rank = { actif: 0, fini: 1, echec: 2 };
   return out.sort((a, b) => rank[a.state] - rank[b.state]);

@@ -33,7 +33,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 - [ ] **design-1** (M) Les camps de départ sont mortels au niveau 1 : la quête des loups est gagnée 20 à 33 % du temps par un guerrier, 0 à 1 % par un clerc (simulation, 4 000 combats par cas). Zone d'apprentissage, meutes réduites.
 - [ ] **design-2** (M) Rien d'utile à acheter : la boucle « gagner puis dépenser » est vide. Donner un effet au sel, à la chandelle, à la pierre à aiguiser ; objets à rareté chez les marchands.
 - [ ] **design-3** (S) Le repos court automatique (+50 % des PV après 30 s) supprime l'usure entre les combats. Dés de vie du SRD, ou repos courts limités. **Cap décidé** : plus de repos court, fioles de cendre et repos à la Veille (lot 6b).
-- [ ] **narration-accords-genre** (M) Personnage féminin : le journal et les PNJ restent au masculin. Fonction partagée `accorder(texte, char)` pour `{e}`, `{il|elle}`…
+- [x] **narration-accords-genre** (M) Personnage féminin : le journal et les PNJ restent au masculin. Fonction partagée `accorder(texte, char)` pour `{e}`, `{il|elle}`…
 - [ ] **narration-un-des-sept-en-ligne** (L) L'histoire « l'un des sept » ne tient pas à plusieurs joueurs. Réveil différent à partir du 8e Rendu, vocabulaire du multijoueur.
 - [ ] **monde-3** (L) Aucune infrastructure multi-cartes : un donjon casserait sauvegardes et rendu. Registre `MAPS`, `char.pos.map`, une Zone par carte, id stables des points d'apparition. **Prérequis du donjon.**
 

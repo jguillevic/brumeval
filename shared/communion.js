@@ -19,7 +19,7 @@ export const STAGES = [
   { at: 0, name: null },
   { at: 25, name: 'La faim', sign: 'Une faim qui ne vient pas du ventre. Le pain n’a plus de goût.' },
   { at: 50, name: 'Le teint de cendre', sign: 'Votre peau a pris la couleur de la cendre. On détourne les yeux (−2 en Charisme).', cha: -2 },
-  { at: 75, name: 'L’oubli', sign: 'Les gens vous regardent comme un inconnu. Même ceux qui vous parlaient hier.', cha: -2 },
+  { at: 75, name: 'L’oubli', sign: 'Les gens vous regardent comme {un inconnu|une inconnue}. Même ceux qui vous parlaient hier.', cha: -2 },
   { at: 100, name: 'La goule', sign: 'Vous avez failli perdre votre visage.' },
 ];
 

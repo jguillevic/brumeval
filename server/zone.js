@@ -7,7 +7,7 @@ import {
   cantripDice, d20, deriveStats, hpMaxFor, levelForXp, maxResources, mod, resistsCondition, roll, shotWeapon, tirEnMain, weaponStats, XP_TABLE,
 } from '../shared/rules.js';
 import { EMPLACEMENTS, emplacementPour, equiper, genre, oter, phraseEquipement, reprendre } from '../shared/equipement.js';
-import { leNom } from '../shared/grammaire.js';
+import { accorder, leNom } from '../shared/grammaire.js';
 import { regionName } from '../shared/map.js';
 import { applyLevelChoice, choiceLabel, pendingCount, pendingLevel, validateLevelChoice } from '../shared/niveaux.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
@@ -215,7 +215,7 @@ export class Zone {
     }
     // Étourdi : on ne fait rien. Effrayé : on fuit, sans frapper ni lancer de sort.
     if (p.etats.etourdi && ['move', 'dir', 'target', 'pickup', 'door', 'ability', 'rest', 'useItem'].includes(msg.t)) {
-      if (msg.t !== 'dir') this.log(p, 'Vous êtes étourdi.', 'warn');
+      if (msg.t !== 'dir') this.log(p, 'Vous êtes étourdi{e}.', 'warn');
       return;
     }
     if (p.etats.peur && ['target', 'rest'].includes(msg.t)) return this.log(p, 'La peur vous tient : vous ne pensez qu’à fuir.', 'warn');
@@ -667,7 +667,7 @@ export class Zone {
         m.dreaded.add(target.id);
         this.log(target, def.dread.text, 'story');
         const save = d20(this.rng) + mod(target.char.scores[def.dread.save]);
-        if (save < def.dread.dc && this.inflict(target, 'peur', def.dread.seconds, m)) this.log(target, `Vous êtes effrayé (JS ${save} contre DD ${def.dread.dc}).`, 'bad');
+        if (save < def.dread.dc && this.inflict(target, 'peur', def.dread.seconds, m)) this.log(target, `Vous êtes effrayé{e} (JS ${save} contre DD ${def.dread.dc}).`, 'bad');
       }
     }
 
@@ -1004,7 +1004,7 @@ export class Zone {
     const para = def.attack.paralyze;
     if (para) {
       const save = d20(this.rng) + mod(p.char.scores[para.save]);
-      if (save < para.dc && !p.paralyzed) { p.paralyzed = para.seconds; this.log(p, 'Vous êtes paralysé par les griffes de la goule !', 'bad'); }
+      if (save < para.dc && !p.paralyzed) { p.paralyzed = para.seconds; this.log(p, 'Vous êtes paralysé{e} par les griffes de la goule !', 'bad'); }
     }
     const inf = def.attack.inflict;
     if (inf) {
@@ -1052,7 +1052,7 @@ export class Zone {
     const floor = XP_TABLE[c.level - 1];
     const lost = Math.floor((c.xp - floor) * DEATH.xpLossRatio);
     c.xp -= lost;
-    this.log(p, `Vous êtes mort. Votre or et votre sac gisent à l'endroit de votre chute${lost ? `, et vous perdez ${lost} XP` : ''}.`, 'bad');
+    this.log(p, `Vous êtes mort{e}. Votre or et votre sac gisent à l'endroit de votre chute${lost ? `, et vous perdez ${lost} XP` : ''}.`, 'bad');
     this.broadcastChat(null, `☠ ${c.name} a péri (${regionName(p.x, p.y)}).`);
     for (const m of this.monsters.values()) if (m.target === p.id) m.target = null;
     this.after(4, () => {
@@ -1107,8 +1107,8 @@ export class Zone {
 
   // ---------------------------------------------------------------- capacités
   useAbility(p, key, targetId, point = null) {
-    if (p.paralyzed > 0) return this.log(p, 'Vous êtes paralysé.', 'warn');
-    if (p.etats.etourdi) return this.log(p, 'Vous êtes étourdi.', 'warn');
+    if (p.paralyzed > 0) return this.log(p, 'Vous êtes paralysé{e}.', 'warn');
+    if (p.etats.etourdi) return this.log(p, 'Vous êtes étourdi{e}.', 'warn');
     if (p.etats.peur && key !== '9' && key !== 'potion') return this.log(p, 'La peur vous tient : vous ne pensez qu’à fuir.', 'warn');
     let id;
     const own = Object.values(CLASSES[p.char.cls].abilities);
@@ -1432,7 +1432,7 @@ export class Zone {
     const isNew = !c.notes.includes(id);
     if (isNew) c.notes.push(id);
     if (flag) c.flags[flag] = true;
-    p.send({ t: 'reading', id, title, text, isNew });
+    p.send({ t: 'reading', id, title, text: accorder(text, c), isNew });
     if (isNew) this.log(p, `Nouveau fragment : ${title}.`, 'level');
     this.sendSelf(p);
   }
@@ -1563,7 +1563,7 @@ export class Zone {
     if (this.armorLocked(p, slot, id)) return;
     const r = equiper(c, slot, id, Number.isInteger(msg.i) ? msg.i : -1);
     if (!r.ok) { this.refusSac(p, r.raison, { slot, i: Number.isInteger(msg.i) ? msg.i : undefined, id }); return this.sendSelf(p); }
-    p.send({ t: 'log', text: phraseEquipement(slot, id, r.avant, r.ranges), kind: 'loot', son: 'equiper', item: id });
+    p.send({ t: 'log', text: accorder(phraseEquipement(slot, id, r.avant, r.ranges), p.char), kind: 'loot', son: 'equiper', item: id });
     this.equipmentChanged(p);
   }
 
@@ -1574,7 +1574,7 @@ export class Zone {
     if (this.armorLocked(p, slot, id)) return;
     const r = oter(c, slot, cellOf(msg.at));
     if (!r.ok) { this.refusSac(p, r.raison, { slot }); return this.sendSelf(p); }
-    p.send({ t: 'log', text: phraseEquipement(null, id), kind: 'loot', son: 'oter', item: id });
+    p.send({ t: 'log', text: accorder(phraseEquipement(null, id), p.char), kind: 'loot', son: 'oter', item: id });
     this.equipmentChanged(p);
   }
 
@@ -1820,7 +1820,7 @@ export class Zone {
     if (dst.kind === 'player' && dst !== src) this.log(dst, text, kind === 'heal' ? 'heal' : 'bad', true);
   }
 
-  log(p, text, kind = 'info', fx = false) { p.send(fx ? { t: 'log', text, kind, fx } : { t: 'log', text, kind }); }
+  log(p, text, kind = 'info', fx = false) { text = accorder(text, p.char); p.send(fx ? { t: 'log', text, kind, fx } : { t: 'log', text, kind }); }
 
   broadcastChat(from, text) {
     for (const p of this.players.values()) p.send({ t: 'chat', from, text });

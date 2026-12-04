@@ -6,6 +6,7 @@ import { findPath, nearestWalkable } from './pathfinding.js';
 import { SPRITES, SPRITE_BASE, LOOKS, METIERS, PRENOMS, SALUTS, METEO, SAISONS, PAR_TYPE, RUMEURS, SUJETS, CAUSERIES, PAR_REPUTATION, AUMONE } from '../shared/villageois.js';
 import { ALMS_COST, ALMS_MAX_REP, reputationOf } from '../shared/commerce.js';
 import { buildingAt } from '../shared/map.js';
+import { accorder } from '../shared/grammaire.js';
 
 const PATHS_PER_TICK = 3;     // calculs de chemin au plus par tick
 const PATH_NODES = 6000;      // le bourg tient largement dans ce budget
@@ -220,7 +221,7 @@ export class Villageois {
         if ((v.greetCd[p.id] ?? -1) > now) continue;
         v.greetCd[p.id] = now + 90 + this.zone.rng() * 60;
         p.vGreetAt = now + 7 + this.zone.rng() * 6;
-        this.sys.bark(v, this.line(v, { rumor: 0.12, rep: reputationOf(p.char) }));
+        this.sys.bark(v, accorder(this.line(v, { rumor: 0.12, rep: reputationOf(p.char) }), p.char));
         break;
       }
     }
@@ -239,7 +240,7 @@ export class Villageois {
     else return;
     const topics = [{ id: 'nouvelles', label: 'Les nouvelles' }, { id: 'glas', label: 'Le Glas' }];
     if (beggar) topics.push({ id: 'aumone', label: `Faire l'aumône (${ALMS_COST} po)` });
-    p.send({ t: 'dialogue', id: v.id, name: v.def.name, title: v.def.title, text, topics });
+    p.send({ t: 'dialogue', id: v.id, name: v.def.name, title: v.def.title, text: accorder(text, p.char), topics });
   }
 
   // Aumône : une par jour de jeu ; elle fait monter la réputation du bourg, jusqu'à un plafond (shared/commerce.js).
