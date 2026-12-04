@@ -72,7 +72,7 @@ Tests : `npm test`.
 - Monde ouvert 128×128 : bourg fortifié de Cendrefort, forêt des Loups, lac Noir, champs, camp des pillards, ruines du Glas (morts-vivants, goule élite).
 - Combat temps réel : d20 contre CA, critiques, avantage/désavantage, maîtrise d'armes (Sape, Renversement), vulnérabilités, Ténacité des morts-vivants, paralysie de la goule.
 - Sorts : Trait de feu, Projectile magique, Flamme sacrée, Soins, Mains brûlantes, Fracassement (niveau 3) ; emplacements de sorts rechargés à la Veille.
-- Soins : 3 fioles de cendre (une de plus par fragment de la cloche fêlée trouvé), remplies à la Veille ; chaque gorgée coûte un peu de Communion. Les potions de soins ne se vendent plus.
+- Soins : 3 fioles de cendre (une de plus par éclat d’Ossanne rapporté à Mère Aldegonde, deux au plus), remplies à la Veille ; chaque gorgée coûte un peu de Communion. Les potions de soins ne se vendent plus.
 - **Sac en grille avec poids** (`shared/inventaire.js`) : grille de 10 × 6 cases à la Diablo (objets de plusieurs cases, piles, rotation, rangement automatique), poids à la Baldur's Gate : capacité = Force × 15 lb, l'or pèse (50 pièces par livre) ; encombré au-delà du tiers (vitesse réduite), lourdement encombré au-delà des deux tiers (vitesse très réduite, attaques d'arme désavantagées). Écrits et objets de quête légers dans une besace sans poids. Glisser-déposer aussi entre le sac, les dépouilles et les marchands.
 - **Mort lourde** : or et sac tombent dans une dépouille (le défunt seul peut la fouiller 60 s, puis tout le monde), −10 % de l'XP du niveau, retour au temple à mi-PV. Réglages dans `shared/rules.js` (`DEATH`).
 - Multijoueur : joueurs visibles en temps réel, chat, XP partagée entre joueurs proches.

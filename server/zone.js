@@ -1445,9 +1445,9 @@ export class Zone {
     if (isNew) c.notes.push(id);
     const fragment = flag && FRAGMENTS_CLOCHE.includes(flag) && !c.flags[flag];
     if (flag) c.flags[flag] = true;
-    if (fragment) { // un fragment de la cloche fêlée : une fiole de plus, pleine tout de suite
-      c.resources.fioles = (c.resources.fioles ?? 0) + 1;
-      this.log(p, `Fragment de la cloche fêlée : une fiole de cendre de plus (${maxResources(c).fioles} en tout).`, 'level');
+    if (fragment) { // un éclat d'Ossanne : dans le sac, à rapporter à la Veille (server/quests.js, effet « eclat »)
+      this.giveItem(p, 'eclat_cloche', 1);
+      this.log(p, 'Vous emportez l’éclat d’Ossanne. Rapportez-le à la Veille : Mère Aldegonde saura en tirer une fiole.', 'loot');
     }
     p.send({ t: 'reading', id, title, text: accorder(text, c), isNew });
     if (isNew) this.log(p, `Nouveau fragment : ${title}.`, 'level');
