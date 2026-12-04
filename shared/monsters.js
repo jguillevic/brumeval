@@ -3,38 +3,40 @@
 // inflict : état infligé par une attaque qui touche (jet de sauvegarde raté), voir CONDITIONS (shared/rules.js).
 // pack : chasse en meute (les autres bêtes du même groupe suivent et attaquent ensemble).
 // fearless : mort sans tête, ni peur ni fuite. bloodless : ne saigne pas. undead : ne fuit jamais blessé.
+// xp : valeur du SRD (budget de rencontre). cendre : [min, max] laissés aux combattants (shared/cendre.js) ; c'est
+// l'XP d'autrefois plus l'or d'autrefois × 10 (le loup : 50 + 0 ; le gobelin : 50 + 1 à 8 po).
 // sheet : planche prérendue empruntée à une autre créature. floating : ne touche jamais le sol.
 export const MONSTERS = {
   loup: {
     name: 'Loup affamé', ac: 12, hp: [2, 8, 2], speed: 4.5, xp: 50, pack: true,
     attack: { name: 'Morsure', bonus: 4, dice: [1, 6], dmgBonus: 2, dmgType: 'perforant', range: 1.5,
       inflict: { cond: 'saignement', save: 'con', dc: 11, seconds: 6 } },
-    aggro: 6, leash: 14, gold: [0, 0], drops: [['dent_loup', 0.5]], color: 0x6b6b6b, shape: 'beast',
+    aggro: 6, leash: 14, cendre: [50, 50], drops: [['dent_loup', 0.5]], color: 0x6b6b6b, shape: 'beast',
   },
   gobelin: {
     name: 'Gobelin pillard', ac: 15, hp: [3, 6, 0], speed: 3.5, xp: 50,
     attack: { name: 'Cimeterre', bonus: 4, dice: [1, 6], dmgBonus: 2, dmgType: 'tranchant', range: 1.6 },
-    aggro: 6, leash: 12, gold: [1, 8], drops: [['potion_soins', 0.2], ['eclat_cloche', 0.25], ['clochette', 0.2], ['dague', 0.08], ['armure_cuir', 0.04]], color: 0x5a7a2a, shape: 'small',
+    aggro: 6, leash: 12, cendre: [60, 130], drops: [['potion_soins', 0.2], ['eclat_cloche', 0.25], ['clochette', 0.2], ['dague', 0.08], ['armure_cuir', 0.04]], color: 0x5a7a2a, shape: 'small',
   },
   squelette: {
     name: 'Squelette', ac: 13, hp: [2, 8, 4], speed: 3, xp: 50,
     attack: { name: 'Épée courte', bonus: 5, dice: [1, 6], dmgBonus: 3, dmgType: 'perforant', range: 1.6 },
     vulnerable: ['contondant'], immune: ['poison'], fearless: true, bloodless: true,
-    aggro: 7, leash: 12, gold: [0, 4], drops: [['os_grave', 0.3], ['clochette', 0.1], ['anneau_fer', 0.05], ['cuir_cloute', 0.03]], color: 0xd8d0b8, shape: 'humanoid', undead: true,
+    aggro: 7, leash: 12, cendre: [50, 90], drops: [['os_grave', 0.3], ['clochette', 0.1], ['anneau_fer', 0.05], ['cuir_cloute', 0.03]], color: 0xd8d0b8, shape: 'humanoid', undead: true,
   },
   zombie: {
     name: 'Levé', ac: 8, hp: [2, 8, 6], speed: 2.2, xp: 50,
     attack: { name: 'Coup', bonus: 3, dice: [1, 8], dmgBonus: 1, dmgType: 'contondant', range: 1.6,
       inflict: { cond: 'poison', save: 'con', dc: 10, seconds: 8, text: 'La chair des fosses vous empoisonne.' } },
     undeadFortitude: true, immune: ['poison'], vulnerable: ['feu'], fearless: true,
-    aggro: 5, leash: 10, gold: [0, 2], drops: [['pain_benit', 0.25]], color: 0x4a6a4a, shape: 'humanoid', undead: true,
+    aggro: 5, leash: 10, cendre: [50, 70], drops: [['pain_benit', 0.25]], color: 0x4a6a4a, shape: 'humanoid', undead: true,
   },
   goule: {
     name: 'Frère sans visage', ac: 12, hp: [5, 8, 0], speed: 3.5, xp: 200, elite: true,
     attack: { name: 'Griffes', bonus: 4, dice: [1, 4], dmgBonus: 2, dmgType: 'tranchant', range: 1.6,
       paralyze: { save: 'con', dc: 10, seconds: 2 } },
     immune: ['poison'], lured: true,
-    aggro: 7, leash: 10, gold: [5, 20], drops: [['carnet_anselme', 1], ['potion_soins', 0.6], ['chapelet', 0.3], ['cotte_mailles', 0.12], ['arc_long', 0.12]], color: 0x7a4a6a, shape: 'humanoid', undead: true,
+    aggro: 7, leash: 10, cendre: [250, 400], drops: [['carnet_anselme', 1], ['potion_soins', 0.6], ['chapelet', 0.3], ['cotte_mailles', 0.12], ['arc_long', 0.12]], color: 0x7a4a6a, shape: 'humanoid', undead: true,
   },
   // Les pendus du gibet de l'ouest : ils ne touchent jamais le sol. Couper la corde les tue net (voir Zone.cutRope).
   pendu: {
@@ -43,6 +45,6 @@ export const MONSTERS = {
       inflict: { cond: 'etourdi', save: 'con', dc: 11, seconds: 1.5, text: 'La corde se serre sur votre gorge.' } },
     dread: { save: 'sag', dc: 11, seconds: 3, text: 'Le pendu tourne la tête vers vous, sans que son corps bouge.' },
     rope: true, floating: true, sheet: 'zombie', immune: ['poison'], fearless: true, bloodless: true,
-    aggro: 6, leash: 8, gold: [0, 3], drops: [['clochette', 0.15], ['pain_benit', 0.15], ['rapiere', 0.06], ['gants_cuir', 0.06]], color: 0x5a5a4a, shape: 'humanoid', undead: true,
+    aggro: 6, leash: 8, cendre: [100, 130], drops: [['clochette', 0.15], ['pain_benit', 0.15], ['rapiere', 0.06], ['gants_cuir', 0.06]], color: 0x5a5a4a, shape: 'humanoid', undead: true,
   },
 };

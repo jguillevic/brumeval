@@ -44,22 +44,22 @@ test('registre des vivants : annoncé à l’arrivée et au départ', () => {
   assert.equal(VIVANTS, 29);
 });
 
-test('chambre à l’auberge : 5 po, repos long, payé seulement si l’on dort', () => {
+test('chambre à l’auberge : 50 cendres, repos long, payé seulement si l’on dort', () => {
   const { zone, msgs, p } = setup();
   const n = zone.npcs.npcs.get('ysabeau');
   n.hidden = false; p.x = n.x + 0.5; p.y = n.y;
-  p.char.gold = 3;
+  p.char.cendre = 30;
   zone.npcs.talk(p, n.id);
   const d = msgs.filter((m) => m.t === 'dialogue').at(-1);
   assert.ok(d.topics.some((t) => t.id === 'chambre_pauvre') && !d.topics.some((t) => t.id === 'chambre'));
-  p.char.gold = 12; p.char.hp = 1; p.char.resources.secondWind = 0;
+  p.char.cendre = 120; p.char.hp = 1; p.char.resources.secondWind = 0;
   p.inCombatFor = 3; // en combat : pas de repos, pas de paiement
   zone.npcs.talk(p, n.id, 'chambre');
-  assert.equal(p.char.gold, 12);
+  assert.equal(p.char.cendre, 120);
   assert.equal(p.char.hp, 1);
   p.inCombatFor = 0;
   zone.npcs.talk(p, n.id, 'chambre');
-  assert.equal(p.char.gold, 7);
+  assert.equal(p.char.cendre, 70);
   assert.equal(p.char.hp, p.stats.hpMax);
   assert.equal(p.char.resources.secondWind, 2);
   assert.match(logs(msgs).join('\n'), /paillasse/);
@@ -106,13 +106,16 @@ test('export puis import : nouvel emplacement validé, sans écraser l’origina
   const st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
   let n = 0;
   const s = createSaves(st, { newId: () => `s${++n}` });
-  const id = s.create(); s.storeChar({ ...buildCharacter(input), xp: 350 }, id); s.storeWorld({ clock: 7 }, id);
+  // Personnage d'avant la cendre : 350 XP (niveau 2) et 10 po, sans cendre.
+  const { cendre: _c, ...vieux } = buildCharacter(input);
+  const id = s.create(); s.storeChar({ ...vieux, level: 2, xp: 350, gold: 10 }, id); s.storeWorld({ clock: 7 }, id);
   const file = JSON.parse(JSON.stringify(s.exportSlot('s1')));
   assert.equal(file.format, 'brumeval-personnage');
   const r = s.importSlot(file, validateImport);
   assert.ok(r.ok, r.errors?.join());
   assert.equal(s.list().length, 2);
-  assert.equal(s.loadChar().level, 2, 'niveau recalculé depuis l’XP');
+  assert.equal(s.loadChar().level, 2, 'le niveau acquis est conservé');
+  assert.equal(s.loadChar().cendre, 50 + 100, 'XP au-delà du niveau et or devenus cendre');
   assert.equal(s.loadWorld().clock, 7);
   assert.equal(s.importSlot({ format: 'autre' }, validateImport).ok, false);
   const triche = s.importSlot({ format: 'brumeval-personnage', v: 1, char: { ...buildCharacter(input), gold: -5 } }, validateImport);

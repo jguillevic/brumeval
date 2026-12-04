@@ -1,10 +1,11 @@
-// Fenêtre de commerce façon Baldur's Gate : le stock du marchand et le sac du joueur côte à côte, avec l'or.
+// Fenêtre de commerce façon Baldur's Gate : le stock du marchand et le sac du joueur côte à côte, avec la cendre.
 // On touche un objet pour le choisir (détail, prix), puis « Acheter » ou « Vendre » : une unité à la fois.
 // Le sac est la grille de client/ui-sac.js : on peut aussi glisser un objet du marchand vers une case du sac (achat),
 // ou une pile du sac vers le marchand (vente d'une unité).
 // Le serveur fait autorité (or, stock, distance, horaires) ; il envoie { t: 'shop' } à l'ouverture et à chaque échange.
 import { ITEMS } from '../shared/rules.js';
 import { attrRarete } from '../shared/raretes.js';
+import { cendres } from '../shared/cendre.js';
 import { iconeObjet } from './icones-objets.js';
 import { boutonFermerHtml } from './ui-fermer.js';
 import { gabaritTexte, grilleHtml, jaugeHtml } from './ui-sac.js';
@@ -14,6 +15,9 @@ import { cleFocus, rendreFocus } from './ui-focus.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const nameOf = (id) => ITEMS[id]?.name ?? id;
+
+// Bourse de cendre, en tête du sac, de la fouille et du commerce.
+export const bourseHtml = (c) => `<span class="bourse" title="Votre cendre : la monnaie des marchands, et le prix des niveaux à la Veille. Elle ne pèse rien.">${iconeObjet('cendre')}<span>${c.cendre}</span><small>${c.cendre > 1 ? 'cendres' : 'cendre'}</small></span>`;
 
 export function createShopUi({ net, game, $, touch = false }) {
   const box = () => $('#shop');
@@ -26,26 +30,26 @@ export function createShopUi({ net, game, $, touch = false }) {
     if (sel && (sel.side === 'buy' ? !s.stock[sel.id] : !(c.inventory[sel.id] > 0))) game.shopSel = null;
     // Pile vendue jusqu'au bout : on garde l'objet choisi, sur une autre pile s'il en reste.
     else if (sel?.side === 'sell' && disposition(c)[sel.i]?.id !== sel.id) sel.i = disposition(c).findIndex((e) => e.id === sel.id);
-    const cell = (side, id, n, price, no) => `<button type="button" class="cell${no ? ' no' : ''}${game.shopSel?.side === side && game.shopSel.id === id ? ' sel' : ''}" data-${side}="${id}" data-fiche="${id}"${attrRarete(id)} title="${esc(nameOf(id))}${price != null ? ` — ${price} po` : ''}">${iconeObjet(id)}${price != null ? `<span class="pr">${price}</span>` : ''}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`;
+    const cell = (side, id, n, price, no) => `<button type="button" class="cell${no ? ' no' : ''}${game.shopSel?.side === side && game.shopSel.id === id ? ' sel' : ''}" data-${side}="${id}" data-fiche="${id}"${attrRarete(id)} title="${esc(nameOf(id))}${price != null ? ` — ${cendres(price)}` : ''}">${iconeObjet(id)}${price != null ? `<span class="pr">${price}</span>` : ''}${n > 1 ? `<span class="n">${n}</span>` : ''}</button>`;
     const empty = (k) => Array.from({ length: k }, () => '<div class="cell empty"></div>');
     const fill = (cells, min) => [...cells, ...empty(Math.max(0, min - cells.length))].join('');
-    const theirs = Object.entries(s.stock).map(([id, { n, price }]) => cell('buy', id, n, price, price > c.gold));
+    const theirs = Object.entries(s.stock).map(([id, { n, price }]) => cell('buy', id, n, price, price > c.cendre));
     let detail = `<div class="detail hint">${touch ? 'Touchez un objet : son prix, puis acheter ou vendre.' : 'Cliquez sur un objet : son prix, puis acheter ou vendre. Double-clic : achat ou vente immédiate.'}</div>`;
     const cur = game.shopSel;
     if (cur) {
       const it = ITEMS[cur.id];
       if (cur.side === 'buy') {
-        const price = s.stock[cur.id].price, short = price > c.gold;
-        // Le sac doit pouvoir le recevoir (place, poids, l'or payé en moins) : le serveur refusera sinon.
-        const full = !short && refusAjout({ ...c, gold: c.gold - price }, cur.id);
-        detail = `<div class="detail"${attrRarete(cur.id)}>${iconeObjet(cur.id)}<div><b>${esc(it?.name ?? cur.id)} — ${price} po</b><small class="gab">${gabaritTexte(cur.id)}</small><small>${esc(it?.desc ?? '')}</small>${short ? `<small class="short">Il vous manque ${price - c.gold} po.</small>` : ''}${full ? `<small class="short">${esc(full)}</small>` : ''}</div><button type="button" class="use do-buy"${short || full ? ' disabled' : ''}>Acheter</button></div>`;
+        const price = s.stock[cur.id].price, short = price > c.cendre;
+        // Le sac doit pouvoir le recevoir (place, poids) : le serveur refusera sinon.
+        const full = !short && refusAjout(c, cur.id);
+        detail = `<div class="detail"${attrRarete(cur.id)}>${iconeObjet(cur.id)}<div><b>${esc(it?.name ?? cur.id)} — ${cendres(price)}</b><small class="gab">${gabaritTexte(cur.id)}</small><small>${esc(it?.desc ?? '')}</small>${short ? `<small class="short">Il vous manque ${cendres(price - c.cendre)}.</small>` : ''}${full ? `<small class="short">${esc(full)}</small>` : ''}</div><button type="button" class="use do-buy"${short || full ? ' disabled' : ''}>Acheter</button></div>`;
       } else {
         const offer = s.sell?.[cur.id];
-        detail = `<div class="detail"${attrRarete(cur.id)}>${iconeObjet(cur.id)}<div><b>${esc(it?.name ?? cur.id)}${offer?.price ? ` — ${offer.price} po` : ''}</b><small class="gab">${gabaritTexte(cur.id)}</small><small>${esc(offer?.no ?? it?.desc ?? '')}</small></div><button type="button" class="use do-sell"${offer?.price ? '' : ' disabled'}>Vendre</button></div>`;
+        detail = `<div class="detail"${attrRarete(cur.id)}>${iconeObjet(cur.id)}<div><b>${esc(it?.name ?? cur.id)}${offer?.price ? ` — ${cendres(offer.price)}` : ''}</b><small class="gab">${gabaritTexte(cur.id)}</small><small>${esc(offer?.no ?? it?.desc ?? '')}</small></div><button type="button" class="use do-sell"${offer?.price ? '' : ' disabled'}>Vendre</button></div>`;
       }
     }
     const focus = cleFocus(box()); // le focus clavier revient au même contrôle après le redessin (ui-focus.js)
-    box().innerHTML = `<div class="bag-head"><b>Commerce</b><span class="gold" title="Vos pièces d'or">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span>${boutonFermerHtml()}</div>
+    box().innerHTML = `<div class="bag-head"><b>Commerce</b>${bourseHtml(c)}${boutonFermerHtml()}</div>
       <div class="xfer">
         <section data-drop="shop"><h5>${esc(s.name)}</h5><div class="grid">${fill(theirs, 10)}</div></section>
         <section><h5>Votre sac</h5>${grilleHtml(c, { sel: game.shopSel?.side === 'sell' ? game.shopSel.i : null, price: (id) => s.sell?.[id]?.price ?? null, no: (id) => !s.sell?.[id]?.price })}${jaugeHtml(c)}</section>

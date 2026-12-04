@@ -127,13 +127,13 @@ test('coup critique : la lame fait saigner, la masse étourdit', () => {
   assert.ok(m.etats.saignement);
   zone.critEffect(p, m, 'contondant');
   assert.ok(m.etats.etourdi);
-  // Un saignement fait ses dégâts au monstre et peut le tuer : l'XP revient à celui qui a frappé.
-  const xp = p.char.xp;
+  // Un saignement fait ses dégâts au monstre et peut le tuer : la cendre revient à celui qui a frappé.
+  const cendre = p.char.cendre;
   m.hp = 1; m.etats = {};
   zone.inflict(m, 'saignement', 3, p);
   zone.tickMonster(m, 1.5);
   assert.ok(m.dead);
-  assert.ok(p.char.xp > xp);
+  assert.ok(p.char.cendre > cendre);
 });
 
 // ------------------------------------------------------------------ IA

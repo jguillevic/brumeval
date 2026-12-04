@@ -4,8 +4,10 @@
 // - import et validation basique d'un personnage apporté par un invité (façon BG1) ;
 // - compression des messages « state » : seuls les changements partent sur le réseau.
 import {
-  ABILITIES, BACKGROUNDS, ITEMS, PORTRAITS, XP_TABLE, buildCharacter, finalScores, hpMaxFor, levelForXp, maxResources, validateCreation,
+  ABILITIES, BACKGROUNDS, ITEMS, MAX_LEVEL, PORTRAITS, buildCharacter, finalScores, hpMaxFor, maxResources, validateCreation,
 } from './rules.js';
+import { MAX_CENDRE } from './cendre.js';
+import { CHAR_VERSION, migrer, transmettreNotes } from './migrations.js';
 import { LORE_ITEMS, LORE_NOTES, LORE_OBJECTS, NPCS, NPC_EXCHANGES } from './lore.js';
 import { QUESTS, TRIGGERS, sanitizeQuests } from './quests.js';
 import { REP_MAX, REP_MIN } from './commerce.js';
@@ -98,10 +100,10 @@ export const VERSION_MISMATCH = 'Votre version du jeu diffère de celle de l\'h�
 
 // ------------------------------------------------------------------ import de personnage
 const KNOWN_NOTES = new Set([...LORE_OBJECTS.map((o) => o.id), ...Object.keys(LORE_ITEMS), ...Object.keys(LORE_NOTES)]);
-// Bornes plausibles, pas des maximums de règles : l'or pèse (50 pièces par livre, Force × 15 lb), une pile tient
-// dans une case et le sac a SAC_L × SAC_H cases ; un objet de quête est unique.
-export const MAX_GOLD = 25_000;
-export const MAX_XP = XP_TABLE[XP_TABLE.length - 1];
+// Bornes plausibles, pas des maximums de règles : la cendre est plafonnée (MAX_CENDRE, shared/cendre.js : tous les
+// niveaux payés et une grosse bourse), une pile tient dans une case et le sac a SAC_L × SAC_H cases ; un objet de
+// quête est unique.
+export { MAX_CENDRE };
 const maxStack = (id) => (ITEMS[id]?.quest ? 1 : gabarit(id).pile * SAC_L * SAC_H);
 const isInt = (n) => Number.isInteger(n);
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -119,7 +121,7 @@ function boolMap(v, max = 500, known = null) {
 // Champs du personnage que l'hôte accepte (liste blanche) : un champ ajouté plus tard n'est pas importé tant
 // qu'il n'est pas validé ici. L'invité garde chez lui ce que l'hôte n'a pas repris (voir keepLocal).
 export const IMPORT_FIELDS = [
-  'name', 'species', 'cls', 'background', 'portrait', 'baseScores', 'bonus', 'scores', 'level', 'xp', 'gold',
+  'v', 'name', 'species', 'cls', 'background', 'portrait', 'baseScores', 'bonus', 'scores', 'level', 'cendre',
   'inventory', 'equipment', 'bag', 'hp', 'resources', 'levelUps', 'reputation', 'repDone', 'chapter', 'almsDay',
   'notes', 'flags', 'met', 'heard', 'quests', 'trig', 'communion', 'communionDay', 'prologue', 'deaths', 'pos',
 ];
@@ -127,7 +129,8 @@ export const IMPORT_FIELDS = [
 // Valide un personnage présenté par un invité. Contrôle simple (jeu entre amis, pas d'anti-triche lourd),
 // mais qui ferme les abus grossiers :
 // - la création doit être légale (achat de points, bonus d'historique) : les scores sont recalculés ;
-// - XP ramenée au maximum des règles, or et piles dans des bornes plausibles ; le niveau est déduit de l'XP ;
+// - ancienne sauvegarde (or et XP) d'abord migrée (shared/migrations.js) ; cendre ramenée à MAX_CENDRE, niveau
+//   entre 1 et le maximum des règles, piles dans des bornes plausibles ;
 // - objets de quête : un exemplaire, et seulement si la quête qui les donne est commencée ;
 // - drapeaux d'histoire, PNJ rencontrés, réputation « une fois » : seulement ceux que le jeu sait poser ;
 // - PV et ressources ramenés à leur maximum. Tout autre champ est ignoré.
@@ -148,10 +151,17 @@ export function validateImport(input) {
 
   // Base saine reconstruite par les règles, puis progression importée champ par champ (jamais ...raw).
   const char = buildCharacter({ ...creation, name: v.name });
-  const xp = raw.xp ?? 0;
-  if (!isInt(xp) || xp < 0) errors.push('Expérience impossible.');
-  const gold = raw.gold ?? 0;
-  if (!isInt(gold) || gold < 0 || gold > MAX_GOLD) errors.push(`Or impossible (${MAX_GOLD} pièces au plus).`);
+  // Ancienne sauvegarde : or et expérience vérifiés tels quels, puis convertis en cendre par la migration.
+  if (raw.xp !== undefined && (!isInt(raw.xp) || raw.xp < 0)) errors.push('Expérience impossible.');
+  if (raw.gold !== undefined && (!isInt(raw.gold) || raw.gold < 0)) errors.push('Or impossible.');
+  if (errors.length) return { ok: false, errors };
+  // La migration joue sur une copie : l'équipement et les ressources sont revalidés plus bas, tels que présentés.
+  const migre = structuredClone(raw);
+  try { migrer(migre); } catch { return { ok: false, errors: ['Personnage illisible.'] }; }
+  const cendre = migre.cendre ?? 0;
+  if (!isInt(cendre) || cendre < 0) errors.push('Cendre impossible.');
+  const level = migre.level ?? 1;
+  if (!isInt(level) || level < 1 || level > MAX_LEVEL) errors.push(`Niveau impossible (de 1 à ${MAX_LEVEL}).`);
   const quests = sanitizeQuests(raw.quests);
   const inventory = {};
   if (isObj(raw.inventory)) {
@@ -180,9 +190,10 @@ export function validateImport(input) {
   }
   if (errors.length) return { ok: false, errors };
 
-  char.xp = Math.min(xp, MAX_XP);
-  char.level = levelForXp(char.xp);
-  char.gold = gold;
+  char.v = CHAR_VERSION;
+  char.level = level;
+  char.cendre = Math.min(cendre, MAX_CENDRE);
+  transmettreNotes(migre, char); // « l'or et l'expérience ne sont plus… », dit au joueur à son arrivée
   char.inventory = inventory;
   if (equipment) char.equipment = equipment;
   else delete char.equipment;

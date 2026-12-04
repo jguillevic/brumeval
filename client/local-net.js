@@ -1,7 +1,8 @@
 // Transport local pour la démo solo : la simulation du serveur tourne dans la page.
 // Même protocole de messages que le WebSocket, donc le reste du client ne change pas.
 import { buildWorld } from '../shared/map.js';
-import { buildCharacter, maxResources, validateCreation } from '../shared/rules.js';
+import { buildCharacter, validateCreation } from '../shared/rules.js';
+import { migrer } from '../shared/migrations.js';
 import { Zone } from '../server/zone.js';
 import { askPersistence, saves } from './saves.js';
 import { LOCKED_MESSAGE, lockSlot } from './verrou.js';
@@ -12,8 +13,12 @@ import { reportError, setSaveHook } from './barriere.js';
 let current = null;
 
 // Personnage de l'emplacement donné (à défaut, celui choisi à l'accueil).
+// Chargement : l'ancienne sauvegarde est mise à la dernière version (shared/migrations.js) ; ce qu'il faut en dire
+// au joueur attend que la Zone l'accueille (notesDeMigration).
 export function loadSave(slot) {
-  return saves.loadChar(slot) ?? window.claude?.hot?.data?.char ?? null;
+  const char = saves.loadChar(slot) ?? window.claude?.hot?.data?.char ?? null;
+  if (char && typeof char === 'object') migrer(char);
+  return char;
 }
 
 // Conserve la partie si la page est rechargée par l'hôte de l'artefact.
@@ -100,7 +105,6 @@ export function createLocalNet(dispatch, opts = {}) {
       id ??= saves.create(); // personnage repris de l'hôte de l'artefact, sans emplacement
       // Un seul onglet par personnage : sinon les deux parties s'écraseraient l'une l'autre.
       if (!(await lockSlot(id))) return fail(LOCKED_MESSAGE);
-      char.resources = { ...maxResources(char), ...(char.resources ?? {}) };
     }
     slot = id;
     makeZone(msg.t === 'create' ? null : saves.loadWorld(slot));

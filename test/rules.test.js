@@ -111,12 +111,12 @@ test('villageois : deux journées, rentrés la nuit, gardes à la torche', () =>
   assert.ok(msgs.some((m) => m.t === 'bark' && m.id.startsWith('v_')), 'les villageois parlent');
 });
 
-test('zone : combat, mort lourde et dépouille', () => {
+test('zone : combat, mort et dépouille (la cendre y reste)', () => {
   const w = buildWorld();
   const msgs = [];
   const zone = new Zone('t', w, { onSave: () => {} });
   const c = buildCharacter(input);
-  c.gold = 42;
+  c.cendre = 42;
   const p = zone.addPlayer(c, (m) => msgs.push(m));
   p.stats.hpMax = 999; c.hp = 999; // isole le test du hasard des morsures
   const wolf = [...zone.monsters.values()].find((m) => m.type === 'loup');
@@ -124,14 +124,15 @@ test('zone : combat, mort lourde et dépouille', () => {
   zone.handle(p, { t: 'target', id: wolf.id });
   for (let i = 0; i < 200 && !wolf.dead; i++) zone.tick(0.1);
   assert.ok(wolf.dead, 'le loup devrait mourir');
-  assert.ok(c.xp > 0);
+  assert.ok(c.cendre >= 42 + 50, 'la cendre du loup');
+  const porte = c.cendre;
   zone.damagePlayer(p, 999);
   assert.ok(p.dead);
-  assert.equal(c.gold, 0);
+  assert.equal(c.cendre, 0);
   const corpse = [...zone.loot.values()].find((l) => l.owner === 'Aldric');
   assert.equal(corpse.cls, 'guerrier', 'la dépouille garde la classe (planche couchée côté client)');
   assert.ok([...zone.loot.values()].some((l) => l.monster === 'loup'), 'le loup laisse sa dépouille');
-  assert.equal(corpse.gold, 42);
+  assert.equal(corpse.cendre, porte);
   assert.equal(corpse.owner, 'Aldric');
 });
 

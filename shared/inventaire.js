@@ -15,7 +15,6 @@ import { ITEMS } from './rules.js';
 
 export const SAC_L = 10;               // largeur de la grille, en cases
 export const SAC_H = 6;                // hauteur
-export const PIECES_PAR_LIVRE = 50;    // l'or pèse : 50 pièces par livre (SRD 5.2.1)
 export const LIVRES_PAR_FORCE = 15;    // capacité de charge : Force × 15 lb
 
 // Gabarit de chaque objet : w × h cases, poids en livres (lb), pile maximale, besace (hors grille, sans poids).
@@ -288,7 +287,7 @@ export const besace = (char) => Object.fromEntries(Object.entries(char?.inventor
 // ------------------------------------------------------------------ poids et encombrement (SRD 5.2.1)
 // Capacité de charge : Force × 15 lb. Au-delà du tiers, encombré ; au-delà des deux tiers, lourdement encombré
 // (règle d'encombrement détaillée : −10 puis −20 pieds sur 30, et désavantage aux attaques physiques). Au-delà de la
-// capacité (une récompense de quête, de l'or), surchargé : on avance à peine. L'équipement porté compte aussi.
+// capacité (une récompense de quête), surchargé : on avance à peine. L'équipement porté compte aussi.
 export const ENCOMBREMENT = {
   leger: { nom: 'Léger', vitesse: 1, desavantage: false },
   encombre: { nom: 'Encombré', vitesse: 2 / 3, desavantage: false },
@@ -298,7 +297,6 @@ export const ENCOMBREMENT = {
 
 export const capacite = (char) => (Number.isFinite(char?.scores?.for) ? char.scores.for : 10) * LIVRES_PAR_FORCE;
 export const poidsObjet = (id) => (enBesace(id) ? 0 : gabarit(id).lb);
-export const poidsOr = (gold) => Math.max(0, gold ?? 0) / PIECES_PAR_LIVRE;
 
 // Poids de l'équipement porté (char.equipment : { emplacement: { id } }).
 export function poidsPorte(char) {
@@ -307,8 +305,9 @@ export function poidsPorte(char) {
   return Object.values(eq).reduce((s, e) => s + (e && Object.hasOwn(ITEMS, e.id) ? poidsObjet(e.id) : 0), 0);
 }
 
+// La cendre, monnaie unique (shared/cendre.js), ne pèse rien : seuls les objets du sac et l'équipement porté comptent.
 export function poids(char) {
-  let lb = poidsOr(char?.gold);
+  let lb = 0;
   for (const [id, n] of Object.entries(char?.inventory ?? {})) if (n > 0) lb += n * poidsObjet(id);
   lb += poidsPorte(char);
   return Math.round(lb * 100) / 100;
@@ -336,9 +335,6 @@ export function combienTient(char, id, n, at = null) {
   const parPoids = lb > 0 ? Math.floor((resteAPorter(char) + 1e-9) / lb) : n;
   return Math.max(0, Math.min(n, parPoids, placePour(char, id, n, at)));
 }
-
-// Pièces d'or encore portables.
-export const orTient = (char) => Math.floor((resteAPorter(char) + 1e-9) * PIECES_PAR_LIVRE);
 
 // Pourquoi on ne peut pas prendre cet objet (null s'il tient).
 export function refusAjout(char, id, n = 1, at = null) {

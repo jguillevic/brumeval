@@ -208,7 +208,7 @@ function showGuestPanel() {
   $('#party').replaceChildren(el('div', { className: 'party-page' },
     el('div', { className: 'party-head' }, el('b', { textContent: `Partie de ${online.hello.host}` }), fermerPartie()),
     el('div', { className: 'orn-rule', ariaHidden: 'true' }),
-    el('p', { className: 'party-hint', textContent: 'Votre personnage est enregistré dans ce navigateur, avec l\'expérience, l\'or et les objets gagnés ici.' }),
+    el('p', { className: 'party-hint', textContent: 'Votre personnage est enregistré dans ce navigateur, avec la cendre et les objets gagnés ici.' }),
     leave));
 }
 

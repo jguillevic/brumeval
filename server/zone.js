@@ -4,7 +4,7 @@ import { findPath, nearestWalkable } from './pathfinding.js';
 import { MONSTERS } from '../shared/monsters.js';
 import {
   ABILITY_DEFS, ACTION_COOLDOWN, BACKGROUNDS, CLASSES, CONDITIONS, CONDITION_ORDER, CONE_HALF_ANGLE, DEATH, ITEMS, REST_AMBUSH, SPECIES, USABLES,
-  cantripDice, d20, deriveStats, hpMaxFor, levelForXp, maxResources, mod, resistsCondition, roll, shotWeapon, tirEnMain, weaponStats, XP_TABLE,
+  MAX_LEVEL, cantripDice, d20, deriveStats, hpMaxFor, maxResources, mod, resistsCondition, roll, shotWeapon, tirEnMain, weaponStats,
 } from '../shared/rules.js';
 import { EMPLACEMENTS, emplacementPour, equiper, genre, oter, phraseEquipement, reprendre } from '../shared/equipement.js';
 import { accorder, leNom } from '../shared/grammaire.js';
@@ -15,7 +15,9 @@ import { NpcSystem } from './npcs.js';
 import { QuestSystem } from './quests.js';
 import { REP_MAX, REP_MIN, SHOPS, SHOP_MIN_REP, SHOP_REACH, buyPrice, reputationLabel, reputationOf, restock, sellPrice, sellRefusal } from '../shared/commerce.js';
 import { COMMUNION, COMMUNION_MAX, FAST_PER_DAY, STAGES, communionStage } from '../shared/communion.js';
-import { ajouter, combienTient, deplacer, encombrement, enBesace, orTient, ranger, refusAjout, retirer, trier } from '../shared/inventaire.js';
+import { ajouter, combienTient, deplacer, encombrement, enBesace, ranger, refusAjout, retirer, trier } from '../shared/inventaire.js';
+import { cendreDuMonstre, cendres, coutNiveau, partDeCendre } from '../shared/cendre.js';
+import { migrer, notesDeMigration } from '../shared/migrations.js';
 import { Weather } from './weather.js';
 import { DAY, DAYS_PER_SEASON, DISABLED_WEATHERS, SEASONS, WEATHERS, calendarAt, ordinal } from '../shared/calendar.js';
 import { OUTSIDE, buildingAt } from '../shared/map.js';
@@ -120,6 +122,7 @@ export class Zone {
       target: null, path: [], cooldown: 0, wanderIn: this.rng() * 5, repathIn: 0,
       prone: 0, sapped: false, paralyzedTarget: null, dead: false, respawnAt: 0,
       fortitudeUsed: false, etats: {}, fled: false, lure: null, dreaded: new Set(),
+      foes: new Set(), // joueurs qui l'ont combattu (frappé ou été frappés) : ils se partagent sa cendre
     };
     this.monsters.set(m.id, m);
     return m;
@@ -130,8 +133,12 @@ export class Zone {
     // Position sauvegardée, si elle date de la carte actuelle (sinon retour au temple).
     const pos = char.pos && (char.pos.v ?? 1) === (this.world.version ?? 1) && this.pworld.walkable(Math.floor(char.pos.x), Math.floor(char.pos.y))
       ? char.pos : { ...this.world.respawn };
-    // Équipement porté (shared/equipement.js) : un personnage d'avant le mannequin reçoit le kit de sa classe, à l'identique.
-    // Une ancienne sauvegarde qui portait l'épée, le bouclier et l'arc : l'arc retourne au sac (dit plus bas).
+    // Anciennes sauvegardes (shared/migrations.js) : ressources, équipement porté, or et expérience devenus cendre.
+    // Sans effet sur un personnage déjà à jour (déjà migré au chargement ou à l'import). Puis l'équipement est remis
+    // en ordre : ce qui ne peut plus être porté (objet disparu de cette version, par exemple) retourne au sac.
+    migrer(char);
+    const notes = notesDeMigration(char);
+    char.cendre = Number.isInteger(char.cendre) && char.cendre >= 0 ? char.cendre : 0;
     const rendus = reprendre(char);
     const p = {
       id: `p${nextId++}`, kind: 'player', char, send,
@@ -148,6 +155,7 @@ export class Zone {
       this.sendSelf(p);
       this.log(p, `Bienvenue à ${this.world.name}, ${char.name}. Les cendres du Glas tombent encore sur le village.`, 'system');
     }
+    for (const n of notes) this.log(p, n, 'warn');
     if (rendus.length) this.log(p, `Vous ne pouvez pas tout tenir à la fois : ${rendus.map((id) => leNom(id)).join(', ')} ${rendus.length > 1 ? 'retournent' : 'retourne'} dans votre sac.`, 'warn');
     this.broadcastChat(null, `${char.name} entre dans Cendrefort. Registre des vivants : ${VIVANTS + this.players.size}.`);
     return p;
@@ -202,23 +210,23 @@ export class Zone {
     if (this.handlePause(p, msg)) return;
     if (p.dead) return;
     // Dialogue obligatoire : il faut répondre avant de faire quoi que ce soit d'autre.
-    if (p.dlgLock && ['move', 'dir', 'target', 'read', 'pickup', 'door', 'ability', 'rest', 'useItem'].includes(msg.t)) {
+    if (p.dlgLock && ['move', 'dir', 'target', 'read', 'pickup', 'door', 'ability', 'rest', 'consacrer', 'useItem'].includes(msg.t)) {
       if (msg.t !== 'dir') p.send({ t: 'dlgLocked' });
       return;
     }
     // Réveil : couché dans le linceul, le premier ordre le relève ; il ne bouge pas tant qu'il se relève.
-    if ((p.lying || p.rising) && ['move', 'dir', 'target', 'talk', 'read', 'pickup', 'door', 'ability', 'rest', 'useItem'].includes(msg.t)) {
+    if ((p.lying || p.rising) && ['move', 'dir', 'target', 'talk', 'read', 'pickup', 'door', 'ability', 'rest', 'consacrer', 'useItem'].includes(msg.t)) {
       if (msg.t === 'talk' && msg.topic && !p.lying) { /* répondre à Aldegonde pendant qu'on se relève */ } else {
         if (p.lying) this.rise(p);
         return;
       }
     }
     // Étourdi : on ne fait rien. Effrayé : on fuit, sans frapper ni lancer de sort.
-    if (p.etats.etourdi && ['move', 'dir', 'target', 'pickup', 'door', 'ability', 'rest', 'useItem'].includes(msg.t)) {
+    if (p.etats.etourdi && ['move', 'dir', 'target', 'pickup', 'door', 'ability', 'rest', 'consacrer', 'useItem'].includes(msg.t)) {
       if (msg.t !== 'dir') this.log(p, 'Vous êtes étourdi{e}.', 'warn');
       return;
     }
-    if (p.etats.peur && ['target', 'rest'].includes(msg.t)) return this.log(p, 'La peur vous tient : vous ne pensez qu’à fuir.', 'warn');
+    if (p.etats.peur && ['target', 'rest', 'consacrer'].includes(msg.t)) return this.log(p, 'La peur vous tient : vous ne pensez qu’à fuir.', 'warn');
     // Voyage depuis la carte : tout autre ordre de marche ou d'action l'interrompt (le fanion et le repère s'effacent).
     if (p.voyage && ['move', 'dir', 'target', 'talk', 'read', 'pickup', 'door'].includes(msg.t) && !(msg.t === 'move' && msg.voyage)
       && !(msg.t === 'dir' && !Number(msg.x) && !Number(msg.y))) this.finVoyage(p, 'annule');
@@ -335,6 +343,7 @@ export class Zone {
       }
       case 'useItem': this.useItem(p, String(msg.item)); break;
       case 'rest': this.longRest(p); break;
+      case 'consacrer': this.consacrer(p); break;
       case 'levelUp': this.levelUp(p, msg); break;
       case 'chat': {
         const text = String(msg.text ?? '').slice(0, 200).trim();
@@ -519,7 +528,7 @@ export class Zone {
     if (p.dead) return;
     if (p.paralyzed > 0 || p.etats.etourdi) return;
 
-    // Encombrement (shared/inventaire.js) : le poids du sac et de l'or ralentit, quel que soit le déplacement.
+    // Encombrement (shared/inventaire.js) : le poids du sac et de l'équipement ralentit, quel que soit le déplacement.
     const slow = (p.prone > 0 ? 0.3 : 1) * (buildingAt(p.x, p.y) ? 1 : this.weather.effects.speed) * encombrement(p.char).vitesse;
     if (p.etats.peur) { // effrayé : on tourne le dos à ce qui fait peur, quoi qu'on ait demandé
       const from = this.monsters.get(p.etats.peur.src);
@@ -947,6 +956,7 @@ export class Zone {
     if (rope) dmg = Math.max(dmg, m.hp);
     m.hp -= dmg;
     const src = p ?? m;
+    if (p?.kind === 'player') m.foes?.add(p.id); // il l'a combattu : il aura sa part de cendre
     if (p && !m.target) m.target = p.id;
     if (p) { m.provokedAt = this.time; m.provoker = p.id; } // frappée : une créature qui rentrait peut faire face (tickMonster)
     if (p && m.def.pack) this.callPack(m, p);
@@ -972,27 +982,29 @@ export class Zone {
     if (m.ambush) this.monsters.delete(m.id); // venus d'ailleurs pour l'embuscade : ils ne reviennent pas
     // Sans auteur (un saignement dont l'auteur est parti), on prend le joueur le plus proche.
     killer ??= [...this.players.values()].filter((p) => !p.dead).sort((a, b) => dist(a, m) - dist(b, m))[0] ?? m;
-    // Expérience partagée entre les joueurs proches (les groupes viendront ensuite).
     if (killer.kind === 'player') this.log(killer, `${m.def.name} s'effondre.`, 'good');
     if (killer.kind === 'player') this.autoPause(killer, 'kill', m.def.name);
-    const near = [...this.players.values()].filter((p) => !p.dead && dist(p, m) < 15);
-    const share = Math.max(1, Math.floor(m.def.xp / Math.max(1, near.length)));
-    for (const p of near) this.gainXp(p, share);
+    // Cendre partagée à parts égales entre ceux qui l'ont combattu et sont encore debout (shared/cendre.js).
+    const near = [...(m.foes ?? [])].map((id) => this.players.get(id)).filter((p) => p && !p.dead);
+    if (killer.kind === 'player' && !killer.dead && !near.includes(killer)) near.push(killer);
+    m.foes?.clear();
+    const share = partDeCendre(cendreDuMonstre(m.def, this.rng), near.length);
+    for (const p of near) this.gainCendre(p, share);
     this.quests.onKill(near, m.type);
-    // Butin. Un objet de quête ([objet, chance, { quest, step }]) ne tombe que si un joueur proche en a besoin.
-    const gold = m.def.gold[1] ? m.def.gold[0] + Math.floor(this.rng() * (m.def.gold[1] - m.def.gold[0] + 1)) : 0;
+    // Butin. Un objet de quête ([objet, chance, { quest, step }]) ne tombe que si un de ses combattants en a besoin.
     const items = {};
     for (const [item, chance, rule] of m.def.drops) {
       if (rule && (!this.quests.wanted(near, rule) || near.some((p) => p.char.inventory[item]))) continue;
       if (this.rng() < chance) items[item] = (items[item] ?? 0) + 1;
     }
     // Dépouille du monstre, toujours laissée sur place (vide, elle n'est qu'un décor) ; on la fouille par la fenêtre de transfert.
-    this.dropLoot(m.x, m.y, gold, items, `Dépouille : ${m.def.name}`, null, DEATH.corpseLifetime, { monster: m.type });
+    this.dropLoot(m.x, m.y, 0, items, `Dépouille : ${m.def.name}`, null, DEATH.corpseLifetime, { monster: m.type });
   }
 
   monsterAttack(m, p) {
     const def = m.def;
     m.cooldown = ACTION_COOLDOWN;
+    m.foes?.add(p.id);
     this.enterCombat(p);
     const dis = m.sapped; m.sapped = false;
     const res = this.attackRoll(def.attack.bonus, p.stats.ac, { adv: p.prone > 0 || p.paralyzed > 0 || !!p.etats.etourdi, dis });
@@ -1030,7 +1042,8 @@ export class Zone {
     this.sendSelf(p);
   }
 
-  // Mort lourde : l'or et le sac tombent dans une dépouille, perte d'XP, retour à l'église.
+  // Mort (docs/PILIERS.md) : la cendre non dépensée et le sac tombent dans une dépouille ; la cendre d'une dépouille
+  // précédente, pas encore reprise, est perdue. Retour à la Veille, qui coûte de la Communion.
   killPlayer(p) {
     const c = p.char;
     p.dead = true; c.hp = 0; p.path = []; p.target = null; p.dir = null; p.etats = {};
@@ -1038,7 +1051,7 @@ export class Zone {
     // Les objets de quête (ITEMS[id].quest) et la besace restent sur le défunt : on ne perd pas l'histoire en mourant.
     const keep = (id) => !!ITEMS[id]?.quest || enBesace(id);
     const items = DEATH.dropInventory ? Object.fromEntries(Object.entries(c.inventory).filter(([id]) => !keep(id))) : {};
-    const gold = DEATH.dropGold ? c.gold : 0;
+    const cendre = DEATH.dropCendre ? c.cendre : 0;
     if (DEATH.dropInventory) c.inventory = Object.fromEntries(Object.entries(c.inventory).filter(([id]) => keep(id)));
     // L'équipement porté reste sur le défunt (DEATH.dropEquipment = false) ; réglé autrement, il rejoint la dépouille.
     if (DEATH.dropEquipment) {
@@ -1046,13 +1059,18 @@ export class Zone {
       c.equipment = {};
       p.stats = deriveStats(c);
     }
-    if (DEATH.dropGold) c.gold = 0;
+    if (DEATH.dropCendre) c.cendre = 0;
+    // Mourir avant d'avoir repris sa cendre la perd : celle des dépouilles précédentes se disperse.
+    let perdue = 0;
+    for (const l of this.loot.values()) {
+      if (l.owner !== c.name || !l.corpse || !l.cendre) continue;
+      perdue += l.cendre; l.cendre = 0;
+      this.refreshContainer(l, this.lootEmpty(l));
+    }
     // Dépouille du joueur, toujours laissée (comme celle d'un monstre) : vide, ce n'est qu'un décor.
-    this.dropLoot(p.x, p.y, gold, items, `Dépouille de ${c.name}`, c.name, DEATH.corpseLifetime, { cls: c.cls });
-    const floor = XP_TABLE[c.level - 1];
-    const lost = Math.floor((c.xp - floor) * DEATH.xpLossRatio);
-    c.xp -= lost;
-    this.log(p, `Vous êtes mort{e}. Votre or et votre sac gisent à l'endroit de votre chute${lost ? `, et vous perdez ${lost} XP` : ''}.`, 'bad');
+    this.dropLoot(p.x, p.y, cendre, items, `Dépouille de ${c.name}`, c.name, DEATH.corpseLifetime, { cls: c.cls });
+    this.log(p, `Vous êtes mort{e}. ${cendre ? `Vos ${cendres(cendre)} et votre sac gisent` : 'Votre sac gît'} à l'endroit de votre chute : allez les reprendre avant de mourir encore.`, 'bad');
+    if (perdue) this.log(p, `La cendre que vous n'aviez pas reprise s'est dispersée : ${cendres(perdue)} perdues pour de bon.`, 'bad');
     this.broadcastChat(null, `☠ ${c.name} a péri (${regionName(p.x, p.y)}).`);
     for (const m of this.monsters.values()) if (m.target === p.id) m.target = null;
     this.after(4, () => {
@@ -1062,26 +1080,45 @@ export class Zone {
       c.hp = Math.max(1, Math.floor(p.stats.hpMax * DEATH.respawnHpRatio));
       p.prone = 0; p.paralyzed = 0;
       this.log(p, 'Vous rouvrez les yeux sur les dalles froides de l\'église de Cendrefort.', 'system');
+      // Revenir coûte : on remonte par la flamme, et l'on en garde le goût (shared/communion.js).
+      this.log(p, 'Vous avez de la cendre plein la bouche. Personne ne vous a pleuré assez fort, cette fois.', 'story');
+      this.addCommunion(p, COMMUNION.mort);
       this.sendSelf(p);
       this.persist(p);
     });
     this.persist(p);
   }
 
-  gainXp(p, amount) {
+  // Cendre gagnée (monstre, quête) : elle s'accumule, et ne fait monter de niveau qu'une fois consacrée à la Veille.
+  gainCendre(p, amount) {
+    if (!(amount > 0)) return;
     const c = p.char;
-    const before = c.level;
-    c.xp += amount;
-    c.level = levelForXp(c.xp);
-    this.log(p, `+${amount} XP`, 'xp');
-    if (c.level > before) {
-      p.stats = deriveStats(c);
-      c.hp = p.stats.hpMax;
-      c.resources = { ...maxResources(c), relentless: c.resources.relentless, inspiration: c.resources.inspiration };
-      this.log(p, `Niveau ${c.level} atteint ! PV max : ${p.stats.hpMax}. Touchez l’étoile du portrait pour vos choix.`, 'level');
-      this.broadcastChat(null, `${c.name} atteint le niveau ${c.level}.`);
-      this.persist(p);
-    }
+    const cout = coutNiveau(c.level);
+    const avant = c.cendre;
+    c.cendre += amount;
+    this.log(p, `+${cendres(amount)}`, 'xp');
+    if (cout && avant < cout && c.cendre >= cout) this.log(p, `Vous portez assez de cendre pour le niveau ${c.level + 1} : consacrez-la sous la flamme de la Veille.`, 'level');
+    this.sendSelf(p);
+  }
+
+  // « Consacrer la cendre » à l'autel de la Veille : le prix d'un niveau (table d'XP du SRD), puis la montée habituelle
+  // (PV, ressources, choix en attente dans la fenêtre de niveau : shared/niveaux.js).
+  consacrer(p) {
+    const c = p.char;
+    if (dist(p, this.world.temple) > 4) return this.log(p, 'La cendre se consacre à l\'autel de la Veille, dans l\'église de Cendrefort.', 'warn');
+    if (p.inCombatFor > 0) return this.log(p, 'Pas en plein combat.', 'warn');
+    const cout = coutNiveau(c.level);
+    if (!cout || c.level >= MAX_LEVEL) return this.log(p, 'La flamme ne prend plus rien : vous êtes au plus haut niveau.', 'warn');
+    if (c.cendre < cout) return this.log(p, `Il vous faut ${cendres(cout)} pour le niveau ${c.level + 1} (vous en avez ${c.cendre}).`, 'warn');
+    c.cendre -= cout;
+    c.level += 1;
+    p.stats = deriveStats(c);
+    c.hp = p.stats.hpMax;
+    c.resources = { ...maxResources(c), relentless: c.resources.relentless, inspiration: c.resources.inspiration };
+    this.log(p, `Vous versez ${cendres(cout)} dans la flamme. Elle se couche, puis se redresse plus haute.`, 'story');
+    this.log(p, `Niveau ${c.level} atteint ! PV max : ${p.stats.hpMax}. Touchez l’étoile du portrait pour vos choix.`, 'level');
+    this.broadcastChat(null, `${c.name} atteint le niveau ${c.level}.`);
+    this.persist(p);
     this.sendSelf(p);
   }
 
@@ -1439,8 +1476,8 @@ export class Zone {
 
   // ---------------------------------------------------------------- butin
   // Dépouille (d'un joueur : owner ; d'un monstre : opts.monster). Ce qu'elle contient se transfère objet par objet.
-  dropLoot(x, y, gold, items, label, owner, lifetime, opts = {}) {
-    const l = { id: `l${nextId++}`, x, y, gold, items, label, owner, ownerUntil: this.time + DEATH.ownerOnlySeconds, expiresAt: this.time + lifetime, corpse: opts.corpse ?? true, monster: opts.monster ?? null, cls: opts.cls ?? null };
+  dropLoot(x, y, cendre, items, label, owner, lifetime, opts = {}) {
+    const l = { id: `l${nextId++}`, x, y, cendre, items, label, owner, ownerUntil: this.time + DEATH.ownerOnlySeconds, expiresAt: this.time + lifetime, corpse: opts.corpse ?? true, monster: opts.monster ?? null, cls: opts.cls ?? null };
     this.loot.set(l.id, l);
     return l;
   }
@@ -1477,7 +1514,7 @@ export class Zone {
     if (p.openShop) this.sendShop(p, p.openShop);
   }
 
-  lootEmpty(l) { return !l.gold && !Object.values(l.items).some((n) => n > 0); }
+  lootEmpty(l) { return !l.cendre && !Object.values(l.items).some((n) => n > 0); }
 
   // Ouvre la fenêtre de transfert (dépouille d'un côté, sac de l'autre) une fois arrivé à côté.
   openLoot(p, l) {
@@ -1491,7 +1528,7 @@ export class Zone {
 
   sendContainer(p, l) {
     if (!l) { p.send({ t: 'container', id: p.openLoot, closed: true }); p.openLoot = null; return; }
-    p.send({ t: 'container', id: l.id, label: l.label, gold: l.gold, items: Object.fromEntries(Object.entries(l.items).filter(([, n]) => n > 0)) });
+    p.send({ t: 'container', id: l.id, label: l.label, cendre: l.cendre, items: Object.fromEntries(Object.entries(l.items).filter(([, n]) => n > 0)) });
   }
 
   // Ferme la fenêtre de ceux qui fouillent cette dépouille, ou la met à jour.
@@ -1500,7 +1537,7 @@ export class Zone {
   }
 
   // Transfert d'inventaire : de la dépouille vers le sac (prendre) ou du sac vers la dépouille (déposer).
-  // item : un identifiant d'objet (toute la pile), 'or' ou 'tout' (prendre seulement).
+  // item : un identifiant d'objet (toute la pile), 'cendre' ou 'tout' (prendre seulement).
   transfer(p, msg, take) {
     const l = this.loot.get(msg.id);
     if (!l || p.openLoot !== l.id) return;
@@ -1511,13 +1548,11 @@ export class Zone {
       // Le sac en grille et le poids décident : on prend ce qui tient, le reste demeure dans la dépouille.
       // at : la case visée en glissant l'objet vers le sac (sinon, la première place libre).
       const at = item !== 'tout' ? cellOf(msg.at) : null;
-      const ids = item === 'tout' ? ['or', ...Object.keys(l.items).sort((a, b) => enBesace(b) - enBesace(a))] : [item];
+      const ids = item === 'tout' ? ['cendre', ...Object.keys(l.items).sort((a, b) => enBesace(b) - enBesace(a))] : [item];
       for (const id of ids) {
-        if (id === 'or') {
-          if (!l.gold) continue;
-          const k = Math.min(l.gold, orTient(c));
-          if (k < l.gold) refus.push(k ? `vous n’emportez que ${k} po sur ${l.gold} : l’or pèse (50 pièces par livre).` : 'trop lourd pour emporter cet or (50 pièces par livre).');
-          if (k) { c.gold += k; l.gold -= k; moved.push(`${k} po`); }
+        if (id === 'cendre') { // la cendre ne pèse rien : on la reprend toujours en entier
+          if (!l.cendre) continue;
+          c.cendre += l.cendre; moved.push(cendres(l.cendre)); l.cendre = 0;
           continue;
         }
         const n = l.items[id] ?? 0;
@@ -1655,7 +1690,7 @@ export class Zone {
     p.send({ t: 'shop', id: key, name: SHOPS[key].name, npc: `n_${SHOPS[key].npc}`, stock, sell, rep, repLabel: reputationLabel(rep).name });
   }
 
-  // Achat ou vente d'une unité, tout vérifié ici : boutique ouverte, distance, horaires, stock, or.
+  // Achat ou vente d'une unité, tout vérifié ici : boutique ouverte, distance, horaires, stock, cendre.
   trade(p, msg, buy) {
     const key = String(msg.shop ?? '');
     if (p.openShop !== key) return;
@@ -1668,15 +1703,15 @@ export class Zone {
       if (!((stock[item] ?? 0) > 0)) return this.log(p, `${name} : plus en stock.`, 'warn');
       const price = buyPrice(item, rep);
       if (price == null) return;
-      if (c.gold < price) return this.log(p, `${name} : il vous faut ${price} po (vous en avez ${c.gold}).`, 'warn');
-      // Le sac doit pouvoir le recevoir (place dans la grille, poids) ; l'or payé allège d'autant.
+      if (c.cendre < price) return this.log(p, `${name} : il vous faut ${cendres(price)} (vous en avez ${c.cendre}).`, 'warn');
+      // Le sac doit pouvoir le recevoir (place dans la grille, poids).
       const at = cellOf(msg.at);
-      c.gold -= price;
       const no = refusAjout(c, item, 1, at);
-      if (no) { c.gold += price; return this.log(p, no, 'warn'); }
+      if (no) return this.log(p, no, 'warn');
+      c.cendre -= price;
       stock[item] -= 1;
       ajouter(c, item, 1, at);
-      this.log(p, `Vous achetez : ${name} (−${price} po).`, 'loot');
+      this.log(p, `Vous achetez : ${name} (−${cendres(price)}).`, 'loot');
     } else {
       if (!((c.inventory[item] ?? 0) > 0)) return;
       const no = sellRefusal(key, item);
@@ -1684,8 +1719,8 @@ export class Zone {
       const price = sellPrice(item, rep);
       retirer(c, item, 1, Number.isInteger(msg.i) ? msg.i : -1);
       stock[item] = (stock[item] ?? 0) + 1; // ce qu'on lui vend, il le revend
-      c.gold += price;
-      this.log(p, `Vous vendez : ${name} (+${price} po).`, 'loot');
+      c.cendre += price;
+      this.log(p, `Vous vendez : ${name} (+${cendres(price)}).`, 'loot');
     }
     this.sendSelf(p);
     this.sendShop(p, key);
@@ -1843,7 +1878,7 @@ export class Zone {
     }));
     const loot = [...this.loot.values()].map((l) => ({ area: areaOf(l),
       id: l.id, x: l.x, y: l.y, label: l.label, corpse: l.corpse, owner: l.owner, monster: l.monster, cls: l.cls, empty: this.lootEmpty(l),
-      summary: [l.gold ? `${l.gold} po` : null, ...Object.entries(l.items).map(([id, n]) => `${n > 1 ? `${n} × ` : ''}${ITEMS[id]?.name ?? id}`)].filter(Boolean).join(', '),
+      summary: [l.cendre ? cendres(l.cendre) : null, ...Object.entries(l.items).map(([id, n]) => `${n > 1 ? `${n} × ` : ''}${ITEMS[id]?.name ?? id}`)].filter(Boolean).join(', '),
     }));
     const npcs = this.npcs.snapshot();
     const c = this.calendar();

@@ -1,5 +1,6 @@
 // Montée de niveau façon Baldur's Gate, d'après le SRD 5.2.1 adapté : le niveau (et les PV, à la moyenne du dé de vie)
-// monte tout seul avec l'XP, mais chaque niveau gagné laisse un choix en attente que le joueur valide dans
+// s'achète en consacrant la cendre à la Veille (shared/cendre.js, server/zone.js consacrer), et chaque niveau gagné
+// laisse un choix en attente que le joueur valide dans
 // la fenêtre « Niveau N ». Le serveur fait autorité : il refuse tout choix illégal (server/zone.js, message « levelUp »).
 // Partagé entre le serveur, le client (fenêtre, fiche) et l'import d'un personnage (shared/online.js).
 //

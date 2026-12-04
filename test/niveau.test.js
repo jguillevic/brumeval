@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { XP_TABLE, buildCharacter, mod } from '../shared/rules.js';
 import { levelSummary, pendingCount, pendingLevel } from '../shared/niveaux.js';
+import { coutNiveau } from '../shared/cendre.js';
 import { buildWorld } from '../shared/map.js';
 import { validateImport } from '../shared/online.js';
 import { Zone } from '../server/zone.js';
@@ -19,12 +20,17 @@ const INPUTS = {
 const world = buildWorld();
 const seq = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 
+// xp : cendre consacrée à la Veille, autant de niveaux qu'elle en paie (la table d'XP du SRD : XP_TABLE[n] mène au niveau n + 1).
 function setup(cls = 'guerrier', xp = 0) {
   const zone = new Zone('t', world, { onSave: () => {}, rng: seq(3), startHour: 10 });
   const msgs = [];
   const char = buildCharacter(INPUTS[cls]);
   const p = zone.addPlayer(char, (m) => msgs.push(m));
-  if (xp) zone.gainXp(p, xp);
+  if (xp) {
+    p.x = zone.world.temple.x; p.y = zone.world.temple.y;
+    p.char.cendre = xp;
+    while (coutNiveau(p.char.level) && p.char.cendre >= coutNiveau(p.char.level)) zone.handle(p, { t: 'consacrer' });
+  }
   return { zone, msgs, p, c: p.char };
 }
 const refused = (msgs) => msgs.filter((m) => m.t === 'levelRefused');

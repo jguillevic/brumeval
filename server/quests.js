@@ -4,6 +4,7 @@ import { ITEMS } from '../shared/rules.js';
 import { LORE_ITEMS, fragmentOf } from '../shared/lore.js';
 import { QUESTS, TRIGGERS, firstStep, questHelpers } from '../shared/quests.js';
 import { COMMUNION } from '../shared/communion.js';
+import { cendres } from '../shared/cendre.js';
 
 const CHECK_EVERY = 0.5; // secondes entre deux vérifications des étapes et déclencheurs
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -18,7 +19,7 @@ export class QuestSystem {
   // Contexte des conditions : celui des PNJ (heure, météo, objets, drapeaux) + les quêtes.
   ctx(p) {
     const c = p.char;
-    return { ...this.zone.npcs.context(p), ...questHelpers(c), gold: c.gold };
+    return { ...this.zone.npcs.context(p), ...questHelpers(c), cendre: c.cendre };
   }
 
   tick(dt) {
@@ -55,7 +56,7 @@ export class QuestSystem {
     return false;
   }
 
-  // Un monstre est tombé : chaque joueur qui a participé (ceux qui reçoivent l'XP) compte une prise.
+  // Un monstre est tombé : chaque joueur qui l'a combattu (ceux qui se partagent sa cendre) compte une prise.
   onKill(players, type) {
     for (const p of players) {
       for (const [id, st] of Object.entries(p.char.quests ?? {})) {
@@ -117,10 +118,9 @@ export class QuestSystem {
     this.zone.log(p, `Quête accomplie : ${def.title}.`, 'quest');
     this.notify(p, id, 'done');
     const r = def.reward ?? {};
-    if (r.gold) this.apply(p, [{ gold: r.gold }]);
+    if (r.cendre) this.zone.gainCendre(p, r.cendre);
     if (r.reputation) this.zone.addReputation(p, r.reputation, def.title);
     if (r.items) for (const [it, n] of Object.entries(r.items)) this.apply(p, [{ give: it, n }]);
-    if (r.xp) this.zone.gainXp(p, r.xp); // gainXp envoie la fiche et sauvegarde au passage de niveau
     this.zone.persist(p);
   }
 
@@ -158,10 +158,12 @@ export class QuestSystem {
         c.inventory[e.take] -= n;
         if (c.inventory[e.take] <= 0) delete c.inventory[e.take];
         this.zone.log(p, `Vous donnez : ${n > 1 ? `${n} × ` : ''}${itemName(e.take)}.`, 'loot');
-      } else if (e.gold) {
-        c.gold = Math.max(0, c.gold + e.gold);
-        this.zone.log(p, e.gold > 0 ? `+${e.gold} po` : `−${-e.gold} po`, 'loot');
-      } else if (e.xp) this.zone.gainXp(p, e.xp);
+      } else if (e.cendre > 0) this.zone.gainCendre(p, e.cendre);
+      else if (e.cendre < 0) {
+        const n = Math.min(c.cendre, -e.cendre);
+        c.cendre -= n;
+        if (n) this.zone.log(p, `−${cendres(n)}`, 'loot');
+      }
       else if (e.flag) c.flags[e.flag] = true;
       else if (e.unflag) delete c.flags[e.unflag];
       else if (e.log) this.zone.log(p, e.log, 'story');
@@ -185,8 +187,8 @@ export class QuestSystem {
       } else if (e.communion) { // gorgée coupée de cendre : nombre, ou clé de shared/communion.js (COMMUNION)
         this.zone.addCommunion(p, typeof e.communion === 'number' ? e.communion : (COMMUNION[e.communion] ?? 0));
       } else if (e.rest) { // repos long ailleurs qu'à l'église ; cost : prix payé seulement si l'on dort vraiment
-        if (e.cost && c.gold < e.cost) this.zone.log(p, `Il faut ${e.cost} po.`, 'warn');
-        else if (this.zone.longRest(p, e.rest) && e.cost) { c.gold -= e.cost; this.zone.log(p, `−${e.cost} po`, 'loot'); }
+        if (e.cost && c.cendre < e.cost) this.zone.log(p, `Il vous faut ${cendres(e.cost)}.`, 'warn');
+        else if (this.zone.longRest(p, e.rest) && e.cost) { c.cendre -= e.cost; this.zone.log(p, `−${cendres(e.cost)}`, 'loot'); }
       }
       else if (e.note) { // fragment ajouté sans ouvrir de fenêtre (on est au milieu d'un dialogue)
         c.notes ??= [];

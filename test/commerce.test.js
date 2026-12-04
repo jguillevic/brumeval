@@ -49,26 +49,26 @@ test('le sujet « Vos marchandises » ouvre la fenêtre de commerce de Fennec, a
   assert.equal(s.sell.potion_soins.price, sellPrice('potion_soins', 10)); // ce que le joueur porte, avec son prix de rachat
 });
 
-test('acheter : l’or baisse, l’objet passe dans le sac, le stock diminue ; refus si l’or manque', () => {
+test('acheter : la cendre baisse, l’objet passe dans le sac, le stock diminue ; refus si la cendre manque', () => {
   const { zone, msgs, p } = setup();
   open(zone, p);
   const price = buyPrice('potion_soins', 10);
-  p.char.gold = price + 3;
+  p.char.cendre = price + 3;
   const before = p.char.inventory.potion_soins ?? 0;
   zone.handle(p, { t: 'buy', shop: 'fennec', item: 'potion_soins' });
-  assert.equal(p.char.gold, 3);
+  assert.equal(p.char.cendre, 3);
   assert.equal(p.char.inventory.potion_soins, before + 1);
   assert.equal(shops(msgs).at(-1).stock.potion_soins.n, SHOPS.fennec.stock.potion_soins - 1);
   // Plus assez d'or : rien ne bouge.
   zone.handle(p, { t: 'buy', shop: 'fennec', item: 'potion_soins' });
-  assert.equal(p.char.gold, 3);
+  assert.equal(p.char.cendre, 3);
   assert.equal(p.char.inventory.potion_soins, before + 1);
   assert.match(logs(msgs).at(-1), /il vous faut/);
   // Un objet qu'il n'a pas : refusé.
-  p.char.gold = 100;
+  p.char.cendre = 100;
   zone.handle(p, { t: 'buy', shop: 'fennec', item: 'clochette' });
   assert.equal(p.char.inventory.clochette, undefined);
-  assert.equal(p.char.gold, 100);
+  assert.equal(p.char.cendre, 100);
 });
 
 test('vendre : le butin se revend moins cher ; objets de quête et refus du marchand', () => {
@@ -77,11 +77,11 @@ test('vendre : le butin se revend moins cher ; objets de quête et refus du marc
   p.char.inventory.dent_loup = 2;
   p.char.inventory.tablier_aubin = 1;
   p.char.inventory.eclat_cloche = 1;
-  const gold = p.char.gold;
+  const gold0 = p.char.cendre;
   zone.handle(p, { t: 'sell', shop: 'fennec', item: 'dent_loup' });
   const price = sellPrice('dent_loup', 10);
   assert.ok(price < buyPrice('dent_loup', 10), 'rachat plus bas que la vente');
-  assert.equal(p.char.gold, gold + price);
+  assert.equal(p.char.cendre, gold0 + price);
   assert.equal(p.char.inventory.dent_loup, 1);
   assert.equal(shops(msgs).at(-1).stock.dent_loup.n, 1, 'le marchand le revend');
   // Objet de quête : jamais.
@@ -91,23 +91,23 @@ test('vendre : le butin se revend moins cher ; objets de quête et refus du marc
   // Fennec ne touche pas au bronze du Glas ; Garin, si.
   zone.handle(p, { t: 'sell', shop: 'fennec', item: 'eclat_cloche' });
   assert.equal(p.char.inventory.eclat_cloche, 1);
-  assert.equal(p.char.gold, gold + price);
+  assert.equal(p.char.cendre, gold0 + price);
 });
 
 test('trop loin, ou boutique fermée : refus, et la fenêtre se ferme', () => {
   const { zone, msgs, p, fennec } = setup();
   open(zone, p);
-  p.char.gold = 100;
+  p.char.cendre = 100;
   p.x = fennec.x - 8;
   zone.handle(p, { t: 'buy', shop: 'fennec', item: 'sel' });
-  assert.equal(p.char.gold, 100);
+  assert.equal(p.char.cendre, 100);
   assert.equal(p.char.inventory.sel, undefined);
   assert.equal(shops(msgs).at(-1).closed, true);
   assert.equal(p.openShop, null);
   // Sans passer par le dialogue, pas de commerce.
   p.x = fennec.x - 1;
   zone.handle(p, { t: 'buy', shop: 'fennec', item: 'sel' });
-  assert.equal(p.char.gold, 100);
+  assert.equal(p.char.cendre, 100);
   // La nuit, Fennec est à l'auberge : il ne commerce pas.
   const night = setup(23);
   const n = night.zone.npcs.npcs.get('fennec');
@@ -150,7 +150,7 @@ test('la réputation monte avec une quête accomplie, et baisse une seule fois e
 test('le stock se renouvelle un peu chaque jour de jeu', () => {
   const { zone, p } = setup();
   open(zone, p);
-  p.char.gold = 1000;
+  p.char.cendre = 1000;
   for (let i = 0; i < 5; i++) zone.handle(p, { t: 'buy', shop: 'fennec', item: 'potion_soins' });
   assert.equal(zone.shopStock('fennec').potion_soins, 0);
   zone.clock += DAY;
@@ -168,9 +168,9 @@ test('Garin à la forge rachète le bronze du Glas', () => {
   p.char.inventory.eclat_cloche = 1;
   zone.handle(p, { t: 'talk', id: 'n_garin', topic: 'commerce' });
   assert.equal(p.openShop, 'garin');
-  const gold = p.char.gold;
+  const gold0 = p.char.cendre;
   zone.handle(p, { t: 'sell', shop: 'garin', item: 'eclat_cloche' });
-  assert.equal(p.char.gold, gold + sellPrice('eclat_cloche', 10));
+  assert.equal(p.char.cendre, gold0 + sellPrice('eclat_cloche', 10));
   assert.equal(p.char.inventory.eclat_cloche, undefined);
 });
 

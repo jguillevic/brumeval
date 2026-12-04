@@ -7,7 +7,8 @@ import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { buildWorld } from '../shared/map.js';
-import { buildCharacter, validateCreation, maxResources } from '../shared/rules.js';
+import { buildCharacter, validateCreation } from '../shared/rules.js';
+import { migrer } from '../shared/migrations.js';
 import { openDb } from './db.js';
 import { Zone } from './zone.js';
 import { FloodGuard } from '../shared/online.js';
@@ -111,8 +112,8 @@ wss.on('connection', (ws) => {
         if (!char) return fail('Nom ou mot de passe incorrect.');
       }
       if (online.has(char.name.toLowerCase())) return fail('Ce personnage est déjà connecté.');
-      // Mise à niveau des sauvegardes anciennes (champs ajoutés plus tard).
-      char.resources = { ...maxResources(char), ...(char.resources ?? {}) };
+      // Mise à niveau des sauvegardes anciennes (shared/migrations.js) : jouée une fois, notée dans char.v.
+      migrer(char);
       online.add(char.name.toLowerCase());
       send({ t: 'welcome', world: { seed: 1337 } });
       player = zone.addPlayer(char, send);

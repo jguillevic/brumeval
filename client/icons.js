@@ -2,6 +2,8 @@
 const svg = (body) => `<svg viewBox="0 0 32 32" aria-hidden="true">${body}</svg>`;
 
 export const ICONS = {
+  // La cendre, monnaie unique : un petit tas gris, deux braises encore vives.
+  cendre: svg('<path d="M4 25c2-6 6-10 12-10s10 4 12 10z" fill="#4a4540"/><path d="M7 25c2-5 5-8 9-8s7 3 9 8z" fill="#7c766d"/><path d="M11 25c1.5-3.5 3-5 5-5s3.5 1.5 5 5z" fill="#a8a196"/><circle cx="13" cy="21.5" r="1.3" fill="#e0803a"/><circle cx="19.5" cy="22.5" r="1" fill="#f0b060"/><path d="M15 14c-1-2 0-4 1.5-5.5M18 13c.5-1.5 0-3-1-4" stroke="#8a847a" stroke-width="1" fill="none" stroke-linecap="round" opacity=".7"/>'),
   or: svg('<ellipse cx="16" cy="22" rx="10" ry="4" fill="#7a5a1e"/><ellipse cx="16" cy="19" rx="10" ry="4" fill="#c9a45c"/><ellipse cx="16" cy="15" rx="10" ry="4" fill="#7a5a1e"/><ellipse cx="16" cy="12" rx="10" ry="4" fill="#e3c27a"/><ellipse cx="16" cy="12" rx="5" ry="1.8" fill="none" stroke="#9a7a3a" stroke-width="1"/>'),
   potion_soins: svg('<rect x="13" y="3" width="6" height="5" rx="1" fill="#8a6a4a"/><path d="M12 8h8v4l5 7a7 7 0 0 1-6 10h-6a7 7 0 0 1-6-10l5-7z" fill="#3a2a2a" stroke="#d9d2c3" stroke-width="1.2"/><path d="M8.5 19h15a6 6 0 0 1-5 8.5h-5a6 6 0 0 1-5-8.5z" fill="#c0392b"/><circle cx="13" cy="21" r="1.4" fill="#f5b7a8"/>'),
   dent_loup: svg('<path d="M10 5c6 0 11 2 12 6-2 8-5 13-9 17-1-7-3-14-3-23z" fill="#e8e0c8" stroke="#8b8476" stroke-width="1.2"/><path d="M13 9c2 0 5 1 6 3" stroke="#b5ad98" stroke-width="1" fill="none"/>'),

@@ -2,11 +2,11 @@
 // et hôte complet relié à des invités par un faux canal en mémoire (sans réseau).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCharacter } from '../shared/rules.js';
+import { buildCharacter, levelForXp } from '../shared/rules.js';
 import { buildWorld } from '../shared/map.js';
 import { Zone } from '../server/zone.js';
 import {
-  CODE_ALPHABET, FloodGuard, MAX_CHAR_BYTES, MAX_GOLD, MAX_PLAYERS, MAX_XP, PROTOCOL, StateDecoder, StateEncoder, formatCode, generateCode,
+  CODE_ALPHABET, FloodGuard, MAX_CENDRE, MAX_CHAR_BYTES, MAX_PLAYERS, PROTOCOL, StateDecoder, StateEncoder, formatCode, generateCode,
   joinRefusal, keepLocal, nearbyState, normalizeCode, peerIdFor, setAside, validateImport,
 } from '../shared/online.js';
 import { JOIN_TIMEOUT, MAX_PENDING, OnlineHost } from '../client/online/host.js';
@@ -66,14 +66,22 @@ test('limite de 16 joueurs, hôte compris', () => {
   assert.match(joinRefusal(16), /complète/);
 });
 
+// Personnage d'avant la cendre (shared/migrations.js) : de l'or et de l'XP, ni cendre ni numéro de version.
+function ancien(c, xp, gold) {
+  const { cendre: _c, v: _v, ...reste } = c;
+  return { ...reste, level: levelForXp(xp), xp, gold };
+}
+
 test('import de personnage : progression gardée, valeurs impossibles refusées', () => {
-  const c = buildCharacter(base('Ysolde'));
-  Object.assign(c, { xp: 1000, gold: 57, inventory: { potion_soins: 3, objet_inconnu: 2 }, hp: 999, notes: ['inconnu'], flags: { reveil_fini: true, x: 'non' } });
+  const c = ancien(buildCharacter(base('Ysolde')), 1000, 57);
+  Object.assign(c, { inventory: { potion_soins: 3, objet_inconnu: 2 }, hp: 999, notes: ['inconnu'], flags: { reveil_fini: true, x: 'non' } });
   c.scores.for = 30; // triche grossière : les scores sont recalculés à partir de la création
   const v = validateImport(c);
   assert.ok(v.ok, v.errors.join());
   assert.equal(v.char.level, 3);
-  assert.equal(v.char.gold, 57);
+  assert.equal(v.char.cendre, (1000 - 900) + 57 * 10, 'XP au-delà du niveau 3 et or, convertis en cendre');
+  assert.equal(v.char.xp, undefined);
+  assert.equal(v.char.gold, undefined);
   assert.equal(v.char.scores.for, 17);
   assert.deepEqual(v.char.inventory, { potion_soins: 3 });
   assert.ok(v.char.hp < 999 && v.char.hp > 0);
@@ -85,6 +93,9 @@ test('import de personnage : progression gardée, valeurs impossibles refusées'
   assert.equal(validateImport(cheat).ok, false);
   assert.equal(validateImport({ ...buildCharacter(base('Ysolde')), gold: -5 }).ok, false);
   assert.equal(validateImport({ ...buildCharacter(base('Ysolde')), xp: '9999' }).ok, false);
+  assert.equal(validateImport({ ...buildCharacter(base('Ysolde')), cendre: -1 }).ok, false);
+  assert.equal(validateImport({ ...buildCharacter(base('Ysolde')), cendre: 'beaucoup' }).ok, false);
+  assert.equal(validateImport({ ...buildCharacter(base('Ysolde')), level: 21 }).ok, false);
   assert.equal(validateImport({ ...buildCharacter(base('Ysolde')), inventory: { potion_soins: 1e9 } }).ok, false);
   assert.equal(validateImport({ ...buildCharacter(base('Ysolde')), cls: 'dieu' }).ok, false);
   assert.equal(validateImport(null).ok, false);
@@ -123,19 +134,18 @@ test('hôte : un invité rejoint, joue, est sauvegardé chez lui à la déconnex
   assert.ok(g.conn.inbox.some((m) => m.t === 'welcome'));
   assert.equal(zone.players.size, 2);
   const guestPlayer = [...zone.players.values()].find((p) => p.char.name === 'Corbin');
-  // L'invité gagne de l'or et de l'XP, puis quitte.
-  guestPlayer.char.gold += 40;
-  zone.gainXp(guestPlayer, 120);
+  // L'invité gagne de la cendre, puis quitte.
+  const avant = guestPlayer.char.cendre;
+  zone.gainCendre(guestPlayer, 120);
   zone.tick(0.1);
   await flush();
   assert.ok(g.conn.inbox.some((m) => m.t === 'sd' && m.k === 1)); // première image complète
-  assert.ok(g.conn.inbox.some((m) => m.t === 'self' && m.char.xp === 120));
+  assert.ok(g.conn.inbox.some((m) => m.t === 'self' && m.char.cendre === avant + 120));
   g.conn.send(JSON.stringify({ t: 'leave' }));
   await flush(); await flush();
   assert.equal(zone.players.size, 1);
   const save = g.conn.inbox.filter((m) => m.t === 'save').at(-1);
-  assert.equal(save.char.gold, 50);
-  assert.equal(save.char.xp, 120);
+  assert.equal(save.char.cendre, avant + 120);
   assert.deepEqual(host.roster(), []);
   host.closeAll();
 });
@@ -228,26 +238,26 @@ test('reseau-1 : l\'invité ne perd jamais un objet que l\'hôte n\'a pas repris
   const aside = setAside(mine, v.char);
   assert.deepEqual(aside.items, { amulette_du_futur: 1, collier_du_futur: 1 });
   // Plus tard, l'hôte renvoie le personnage : une potion bue, de l'or gagné. Ce qui a été mis de côté revient.
-  const later = { ...v.char, gold: v.char.gold + 5, inventory: { ...v.char.inventory, potion_soins: 2 } };
+  const later = { ...v.char, cendre: v.char.cendre + 5, inventory: { ...v.char.inventory, potion_soins: 2 } };
   const stored = keepLocal(later, aside);
   assert.equal(stored.inventory.amulette_du_futur, 1);
   assert.equal(stored.inventory.collier_du_futur, 1);
   assert.equal(stored.inventory.potion_soins, 2); // ce qui a été consommé en jeu n'est pas rendu
-  assert.equal(stored.gold, later.gold);
+  assert.equal(stored.cendre, later.cendre);
   assert.deepEqual(stored.futurChamp, { a: 1 });
   assert.equal(later.inventory.amulette_du_futur, undefined); // la copie de l'hôte n'est pas modifiée
 });
 
-test('reseau-2 : liste blanche de champs, XP plafonnée, or et piles plausibles, quêtes et drapeaux vérifiés', () => {
+test('reseau-2 : liste blanche de champs, cendre plafonnée, piles plausibles, quêtes et drapeaux vérifiés', () => {
   const c = buildCharacter(base('Ysolde'));
   Object.assign(c, {
-    xp: MAX_XP * 2, isAdmin: true, reputation: 99,
+    level: 20, cendre: MAX_CENDRE * 2, isAdmin: true, reputation: 99,
     inventory: { tablier_aubin: 1, meche_cousue: 1, potion_soins: 4 },
     flags: { reveil_fini: true, invente: true }, repDone: { garin_vexe: true, faux: true },
   });
   const v = validateImport(c);
   assert.ok(v.ok, v.errors.join());
-  assert.equal(v.char.xp, MAX_XP);
+  assert.equal(v.char.cendre, MAX_CENDRE);
   assert.equal(v.char.level, 20);
   assert.equal(v.char.isAdmin, undefined);
   assert.equal(v.char.reputation, 20);
@@ -261,9 +271,12 @@ test('reseau-2 : liste blanche de champs, XP plafonnée, or et piles plausibles,
   assert.ok(vq.ok, vq.errors.join());
   assert.equal(vq.char.inventory.tablier_aubin, 1);
   assert.equal(validateImport({ ...q, inventory: { tablier_aubin: 2 } }).ok, false);
-  // Or et piles : bornes plausibles.
-  assert.equal(validateImport({ ...buildCharacter(base('Ysolde')), gold: 1_000_000 }).ok, false);
-  assert.ok(validateImport({ ...buildCharacter(base('Ysolde')), gold: MAX_GOLD }).ok);
+  // Ancienne sauvegarde : XP et or démesurés deviennent une cendre plafonnée, elle aussi.
+  const vieux = validateImport(ancien(buildCharacter(base('Ysolde')), 355000 * 2, 1_000_000));
+  assert.ok(vieux.ok, vieux.errors.join());
+  assert.equal(vieux.char.level, 20);
+  assert.equal(vieux.char.cendre, MAX_CENDRE);
+  // Piles : bornes plausibles.
   assert.equal(validateImport({ ...buildCharacter(base('Ysolde')), inventory: { potion_soins: 999 } }).ok, false);
   // Le portrait choisi suit le personnage.
   const port = buildCharacter(base('Ysolde'));
@@ -273,12 +286,13 @@ test('reseau-2 : liste blanche de champs, XP plafonnée, or et piles plausibles,
 test('reseau-2 : un personnage bien avancé passe l\'import sans rien perdre d\'importé', () => {
   const zone = new Zone('t', buildWorld());
   const p = zone.addPlayer(buildCharacter(base('Aldric')), () => {});
-  zone.gainXp(p, 3000);
+  zone.gainCendre(p, 3000);
+  p.char.level = 4;
   Object.assign(p.char, { reputation: 12, chapter: 'I', almsDay: 3, met: { aldegonde: true }, communion: 12 });
   const before = JSON.parse(JSON.stringify(p.char));
   const v = validateImport(before);
   assert.ok(v.ok, v.errors.join());
-  for (const k of ['xp', 'level', 'gold', 'inventory', 'reputation', 'chapter', 'almsDay', 'met', 'communion', 'portrait']) {
+  for (const k of ['v', 'cendre', 'level', 'inventory', 'reputation', 'chapter', 'almsDay', 'met', 'communion', 'portrait']) {
     assert.deepEqual(v.char[k], before[k], k);
   }
   assert.deepEqual(setAside(before, v.char).items, {});

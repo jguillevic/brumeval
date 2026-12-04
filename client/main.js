@@ -1,6 +1,6 @@
 import {
   ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, CONDITIONS, FEATS, ITEMS, MASTERIES, POINT_BUY_BUDGET, PORTRAITS,
-  SPECIES, WEAPONS, XP_TABLE, acFor, defaultPortrait, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, tirEnMain, validateCreation,
+  SPECIES, WEAPONS, acFor, defaultPortrait, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, tirEnMain, validateCreation,
 } from '../shared/rules.js';
 import { LORE_ITEMS, fragmentOf } from '../shared/lore.js';
 import { journalOf } from '../shared/quests.js';
@@ -17,7 +17,7 @@ import { iconeAction, urlAtlasActions } from './icones-actions.js';
 import { drawPortrait } from './ui-portrait.js';
 import { focusPosition, npcPortraitId, portraitChoices, portraitEntry, portraitFallback, portraitImg, portraitUrl } from './ui-portraits.js';
 import { sheetHtml } from './ui-sheet.js';
-import { createShopUi } from './ui-commerce.js';
+import { bourseHtml, createShopUi } from './ui-commerce.js';
 import { annoncerEquipement, reponseJournal, sonObjet } from './sons-objets.js';
 import { besaceHtml, gabaritTexte, grilleHtml, installBagDrag, jaugeHtml, mannequinHtml } from './ui-sac.js';
 import { emplacementPour, equipable, refusEchange } from '../shared/equipement.js';
@@ -43,6 +43,7 @@ import { boutonFermer, boutonFermerHtml } from './ui-fermer.js';
 import { createPanneaux } from './panneaux.js';
 import { doubleClicSouris, ordreDoubleClicSac } from './ui-double-clic.js';
 import { cleFocus, garderFocus, rendreFocus } from './ui-focus.js';
+import { cendres } from '../shared/cendre.js';
 
 const $ = (s) => document.querySelector(s);
 // Typographie française : espaces insécables avant « ; : ! ? » et à l'intérieur des guillemets.
@@ -559,7 +560,7 @@ net.handlers.state = (m) => {
   const periodName = { aube: 'aube', jour: 'jour', soir: 'crépuscule', nuit: 'nuit' }[period];
   const temps = m.meteo && m.meteo.intensity > 0.2 ? `, ${m.meteo.name}` : '';
   $('#h-region').textContent = `${m.me.region} · ${h}h, ${periodName}${temps}${m.me.inCombat ? ' · en combat' : ''}`;
-  $('#rest-btn').classList.toggle('hidden', !m.me.nearTemple);
+  $('#veille').classList.toggle('hidden', !m.me.nearTemple);
   // États du joueur (poison, saignement, peur, étourdi), redessinés seulement s'ils changent.
   const etats = [...(me?.paralyzed ? ['paralyse'] : []), ...(me?.etats ?? []).filter((id) => CONDITIONS[id])];
   const charge = game.self ? encombrement(game.self) : null; // encombré : rappelé sous le portrait
@@ -675,11 +676,14 @@ function renderHud() {
   $('#h-hp-fill').style.width = `${hpRatio * 100}%`;
   $('#portrait').classList.toggle('low', hpRatio > 0 && hpRatio <= 0.3);
   audio.setDanger(hpRatio > 0 && hpRatio < 0.25); // l'essieu de la charrette d'Aubin se rapproche
-  const lo = XP_TABLE[c.level - 1], hi = XP_TABLE[c.level] ?? lo;
-  $('#h-xp-fill').style.width = `${hi > lo ? ((c.xp - lo) / (hi - lo)) * 100 : 100}%`;
-  $('#portrait .bar.xp').title = `Expérience : ${c.xp}${s.nextXp ? ` / ${s.nextXp}` : ''}`;
+  // Cendre (shared/cendre.js) : la barre se remplit vers le prix du niveau suivant, à consacrer à la Veille.
+  const cout = s.nextLevelCost, pret = !!cout && c.cendre >= cout;
+  $('#h-xp-fill').style.width = `${cout ? Math.min(100, (c.cendre / cout) * 100) : 100}%`;
+  $('#portrait .bar.xp').classList.toggle('pret', pret);
+  $('#portrait .bar.xp').title = cout ? `Cendre : ${c.cendre} sur les ${cout} du niveau ${c.level + 1}${pret ? ', à consacrer à la Veille' : ''}` : `Cendre : ${c.cendre}`;
+  renderConsacrer(c, cout);
   const r = c.resources, mr = s.maxResources;
-  const parts = [`XP ${c.xp}${s.nextXp ? ` / ${s.nextXp}` : ''}`, `${c.gold} po`];
+  const parts = [`Cendre <b>${c.cendre}</b>${cout ? ` / ${cout}` : ''}`];
   if (mr.slots) parts.push(`Sorts <b>${r.slots}/${mr.slots}</b>`);
   if (mr.secondWind) parts.push(`Second souffle <b>${r.secondWind}/${mr.secondWind}</b>`);
   if (mr.inspiration) parts.push(`Inspiration <b>${r.inspiration}</b>`);
@@ -863,10 +867,10 @@ function renderBag() {
   const detail = id ? itemDetail(id, buttons, sel.slot ?? null)
     : `<div class="detail hint">${TOUCH ? 'Touchez un objet pour le choisir, puis une case vide pour l’y poser, ou un emplacement du mannequin pour l’équiper.' : 'Clic droit sur un objet : l’équiper, le boire ou le lire (sur le mannequin : le ranger). Double-clic : équiper ou retirer. Glissez un objet pour le déplacer (clic droit ou R pendant le glissement : le tourner).'}</div>`;
   const focus = cleFocus($('#bag')); // rendu au même contrôle après le redessin (clavier : Tab, Entrée), ui-focus.js
-  $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or (50 pièces pèsent une livre)">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button>${boutonFermerHtml()}</div>
+  $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b>${bourseHtml(c)}<button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button>${boutonFermerHtml()}</div>
     <div class="bag-corps"><div class="bag-mq">${mannequinHtml(c, game.stats, { sel: sel?.slot, porter: pile ? id : null })}</div>
     <div class="bag-sac">${grilleHtml(c, { sel: sel?.besace || sel?.slot ? null : sel?.i })}${jaugeHtml(c)}${besaceHtml(c, sel?.besace)}${detail}</div></div>
-    <p class="warn-death">À votre mort, l'or et le contenu du sac tombent dans votre dépouille. La besace et l'équipement porté restent sur vous.</p>`;
+    <p class="warn-death">À votre mort, votre cendre et le contenu du sac tombent dans votre dépouille : mourez avant de les reprendre, et la cendre est perdue. La besace et l'équipement porté restent sur vous.</p>`;
   appliquerRefus();
   rendreFocus($('#bag'), focus);
   // Téléphone : le volet du détail couvre le bas du sac ; on réserve sa hauteur (--volet) pour pouvoir tout faire
@@ -1012,6 +1016,17 @@ $('#chat-toggle').addEventListener('click', () => {
   }
 });
 $('#rest-btn').addEventListener('click', () => net.send({ t: 'rest' }));
+$('#consacrer-btn').addEventListener('click', () => net.send({ t: 'consacrer' }));
+// « Consacrer la cendre » (autel de la Veille) : le prix du niveau suivant, et ce qu'on en a.
+function renderConsacrer(c, cout) {
+  const b = $('#consacrer-btn');
+  const texte = cout ? `Consacrer la cendre · ${c.cendre} / ${cout}` : 'Consacrer la cendre';
+  if (b.textContent !== texte) b.textContent = texte;
+  b.disabled = !cout || c.cendre < cout;
+  b.title = !cout ? 'Vous êtes au plus haut niveau.'
+    : c.cendre >= cout ? `Verser ${cendres(cout)} dans la flamme pour atteindre le niveau ${c.level + 1}.`
+      : `Il vous faut ${cendres(cout)} pour le niveau ${c.level + 1} : il vous en manque ${c.cendre >= 0 ? cout - c.cendre : cout}.`;
+}
 
 // Sauvegarde rapide (F5) et chargement rapide (F9), en solo seulement : une copie par personnage (client/saves.js).
 // Le chargement recharge la page sur la copie ; plus rien n'est écrit entre-temps (le monde est figé).
@@ -1152,10 +1167,10 @@ function renderLoot() {
   const empty = (k) => Array.from({ length: k }, () => '<div class="cell empty"></div>');
   const fill = (cells, min) => [...cells, ...empty(Math.max(0, min - cells.length))].join('');
   const there = [
-    ...(l.gold ? [cell('data-take', 'or', l.gold, `${l.gold} pièces d'or`)] : []),
+    ...(l.cendre ? [cell('data-take', 'cendre', l.cendre, cendres(l.cendre))] : []),
     ...Object.entries(l.items).map(([id, n]) => cell('data-take', id, n, ITEMS[id]?.name ?? id)),
   ];
-  $('#loot').innerHTML = `<div class="bag-head"><b>Fouiller</b><span class="gold" title="Vos pièces d'or">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span>${boutonFermerHtml()}</div>
+  $('#loot').innerHTML = `<div class="bag-head"><b>Fouiller</b>${bourseHtml(c)}${boutonFermerHtml()}</div>
     <div class="xfer">
       <section data-drop="loot"><h5>${l.label}</h5><div class="grid">${fill(there, 10)}</div>
         <button type="button" class="use take-all"${there.length ? '' : ' disabled'}>Tout prendre</button></section>
