@@ -54,7 +54,7 @@ test('aucun texte du jeu ne garde de marque non résolue, au masculin comme au f
   for (const [nom, mod] of Object.entries(sources)) {
     for (const t of chaines(mod)) {
       for (const perso of [elle, lui]) {
-        const s = accorder(t.replaceAll('{deaths}', '3'), perso).replace(/~~/g, '');
+        const s = accorder(t.replaceAll('{deaths}', '3').replaceAll('{rachat}', '40 cendres'), perso).replace(/~~/g, '');
         assert.doesNotMatch(s, /\{[^{}]*\}/, `marque non résolue (${nom}) : ${t.slice(0, 80)}`);
       }
       if (/\{(e|[^{}]*\|[^{}]*)\}/.test(t)) marques++;

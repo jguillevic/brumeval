@@ -66,7 +66,7 @@ export class NpcSystem {
     };
   }
 
-  fill(text, ctx) { return accorder(text.replace('{deaths}', ctx.deaths).replace('{name}', ctx.name), ctx.genre); }
+  fill(text, ctx) { return accorder(text.replace('{deaths}', ctx.deaths).replace('{name}', ctx.name).replace('{rachat}', ctx.rachat ?? ''), ctx.genre); }
 
   tick(dt) {
     const hour = this.zone.hour();

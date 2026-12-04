@@ -242,23 +242,66 @@ export const ITEMS = {
   anneau_fer: { rarete: 'peu_commun', name: 'Anneau de fer', slot: 'anneau', desc: 'Un anneau tout simple, noirci. Il était au doigt d’un squelette, qui ne l’a pas réclamé.' },
   ceinture: { name: 'Ceinture de cuir', slot: 'ceinture', desc: 'Une ceinture à boucle de laiton, percée de trous à toutes les tailles de la faim.' },
   bottes: { name: 'Bottes de marche', slot: 'bottes', desc: 'Des bottes ferrées, ressemelées deux fois. La boue du gué ne passe pas.' },
-  // Marchandises (shared/commerce.js) : de Fennec le colporteur et de Garin le forgeron.
-  chandelle: { name: 'Chandelle de suif', desc: "Elle fume plus qu’elle n’éclaire. À Cendrefort, on en garde toujours une allumée à la fenêtre, pour que les morts voient qu’il y a quelqu’un." },
-  sel: { name: 'Sachet de sel', desc: "Fennec le vend au poids de l’or, ou presque. Jeté sur un seuil, dit-on, il arrête les morts : ils s’agenouillent pour compter les grains." },
-  pierre_aiguiser: { name: 'Pierre à aiguiser', desc: "Un grès du gué, taillé par Garin. Il en garde une à part, usée en creux, qu’il ne vend pas." },
+  // Marchandises (shared/commerce.js) : de Fennec le colporteur et de Garin le forgeron. Consommables thématiques
+  // (lot 6c, docs/PILIERS.md « À quoi sert la cendre ») : chacun suit la règle des morts (docs/narration/bible.md,
+  // section 4) ; leurs effets sont dans USABLES, résolus par le serveur (Zone.useItem).
+  chandelle: { name: 'Chandelle de suif', usable: 'Allumer',
+    desc: "Elle fume plus qu’elle n’éclaire. À Cendrefort, on en garde toujours une allumée à la fenêtre, pour que les morts voient qu’il y a quelqu’un : ils passent leur chemin." },
+  sel: { name: 'Sachet de sel', usable: 'Jeter',
+    desc: "Fennec le vend au poids de l’or, ou presque. Jeté autour de soi, il arrête les morts : ils s’agenouillent pour compter les grains." },
+  pierre_aiguiser: { name: 'Pierre à aiguiser', usable: 'Aiguiser',
+    desc: "Un grès du gué, taillé par Garin. Il en garde une à part, usée en creux, qu’il ne vend pas. Celle-ci s’effrite au premier fil." },
   clochette: { rarete: 'peu_commun', name: 'Clochette de fer', usable: 'Sonner',
     desc: "Garin les forge par sept. Accrochée à une porte, elle ne sonne jamais quand le vent souffle ; seulement quand quelque chose passe. Les squelettes qui l’entendent s’arrêtent, comme pour compter ; elle se fend au premier coup." },
   // Objets utilisables contre le bestiaire (voir USABLES et Zone.useItem).
   pain_benit: { name: 'Pain bénit', usable: 'Jeter',
-    desc: 'Un quignon de pain béni, rassis. Jeté à terre, il attire les goules : elles ont gardé la faim, à défaut du visage.' },
+    desc: 'Un quignon de pain béni par Mère Aldegonde, rassis. Jeté à terre, il attire les goules et les Levés : ils ont gardé la faim, à défaut du visage.' },
 };
 
+// Pièces peu communes (+1) des marchands (lot 6c, shared/commerce.js) : un objet de plus par pièce, `<base>_p1`, qui
+// garde tout de son modèle (arme, armure, emplacement, gabarit, icône…) et porte un bonus (ITEMS[id].bonus, lu par
+// equipmentBonus et shared/raretes.js : +1, peu commun). Les armes donnent +1 à l’attaque, le reste +1 à la CA.
+// baseObjet(id) rend le modèle : les tables par objet (gabarits, matières, genre grammatical, icônes) le lisent.
+export const PIECES_RARES = ['dague', 'hache', 'marteau', 'arbalete_legere', 'arc_court', 'chemise_mailles', 'armure_cuir', 'bouclier', 'cape', 'bottes'];
+export const SUFFIXE_RARE = '_p1';
+for (const b of PIECES_RARES) {
+  const it = ITEMS[b];
+  const arme = !!it.weapon;
+  ITEMS[b + SUFFIXE_RARE] = {
+    ...it, base: b, name: `${it.name} +1`, bonus: arme ? { attaque: 1 } : { ca: 1 },
+    desc: `${it.desc} ${arme ? 'Le fil et l’équilibre sont meilleurs que d’ordinaire : +1 à l’attaque.' : 'Mieux faite que d’ordinaire : +1 à la CA.'}`,
+  };
+}
+export const baseObjet = (id) => (Object.hasOwn(ITEMS, id) && ITEMS[id].base) || id;
 
-// Effet des objets utilisables (consommés à l'usage). radius : en cases autour du joueur.
+
+// Effet des objets utilisables (consommés à l’usage), résolus par le serveur (Zone.useItem) et décrits dans la fiche
+// d’objet (shared/fiche-objet.js). radius : en cases autour du joueur ; affects : types de monstres touchés ('mort' :
+// tous les morts qui marchent, monstres undead et goule). Chacun suit la règle des morts (docs/narration/bible.md, 4).
+//  - sonnerie (clochette) : les squelettes s’arrêtent pour compter (étourdis) ;
+//  - sel : tous les morts proches s’agenouillent pour compter les grains (à terre : ils n’agissent plus, et on les
+//    frappe avec l’avantage) ; plus court que la clochette, mais pour tous les morts ;
+//  - appât (pain bénit) : goules et Levés vont au pain et le dévorent, sourds à tout le reste ;
+//  - chandelle (état « chandelle », CHANDELLE) : allumée, elle dit aux morts qu’il y a quelqu’un, ils passent leur
+//    chemin (les monstres vous remarquent de moins loin), et elle éclaire la nuit (vision du soir) ;
+//  - affûtage (pierre à aiguiser, état « affute ») : +1 aux dégâts des armes jusqu’à la fin du combat en cours, ou du
+//    prochain si on aiguise au calme.
 export const USABLES = {
-  clochette: { kind: 'sonnerie', radius: 7, seconds: 5, affects: 'squelette' },
-  pain_benit: { kind: 'appat', radius: 9, seconds: 10, affects: 'goule' },
+  clochette: { kind: 'sonnerie', radius: 7, seconds: 5, affects: ['squelette'] },
+  sel: { kind: 'sel', radius: 3, seconds: 4, affects: 'mort' },
+  pain_benit: { kind: 'appat', radius: 9, seconds: 10, affects: ['goule', 'zombie'] },
+  chandelle: { kind: 'chandelle', seconds: 300 },
+  pierre_aiguiser: { kind: 'affutage', degats: 1 },
 };
+// La chandelle allumée : de combien de cases plus près les monstres doivent venir pour vous remarquer (la nuit leur
+// en donne 2 de plus : allumée, elle l’annule). Elle éclaire aussi : shared/brouillard.js, VISION_CHANDELLE.
+export const CHANDELLE = { aggro: 2 };
+// Un monstre de ce type est-il touché par cet objet ?
+export function usableAffects(use, def, type) {
+  if (!use?.affects || !def) return false;
+  if (use.affects === 'mort') return !!def.undead || type === 'goule';
+  return use.affects.includes(type);
+}
 
 // --- États (temps réel) ----------------------------------------------------------
 // Durée en secondes ; dice/every : dégâts infligés toutes les `every` secondes tant que l'état dure.
@@ -268,9 +311,12 @@ export const CONDITIONS = {
   saignement: { name: 'Saigne', short: 'saigne', dice: [1, 3], every: 1.5, dmgType: 'tranchant', color: 0xff8a7a, css: '#e0604f' },
   peur: { name: 'Effrayé{e}', short: 'peur', color: 0xc8a0ff, css: '#b89ae8' },
   etourdi: { name: 'Étourdi{e}', short: 'étourdi', color: 0xfff0a0, css: '#e8d27a' },
+  // Bienfaits des consommables (USABLES) : affichés comme les états, sans teinte ni dégâts.
+  chandelle: { name: 'Chandelle allumée', short: 'chandelle', color: 0xf0b24a, css: '#f0b24a', bienfait: true },
+  affute: { name: 'Lame affûtée (+1 dégâts)', short: 'lame affûtée', color: 0xc8ccd4, css: '#c8ccd4', bienfait: true },
 };
 // Ordre d'affichage (et de priorité de la teinte).
-export const CONDITION_ORDER = ['etourdi', 'peur', 'poison', 'saignement'];
+export const CONDITION_ORDER = ['etourdi', 'peur', 'poison', 'saignement', 'chandelle', 'affute'];
 
 // Une créature peut-elle subir cet état ? (immunité au poison, pas de sang, pas de peur pour les morts sans tête)
 export function resistsCondition(def, id) {

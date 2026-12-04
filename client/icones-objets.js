@@ -5,6 +5,7 @@
 import urlBrute from './assets/icones/objets.webp';
 import ATLAS from './assets/icones/objets.json';
 import { icon } from './icons.js';
+import { baseObjet } from '../shared/rules.js';
 
 // Version autonome (un seul fichier HTML) : l'atlas y est une URL data: ; on la change une fois en URL blob:, courte,
 // pour ne pas répéter des kilo-octets de base64 dans chaque icône.
@@ -34,6 +35,7 @@ export const aRendu = (id) => Object.hasOwn(ATLAS.cadres, id);
 // serre : recadrée sur l'objet lui-même (ATLAS.boites), sans le vide de son gabarit ; pour une place qui n'a pas les
 // proportions du gabarit (emplacement carré du mannequin), où une armure de 2 × 3 cases paraîtrait minuscule.
 export function iconeObjet(id, serre = false) {
+  id = baseObjet(id); // une pièce +1 a l'icône de son modèle
   const c = ATLAS.cadres[id];
   if (!c) return icon(id);
   const cle = serre ? `${id}|serre` : id;
@@ -52,6 +54,7 @@ export function iconeObjet(id, serre = false) {
 // Arme couchée en diagonale, pointe en haut à droite, dans un carré (bouton rond de la barre d'action : l'attaque
 // montre l'arme tenue). Recadrée sur l'objet (ATLAS.boites) puis tournée de 45° : elle remplit le bouton.
 export function iconeObjetPenchee(id) {
+  id = baseObjet(id);
   const c = ATLAS.cadres[id];
   if (!c) return icon(id);
   const cle = `${id}|penchee`;

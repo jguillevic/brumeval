@@ -1,6 +1,6 @@
 // Petits outils de grammaire pour les messages du jeu : l'article qui va devant le nom d'un objet (« le bouclier »,
 // « l'épée longue », « les gants de cuir »), pour écrire des phrases plutôt que des étiquettes. Module pur.
-import { ITEMS, PORTRAITS, portraitOf } from './rules.js';
+import { ITEMS, PORTRAITS, baseObjet, portraitOf } from './rules.js';
 
 // Genre et nombre des objets : féminin (f) ou pluriel (p) ; le reste est masculin singulier.
 const FEMININ = new Set([
@@ -12,8 +12,9 @@ const PLURIEL = new Set(['gants_cuir', 'bottes']);
 // Mots qui commencent par un h aspiré : pas d'élision (« la hache »).
 const H_ASPIRE = new Set(['hache']);
 
-export const feminin = (id) => FEMININ.has(id);
-export const pluriel = (id) => PLURIEL.has(id);
+// Une pièce +1 (shared/rules.js) garde le genre de son modèle.
+export const feminin = (id) => FEMININ.has(baseObjet(id));
+export const pluriel = (id) => PLURIEL.has(baseObjet(id));
 
 const nomDe = (id) => (Object.hasOwn(ITEMS, id) ? ITEMS[id].name : id);
 const voyelle = (mot) => /^[aeiouyàâäéèêëîïôöùûüœæh]/i.test(mot);
@@ -22,7 +23,7 @@ const voyelle = (mot) => /^[aeiouyàâäéèêëîïôöùûüœæh]/i.test(mot)
 export function leNom(id, maj = false) {
   const nm = nomDe(id);
   const n = nm[0].toLowerCase() + nm.slice(1); // « Carnet de Frère Anselme » → « carnet de Frère Anselme »
-  const art = pluriel(id) ? 'les ' : voyelle(n) && !H_ASPIRE.has(id) ? 'l’' : feminin(id) ? 'la ' : 'le ';
+  const art = pluriel(id) ? 'les ' : voyelle(n) && !H_ASPIRE.has(baseObjet(id)) ? 'l’' : feminin(id) ? 'la ' : 'le ';
   const s = art + n;
   return maj ? s[0].toUpperCase() + s.slice(1) : s;
 }
