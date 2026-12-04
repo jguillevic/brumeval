@@ -181,6 +181,25 @@ Les musiques et les boucles sont en plus **découpées et bouclées** : extrait 
 puis 0,1 s de la fin recopiée avant le début et 0,1 s du début après la fin (contexte pour le décodeur). Script : `scripts/audio-flare.py`.
 Les fichiers modifiés issus d'œuvres **CC-BY-SA 3.0** restent sous **CC-BY-SA 3.0** (partage à l'identique).
 
+## Enluminures du prologue (`client/assets/prologue/`)
+
+Les vignettes des planches I à VI du prologue sont des **miniatures médiévales du domaine public** (œuvres des XIVᵉ-XVIᵉ siècles),
+reproduites d'après les fichiers de **Wikimedia Commons** marqués « domaine public » (PD-Art : reproductions fidèles d'œuvres en deux
+dimensions tombées dans le domaine public ; dans l'Union européenne, une telle reproduction n'est pas protégée, directive 2019/790, art. 14).
+**Modifications** : recadrage en 4:3, réduction à 720 × 540, couleurs passées, teinte de parchemin, grain, vignettage, conversion WebP.
+Script : `scripts/enluminures.py` (les originaux ne sont pas dans le dépôt : les télécharger aux adresses ci-dessous).
+
+| Fichier Brumeval | Planche | Œuvre | Manuscrit | Reproduction (Wikimedia Commons) | Licence |
+|---|---|---|---|---|---|
+| `chroniqueur.webp` | I | Gilles Li Muisis, abbé aveugle de Saint-Martin de Tournai, dicte son traité au copiste Jacques Muevin (XIVᵉ s.) | Kortrijk, Openbare Bibliotheek, Fonds Goethals-Vercruysse, cod. 135, f. 9v | [File:Kortrijk, Openbare Bibliotheek Kortrijk, Fonds Goethals-Vercruysse, cod. 135 f9v (…).jpg](https://commons.wikimedia.org/wiki/File:Kortrijk,_Openbare_Bibliotheek_Kortrijk,_Fonds_Goethals-Vercruysse,_cod._135_f9v_(de_blinde_Gilles_Li_Muisis,_abt_van_de_Sint-Maartensabdij_van_Doornik_dicteert_zijn_traktaat_aan_monnik_en_kopiist_Jacques_Muevin).jpg) (cliché de la bibliothèque de Courtrai) | Domaine public |
+| `tournai.webp` | II | Les habitants de Tournai enterrent les morts de la peste (1349), *Chroniques* de Gilles Li Muisis | Bruxelles, KBR, ms. 13076-77, f. 24v | [File:Burying Plague Victims of Tournai.jpg](https://commons.wikimedia.org/wiki/File:Burying_Plague_Victims_of_Tournai.jpg) | Domaine public |
+| `bucher.webp` | III | Le bûcher du grand maître des Templiers (détail), *Chroniques de France ou de St Denis* (XIVᵉ s.) | Londres, British Library, Royal MS 20 C VII, f. 48r | [File:Templars Burning.jpg](https://commons.wikimedia.org/wiki/File:Templars_Burning.jpg) (fichier versé par la British Library) | Domaine public |
+| `fondeur.webp` | IV | Le fondeur de cloches, Codex de Balthasar Behem (Cracovie, vers 1505) | Cracovie, Bibliothèque Jagellonne, ms. 16 | [File:Krakow bell caster from Behem Codex 1505.jpg](https://commons.wikimedia.org/wiki/File:Krakow_bell_caster_from_Behem_Codex_1505.jpg) | Domaine public |
+| `sonneur.webp` | V | Le sacristain sonne la cloche, *Hausbuch* de la fondation Mendel (Nuremberg, XVᵉ s.) | Nuremberg, Stadtbibliothek, Amb. 317.2°, f. 33r | [File:Mendel I 033 r.jpg](https://commons.wikimedia.org/wiki/File:Mendel_I_033_r.jpg) (via nuernberger-hausbuecher.de) | Domaine public |
+| `poitiers.webp` | VI | La bataille de Poitiers (1356) et la capture du roi Jean le Bon, *Chroniques* de Jean Froissart (XVᵉ s.) | Besançon, Bibliothèque municipale, ms. 864, f. 172 | [File:Bataille de Poitiers - BM Besançon Ms864 f172.jpg](https://commons.wikimedia.org/wiki/File:Bataille_de_Poitiers_-_BM_Besan%C3%A7on_Ms864_f172.jpg) | Domaine public |
+
+La planche VII, les marges, les drôleries et les médaillons de la planche V restent des dessins vectoriels de Brumeval (`client/prologue.js`).
+
 ## Musiques
 
 | Fichier Brumeval | Fichier Flare (`mods/fantasycore/…`) | Extrait | Auteur | Licence | Original |

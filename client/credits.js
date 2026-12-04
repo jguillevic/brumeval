@@ -42,6 +42,14 @@ sous licence <a href="https://www.gnu.org/licenses/old-licenses/gpl-2.0.html" ta
 <b>Modifications</b> : recadrage, fond, désaturation, teinte chaude, vignette, conversion WebP. Ces images restent sous GPL ; l’outil de
 transformation (<code>tools/portraits/</code>) est dans le <a href="${DEPOT}" target="_blank" rel="noopener">dépôt de Brumeval</a>, les originaux dans celui de Wesnoth.</p>
 
+<h3>Enluminures du prologue — domaine public</h3>
+<p>Miniatures médiévales du domaine public, d’après <a href="https://commons.wikimedia.org" target="_blank" rel="noopener">Wikimedia Commons</a> :
+Gilles Li Muisis dictant son traité (Courtrai, Openbare Bibliotheek, cod. 135, f. 9v) ; les morts de la peste enterrés à Tournai, <i>Chroniques</i> de
+Gilles Li Muisis (Bruxelles, KBR, ms. 13076-77, f. 24v) ; le bûcher des Templiers, <i>Chroniques de France ou de St Denis</i> (British Library, Royal MS 20 C VII, f. 48r) ;
+le fondeur de cloches, Codex de Balthasar Behem (Cracovie, Bibliothèque Jagellonne) ; le sacristain sonneur, <i>Hausbuch</i> de la fondation Mendel
+(Nuremberg, Stadtbibliothek, Amb. 317.2°, f. 33r) ; la bataille de Poitiers, <i>Chroniques</i> de Froissart (Besançon, Bibliothèque municipale, ms. 864, f. 172).
+<b>Modifications</b> : recadrage, couleurs passées, teinte de parchemin, grain, conversion WebP.</p>
+
 <h3>Textures de maçonnerie — Poly Haven</h3>
 <p>Photos de <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0 1.0), plaquées sur les remparts et les tours rendus avec Blender.</p>
 
