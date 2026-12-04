@@ -11,7 +11,7 @@
 //   autres  : rien à choisir, on prend seulement connaissance des nouveautés.
 // Les choix sont rangés dans char.levelUps : { "2": { talent }, "3": { subclass }, "4": { asi: { for: 2 } } | { feat } , "5": {} }.
 import {
-  ABILITIES, ABILITY_LABELS, CLASSES, FEATS, cantripDice, hpMaxFor, maxResources, mod, profBonus,
+  ABILITIES, ABILITY_DEFS, ABILITY_LABELS, CLASSES, FEATS, cantripDice, hpMaxFor, maxResources, mod, profBonus,
 } from './rules.js';
 
 export const ASI_LEVELS = [4, 8, 12, 16, 19];
@@ -133,8 +133,12 @@ export function levelSummary(char, level) {
   if (profBonus(level) > profBonus(level - 1)) news.push(`Bonus de maîtrise : +${profBonus(level)}.`);
   const r0 = maxResources(at(level - 1)), r1 = maxResources(at(level));
   if (r1.slots > r0.slots) news.push(`Emplacements de sorts : ${r1.slots} (+${r1.slots - r0.slots}).`);
-  if (r1.actionSurge > r0.actionSurge) news.push('Fougue : deux attaques sans délai, une fois par repos court.');
-  if (r1.secondWind > r0.secondWind) news.push(`Second souffle : ${r1.secondWind} utilisations.`);
+  if (r1.actionSurge > r0.actionSurge) news.push('Fougue : deux attaques sans délai ; elle revient après un moment hors combat.');
+  if (r1.secondWind > r0.secondWind) news.push(`Second souffle : ${r1.secondWind} utilisations, rendues à la Veille.`);
+  // Sorts réservés à un niveau (Fracassement, niveau 3) : annoncés quand ils se débloquent.
+  for (const id of Object.values(cls.abilities)) {
+    if (ABILITY_DEFS[id]?.minLevel === level) news.push(`Nouveau sort : ${ABILITY_DEFS[id].name}.`);
+  }
   if (cls.auto !== 'arme' && cantripDice(level) > cantripDice(level - 1)) news.push(`Sorts mineurs : ${cantripDice(level)} dés de dégâts.`);
   const kind = choiceKind(level);
   if (kind === 'talent') news.push('Un talent à choisir.');

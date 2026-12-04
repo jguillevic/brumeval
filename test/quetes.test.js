@@ -112,16 +112,17 @@ test('un objet de quête ne tombe pas pour qui n’a pas la quête', () => {
   assert.equal(l.items.tablier_aubin, undefined);
 });
 
-test('compteur de monstres : trois loups, puis le rapport à Hugues', () => {
+test('compteur de monstres : les deux loups isolés de la porte nord, puis le rapport à Hugues', () => {
   const { zone, p } = setup();
   talk(zone, p, 'hugues', 'loups');
   talk(zone, p, 'hugues', 'loups.oui');
   assert.equal(p.char.quests.loups.s, 'chasser');
-  const loups = [...zone.monsters.values()].filter((m) => m.type === 'loup').slice(0, 3);
+  const loups = [...zone.monsters.values()].filter((m) => m.type === 'loup' && m.spawn.apprentissage);
+  assert.equal(loups.length, 2);
   for (const [i, m] of loups.entries()) {
     p.x = m.x + 1; p.y = m.y;
     zone.killMonster(p, m);
-    if (i < 2) assert.equal(journalOf(p.char)[0].goal, `${i + 1} / 3`);
+    if (i < 1) assert.equal(journalOf(p.char)[0].goal, `${i + 1} / 2`);
   }
   assert.equal(p.char.quests.loups.s, 'rapport');
   const cendre = p.char.cendre;

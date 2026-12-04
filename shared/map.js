@@ -419,14 +419,20 @@ export function buildWorld(seed = 1337) {
   }
 
   // Clairières autour des points d'apparition.
+  // Échelonnés par niveau (docs/PILIERS.md) : la zone d'apprentissage à la lisière, au bout de la route de la porte
+  // nord (niveau 1, deux loups isolés, chacun son groupe : pas de meute), puis les meutes et le premier camp gobelin
+  // (niveau 2), le second camp, la grande meute de l'est et les ruines (niveau 3). Chiffres :
+  // tools/simulation/combats.mjs (docs/ETAT.md).
   const spawns = [
-    { type: 'loup', x: 40, y: 18, count: 4, radius: 5 },
+    { type: 'loup', x: 54, y: 20, count: 1, radius: 1, apprentissage: true },
+    { type: 'loup', x: 72, y: 20, count: 1, radius: 1, apprentissage: true },
+    { type: 'loup', x: 62, y: 10, count: 2, radius: 4 },
+    { type: 'loup', x: 40, y: 18, count: 3, radius: 5 },
     { type: 'loup', x: 84, y: 20, count: 4, radius: 5 },
-    { type: 'loup', x: 62, y: 10, count: 3, radius: 4 },
-    { type: 'gobelin', x: 108, y: 55, count: 5, radius: 4 },
-    { type: 'gobelin', x: 116, y: 71, count: 5, radius: 4 },
-    { type: 'squelette', x: 27, y: 105, count: 5, radius: 4 },
-    { type: 'zombie', x: 36, y: 115, count: 4, radius: 4 },
+    { type: 'gobelin', x: 108, y: 55, count: 3, radius: 4 },
+    { type: 'gobelin', x: 116, y: 71, count: 4, radius: 4 },
+    { type: 'squelette', x: 27, y: 105, count: 3, radius: 4 },
+    { type: 'zombie', x: 36, y: 115, count: 3, radius: 4 },
     { type: 'goule', x: 19, y: 118, count: 1, radius: 1 },
     // Les pendus du gibet de l'ouest (toujours en dernier : les morts en attente sont sauvegardés par indice).
     { type: 'pendu', x: 25, y: 62, count: 2, radius: 2 }, // au pied du gibet (26, 63)

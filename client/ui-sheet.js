@@ -68,6 +68,7 @@ export function sheetHtml(c, s, calHtml = '') {
   if (mr.freeSpell) res.push([`Sort du don (${ABILITY_DEFS[BACKGROUNDS[c.background].feat === 'initie_clerc' ? 'soins' : 'projectile_magique'].name})`, r.freeSpell ?? 0, mr.freeSpell]);
   if (mr.secondWind) res.push(['Second souffle', r.secondWind ?? 0, mr.secondWind]);
   if (mr.actionSurge) res.push(['Fougue', r.actionSurge ?? 0, mr.actionSurge]);
+  if (mr.fioles) res.push(['Fioles de cendre', r.fioles ?? 0, mr.fioles]);
   if (mr.inspiration) res.push(['Inspiration héroïque', r.inspiration ?? 0, mr.inspiration]);
   if (mr.relentless) res.push(['Endurance implacable', r.relentless ?? 0, mr.relentless]);
   const resHtml = res.map(([n, h, m]) => `<li><span>${n}</span>${m <= 12 ? pips(h, m) : `<b>${h} / ${m}</b>`}</li>`).join('');

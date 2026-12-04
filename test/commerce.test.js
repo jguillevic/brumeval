@@ -45,24 +45,24 @@ test('le sujet « Vos marchandises » ouvre la fenêtre de commerce de Fennec, a
   const s = shops(msgs).at(-1);
   assert.equal(s.id, 'fennec');
   assert.equal(p.openShop, 'fennec');
-  assert.deepEqual(s.stock.potion_soins, { n: SHOPS.fennec.stock.potion_soins, price: buyPrice('potion_soins', 10) });
-  assert.equal(s.sell.potion_soins.price, sellPrice('potion_soins', 10)); // ce que le joueur porte, avec son prix de rachat
+  assert.deepEqual(s.stock.sel, { n: SHOPS.fennec.stock.sel, price: buyPrice('sel', 10) });
+  assert.equal(s.sell.arc_court.price, sellPrice('arc_court', 10)); // ce que le joueur porte, avec son prix de rachat
 });
 
 test('acheter : la cendre baisse, l’objet passe dans le sac, le stock diminue ; refus si la cendre manque', () => {
   const { zone, msgs, p } = setup();
   open(zone, p);
-  const price = buyPrice('potion_soins', 10);
+  const price = buyPrice('sel', 10);
   p.char.cendre = price + 3;
-  const before = p.char.inventory.potion_soins ?? 0;
-  zone.handle(p, { t: 'buy', shop: 'fennec', item: 'potion_soins' });
+  const before = p.char.inventory.sel ?? 0;
+  zone.handle(p, { t: 'buy', shop: 'fennec', item: 'sel' });
   assert.equal(p.char.cendre, 3);
-  assert.equal(p.char.inventory.potion_soins, before + 1);
-  assert.equal(shops(msgs).at(-1).stock.potion_soins.n, SHOPS.fennec.stock.potion_soins - 1);
-  // Plus assez d'or : rien ne bouge.
-  zone.handle(p, { t: 'buy', shop: 'fennec', item: 'potion_soins' });
+  assert.equal(p.char.inventory.sel, before + 1);
+  assert.equal(shops(msgs).at(-1).stock.sel.n, SHOPS.fennec.stock.sel - 1);
+  // Plus assez de cendre : rien ne bouge.
+  zone.handle(p, { t: 'buy', shop: 'fennec', item: 'sel' });
   assert.equal(p.char.cendre, 3);
-  assert.equal(p.char.inventory.potion_soins, before + 1);
+  assert.equal(p.char.inventory.sel, before + 1);
   assert.match(logs(msgs).at(-1), /il vous faut/);
   // Un objet qu'il n'a pas : refusé.
   p.char.cendre = 100;
@@ -118,16 +118,16 @@ test('trop loin, ou boutique fermée : refus, et la fenêtre se ferme', () => {
 });
 
 test('prix selon la réputation : un héros paie moins, un homme mal vu paie plus', () => {
-  assert.ok(buyPrice('potion_soins', 20) < buyPrice('potion_soins', 10));
-  assert.ok(buyPrice('potion_soins', 4) > buyPrice('potion_soins', 10));
+  assert.ok(buyPrice('sel', 20) < buyPrice('sel', 10));
+  assert.ok(buyPrice('sel', 4) > buyPrice('sel', 10));
   assert.ok(sellPrice('os_grave', 20) > sellPrice('os_grave', 4));
-  for (const rep of [1, 5, 10, 15, 20]) for (const id of ['potion_soins', 'dent_loup', 'chandelle', 'clochette']) {
+  for (const rep of [1, 5, 10, 15, 20]) for (const id of ['sel', 'dent_loup', 'chandelle', 'clochette']) {
     assert.ok(sellPrice(id, rep) < buyPrice(id, rep), `${id} à ${rep} : on ne s'enrichit pas en achetant pour revendre`);
   }
   const { zone, msgs, p } = setup();
   p.char.reputation = 18;
   open(zone, p);
-  assert.equal(shops(msgs).at(-1).stock.potion_soins.price, buyPrice('potion_soins', 18));
+  assert.equal(shops(msgs).at(-1).stock.sel.price, buyPrice('sel', 18));
   // Méprisé : la boutique reste fermée.
   p.char.reputation = 2;
   zone.handle(p, { t: 'closeShop' });
@@ -151,12 +151,12 @@ test('le stock se renouvelle un peu chaque jour de jeu', () => {
   const { zone, p } = setup();
   open(zone, p);
   p.char.cendre = 1000;
-  for (let i = 0; i < 5; i++) zone.handle(p, { t: 'buy', shop: 'fennec', item: 'potion_soins' });
-  assert.equal(zone.shopStock('fennec').potion_soins, 0);
+  for (let i = 0; i < 5; i++) zone.handle(p, { t: 'buy', shop: 'fennec', item: 'sel' });
+  assert.equal(zone.shopStock('fennec').sel, 0);
   zone.clock += DAY;
-  assert.equal(zone.shopStock('fennec').potion_soins, 1);
+  assert.equal(zone.shopStock('fennec').sel, 1);
   zone.clock += 10 * DAY;
-  assert.equal(zone.shopStock('fennec').potion_soins, SHOPS.fennec.stock.potion_soins);
+  assert.equal(zone.shopStock('fennec').sel, SHOPS.fennec.stock.sel);
 });
 
 test('Garin à la forge rachète le bronze du Glas', () => {

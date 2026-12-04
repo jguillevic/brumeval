@@ -16,6 +16,10 @@ son onde (Fracassement). L'attaque avec une arme tenue montre l'arme elle-même 
 - rendus maîtres : tools/blender/icones_actions/<id>.png (gardés dans le dépôt) ;
 - atlas : client/assets/icones/actions.webp + actions.json {"taille": [W, H], "cadres": {id: [x, y, w, h]}} ;
 - planche contact : tools/blender/icones_actions/planche.png (sur un bouton de la barre, taille réelle et ×2).
+
+La fiole de cendre (fiole.png) n'a pas encore de scène ici : son rendu maître est celui de la potion, philtre rouge
+repeint en gris de cendre (lot 6b, sans Blender sous la main). atlas() la reprend comme les autres ; à refaire en
+vraie scène (verre fumé, cendre en suspension) au prochain passage dans Blender.
 """
 import json
 import math

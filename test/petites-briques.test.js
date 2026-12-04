@@ -44,25 +44,20 @@ test('registre des vivants : annoncé à l’arrivée et au départ', () => {
   assert.equal(VIVANTS, 29);
 });
 
-test('chambre à l’auberge : 50 cendres, repos long, payé seulement si l’on dort', () => {
+test('l’auberge n’est plus un lieu de repos : Ysabeau parle, mais ne loue rien', () => {
   const { zone, msgs, p } = setup();
   const n = zone.npcs.npcs.get('ysabeau');
   n.hidden = false; p.x = n.x + 0.5; p.y = n.y;
-  p.char.cendre = 30;
+  p.char.cendre = 120; p.char.hp = 1; p.char.resources.secondWind = 0;
   zone.npcs.talk(p, n.id);
   const d = msgs.filter((m) => m.t === 'dialogue').at(-1);
-  assert.ok(d.topics.some((t) => t.id === 'chambre_pauvre') && !d.topics.some((t) => t.id === 'chambre'));
-  p.char.cendre = 120; p.char.hp = 1; p.char.resources.secondWind = 0;
-  p.inCombatFor = 3; // en combat : pas de repos, pas de paiement
+  assert.ok(d.topics.some((t) => t.id === 'chambre'));
   zone.npcs.talk(p, n.id, 'chambre');
-  assert.equal(p.char.cendre, 120);
-  assert.equal(p.char.hp, 1);
-  p.inCombatFor = 0;
-  zone.npcs.talk(p, n.id, 'chambre');
-  assert.equal(p.char.cendre, 70);
-  assert.equal(p.char.hp, p.stats.hpMax);
-  assert.equal(p.char.resources.secondWind, 2);
-  assert.match(logs(msgs).join('\n'), /paillasse/);
+  assert.match(msgs.filter((m) => m.t === 'dialogue').at(-1).text, /sous la flamme/);
+  assert.equal(p.char.cendre, 120, 'rien à payer');
+  assert.equal(p.char.hp, 1, 'pas de repos');
+  assert.equal(p.char.resources.secondWind, 0);
+  assert.ok(!p.char.flags?.a_dormi, 'les morts ne se relèvent pas');
 });
 
 test('écran de chapitre : envoyé au joueur et noté sur sa fiche', () => {
@@ -81,8 +76,11 @@ test('barre configurable : une action se lance par son identifiant, seulement si
   zone.useAbility(p, 'second_souffle');
   assert.equal(p.char.hp, hp, 'pas une capacité du clerc');
   p.char.hp = 1;
+  zone.useAbility(p, 'fiole');
+  assert.ok(p.char.hp > 1, 'fiole de cendre');
+  p.char.hp = 1; p.char.inventory.potion_soins = 1;
   zone.useAbility(p, 'potion');
-  assert.ok(p.char.hp > 1, 'potion');
+  assert.ok(p.char.hp > 1, 'potion trouvée, bue depuis le sac');
 });
 
 test('sauvegarde rapide : copie du personnage et du monde, puis retour en arrière', () => {
@@ -139,13 +137,16 @@ test('infobulle : état de santé à la Baldur’s Gate, menace selon le personn
 });
 
 test('barre de raccourcis : actions proposées par classe, valeurs par défaut', () => {
-  assert.deepEqual(barChoices('guerrier'), ['second_souffle', 'fougue', 'potion']);
-  assert.deepEqual(barChoices('magicien'), ['projectile_magique', 'mains_brulantes', 'fracassement', 'arme', 'potion']);
-  // L'arbalète légère du clerc part dans le sac ; prise en main, elle ajoute « Tir à l'arbalète ».
+  assert.deepEqual(barChoices('guerrier'), ['second_souffle', 'fougue', 'fiole', 'potion']);
+  assert.deepEqual(barChoices('magicien'), ['projectile_magique', 'mains_brulantes', 'fracassement', 'arme', 'fiole', 'potion']);
+  // La potion n'est proposée qu'à qui en porte une (butin rare : elles ne se vendent plus).
+  assert.deepEqual(barChoices('guerrier', buildCharacter(input)), ['second_souffle', 'fougue', 'fiole']);
+  // Le clerc attaque à la Flamme sacrée (automatique) ; la masse reste dans la barre. L'arbalète légère part dans le
+  // sac ; prise en main, elle ajoute « Tir à l'arbalète ».
   const c = buildCharacter(clerc);
-  assert.deepEqual(loadBar(c), ['flamme_sacree', 'soins', 'potion', null]);
+  assert.deepEqual(loadBar(c), ['soins', 'arme', 'fiole', null]);
   c.equipment = { torse: c.equipment.torse, distance: { id: 'arbalete_legere' } };
-  assert.deepEqual(loadBar(c), ['flamme_sacree', 'soins', 'potion', 'tir_arbalete']);
+  assert.deepEqual(loadBar(c), ['soins', 'arme', 'fiole', 'tir_arbalete']);
 });
 
 test('répliques : pas à chaque ordre, et jamais deux de suite trop vite', () => {

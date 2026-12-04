@@ -221,7 +221,7 @@ function vitesse(zone, p) {
 test('serveur : la fiche envoyée porte une disposition réparée, et la vitesse suit l’encombrement', () => {
   const { zone, msgs, p } = setup();
   const self = msgs.filter((m) => m.t === 'self').at(-1);
-  assert.ok(Array.isArray(self.char.bag.items) && self.char.bag.items.some((e) => e.id === 'potion_soins'));
+  assert.ok(Array.isArray(self.char.bag.items) && self.char.bag.items.some((e) => e.id === 'arc_court'));
   // Une route droite et libre devant le joueur.
   const y = world.respawn.y;
   let x = Math.floor(world.respawn.x);

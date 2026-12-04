@@ -209,9 +209,6 @@ export function validateImport(input) {
   replayLevelUps(char, raw.levelUps);
   const hpMax = hpMaxFor(char);
   char.hp = isInt(raw.hp) ? Math.max(1, Math.min(hpMax, raw.hp)) : hpMax;
-  const max = maxResources(char);
-  const res = isObj(raw.resources) ? raw.resources : {};
-  char.resources = Object.fromEntries(Object.entries(max).map(([k, m]) => [k, isInt(res[k]) ? Math.max(0, Math.min(m, res[k])) : m]));
   if (isInt(raw.reputation)) char.reputation = Math.max(REP_MIN, Math.min(REP_MAX, raw.reputation));
   const repDone = boolMap(raw.repDone, 200, KNOWN_ONCE);
   if (Object.keys(repDone).length) char.repDone = repDone;
@@ -219,6 +216,10 @@ export function validateImport(input) {
   if (isInt(raw.almsDay)) char.almsDay = raw.almsDay;
   char.notes = Array.isArray(raw.notes) ? [...new Set(raw.notes.filter((id) => KNOWN_NOTES.has(id)))] : [];
   char.flags = boolMap(raw.flags, 500, KNOWN_FLAGS);
+  // Ressources bornées par les règles, après les drapeaux : les fragments de la cloche fêlée comptent dans les fioles.
+  const max = maxResources(char);
+  const res = isObj(raw.resources) ? raw.resources : {};
+  char.resources = Object.fromEntries(Object.entries(max).map(([k, m]) => [k, isInt(res[k]) ? Math.max(0, Math.min(m, res[k])) : m]));
   char.met = boolMap(raw.met, 200);
   char.heard = boolMap(raw.heard, 2000);
   char.quests = quests;

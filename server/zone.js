@@ -3,8 +3,8 @@
 import { findPath, nearestWalkable } from './pathfinding.js';
 import { MONSTERS } from '../shared/monsters.js';
 import {
-  ABILITY_DEFS, ACTION_COOLDOWN, BACKGROUNDS, CLASSES, CONDITIONS, CONDITION_ORDER, CONE_HALF_ANGLE, DEATH, ITEMS, REST_AMBUSH, SPECIES, USABLES,
-  MAX_LEVEL, cantripDice, d20, deriveStats, hpMaxFor, maxResources, mod, resistsCondition, roll, shotWeapon, tirEnMain, weaponStats,
+  ABILITY_DEFS, ACTION_COOLDOWN, BACKGROUNDS, CLASSES, CONDITIONS, CONDITION_ORDER, CONE_HALF_ANGLE, DEATH, FRAGMENTS_CLOCHE, ITEMS, SPECIES, USABLES,
+  MAX_LEVEL, abilityLocked, cantripDice, d20, deriveStats, hpMaxFor, maxResources, mod, resistsCondition, roll, shotWeapon, tirEnMain, weaponStats,
 } from '../shared/rules.js';
 import { EMPLACEMENTS, emplacementPour, equiper, genre, oter, phraseEquipement, reprendre } from '../shared/equipement.js';
 import { accorder, leNom } from '../shared/grammaire.js';
@@ -27,7 +27,7 @@ const PLAYER_SPEED = 4;          // cases par seconde
 const CHASE_NODES = 4000;        // plafond de nœuds de l'A* d'une poursuite (≈ 1,5 ms) ; au-delà, la cible est jugée inaccessible
 const CHASE_FAILS = 2;           // échecs de poursuite consécutifs avant d'abandonner la cible
 const PLAYER_RADIUS = 0.3;       // demi-largeur du joueur pour les collisions du déplacement au clavier (en cases)
-const SHORT_REST_AFTER = 30;     // secondes hors combat avant un repos court automatique
+const SHORT_REST_AFTER = 30;     // secondes hors combat avant de reprendre son souffle (Fougue rechargée, aucun PV rendu)
 const COMBAT_TIMEOUT = 6;        // secondes sans coup donné/reçu pour sortir du combat
 const GAME_SPEED = 60;           // 1 seconde réelle = 1 minute de jeu (une journée = 24 min)
 const LOOT_REACH = 2.5;           // distance (cases) jusqu'à laquelle la fenêtre de transfert reste ouverte
@@ -261,7 +261,7 @@ export class Zone {
       case 'target': {
         const m = this.monsters.get(msg.id);
         if (!m || m.dead) return;
-        if (this.world.inSafeZone(p.x, p.y) && !m.ambush) return this.log(p, 'Les armes restent au fourreau dans l\'enceinte de Cendrefort.', 'warn');
+        if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Les armes restent au fourreau dans l\'enceinte de Cendrefort.', 'warn');
         p.target = m.id; p.pendingPickup = null; p.pendingDoor = null; p.path = []; p.dir = null; p.repathIn = 0; p.chaseFails = 0;
         p.stance = null; // un clic sur un ennemi reprend l'attaque de la classe (fin du tir à l'arc)
         break;
@@ -634,8 +634,7 @@ export class Zone {
     const def = m.def;
     this.tickEtats(m, dt);
     if (m.dead) return;
-    // Embuscade (repos interrompu) : ces créatures-là entrent dans l'enceinte et frappent même sous la flamme.
-    const shelter = (p) => !m.ambush && this.world.inSafeZone(p.x, p.y);
+    const shelter = (p) => this.world.inSafeZone(p.x, p.y);
 
     // Appât (pain bénit) : la goule va au pain et le dévore, sourde à tout le reste.
     if (m.lure) {
@@ -684,7 +683,7 @@ export class Zone {
     // (les coups portés pendant le retour comptent) et ne récupère qu'une fois chez elle. Frappée en route, elle se
     // retourne et se bat, sauf si elle est vraiment trop loin (au-delà de deux fois sa laisse) : elle rentre quand même.
     const away = dist(m, m.home);
-    if (!m.ambush && away > def.leash && !m.returning) { m.returning = true; m.returnedAt = this.time; m.target = null; target = null; m.path = []; }
+    if (away > def.leash && !m.returning) { m.returning = true; m.returnedAt = this.time; m.target = null; target = null; m.path = []; }
     if (m.returning) {
       const struck = (m.provokedAt ?? -1) > m.returnedAt && m.provoker && this.players.get(m.provoker);
       if (struck && away <= def.leash * 2) { m.returning = false; m.target = m.provoker; target = struck; } // frappée en chemin : elle fait face
@@ -979,7 +978,6 @@ export class Zone {
   killMonster(killer, m) {
     m.dead = true; m.hp = 0; m.path = []; m.target = null; m.etats = {}; m.lure = null;
     m.respawnAt = this.clock + RESPAWN_DELAY;
-    if (m.ambush) this.monsters.delete(m.id); // venus d'ailleurs pour l'embuscade : ils ne reviennent pas
     // Sans auteur (un saignement dont l'auteur est parti), on prend le joueur le plus proche.
     killer ??= [...this.players.values()].filter((p) => !p.dead).sort((a, b) => dist(a, m) - dist(b, m))[0] ?? m;
     if (killer.kind === 'player') this.log(killer, `${m.def.name} s'effondre.`, 'good');
@@ -1146,16 +1144,18 @@ export class Zone {
   useAbility(p, key, targetId, point = null) {
     if (p.paralyzed > 0) return this.log(p, 'Vous êtes paralysé{e}.', 'warn');
     if (p.etats.etourdi) return this.log(p, 'Vous êtes étourdi{e}.', 'warn');
-    if (p.etats.peur && key !== '9' && key !== 'potion') return this.log(p, 'La peur vous tient : vous ne pensez qu’à fuir.', 'warn');
+    if (p.etats.peur && !['9', 'fiole', 'potion'].includes(key)) return this.log(p, 'La peur vous tient : vous ne pensez qu’à fuir.', 'warn');
     let id;
     const own = Object.values(CLASSES[p.char.cls].abilities);
-    if (key === '9' || key === 'potion') id = 'potion';
+    if (key === '9' || key === 'fiole') id = 'fiole';
+    else if (key === 'potion') id = 'potion'; // potion de soins trouvée (butin rare) : bue depuis le sac
     // Barre de raccourcis configurable : l'action est désignée par son identifiant (y compris celles d'un objet du sac).
     else if (own.includes(key) || key === 'arme' || this.hasItemAbility(p, key)) id = key;
     else id = CLASSES[p.char.cls].abilities[key];
     if (id === 'arme' && tirEnMain(p.char)) id = tirEnMain(p.char); // l'arc en main : « Attaque » tire
     if (!id || !ABILITY_DEFS[id]) return;
     const ab = { id, ...ABILITY_DEFS[id] };
+    if (abilityLocked(p.char, id)) return this.log(p, `${ab.name} : il faut être niveau ${ab.minLevel}.`, 'warn');
     if (id === 'arme') {
       const m = this.monsters.get(targetId ?? p.target);
       if (!m || m.dead) return this.log(p, 'Aucune cible.', 'warn');
@@ -1184,7 +1184,11 @@ export class Zone {
         const n = ab.slotCost ?? 1;
         if (r.slots >= n) { r.slots -= n; return true; }
         if (n > 1 && r.slots > 0) { this.log(p, `${ab.name} demande ${n} emplacements de sort.`, 'warn'); return false; }
-        this.log(p, 'Plus d\'emplacement de sort. Reposez-vous à l\'église.', 'warn'); return false;
+        this.log(p, 'Plus d\'emplacement de sort. Dormez sous la flamme de la Veille.', 'warn'); return false;
+      }
+      if (ab.cost === 'fioles') {
+        if (r.fioles > 0) { r.fioles--; return true; }
+        this.log(p, 'Vos fioles sont vides. Elles se remplissent à la Veille, sous la flamme.', 'warn'); return false;
       }
       if (ab.cost) {
         if (r[ab.cost] > 0) { r[ab.cost]--; return true; }
@@ -1198,6 +1202,13 @@ export class Zone {
       if (!p.char.inventory.potion_soins) delete p.char.inventory.potion_soins;
       this.heal(p, p, roll(ab.dice[0], ab.dice[1], this.rng) + ab.bonus, ab.name);
       return this.addCommunion(p, COMMUNION.potion_soins);
+    }
+    // Fiole de cendre : une gorgée soigne et coûte un peu de Communion (shared/communion.js).
+    if (ab.kind === 'fiole') {
+      if (p.char.hp >= p.stats.hpMax) return this.log(p, 'Vous n’êtes pas blessé : la fiole reste bouchée.', 'warn');
+      if (!payCost()) return;
+      this.heal(p, p, roll(ab.dice[0], ab.dice[1], this.rng) + ab.bonus, `${ab.name} (encore ${r.fioles})`);
+      return this.addCommunion(p, COMMUNION.gorgee);
     }
     if (ab.kind === 'self_heal') {
       if (!payCost()) return;
@@ -1225,7 +1236,7 @@ export class Zone {
     // Sorts offensifs.
     const m = this.monsters.get(targetId ?? p.target);
     if (!m || m.dead) return this.log(p, 'Aucune cible.', 'warn');
-    if (this.world.inSafeZone(p.x, p.y) && !m.ambush) return;
+    if (this.world.inSafeZone(p.x, p.y)) return;
     if (dist(p, m) > ab.range + (p.stats.spellRange ?? 0)) return this.log(p, 'Cible hors de portée.', 'warn');
     if (!payCost()) return;
     p.target = m.id;
@@ -1325,69 +1336,33 @@ export class Zone {
     this.sendSelf(p);
   }
 
+  // Plus de repos court (docs/PILIERS.md) : hors combat, on ne récupère aucun PV. Seule la Fougue du guerrier revient,
+  // le temps de reprendre son souffle ; le Second souffle soigne, il attend la Veille.
   shortRest(p) {
     const c = p.char, max = maxResources(c);
-    const before = c.hp;
-    const hungry = communionStage(c) >= 1; // la faim de la Communion : on récupère moitié moins
-    c.hp = Math.min(p.stats.hpMax, c.hp + Math.ceil(p.stats.hpMax / (hungry ? 4 : 2)));
-    if (c.resources.secondWind < max.secondWind) c.resources.secondWind++;
+    if (c.resources.actionSurge >= max.actionSurge) return;
     c.resources.actionSurge = max.actionSurge;
-    if (c.hp > before || p.char.cls === 'guerrier') this.log(p, `Repos court : vous reprenez votre souffle (+${c.hp - before} PV)${hungry ? ', mal : la faim vous tient éveillé' : ''}.`, 'system');
+    this.log(p, 'Vous reprenez votre souffle : la Fougue est de nouveau prête.', 'system');
     this.sendSelf(p);
   }
 
-  // where : 'eglise' (bouton près de l'autel) ou 'auberge' (chambre payée à Ysabeau, voir shared/lore.js).
-  longRest(p, where = 'eglise') {
+  // La Veille, seul lieu de repos (docs/PILIERS.md) : on dort sous la flamme, près de l'autel de l'église. Soins
+  // complets, fioles remplies, sorts et capacités rechargés ; les morts de la vallée se relèvent (wakeTheDead).
+  longRest(p) {
     const t = this.world.temple;
-    if (where === 'eglise' && dist(p, t) > 4) return this.log(p, 'Le repos long se prend à l\'église de Cendrefort.', 'warn');
+    if (dist(p, t) > 4) return this.log(p, 'On ne dort que sous la flamme de la Veille, près de l’autel de l’église.', 'warn');
     if (p.inCombatFor > 0) return this.log(p, 'Impossible de se reposer en plein combat.', 'warn');
-    // La nuit, le sommeil peut être interrompu (REST_AMBUSH) : jamais sous la flamme de la Veille, rarement à l'auberge.
-    const ambush = this.isNight() && this.rng() < (REST_AMBUSH[where] ?? 0);
     p.etats = {};
-    if (ambush) {
-      // Sommeil écourté : la moitié des PV manquants, ni sorts ni capacités (seulement ce qu'un repos court rend).
-      const c = p.char, max = maxResources(c);
-      c.hp = Math.min(p.stats.hpMax, c.hp + Math.ceil((p.stats.hpMax - c.hp) / 2));
-      if (c.resources.secondWind < max.secondWind) c.resources.secondWind++;
-      c.resources.actionSurge = max.actionSurge;
-      this.log(p, 'Repos long interrompu : vous n’avez dormi qu’une heure ou deux. PV en partie rendus, ni sorts ni capacités.', 'warn');
-    } else {
-      p.char.hp = p.stats.hpMax;
-      p.char.resources = maxResources(p.char);
-      this.log(p, where === 'auberge'
-        ? 'Repos long : PV, sorts et capacités restaurés. Une paillasse, une couverture qui sent la fumée, et le bruit de la salle qui s’éteint.'
-        : 'Repos long : PV, sorts et capacités restaurés. Les prêtres veillent sur votre sommeil.', 'good');
-    }
-    this.wakeTheDead(p); // même écourté, le sommeil d'un Rendu relève les morts
-    if (where === 'eglise') { // la foi corrompt : sous la flamme, on dort dans sa cendre (shared/communion.js)
-      this.log(p, 'Au réveil, vous avez sur la langue le goût de la flamme. Vous avez prié en dormant, sans savoir qui.', 'story');
-      this.addCommunion(p, COMMUNION.veille);
-    }
-    if (ambush) this.ambush(p);
+    p.char.hp = p.stats.hpMax;
+    p.char.resources = maxResources(p.char);
+    this.log(p, `Repos à la Veille : PV, sorts et capacités restaurés, fioles remplies (${p.char.resources.fioles}). Les prêtres veillent sur votre sommeil.`, 'good');
+    this.wakeTheDead(p);
+    // La foi corrompt : sous la flamme, on dort dans sa cendre (shared/communion.js).
+    this.log(p, 'Au réveil, vous avez sur la langue le goût de la flamme. Vous avez prié en dormant, sans savoir qui.', 'story');
+    this.addCommunion(p, COMMUNION.veille);
     this.sendSelf(p);
     this.persist(p);
     return true;
-  }
-
-  // Embuscade nocturne : deux Levés ont passé l'enceinte et trouvé le dormeur. Ils frappent même sous un toit
-  // de Cendrefort (m.ambush) et ne reviennent pas une fois couchés.
-  ambush(p, type = 'zombie', count = 2) {
-    const found = [];
-    for (let i = 0; i < count; i++) {
-      const a = i * 2.4 + this.rng();
-      const cell = nearestWalkable(this.pworld, p.x + Math.cos(a) * 2, p.y + Math.sin(a) * 2, 3);
-      if (!cell) continue;
-      const spawn = { type, x: cell.x, y: cell.y, count: 1, radius: 0, ambush: true };
-      const m = this.spawnMonster(spawn);
-      m.x = cell.x + 0.5; m.y = cell.y + 0.5; m.home = { x: m.x, y: m.y };
-      if (areaOf(m) !== areaOf(p)) { this.monsters.delete(m.id); continue; }
-      m.ambush = true; m.target = p.id; m.dreaded.add(p.id);
-      found.push(m);
-    }
-    this.enterCombat(p);
-    this.log(p, 'Un raclement dans le noir vous réveille. Il y a quelqu’un dans la pièce, et ce quelqu’un ne respire pas.', 'bad');
-    this.autoPause(p, 'enemy', MONSTERS[type].name);
-    return found;
   }
 
   // Le sommeil des Rendus (docs/narration/pitch-introduction.md) : un Rendu ne dort pas, il se recouche ; le temps
@@ -1398,10 +1373,9 @@ export class Zone {
     (sleeper.char.flags ??= {}).a_dormi = true; // Hugues et Aldegonde en parlent ensuite (shared/lore.js)
     let risen = 0;
     for (const m of [...this.monsters.values()]) {
-      if (m.dead) { this.monsters.delete(m.id); if (!m.ambush) { this.spawnMonster(m.spawn); risen++; } continue; }
+      if (m.dead) { this.monsters.delete(m.id); this.spawnMonster(m.spawn); risen++; continue; }
       const busy = m.target && this.players.get(m.target)?.inCombatFor > 0; // en ligne : on n'interrompt pas le combat d'un autre
       if (busy) continue;
-      if (m.ambush) { this.monsters.delete(m.id); continue; } // une embuscade d'une autre nuit ne s'éternise pas
       m.hp = m.hpMax; m.x = m.home.x; m.y = m.home.y; m.path = []; m.target = null;
       m.prone = 0; m.sapped = false; m.fortitudeUsed = false;
       m.etats = {}; m.fled = false; m.lure = null; m.dreaded.clear();
@@ -1468,7 +1442,12 @@ export class Zone {
     c.notes ??= []; c.flags ??= {};
     const isNew = !c.notes.includes(id);
     if (isNew) c.notes.push(id);
+    const fragment = flag && FRAGMENTS_CLOCHE.includes(flag) && !c.flags[flag];
     if (flag) c.flags[flag] = true;
+    if (fragment) { // un fragment de la cloche fêlée : une fiole de plus, pleine tout de suite
+      c.resources.fioles = (c.resources.fioles ?? 0) + 1;
+      this.log(p, `Fragment de la cloche fêlée : une fiole de cendre de plus (${maxResources(c).fioles} en tout).`, 'level');
+    }
     p.send({ t: 'reading', id, title, text: accorder(text, c), isNew });
     if (isNew) this.log(p, `Nouveau fragment : ${title}.`, 'level');
     this.sendSelf(p);

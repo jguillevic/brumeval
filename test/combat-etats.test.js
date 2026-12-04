@@ -1,10 +1,10 @@
 // Combat enrichi : états (poison, saignement, peur, étourdi), faiblesses du bestiaire (clochette, pain bénit,
-// feu, corde des pendus), meutes et fuite, repos interrompus par une embuscade nocturne.
+// feu, corde des pendus), meutes et fuite. (Le repos à la Veille : test/soins-repos.test.js.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONDITIONS, ITEMS, REST_AMBUSH, USABLES, buildCharacter, resistsCondition } from '../shared/rules.js';
+import { CONDITIONS, ITEMS, USABLES, buildCharacter, resistsCondition } from '../shared/rules.js';
 import { MONSTERS } from '../shared/monsters.js';
-import { OUTSIDE, buildWorld, buildingAt } from '../shared/map.js';
+import { buildWorld } from '../shared/map.js';
 import { Zone } from '../server/zone.js';
 import { ICONS } from '../client/icons.js';
 
@@ -155,7 +155,8 @@ test('fuite : un loup très blessé détale ; un mort-vivant ne fuit jamais', ()
 });
 
 test('meute : quand un loup prend une proie, tout son groupe la chasse', () => {
-  const { zone, p, m } = setup();
+  const { zone, p } = setup({ near: null });
+  const m = [...zone.monsters.values()].find((x) => x.type === 'loup' && x.spawn.count >= 3); // pas un loup isolé
   const pack = zone.packOf(m);
   assert.ok(pack.length >= 3);
   for (const o of pack) { o.x = m.x + (o === m ? 0 : 1); o.y = m.y; o.target = null; }
@@ -239,72 +240,6 @@ test('pendu : son regard peut effrayer (jet de Sagesse), une fois par joueur', (
   p.etats = {};
   zone.tickMonster(pd, 0.1);
   assert.equal(p.etats.peur, undefined, 'pas deux fois');
-});
-
-// ------------------------------------------------------------------ repos interrompus
-const innCell = () => {
-  for (let y = 0; y < world.H; y++) for (let x = 0; x < world.W; x++) {
-    if (buildingAt(x + 0.5, y + 0.5) === 'auberge' && world.playerWalkable?.(x, y) !== false && world.walkable(x, y)) return { x: x + 0.5, y: y + 0.5 };
-  }
-  return null;
-};
-
-test('église : la flamme protège, jamais d’embuscade, même la nuit', () => {
-  assert.equal(REST_AMBUSH.eglise, 0);
-  const { zone, p } = setup({ hour: 23, near: null });
-  zone.rng = () => 0;
-  assert.ok(zone.isNight());
-  p.x = zone.world.temple.x; p.y = zone.world.temple.y; p.inCombatFor = 0;
-  p.char.hp = 1;
-  const before = zone.monsters.size;
-  assert.ok(zone.longRest(p));
-  assert.equal(p.char.hp, p.stats.hpMax);
-  assert.equal([...zone.monsters.values()].filter((m) => m.ambush).length, 0);
-  assert.equal(zone.monsters.size, before);
-});
-
-test('auberge, la nuit : le sommeil peut être interrompu, mais les morts se relèvent quand même', () => {
-  assert.ok(REST_AMBUSH.auberge > 0 && REST_AMBUSH.auberge < 0.3, 'chance faible');
-  const { zone, msgs, p } = setup({ hour: 23, near: null });
-  const cell = innCell();
-  assert.ok(cell, 'une case dans l’auberge');
-  p.x = cell.x; p.y = cell.y; p.inCombatFor = 0;
-  const victim = of(zone, 'gobelin')[0];
-  zone.killMonster(p, victim);
-  p.char.hp = 2; p.char.resources.slots = 0;
-  zone.rng = () => 0; // le dé de l'embuscade tombe
-  assert.ok(zone.longRest(p, 'auberge'));
-  assert.ok(p.char.hp > 2 && p.char.hp < p.stats.hpMax, 'repos écourté');
-  assert.ok(p.char.flags.a_dormi, 'le sommeil des Rendus a eu lieu');
-  const gobelins = world.spawns.filter((s) => s.type === 'gobelin').reduce((n, s) => n + s.count, 0);
-  assert.ok(!zone.monsters.has(victim.id) && of(zone, 'gobelin').length === gobelins, 'le gobelin tué s’est relevé (nouvelle créature)');
-  const ambushers = [...zone.monsters.values()].filter((m) => m.ambush);
-  assert.ok(ambushers.length >= 1, 'embuscade');
-  assert.ok(ambushers.every((m) => m.target === p.id && buildingAt(m.x, m.y) === buildingAt(p.x, p.y)));
-  assert.ok(logs(msgs).some((t) => t.includes('interrompu')));
-  // Ils frappent sous le toit de Cendrefort, et l'on peut les frapper aussi.
-  const a = ambushers[0];
-  a.x = p.x + 1; a.y = p.y; a.cooldown = 0;
-  const hits = () => msgs.filter((x) => x.t === 'fx' && x.src === a.id).length;
-  const h0 = hits();
-  zone.tickMonster(a, 0.1);
-  assert.equal(hits(), h0 + 1);
-  zone.handle(p, { t: 'target', id: a.id });
-  assert.equal(p.target, a.id);
-  // Tué, il ne revient pas.
-  zone.killMonster(p, a);
-  assert.ok(!zone.monsters.has(a.id));
-});
-
-test('auberge, le jour : pas d’embuscade', () => {
-  const { zone, p } = setup({ hour: 10, near: null });
-  const cell = innCell();
-  p.x = cell.x; p.y = cell.y; p.inCombatFor = 0; p.char.hp = 1;
-  zone.rng = () => 0;
-  zone.longRest(p, 'auberge');
-  assert.equal(p.char.hp, p.stats.hpMax);
-  assert.equal([...zone.monsters.values()].filter((m) => m.ambush).length, 0);
-  assert.notEqual(buildingAt(p.x, p.y) ?? OUTSIDE, OUTSIDE);
 });
 
 test('un monstre qui rentre au repaire garde ses blessures, se soigne chez lui, et fait face si on le frappe', () => {

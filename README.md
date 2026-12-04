@@ -50,18 +50,18 @@ Tests : `npm test`.
 |---|---|
 | Se déplacer | Clic sur le sol |
 | Attaquer (auto) | Clic sur un ennemi |
-| Capacités | Touches **1** à **4** (clic droit ou appui long sur un emplacement pour choisir l’action) ; **9** = potion |
+| Capacités | Touches **1** à **4** (clic droit ou appui long sur un emplacement pour choisir l’action) ; **9** = une gorgée de fiole de cendre |
 | Sauvegarde et chargement rapides (solo) | **F5** / **F9** |
 | Infobulle (nom, état, menace) | Survol à la souris |
 | Ramasser | Clic sur un butin / une dépouille |
-| Soigner un allié (clerc) | Clic sur l'allié, puis **2** |
+| Soigner un allié (clerc) | Clic sur l'allié, puis **1** |
 | Fiche de personnage | **C** |
 | Sac (grille) | **I** ; glisser un objet pour le ranger, **clic droit** ou **R** pendant le glissement pour le tourner, bouton « Ranger » ; sur téléphone, toucher un objet puis une case vide |
 | Journal des quêtes / Fragments | **K** / **N** |
 | Carte de zone (solo) : clic sur un lieu découvert pour s’y rendre | **L** ou Menu → Carte |
 | Répondre dans un dialogue | **1**, **2**, **3**… |
 | Parler | **Entrée** |
-| Repos long | Bouton au temple de Cendrefort, ou chambre à l’auberge (5 po, auprès d’Ysabeau). Comme dans Dark Souls, les monstres tués se relèvent à chaque repos (« le sommeil des Rendus ») |
+| Repos (la Veille) | Bouton « Dormir sous la flamme » près de l’autel de l’église, seul lieu de repos : PV, sorts, Second souffle et fioles de cendre rendus. Comme dans Dark Souls, les monstres tués se relèvent à chaque repos (« le sommeil des Rendus »). Hors combat, aucun PV ne revient seul : seule la Fougue du guerrier se recharge |
 | Pause tactique | **Espace** ou bouton « Pause » ; Menu → Pauses pour les pauses automatiques |
 
 **Pause tactique** (comme Baldur's Gate 1) : tout se fige (combats, déplacements, monstres, villageois, horloge, météo, recharges). Les ordres donnés pendant la pause (déplacement, cible, capacité) sont exécutés à la reprise. Pauses automatiques réglables : ennemi en vue, gravement blessé (moins de 25 % des PV), cible tuée, fin de capacité. En ligne, la pause fige toute la partie pour tous les joueurs et le chat dit qui l'a déclenchée ; n'importe quel joueur peut figer ou relancer, sauf si le MJ tape `/pause-droits hote`.
@@ -71,7 +71,8 @@ Tests : `npm test`.
 - Création de personnage SRD 5.2.1 : 3 classes (guerrier, magicien, clerc), 4 espèces, 4 historiques avec don d'origine, achat de points (27), bonus +2/+1 ou +1/+1/+1.
 - Monde ouvert 128×128 : bourg fortifié de Cendrefort, forêt des Loups, lac Noir, champs, camp des pillards, ruines du Glas (morts-vivants, goule élite).
 - Combat temps réel : d20 contre CA, critiques, avantage/désavantage, maîtrise d'armes (Sape, Renversement), vulnérabilités, Ténacité des morts-vivants, paralysie de la goule.
-- Sorts : Trait de feu, Projectile magique, Flamme sacrée, Soins ; emplacements de sorts rechargés au repos long.
+- Sorts : Trait de feu, Projectile magique, Flamme sacrée, Soins, Mains brûlantes, Fracassement (niveau 3) ; emplacements de sorts rechargés à la Veille.
+- Soins : 3 fioles de cendre (une de plus par fragment de la cloche fêlée trouvé), remplies à la Veille ; chaque gorgée coûte un peu de Communion. Les potions de soins ne se vendent plus.
 - **Sac en grille avec poids** (`shared/inventaire.js`) : grille de 10 × 6 cases à la Diablo (objets de plusieurs cases, piles, rotation, rangement automatique), poids à la Baldur's Gate : capacité = Force × 15 lb, l'or pèse (50 pièces par livre) ; encombré au-delà du tiers (vitesse réduite), lourdement encombré au-delà des deux tiers (vitesse très réduite, attaques d'arme désavantagées). Écrits et objets de quête légers dans une besace sans poids. Glisser-déposer aussi entre le sac, les dépouilles et les marchands.
 - **Mort lourde** : or et sac tombent dans une dépouille (le défunt seul peut la fouiller 60 s, puis tout le monde), −10 % de l'XP du niveau, retour au temple à mi-PV. Réglages dans `shared/rules.js` (`DEATH`).
 - Multijoueur : joueurs visibles en temps réel, chat, XP partagée entre joueurs proches.

@@ -55,18 +55,25 @@ export const BAR_SIZE = 4;
 // Actions apportées par l'arme à distance équipée (arc court ou arc long → « Tir à l'arc », arbalète → « Tir à
 // l'arbalète ») : l'arme portée remplace celle du sac (shared/equipement.js).
 export const itemActions = (char) => (char?.equipment ? shotActions(char) : []);
-// Actions qu'on peut mettre dans la barre : capacités de la classe, attaque manuelle, tir de l'arme équipée, potion.
+// Actions qu'on peut mettre dans la barre : capacités de la classe, attaque manuelle, tir de l'arme équipée, fiole de
+// cendre, et la potion de soins si l'on en porte une (butin rare : elles ne se vendent plus).
 export function barChoices(cls, char = null) {
   const c = CLASSES[cls];
-  return [...new Set([...Object.values(c.abilities), 'arme', ...itemActions(char), 'potion'])].filter((id) => ABILITY_DEFS[id] && id !== c.auto);
+  const potion = !char || char.inventory?.potion_soins > 0 ? ['potion'] : [];
+  return [...new Set([...Object.values(c.abilities), 'arme', ...itemActions(char), 'fiole', ...potion])].filter((id) => ABILITY_DEFS[id] && id !== c.auto);
 }
 const barKey = (char) => `brumeval-raccourcis-${char.name}-${char.cls}`;
 export function loadBar(char) {
   const choices = barChoices(char.cls, char);
   const saved = store.get(barKey(char));
-  if (Array.isArray(saved) && saved.length === BAR_SIZE) return saved.map((id) => (choices.includes(id) ? id : null));
+  if (Array.isArray(saved) && saved.length === BAR_SIZE) {
+    const bar = saved.map((id) => (choices.includes(id) ? id : null));
+    // Barre d'avant les fioles : la fiole prend la place de la potion, ou le premier emplacement libre.
+    if (!bar.includes('fiole')) { const i = saved.indexOf('potion') >= 0 ? saved.indexOf('potion') : bar.indexOf(null); if (i >= 0) bar[i] = 'fiole'; }
+    return bar;
+  }
   const c = CLASSES[char.cls];
-  return [c.abilities[1] ?? null, c.abilities[2] ?? null, 'potion', c.abilities[3] ?? itemActions(char)[0] ?? null]
+  return [c.abilities[1] ?? null, c.abilities[2] ?? null, 'fiole', c.abilities[3] ?? itemActions(char)[0] ?? null]
     .map((id) => (id && choices.includes(id) ? id : null));
 }
 export function saveBar(char, bar) { store.set(barKey(char), bar); }
