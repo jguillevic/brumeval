@@ -117,3 +117,10 @@ Chaque lot touche ses propres fichiers et peut tourner dans sa propre session.
 | 8. Socle du donjon | monde-3, monde-4, puis tech-3 (tech-5 part avec 6a) | Avant la crypte de la tranche verticale |
 
 Caps décidés en séance de vision : voir `docs/PILIERS.md`.
+
+## Après la revue
+
+| Lot | Contenu | Quand |
+|---|---|---|
+| 9. La crypte du Glas | Production de `docs/niveaux/crypte.md` : carte grise jouable (porte : playtest), équilibrage au bot, textes, habillage | Après le lot 8 |
+| 10. Planches du prologue | Remplacer les planches vectorielles (« effet Paint », retour du joueur) par de **vraies enluminures du domaine public** (Gallica, Wikimedia Commons), recadrées et teintées : peste de Tournai (Gilles Li Muisis, 1349), danses macabres, fonte de cloches… Licence et source de chaque image dans `LICENSE-ASSETS.md` et à l'écran Crédits. Le texte des planches ne change pas. | Dès maintenant (indépendant) |
