@@ -21,12 +21,12 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 
 ## A : bloquants
 
-- [ ] **tech-1** (S) Un deuxième onglet écrase un autre personnage : toutes les écritures visent l'emplacement « courant » partagé (`client/saves.js:64-73`, `local-net.js`, `guest.js`). Figer l'emplacement à l'ouverture, le passer explicitement, verrou par emplacement (`navigator.locks`), test de non-régression.
+- [x] **tech-1** (S) Un deuxième onglet écrase un autre personnage : toutes les écritures visent l'emplacement « courant » partagé (`client/saves.js:64-73`, `local-net.js`, `guest.js`). Figer l'emplacement à l'ouverture, le passer explicitement, verrou par emplacement (`navigator.locks`), test de non-régression.
 - [x] **monde-1** (S) La démo publique ne crédite aucun asset tiers (Flare CC-BY-SA, Wesnoth GPL, CC-BY) : non-conformité de licence. Copier `LICENSE-ASSETS.md` dans les builds web et solo, écran « Crédits » à l'accueil.
 
 ## B : majeurs
 
-- [ ] **tech-2** (M) Aucune barrière d'erreur : une exception dans `Zone.tick` fige le jeu sans message, et fait tomber le serveur Node. try/catch par sous-système, bandeau d'erreur et sauvegarde côté client, sortie propre et écriture atomique côté Node.
+- [x] **tech-2** (M) Aucune barrière d'erreur : une exception dans `Zone.tick` fige le jeu sans message, et fait tomber le serveur Node. try/catch par sous-système, bandeau d'erreur et sauvegarde côté client, sortie propre et écriture atomique côté Node.
 - [ ] **tech-3** (L) `main.js` (1 422 lignes, sans test, touché par un tiers des commits), `scene.js` et `zone.js` (1 787 lignes) sont monolithiques. Découpe progressive : `shared/combat.js` pur, table de commandes pour `handle`, handlers réseau par domaine.
 - [x] **reseau-1** (S) L'invité perd les objets inconnus de l'hôte (versions différentes) : sa sauvegarde est écrasée par la version filtrée. Version de protocole dérivée du contenu, refus si elle diffère.
 - [x] **qa-1** (S) Le double-clic du sac et du commerce ne fait jamais rien à la souris : le redessin détruit la cible entre les deux clics. Gérer `e.detail === 2` dans `click`.
@@ -42,7 +42,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 **Technique**
 - [ ] tech-4 (M) Jets de sauvegarde hors SRD : données absentes des monstres, constantes en dur, maîtrise de classe ignorée.
 - [ ] tech-5 (M) Migrations du personnage dispersées et sans numéro de version → `shared/migrations.js`.
-- [ ] tech-6 (S) Index de sauvegarde illisible → tous les personnages disparaissent de la liste. Reconstruire depuis les clés.
+- [x] tech-6 (S) Index de sauvegarde illisible → tous les personnages disparaissent de la liste. Reconstruire depuis les clés.
 - [ ] tech-7 (S) Mort et réveil, paralysie, Ténacité, Renversement, Fougue sans tests → `test/combat.test.js` avec dés imposés.
 
 **Multijoueur**
@@ -57,7 +57,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 - [x] qa-2 (S) À 1024 × 768, la barre d'actions passe sous le chat et le journal.
 - [x] qa-3 (S) Création : le focus clavier se perd, l'état sélectionné n'est pas annoncé (`aria-pressed`).
 - [x] qa-4 (S) Tab et Entrée pris par le jeu : pas de navigation clavier dans les panneaux.
-- [ ] qa-5 (S) Échecs d'écriture de la sauvegarde silencieux ; demander `navigator.storage.persist()`.
+- [x] qa-5 (S) Échecs d'écriture de la sauvegarde silencieux ; demander `navigator.storage.persist()`.
 - [x] qa-6 (S) Éclairs plein écran et tremblement de caméra ignorent `prefers-reduced-motion`.
 - [ ] qa-8 (M) Étiquettes qui se chevauchent, scène presque noire en plein jour, porte invisible de l'intérieur.
 

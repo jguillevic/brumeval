@@ -90,12 +90,12 @@ test('sauvegarde rapide : copie du personnage et du monde, puis retour en arriè
   const st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
   let t = 0; let n = 0;
   const s = createSaves(st, { now: () => ++t, newId: () => `s${++n}` });
-  s.create(); s.storeChar({ name: 'Aldric', cls: 'guerrier', level: 2, xp: 400 }); s.storeWorld({ clock: 10 });
-  assert.equal(s.quickInfo(), null);
-  assert.ok(s.quickSave());
-  s.storeChar({ name: 'Aldric', cls: 'guerrier', level: 3, xp: 950 }); s.storeWorld({ clock: 99 });
-  assert.equal(s.quickInfo().level, 2);
-  assert.ok(s.quickLoad());
+  const id = s.create(); s.storeChar({ name: 'Aldric', cls: 'guerrier', level: 2, xp: 400 }, id); s.storeWorld({ clock: 10 }, id);
+  assert.equal(s.quickInfo(id), null);
+  assert.ok(s.quickSave(id));
+  s.storeChar({ name: 'Aldric', cls: 'guerrier', level: 3, xp: 950 }, id); s.storeWorld({ clock: 99 }, id);
+  assert.equal(s.quickInfo(id).level, 2);
+  assert.ok(s.quickLoad(id));
   assert.equal(s.loadChar().xp, 400);
   assert.equal(s.loadWorld().clock, 10);
   assert.equal(s.list()[0].level, 2, 'le résumé de la liste suit');
@@ -106,7 +106,7 @@ test('export puis import : nouvel emplacement validé, sans écraser l’origina
   const st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
   let n = 0;
   const s = createSaves(st, { newId: () => `s${++n}` });
-  s.create(); s.storeChar({ ...buildCharacter(input), xp: 350 }); s.storeWorld({ clock: 7 });
+  const id = s.create(); s.storeChar({ ...buildCharacter(input), xp: 350 }, id); s.storeWorld({ clock: 7 }, id);
   const file = JSON.parse(JSON.stringify(s.exportSlot('s1')));
   assert.equal(file.format, 'brumeval-personnage');
   const r = s.importSlot(file, validateImport);

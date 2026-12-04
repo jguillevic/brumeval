@@ -135,19 +135,18 @@ test('le brouillard est rangé avec la partie du personnage, et suit ses copies'
   const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
   let n = 0;
   const saves = createSaves(storage, { newId: () => `p${++n}` });
-  saves.storeChar({ name: 'Anne', cls: 'clerc', level: 1 });
+  saves.storeChar({ name: 'Anne', cls: 'clerc', level: 1 }, saves.create());
   const fog = createFog(); reveal(fog, 49.5, 50.5, 13);
-  saves.storeFog(encodeFog(fog));
+  saves.storeFog(encodeFog(fog), 'p1');
   assert.equal(decodeFog(saves.loadFog()).count, fog.count);
   // Un autre personnage a son propre brouillard.
-  saves.create();
-  saves.storeChar({ name: 'Bruno', cls: 'guerrier', level: 1 });
+  saves.storeChar({ name: 'Bruno', cls: 'guerrier', level: 1 }, saves.create());
   assert.equal(saves.loadFog(), null);
   // Sauvegarde et chargement rapides, export.
   saves.select('p1');
-  assert.ok(saves.quickSave());
-  saves.storeFog(encodeFog(createFog()));
-  assert.ok(saves.quickLoad());
+  assert.ok(saves.quickSave('p1'));
+  saves.storeFog(encodeFog(createFog()), 'p1');
+  assert.ok(saves.quickLoad('p1'));
   assert.equal(decodeFog(saves.loadFog()).count, fog.count);
   assert.equal(decodeFog(saves.exportSlot('p1').fog).count, fog.count);
   saves.remove('p1');

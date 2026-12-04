@@ -66,6 +66,10 @@ export class Zone {
     this.clock = opts.world?.clock ?? this.startClock;
     this.weather = new Weather(rng, opts.world?.weather);
     this.onSaveWorld = opts.onSaveWorld ?? (() => {});
+    // Barrière d'erreur : un bug dans un sous-système est journalisé une fois, l'entité fautive est mise à l'écart,
+    // et la partie continue (voir safe). onFault(label, erreur) : prévenir le joueur (client/barriere.js).
+    this.onFault = opts.onFault ?? (() => {});
+    this.faults = new Set();
     this.isGM = opts.isGM ?? (() => false);
     // Pause tactique : état de la partie, partagé par toutes ses zones (voir server/pause.js).
     this.solo = !!opts.solo;
@@ -163,8 +167,38 @@ export class Zone {
     this.onSave(p.char);
   }
 
+  // ---------------------------------------------------------------- barrière d'erreur
+  // fn() dans un try/catch : false si elle a levé une exception, journalisée une fois par sous-système et message.
+  safe(label, fn) {
+    try { fn(); return true; } catch (e) { this.fault(label, e); return false; }
+  }
+  fault(label, e) {
+    const key = `${label} : ${e?.message ?? e}`;
+    if (this.faults.has(key)) return;
+    if (this.faults.size < 200) this.faults.add(key);
+    console.error(`[Brumeval] zone ${this.id}, ${label} :`, e);
+    try { this.onFault(label, e); } catch { /* ignoré */ }
+  }
+
+  // Monstre dont le tick a levé une exception : mis hors jeu comme s'il était mort (plus de cible ni de coups),
+  // il revient neuf une heure de jeu plus tard, par la voie normale (tickMonster).
+  isolate(m) {
+    if (!m.dead) { m.dead = true; m.hp = 0; }
+    m.respawnAt = this.clock + 3600;
+    m.target = null;
+    for (const p of this.players.values()) if (p.target === m.id) p.target = null;
+  }
+
   // ---------------------------------------------------------------- commandes
+  // Une commande qui lève une exception est perdue, pas la partie : le joueur en est averti, le reste continue.
   handle(p, msg) {
+    try { return this.handleCommand(p, msg); } catch (e) {
+      this.fault(`commande « ${msg?.t} »`, e);
+      this.safe('avertissement', () => this.log(p, 'Cette action a échoué (erreur interne). La partie continue.', 'warn'));
+    }
+  }
+
+  handleCommand(p, msg) {
     if (this.handlePause(p, msg)) return;
     if (p.dead) return;
     // Dialogue obligatoire : il faut répondre avant de faire quoi que ce soit d'autre.
@@ -389,20 +423,26 @@ export class Zone {
   tick(dt) {
     // Pause : rien n'avance (ni this.time, ni l'horloge, ni la météo) ; dt est simplement oublié,
     // si bien que la reprise ne rattrape rien.
-    if (this.pause.paused) return this.broadcastState();
-    if (this.solo && [...this.players.values()].some((p) => p.dlgLock)) return this.broadcastState();
+    // Chaque sous-système est isolé (safe) : une exception est journalisée une fois et n'arrête pas les autres,
+    // ni la diffusion de l'état. Un monstre fautif est mis hors jeu (isolate) ; un joueur fautif reste (son tick est sauté).
+    if (this.pause.paused) return this.safe('diffusion', () => this.broadcastState());
+    if (this.solo && [...this.players.values()].some((p) => p.dlgLock)) return this.safe('diffusion', () => this.broadcastState());
     this.time += dt;
     this.tickTimers();
-    for (const p of this.players.values()) this.tickPlayer(p, dt);
-    for (const m of this.monsters.values()) this.tickMonster(m, dt);
+    for (const p of this.players.values()) this.safe(`joueur ${p.char?.name}`, () => this.tickPlayer(p, dt));
+    for (const m of this.monsters.values()) {
+      if (!this.safe(`monstre ${m.type} ${m.id}`, () => this.tickMonster(m, dt))) this.isolate(m);
+    }
     this.clock += dt * GAME_SPEED;
-    this.weather.tick(dt * GAME_SPEED, this.calendar().season);
-    this.npcs.tick(dt);
-    this.quests.tick(dt);
-    for (const l of this.loot.values()) if (this.time > l.expiresAt) { this.refreshContainer(l, true); this.loot.delete(l.id); }
-    this.checkEnemySight();
-    this.checkVoyages();
-    this.broadcastState();
+    this.safe('météo', () => this.weather.tick(dt * GAME_SPEED, this.calendar().season));
+    this.safe('PNJ', () => this.npcs.tick(dt));
+    this.safe('quêtes', () => this.quests.tick(dt));
+    this.safe('dépouilles', () => {
+      for (const l of this.loot.values()) if (this.time > l.expiresAt) { this.refreshContainer(l, true); this.loot.delete(l.id); }
+    });
+    this.safe('vue des ennemis', () => this.checkEnemySight());
+    this.safe('voyages', () => this.checkVoyages());
+    this.safe('diffusion', () => this.broadcastState());
   }
 
   moveAlong(e, speed, dt) {
@@ -1666,7 +1706,7 @@ export class Zone {
     if (!this.timers.length) return;
     const due = this.timers.filter((t) => t.at <= this.time);
     this.timers = this.timers.filter((t) => t.at > this.time);
-    for (const t of due) t.fn();
+    for (const t of due) this.safe('minuterie', t.fn);
   }
 
   // Hôte : un MJ, ou à défaut le joueur connecté depuis le plus longtemps (le premier de la Map).

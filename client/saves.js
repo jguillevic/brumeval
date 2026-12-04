@@ -9,29 +9,78 @@
 //   brumeval-notes-<id>     ses notes punaisées sur la carte de zone (shared/notes-carte.js, serialiserNotes)
 //
 // Ancienne sauvegarde unique (brumeval-solo-v1 et brumeval-solo-v1-monde) : reprise comme premier emplacement.
+//
+// Plusieurs onglets partagent ce stockage : `current` n'est que le choix de l'accueil. Une partie ouverte fige son
+// emplacement (client/local-net.js, online/guest.js) et le passe à chaque écriture : storeChar, storeWorld, storeFog,
+// storeNotes, quickSave et quickLoad n'écrivent rien sans id explicite. Le verrou entre onglets : client/verrou.js.
+//
+// Index illisible (écriture tronquée, extension…) : il est copié dans brumeval-parties-illisible, puis reconstruit
+// d'après les clés brumeval-perso-* ; aucun personnage ne disparaît de la liste.
 
 const INDEX = 'brumeval-parties';
+const UNREADABLE = 'brumeval-parties-illisible';
 const LEGACY = 'brumeval-solo-v1';
-const charKey = (id) => `brumeval-perso-${id}`;
+const CHAR_PREFIX = 'brumeval-perso-';
+const charKey = (id) => `${CHAR_PREFIX}${id}`;
 const worldKey = (id) => `brumeval-monde-${id}`;
 const quickKey = (id) => `brumeval-rapide-${id}`;
 const fogKey = (id) => `brumeval-brouillard-${id}`;
 const notesKey = (id) => `brumeval-notes-${id}`;
 
-// storage : objet à la manière de localStorage (getItem, setItem, removeItem). Toutes les erreurs de stockage
-// (navigation privée, quota, aperçu) sont ignorées : le jeu continue, sans sauvegarde.
-export function createSaves(storage, { now = () => Date.now(), newId } = {}) {
-  const get = (k) => { try { const v = storage?.getItem(k); return v ? JSON.parse(v) : null; } catch { return null; } };
-  const set = (k, v) => { try { storage?.setItem(k, JSON.stringify(v)); } catch { /* ignoré */ } };
+// storage : objet à la manière de localStorage (getItem, setItem, removeItem ; key et length pour reconstruire l'index).
+// Les erreurs de stockage (navigation privée, quota, aperçu) n'arrêtent pas le jeu : les écritures renvoient false,
+// et onFail(erreur) est appelé au premier échec (avertissement au joueur : client/barriere.js).
+export function createSaves(storage, { now = () => Date.now(), newId, onFail } = {}) {
+  const raw = (k) => { try { return storage?.getItem(k) ?? null; } catch { return null; } };
+  const parse = (v) => { try { return v ? JSON.parse(v) : null; } catch { return null; } };
+  const get = (k) => parse(raw(k));
+  const failListeners = onFail ? [onFail] : [];
+  let failed = null;
+  const fail = (e) => {
+    if (failed) return;
+    failed = e ?? new Error('Stockage indisponible.');
+    for (const f of failListeners) { try { f(failed); } catch { /* ignoré */ } }
+  };
+  const set = (k, v) => {
+    if (!storage) { fail(); return false; }
+    try { storage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch (e) { fail(e); return false; }
+  };
   const del = (k) => { try { storage?.removeItem(k); } catch { /* ignoré */ } };
+  const keys = () => {
+    try {
+      if (typeof storage?.key === 'function') return Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(Boolean);
+      return storage?.keys?.() ?? [];
+    } catch { return []; }
+  };
   const makeId = newId ?? (() => `${now().toString(36)}${Math.floor(Math.random() * 1296).toString(36).padStart(2, '0')}`);
   let memory = null; // index quand le stockage est indisponible
+  const valid = (idx) => !!idx && typeof idx === 'object' && Array.isArray(idx.list);
+
+  // Index perdu ou illisible : les personnages sont retrouvés d'après leurs clés.
+  function rebuild() {
+    const list = [];
+    for (const k of keys()) {
+      if (!k.startsWith(CHAR_PREFIX)) continue;
+      const c = get(k);
+      if (c && typeof c === 'object') list.push({ ...summary(k.slice(CHAR_PREFIX.length), c), updated: 0 });
+    }
+    return { current: list[0]?.id ?? null, list };
+  }
 
   function index() {
-    let idx = get(INDEX) ?? memory;
-    if (!idx) { // première visite, ou reprise de l'ancienne sauvegarde unique
-      idx = { current: null, list: [] };
-      const old = get(LEGACY);
+    const text = raw(INDEX);
+    let idx = parse(text);
+    if (text && !valid(idx)) {
+      // Jamais d'écrasement sans copie : l'index illisible est gardé à côté (une copie par incident).
+      set(raw(UNREADABLE) == null ? UNREADABLE : `${UNREADABLE}-${now()}`, text);
+      idx = rebuild();
+      write(idx);
+      return idx;
+    }
+    if (!valid(idx)) idx = memory;
+    if (!idx) { // première visite, index effacé, ou reprise de l'ancienne sauvegarde unique
+      idx = rebuild();
+      const old = idx.list.length ? null : get(LEGACY);
       if (old) {
         const id = makeId();
         set(charKey(id), old);
@@ -47,6 +96,8 @@ export function createSaves(storage, { now = () => Date.now(), newId } = {}) {
   const summary = (id, c) => ({ id, name: c.name, cls: c.cls, species: c.species, level: c.level, portrait: c.portrait ?? null, updated: now() });
 
   return {
+    // Premier échec d'écriture (quota, stockage refusé) : fn(erreur), tout de suite s'il a déjà eu lieu.
+    onFail(fn) { failListeners.push(fn); if (failed) fn(failed); },
     // Personnages, le plus récemment joué d'abord.
     list: () => [...index().list].sort((a, b) => b.updated - a.updated),
     currentId: () => index().current,
@@ -56,39 +107,41 @@ export function createSaves(storage, { now = () => Date.now(), newId } = {}) {
       idx.current = id; write(idx);
       return true;
     },
-    // Nouvel emplacement (vide), qui devient l'emplacement courant.
+    // Nouvel emplacement (vide), qui devient l'emplacement courant. Renvoie son id, à garder pour toute la partie.
     create() {
       const idx = index();
       const id = makeId();
       idx.current = id; write(idx);
       return id;
     },
+    // Lectures : l'emplacement donné, à défaut le courant (accueil). Écritures : id obligatoire, sinon rien n'est
+    // écrit (false) — un autre onglet a pu changer le courant depuis l'ouverture de la partie.
     loadChar: (id = index().current) => (id ? get(charKey(id)) : null),
-    storeChar(char, id = index().current) {
+    storeChar(char, id) {
+      if (!id) return false;
+      const ok = set(charKey(id), char);
       const idx = index();
-      if (!id) { id = makeId(); idx.current = id; }
-      set(charKey(id), char);
       idx.list = [summary(id, char), ...idx.list.filter((s) => s.id !== id)];
       write(idx);
+      return ok;
     },
     loadWorld: (id = index().current) => (id ? get(worldKey(id)) : null),
-    storeWorld(w, id = index().current) { if (id) set(worldKey(id), w); },
+    storeWorld: (w, id) => (id ? set(worldKey(id), w) : false),
     // Brouillard de guerre (solo) : { v, W, H, b } (shared/brouillard.js).
     loadFog: (id = index().current) => (id ? get(fogKey(id)) : null),
-    storeFog(f, id = index().current) { if (id) set(fogKey(id), f); },
+    storeFog: (f, id) => (id ? set(fogKey(id), f) : false),
     // Notes punaisées sur la carte : celles du joueur, hors de la sauvegarde rapide (F9 ne les efface pas).
     loadNotes: (id = index().current) => (id ? get(notesKey(id)) : null),
-    storeNotes(n, id = index().current) { if (id) set(notesKey(id), n); },
+    storeNotes: (n, id) => (id ? set(notesKey(id), n) : false),
     // Sauvegarde rapide (F5 / F9, en solo) : une copie du personnage et de son monde, à côté de l'emplacement.
-    quickSave(id = index().current) {
-      const c = get(charKey(id));
+    quickSave(id) {
+      const c = id ? get(charKey(id)) : null;
       if (!c) return false;
-      set(quickKey(id), { at: now(), char: c, world: get(worldKey(id)), fog: get(fogKey(id)) });
-      return true;
+      return set(quickKey(id), { at: now(), char: c, world: get(worldKey(id)), fog: get(fogKey(id)) });
     },
-    quickInfo: (id = index().current) => { const q = id ? get(quickKey(id)) : null; return q ? { at: q.at, level: q.char?.level } : null; },
-    quickLoad(id = index().current) {
-      const q = get(quickKey(id));
+    quickInfo: (id) => { const q = id ? get(quickKey(id)) : null; return q ? { at: q.at, level: q.char?.level } : null; },
+    quickLoad(id) {
+      const q = id ? get(quickKey(id)) : null;
       if (!q?.char) return false;
       set(charKey(id), q.char);
       if (q.world) set(worldKey(id), q.world); else del(worldKey(id));
@@ -130,3 +183,13 @@ export function createSaves(storage, { now = () => Date.now(), newId } = {}) {
 
 const browserStorage = (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })();
 export const saves = createSaves(browserStorage);
+
+// Stockage persistant : sans lui, le navigateur peut effacer la sauvegarde (Safari : 7 jours sans visite).
+// Demandé une seule fois, quand une première partie s'ouvre dans ce navigateur.
+export async function askPersistence(storage = browserStorage, nav = globalThis.navigator) {
+  try {
+    if (!nav?.storage?.persist || !storage || storage.getItem('brumeval-persistance') != null) return;
+    storage.setItem('brumeval-persistance', 'demandée');
+    storage.setItem('brumeval-persistance', String((await nav.storage.persisted?.()) || (await nav.storage.persist())));
+  } catch { /* ignoré */ }
+}

@@ -30,6 +30,7 @@ import { installCredits } from './credits.js';
 import { startPreload, preloadState } from './preload.js';
 import { barChoices, barksOn, loadBar, orderBark, saveBar, setBarks, showChapter, tipContent } from './ui-jeu.js';
 import { saves } from './saves.js';
+import { installBarrier } from './barriere.js';
 import { installCursors } from './curseurs.js';
 import { installTooltips } from './ui-bulle.js';
 import { ficheHtml } from './ui-fiche.js';
@@ -91,6 +92,7 @@ const net = {
 };
 
 installTooltips(document, { fiche: (id, slot) => ficheObjet(id, game.self, slot) }); // infobulles du jeu, et fiche des objets au survol (client/ui-bulle.js)
+installBarrier(); // erreur inattendue : bandeau et sauvegarde (client/barriere.js)
 installCursors(); // gantelet doré façon Baldur's Gate (sur ordinateur), dès l'écran titre
 const game = { started: false, self: null, stats: null, scene: null, state: null, mode: 'solo' };
 
@@ -1017,17 +1019,17 @@ function quick(saving) {
     if (game.self?.prologue && !game.self.flags?.reveil_fini) return addLog('Pas de sauvegarde rapide pendant le réveil.', 'warn');
     net.local.flush();
     game.saveFog?.();
-    if (saves.quickSave()) { addLog('Sauvegarde rapide (F9 pour y revenir).', 'level'); audio.sfx('fragment'); }
+    if (saves.quickSave(net.local.slot())) { addLog('Sauvegarde rapide (F9 pour y revenir).', 'level'); audio.sfx('fragment'); }
     return;
   }
-  const q = saves.quickInfo();
+  const q = saves.quickInfo(net.local.slot());
   if (!q) return addLog('Aucune sauvegarde rapide pour ce personnage (F5 pour en faire une).', 'warn');
   const at = new Date(q.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   if (!confirm(`Revenir à la sauvegarde rapide de ${at} ? Ce qui s’est passé depuis sera perdu.`)) return;
   net.local.freeze();
   game.fogFrozen = true;
-  saves.quickLoad();
-  try { sessionStorage.setItem('brumeval-reprise', saves.currentId()); } catch { /* ignoré */ }
+  saves.quickLoad(net.local.slot());
+  try { sessionStorage.setItem('brumeval-reprise', net.local.slot()); } catch { /* ignoré */ }
   location.reload();
 }
 
@@ -1374,13 +1376,14 @@ net.handlers.pause = (m) => pauseUi.onPause(m);
 // Ce que le personnage a vu (shared/brouillard.js) : voile dans la scène, carte de zone (L), rangé avec sa partie.
 function startFog() {
   const world = game.scene.world;
-  game.fog = decodeFog(saves.loadFog(), world.W, world.H);
-  game.notes = chargerNotes(saves.loadNotes(), world); // notes punaisées sur la carte (rangées à chaque changement)
+  const slot = net.local.slot(); // emplacement figé à l'ouverture de la partie (un autre onglet peut changer le courant)
+  game.fog = decodeFog(saves.loadFog(slot), world.W, world.H);
+  game.notes = chargerNotes(saves.loadNotes(slot), world); // notes punaisées sur la carte (rangées à chaque changement)
   let dirty = false;
   game.saveFog = () => {
     if (!dirty || game.fogFrozen) return;
     dirty = false;
-    saves.storeFog(encodeFog(game.fog));
+    saves.storeFog(encodeFog(game.fog), slot);
   };
   game.scene.setFog(game.fog, { onReveal: () => { dirty = true; } });
   setInterval(game.saveFog, 5000);
@@ -1402,7 +1405,7 @@ function startFog() {
     log: addLog,
     getVoyage: () => game.voyage,
     getNotes: () => game.notes,
-    setNotes: (notes) => { game.notes = notes; saves.storeNotes(serialiserNotes(notes)); },
+    setNotes: (notes) => { game.notes = notes; saves.storeNotes(serialiserNotes(notes), slot); },
   });
   $('#map-toggle').classList.remove('hidden');
   if (new URLSearchParams(location.search).has('debug')) window.__carte = game.map;
