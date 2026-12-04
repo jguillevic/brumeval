@@ -86,11 +86,11 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 - [ ] monde-8 (M) 6 bâtiments ouverts sur 68 : aucun signe des entrées praticables, aucune réponse au clic sur les autres.
 
 **Performance**
-- [ ] perf-1 (S) Poursuite d'une cible inaccessible : A* de 15 000 nœuds à chaque tick (×28 sur le coût du tick).
+- [x] perf-1 (S) Poursuite d'une cible inaccessible : A* de 15 000 nœuds à chaque tick (×28 sur le coût du tick).
 - [ ] perf-2 (L) Zone solo sur le fil principal, sans budget de tick (Web Worker à terme).
-- [ ] perf-3 (S) Aucun budget de taille surveillé (code +40 %, CSS +69 %) → contrôle en CI.
+- [x] perf-3 (S) Aucun budget de taille surveillé (code +40 %, CSS +69 %) → contrôle en CI.
 - [ ] perf-4 (S) Commentaire CSS cassé : avertissement à chaque build, règle `.modes` perdue.
-- [ ] perf-5 (S) `npm run build` + Node : un seul JS de 2,2 Mo, sans compression ni cache.
+- [x] perf-5 (S) `npm run build` + Node : un seul JS de 2,2 Mo, sans compression ni cache.
 - [ ] perf-6 (S) Serveur Node sans encodeur différentiel (100 fois le débit WebRTC).
 
 ## D : finitions
