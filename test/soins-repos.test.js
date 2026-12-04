@@ -67,7 +67,7 @@ test('fiole : bouchée à PV pleins, refusée une fois vides, permise sous la pe
   assert.ok(p.char.hp > 1, 'on boit même en fuyant');
 });
 
-test('fragments de la cloche fêlée : un dans le camp gobelin, un dans les ruines, une fiole de plus chacun', () => {
+test('éclats d’Ossanne : un au camp gobelin, un aux ruines ; dans le sac, puis une fiole chacun, rapportés à la Veille', () => {
   assert.deepEqual(FRAGMENTS_CLOCHE.slice().sort(), LORE_OBJECTS.filter((o) => o.kind === 'cloche').map((o) => o.flag).sort());
   const camp = LORE_OBJECTS.find((o) => o.id === 'cloche_camp'), ruines = LORE_OBJECTS.find((o) => o.id === 'cloche_ruines');
   const near = (o, type) => Math.min(...world.spawns.filter((s) => s.type === type).map((s) => dist(o, s)));
@@ -77,24 +77,46 @@ test('fragments de la cloche fêlée : un dans le camp gobelin, un dans les ruin
   for (const o of [camp, ruines]) assert.ok(world.walkable(Math.floor(o.x), Math.floor(o.y)), `${o.id} accessible`);
 
   const { zone, msgs, p } = setup();
+  p.char.flags = { reveil_fini: true }; p.char.met = { aldegonde: true };
   p.char.resources.fioles = 1;
   p.x = camp.x; p.y = camp.y + 1;
   zone.handle(p, { t: 'read', id: 'cloche_camp' });
   for (let i = 0; i < 5 && p.pendingRead; i++) zone.tickPlayer(p, 0.1);
   assert.equal(p.char.flags.cloche_camp, true);
+  assert.equal(p.char.inventory.eclat_cloche, 1, 'l’éclat passe dans le sac');
+  assert.equal(fiolesMax(p.char), FIOLES_DEPART, 'pas encore de fiole : il faut le rapporter');
+  assert.match(logs(msgs).join('\n'), /Rapportez-le à la Veille/);
+  zone.discover(p, camp.id, camp.title, camp.text, camp.flag); // relu : pas de second éclat
+  assert.equal(p.char.inventory.eclat_cloche, 1);
+
+  // Rapporté à Aldegonde : elle racle la cendre, une fiole de plus, pleine.
+  const aldegonde = [...zone.npcs.npcs.values()].find((n) => n.key === 'aldegonde');
+  const sujets = () => { zone.npcs.talk(p, aldegonde.id, null, true); return msgs.filter((m) => m.t === 'dialogue').at(-1).topics.map((t) => t.id); };
+  assert.ok(sujets().includes('eclat'));
+  zone.npcs.talk(p, aldegonde.id, 'eclat', true);
+  assert.equal(p.char.inventory.eclat_cloche, undefined);
+  assert.equal(p.char.flags.ossanne_1, true);
   assert.equal(fiolesMax(p.char), FIOLES_DEPART + 1);
   assert.equal(maxResources(p.char).fioles, FIOLES_DEPART + 1);
   assert.equal(p.char.resources.fioles, 2, 'la nouvelle fiole arrive pleine');
+  assert.equal(p.stats.maxResources.fioles, FIOLES_DEPART + 1, 'le maximum affiché suit');
   assert.match(logs(msgs).join('\n'), /fiole de cendre de plus \(4 en tout\)/);
-  // Relu : rien de plus.
-  zone.discover(p, camp.id, camp.title, camp.text, camp.flag);
-  assert.equal(p.char.resources.fioles, 2);
+  assert.ok(!sujets().includes('eclat'), 'sans éclat, pas de sujet');
+
+  // Un éclat ramassé chez les gobelins compte aussi, mais deux au plus.
+  p.char.inventory.eclat_cloche = 3;
+  zone.npcs.talk(p, aldegonde.id, 'eclat', true);
+  assert.equal(fiolesMax(p.char), FIOLES_DEPART + 2);
+  assert.ok(!sujets().includes('eclat'), 'deux éclats rendus : c’est tout');
+  zone.quests.apply(p, [{ eclat: true }]);
+  assert.equal(fiolesMax(p.char), FIOLES_DEPART + 2);
+  assert.equal(p.char.inventory.eclat_cloche, 2, 'les autres se revendent chez Garin');
 });
 
-test('import en ligne : les fioles restent bornées, fragments compris', () => {
+test('import en ligne : les fioles restent bornées, éclats rendus compris', () => {
   const c = buildCharacter(guerrier);
   assert.equal(validateImport({ ...c, resources: { ...c.resources, fioles: 9 } }).char.resources.fioles, FIOLES_DEPART);
-  const v = validateImport({ ...c, flags: { cloche_camp: true }, resources: { ...c.resources, fioles: 9 } });
+  const v = validateImport({ ...c, flags: { cloche_camp: true, ossanne_1: true }, resources: { ...c.resources, fioles: 9 } });
   assert.equal(v.char.resources.fioles, FIOLES_DEPART + 1);
 });
 

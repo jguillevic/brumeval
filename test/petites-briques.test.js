@@ -53,7 +53,7 @@ test('l’auberge n’est plus un lieu de repos : Ysabeau parle, mais ne loue ri
   const d = msgs.filter((m) => m.t === 'dialogue').at(-1);
   assert.ok(d.topics.some((t) => t.id === 'chambre'));
   zone.npcs.talk(p, n.id, 'chambre');
-  assert.match(msgs.filter((m) => m.t === 'dialogue').at(-1).text, /sous la flamme/);
+  assert.match(msgs.filter((m) => m.t === 'dialogue').at(-1).text, /On se recouche/);
   assert.equal(p.char.cendre, 120, 'rien à payer');
   assert.equal(p.char.hp, 1, 'pas de repos');
   assert.equal(p.char.resources.secondWind, 0);

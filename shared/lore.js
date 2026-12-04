@@ -83,11 +83,16 @@ export const NPCS = {
         text: "Vous ne dormez pas. Vous vous recouchez. Et la cloche compte tout ce qui se couche, sans faire de différence : vous, eux. Quand vous fermez les yeux, elle appelle tous les siens à la fois.",
         after: "(Ses lèvres continuent de bouger. On jurerait qu'elle compte jusqu'à sept.)" },
       { id: 'veille_prix', label: 'Le prix de votre flamme', cond: (c) => c.flag('a_dormi'),
-        text: "La flamme ne demande rien. Elle prend. Chaque nuit sous elle, vous respirez ce qu'elle brûle, et ce qu'elle brûle, c'est nous. Mais il n'y a pas d'autre lit pour un Rendu. Ailleurs, vous fermerez les yeux, et rien ne viendra.",
+        text: 'La flamme ne demande rien. Elle prend. Chaque nuit sous elle, vous respirez ce qu’elle brûle, et ce qu’elle brûle, c’est nous. Mais il n’y a pas d’autre lit pour un Rendu. Ailleurs, vous fermerez les yeux, et rien ne viendra.',
         after: '(Ses lèvres continuent de bouger, comme une prière qu’on ne lâche plus.)' },
       { id: 'fioles', label: 'Les fioles de cendre', cond: (c) => c.flag('reveil_fini'),
-        text: "Trois par Rendu, pas une de plus. Je les remplis quand vous dormez sous la flamme, jamais avant : la cendre ne se vend pas, elle se garde. Chaque gorgée vous recoud un peu, et vous rapproche un peu de nous.",
-        after: "(Elle regarde vers le nord, vers le col.) Le bronze du Glas tient la cendre mieux que le verre. S'il en traîne encore, là-haut, ramassez-le." },
+        text: 'La première, je vous l’ai tendue au réveil. Les deux autres, je les remplis à la flamme, quand vous dormez sous elle, jamais avant. La cendre ne se vend pas, elle se garde. Chaque gorgée vous recoud un peu, et vous rapproche un peu de nous.',
+        after: '(Elle regarde vers le sud-ouest, vers l’abbaye.) Ossanne a bu la cendre des morts quand on l’a fondue, et elle s’est fêlée. Si vous trouvez un de ses éclats, rapportez-le-moi : j’en racle la cendre, et vous aurez une fiole de plus.' },
+      // Un éclat d'Ossanne rapporté à la Veille : une fiole de plus, deux fois au plus (server/quests.js, effet « eclat »).
+      { id: 'eclat', label: 'Un éclat d’Ossanne', cond: (c) => c.has('eclat_cloche') && !c.flag('ossanne_2'),
+        text: '(Elle prend le bronze à deux mains, comme une relique.) Ossanne. … Elle la garde encore, la cendre de ceux qu’on y a coulés. (Elle racle l’éclat au-dessus d’une fiole vide, longtemps. Une poussière tiède y tombe.) Tenez. Une de plus. Ne me remerciez pas.',
+        after: '(Elle garde l’éclat contre elle. Ses lèvres comptent quelque chose.)',
+        does: [{ eclat: true }] },
       { id: 'faim', label: 'Cette faim…', cond: (c) => c.communion >= 1,
         text: "La cendre nourrit ce qui en est fait. Vous en êtes {fait|faite}, maintenant, un peu. Buvez moins. Jeûnez. Le corps finit par se rappeler qu'il préférait le pain.",
         after: '(Elle ne vous regarde pas. Elle regarde vos mains.)' },
@@ -179,8 +184,8 @@ export const NPCS = {
       { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Mélis ? C\'était la fille de la Mère. Morte la septième nuit de la fièvre, la pauvre. Où avez-vous entendu ce nom ? … Vous me faites froid dans le dos.' },
       // L'auberge n'est plus un lieu de repos (docs/PILIERS.md) : un lieu social, rumeurs, quêtes et compagnie.
       { id: 'chambre', label: 'Une chambre pour la nuit',
-        text: "(Elle baisse la voix.) J'en ai loué une, à un Rendu, l'hiver dernier. Il est resté assis sur la paillasse jusqu'au matin, les yeux ouverts. Vous autres, vous ne dormez pas sous un toit. Vous vous recouchez, et il n'y a qu'un lit pour ça : celui que la Mère garde, sous la flamme.",
-        after: "Ici, on boit, on parle, on écoute. Ça, je peux vous l'offrir." },
+        text: 'Aux vivants, oui : la paillasse du fond. Pas à vous. (Elle baisse la voix.) On ne dort pas, vous autres. On se recouche. Et ça, je ne le fais pas sous mon toit.',
+        after: 'Allez sous la flamme, chez Mère Aldegonde. Ici, on boit, on parle, on écoute : ça, je peux vous l’offrir.' },
       { id: 'pleure', label: 'La moitié de denier', cond: (c) => c.background === 'criminel' && c.questAt('qui_me_pleure', 'criminel_ysabeau') && c.has('demi_denier'),
         text: "(Elle tourne la pièce entre ses doigts, et cesse de sourire.) Mon père en a vu passer, des comme ça. Dans les geôles, la veille du gibet, on coupe un denier : une moitié pour celui qui part, une pour celui qui attend. Celui qui part la serre jusqu'au bout. (Elle vous la rend.) Vous, on ne vous a pas pendu. Le régent paie ses sales besognes en lettres de rémission. Mais l'autre moitié, quelqu'un l'a gardée.",
         after: 'On ne revient pas pour une moitié de denier, {mon brave|ma brave}. … Enfin. Vous, si, peut-être.',
@@ -371,12 +376,13 @@ export const LORE_OBJECTS = [
     text: 'Troisième jour. Le cerf que j\'ai abattu hier s\'est relevé pendant que je le dépeçais. Il est reparti vers le sud-ouest, à moitié vidé.\nLes loups n\'ont plus rien à manger qui reste mort. Ils commencent à regarder vers le village.\nJe redescends demain. Si la cendre me laisse.' },
   { id: 'gobelin', kind: 'note', x: 110.5, y: 66.5, title: 'Peau griffonnée', flag: 'lu_gobelin',
     text: '(Des dessins maladroits, au charbon.)\nMorceau qui chante = morts marchent.\nMorceau qui chante PAS = morts dorment.\nPrendre morceaux. Mettre sous nos morts.\nHumains gardent grosse cloche cassée. Humains pas comprendre.' },
-  // Fragments de la cloche fêlée (FRAGMENTS_CLOCHE, shared/rules.js) : chacun ajoute une fiole de cendre.
+  // Éclats d'Ossanne (FRAGMENTS_CLOCHE, shared/rules.js) : lus, ils passent dans le sac (eclat_cloche) ; rapportés à
+  // Aldegonde, chacun ajoute une fiole de cendre (docs/narration/bible.md, section 4).
   // La crypte des ruines en cachera d'autres.
-  { id: 'cloche_camp', kind: 'cloche', x: 119.5, y: 68.5, title: 'Fragment de la cloche fêlée', flag: 'cloche_camp',
-    text: "(Sous un tas de peaux, au fond du camp, un morceau de bronze grand comme la main, poli à force d'être touché. Des doigts griffus y ont tracé le même signe, encore et encore.)\nIl est tiède. Quand vous le prenez, une de vos fioles s'alourdit à votre ceinture, comme si la cendre y était remontée d'elle-même.\nLe bronze ne chante plus. Il se souvient seulement d'avoir couché les morts." },
-  { id: 'cloche_ruines', kind: 'cloche', x: 31.5, y: 110.5, title: 'Fragment de la cloche fêlée', flag: 'cloche_ruines',
-    text: "(Enfoncé dans la terre noire, entre deux dalles, un éclat de bronze couvert de cendre. On y lit encore trois lettres d'une inscription : « …ERS ».)\nÀ son contact, la cendre de vos fioles remue, et l'une d'elles se remplit.\nÀ l'endroit, à rebours : la cloche n'a jamais su qu'un mot." },
+  { id: 'cloche_camp', kind: 'cloche', x: 119.5, y: 68.5, title: 'Éclat d’Ossanne', flag: 'cloche_camp',
+    text: '(Sous un tas de peaux, au fond du camp, un morceau de bronze grand comme la main, poli à force d’être touché. Des doigts griffus y ont tracé le même signe, encore et encore.)\nIl est tiède. La cendre des morts y est restée prise, quand on a fondu la cloche.\nLe bronze ne chante plus. Il se souvient seulement d’avoir couché les morts.' },
+  { id: 'cloche_ruines', kind: 'cloche', x: 31.5, y: 110.5, title: 'Éclat d’Ossanne', flag: 'cloche_ruines',
+    text: '(Enfoncé dans la terre noire, entre deux dalles, un éclat de bronze couvert de cendre. On y lit encore trois lettres d’une inscription : « …ERS ».)\nIl est tiède. Sous le vert-de-gris, quelque chose remue encore.\nÀ l’endroit, à rebours : la cloche n’a jamais su qu’un mot.' },
   { id: 'tombe_abbe', kind: 'tombe', x: 30.5, y: 114.5, title: 'Tombe de l\'abbé', flag: 'lu_tombe',
     text: 'DOM HÉLIER, ABBÉ DU GLAS.\nIL A FAIT FONDRE LA CLOCHE.\nPUISSE-T-ELLE LUI PARDONNER.\n\n(La dalle est fendue. Il n\'y a rien dessous.)' },
 ];

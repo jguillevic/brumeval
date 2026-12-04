@@ -1,6 +1,6 @@
 // Moteur des quêtes et des déclencheurs (côté serveur, qui fait autorité). Données : shared/quests.js.
 // Chaque quête avance personnage par personnage : en ligne, chacun garde son journal dans sa propre sauvegarde.
-import { ITEMS } from '../shared/rules.js';
+import { ECLATS_RENDUS, ITEMS, deriveStats, fiolesMax } from '../shared/rules.js';
 import { LORE_ITEMS, fragmentOf } from '../shared/lore.js';
 import { QUESTS, TRIGGERS, firstStep, questHelpers } from '../shared/quests.js';
 import { COMMUNION } from '../shared/communion.js';
@@ -184,6 +184,14 @@ export class QuestSystem {
         this.zone.log(p, e.die, 'story');
         this.zone.killPlayer(p);
         return;
+      } else if (e.eclat) { // un éclat d'Ossanne rapporté à la Veille : une fiole de plus (shared/rules.js, ECLATS_RENDUS)
+        const libre = ECLATS_RENDUS.find((f) => !c.flags[f]);
+        if (!libre || !(c.inventory.eclat_cloche > 0)) continue;
+        if (--c.inventory.eclat_cloche <= 0) delete c.inventory.eclat_cloche;
+        c.flags[libre] = true;
+        c.resources.fioles = (c.resources.fioles ?? 0) + 1; // la nouvelle fiole arrive pleine
+        p.stats = deriveStats(c); // le maximum affiché suit
+        this.zone.log(p, `Vous donnez : ${itemName('eclat_cloche')}. Une fiole de cendre de plus (${fiolesMax(c)} en tout).`, 'level');
       } else if (e.communion) { // gorgée coupée de cendre : nombre, ou clé de shared/communion.js (COMMUNION)
         this.zone.addCommunion(p, typeof e.communion === 'number' ? e.communion : (COMMUNION[e.communion] ?? 0));
       }

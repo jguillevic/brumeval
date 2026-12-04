@@ -4,7 +4,7 @@
 // - import et validation basique d'un personnage apporté par un invité (façon BG1) ;
 // - compression des messages « state » : seuls les changements partent sur le réseau.
 import {
-  ABILITIES, BACKGROUNDS, ITEMS, MAX_LEVEL, PORTRAITS, buildCharacter, finalScores, hpMaxFor, maxResources, validateCreation,
+  ABILITIES, BACKGROUNDS, ECLATS_RENDUS, ITEMS, MAX_LEVEL, PORTRAITS, buildCharacter, finalScores, hpMaxFor, maxResources, validateCreation,
 } from './rules.js';
 import { MAX_CENDRE } from './cendre.js';
 import { CHAR_VERSION, migrer, transmettreNotes } from './migrations.js';
@@ -78,6 +78,7 @@ const KNOWN_FLAGS = new Set(), QUEST_OF_ITEM = {}, KNOWN_ONCE = new Set(), KNOWN
   }
   for (const v of Object.values(o)) walk(v, seen);
 })([NPCS, NPC_EXCHANGES, LORE_OBJECTS, LORE_ITEMS, TRIGGERS, QUESTS]);
+for (const f of ECLATS_RENDUS) KNOWN_FLAGS.add(f); // posés par l'effet « eclat » (server/quests.js)
 // Étapes « avoir l'objet » : l'objet appartient à la quête de l'étape.
 for (const [qid, q] of Object.entries(QUESTS)) {
   for (const st of Object.values(q.steps)) {

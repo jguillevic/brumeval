@@ -195,11 +195,15 @@ export const ABILITY_DEFS = {
 export const abilityLocked = (char, id) => (ABILITY_DEFS[id]?.minLevel ?? 1) > (char?.level ?? 1);
 
 // Fioles de cendre (docs/PILIERS.md, « Soins, repos et usure ») : la seule réserve de soin en expédition. Elles ne
-// s'achètent pas et se remplissent à la Veille (repos long). Chaque fragment de la cloche fêlée trouvé en explorant
-// (écrit du monde de shared/lore.js, drapeau posé à la découverte) en ajoute une.
+// s'achètent pas et se remplissent à la Veille (repos long). La première est celle qu'Aldegonde tend au réveil, elle
+// remplit les deux autres à la flamme (docs/narration/bible.md, section 4).
+// Éclats d'Ossanne : deux sont posés dans le monde (FRAGMENTS_CLOCHE, écrits de shared/lore.js) ; lus, ils passent
+// dans le sac (objet eclat_cloche, que les gobelins ramassent aussi). Chaque éclat rapporté à Aldegonde (effet
+// « eclat » de server/quests.js) pose un drapeau d'ECLATS_RENDUS et ajoute une fiole : deux au plus.
 export const FIOLES_DEPART = 3;
 export const FRAGMENTS_CLOCHE = ['cloche_camp', 'cloche_ruines'];
-export const fiolesMax = (char) => FIOLES_DEPART + FRAGMENTS_CLOCHE.filter((f) => char?.flags?.[f]).length;
+export const ECLATS_RENDUS = ['ossanne_1', 'ossanne_2'];
+export const fiolesMax = (char) => FIOLES_DEPART + ECLATS_RENDUS.filter((f) => char?.flags?.[f]).length;
 
 export const ITEMS = {
   potion_soins: { name: 'Potion de soins', desc: 'Rend 2d4+2 PV. Les prêtres de la Veille la coupent de cendre : « pour que le corps se souvienne d\'être vivant ».' },

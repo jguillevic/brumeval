@@ -177,7 +177,7 @@ class WorldScene extends Phaser.Scene {
     g.fillStyle(0x4e4b47).fillPoints([{ x: 2, y: 16 }, { x: 22, y: 6 }, { x: 38, y: 14 }, { x: 18, y: 24 }], true);
     g.lineStyle(1.5, 0x1a1a1a).lineBetween(14, 12, 26, 19);
     g.generateTexture('lore_tombe', 40, 30);
-    // Fragment de la cloche fêlée : un éclat de bronze posé à terre.
+    // Éclat d'Ossanne : un morceau de la cloche fêlée posé à terre.
     g.clear();
     g.fillStyle(0x000000, 0.3).fillEllipse(16, 20, 26, 8);
     g.fillStyle(0x7a5a2a).fillPoints([{ x: 5, y: 17 }, { x: 13, y: 6 }, { x: 26, y: 9 }, { x: 24, y: 19 }, { x: 12, y: 22 }], true);
