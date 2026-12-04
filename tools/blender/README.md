@@ -7,6 +7,7 @@ Comme Baldur's Gate ou Diablo : des modèles 3D, une caméra isométrique fixe, 
 - `calibration.py` : vérifie que la projection Blender tombe au pixel près sur celle du jeu.
 - Lancer un script : `~/blender-venv/bin/python tools/blender/<script>.py`
 - `eglise.py` : l'Église de la Veille (nef + clocher-porche à flèche), vues extérieure et intérieure ; `rapide` pour un essai à basse qualité.
+- `mausolee.py [--rapide]` : le mausolée des abbés (`mausolee_glas`, entrée de la crypte du Glas), gothique sobre, extérieur + ombre (fermé, sans intérieur) ; ≈ 40 s. Passer ensuite `scripts/batiments-alleger.py`.
 
 ## Format attendu par le jeu (mode prérendu)
 
@@ -43,7 +44,7 @@ Chargé automatiquement par `client/prerendu-batiments.js` (aucun code à ajoute
   botte_foin, tas_bois, banc, abreuvoir, lanterne, arbre_village(.1, .2), palissade_x/_y, linge, potager, fontaine,
   pilori, gibet ; `cases` pour les objets de plusieurs cases, `bloquant: false` (potager), `lumiere` (réverbère).
 - `verifier_bourg.py <dossier>` : surcouches (emprise, porte, meubles) et planches contact des modèles et du décor.
-- `verifier_batiments.py <dossier>` : planche contact + losanges de l'emprise superposés (contrôle de position).
+- `verifier_batiments.py <dossier> [id ...]` : planche contact + losanges de l'emprise superposés (contrôle de position) ; emprises lues via `buildWorld` de `shared/map.js`, ramenées à `meta.origine`.
 - Sorties : `client/assets/prerendu/batiments/<id>/{exterieur,ombre,interieur}.png` + `meta.json` (left/top = coin haut-gauche de l'image en pixels monde) ; `_props/<clé>.png` + `_props/meta.json` (ox/oy = point des pieds, au centre de la case).
 - Rendus sur 2 fils (CPU) : église ≈ 6 min (`eglise.py exterieur`), maisons ≈ 18 min.
 - `personnages_flare.py [clé ...] [--test] [--sortie DOSSIER]` (+ `personnages_lib.py`) : PNJ et habitants en 3D

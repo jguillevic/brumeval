@@ -103,8 +103,8 @@ function cendrefortLayout() {
     { id: 'maison_3', name: 'Maison close', closed: true, rects: [{ x0: 19, y0: 21, x1: 23, y1: 23, height: 30, roof: 'pignon', roofColor: '#4a2a1c' }], colors: { top: '#3a2420', left: '#5a4a38', right: '#6a5844' }, timber: true, furniture: [] },
     { id: 'maison_4', name: 'Presbytère abandonné', closed: true, rects: [{ x0: 28, y0: 40, x1: 30, y1: 43, height: 30, roof: 'pignon', roofColor: '#2e3238' }], colors: SLATE, stone: true, furniture: [] },
     // Mausolée des abbés, au milieu du cimetière clos des ruines du Glas : l'entrée de la crypte (docs/niveaux/crypte.md).
-    // Sans intérieur : sa porte (face est) est le passage « crypte_descente » (buildCendrefort, passages). Pas encore de
-    // rendu Blender : volume de pierre de repli (client/scene.js, tryBuilding).
+    // Sans intérieur : sa porte (face est) est le passage « crypte_descente » (buildCendrefort, passages). Rendu Blender :
+    // tools/blender/mausolee.py (emprise et porte à ne pas changer sans refaire le rendu).
     { id: 'mausolee_glas', name: 'Mausolée des abbés', closed: true, rects: [{ x0: 40, y0: 105, x1: 42, y1: 107, height: 78, roof: 'pignon', roofColor: '#2a2f36' }],
       door: { x: 42, y: 106 }, colors: SLATE, stone: true, furniture: [] },
   ];

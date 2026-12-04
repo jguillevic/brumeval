@@ -1,6 +1,6 @@
 """Planche contact + contrôle d'emprise des rendus de bâtiments.
 
-Usage :  /home/user/blender-venv/bin/python tools/blender/verifier_batiments.py <dossier_sortie>
+Usage :  /home/user/blender-venv/bin/python tools/blender/verifier_batiments.py <dossier_sortie> [id ...]
 Pour chaque image, dessine (sur une copie sur fond gris) les losanges des cases de l'emprise
 (d'après meta.json et shared/map.js), la case de la porte et les cases des meubles.
 """
@@ -27,17 +27,25 @@ def diamond(d, x, y, left, top, color, width=1):
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    js = ("import('./shared/map.js').then(m=>console.log(JSON.stringify(m.BUILDINGS,"
-          "(k,v)=>v instanceof Map?[...v.values()]:v)))")
+    # Bâtiments tels que le jeu les place (carte principale) ; ceux des dossiers sans bâtiment (modèles du bourg) sont sautés.
+    js = ("import('./shared/map.js').then(m=>{const B=m.buildWorld(m.MAIN_MAP).buildings;"
+          "console.log(JSON.stringify(B instanceof Map?[...B.values()]:B))})")
     B = {b['id']: b for b in json.loads(subprocess.check_output(['node', '-e', js], cwd=ROOT))}
+    only = set(sys.argv[2:])
     tiles = []
     total = 0
     for bid in sorted(os.listdir(SRC)):
         d = os.path.join(SRC, bid)
         if not os.path.isdir(d) or bid.startswith('_'):
             continue
+        if bid not in B or (only and bid not in only):
+            continue
         meta = json.load(open(os.path.join(d, 'meta.json')))
         b = B[bid]
+        # le rendu est fait aux coordonnées d'origine (meta.origine) : on y ramène l'emprise
+        o = meta.get('origine', b.get('origine', {'x0': b['x0'], 'y0': b['y0']}))
+        sx, sy = b['x0'] - o['x0'], b['y0'] - o['y0']
+        cases = [(x - sx, y - sy) for r in b['rects'] for x in range(r['x0'], r['x1'] + 1) for y in range(r['y0'], r['y1'] + 1)]
         for kind in ('exterieur', 'interieur'):
             if kind not in meta:
                 continue
@@ -49,17 +57,17 @@ def main(out):
             bg.alpha_composite(im)
             plain = bg.copy()
             dr = ImageDraw.Draw(bg)
-            for t in b['tiles']:
-                diamond(dr, t['x'], t['y'], m['left'], m['top'], (0, 255, 255, 255))
+            for (x, y) in cases:
+                diamond(dr, x, y, m['left'], m['top'], (0, 255, 255, 255))
             if b.get('door'):
-                diamond(dr, b['door']['x'], b['door']['y'], m['left'], m['top'], (255, 0, 255, 255), 2)
+                diamond(dr, b['door']['x'] - sx, b['door']['y'] - sy, m['left'], m['top'], (255, 0, 255, 255), 2)
             for f in b['furniture']:
-                diamond(dr, f['x'], f['y'], m['left'], m['top'], (255, 255, 0, 255), 1)
+                diamond(dr, f['x'] - sx, f['y'] - sy, m['left'], m['top'], (255, 255, 0, 255), 1)
             bg.save(os.path.join(out, f'debug_{bid}_{kind}.png'))
             tiles.append((f'{bid} / {kind} ({os.path.getsize(p) // 1024} Ko)', plain, bg))
     # props
     pd = os.path.join(SRC, '_props')
-    if os.path.isdir(pd):
+    if os.path.isdir(pd) and not only:
         meta = json.load(open(os.path.join(pd, 'meta.json')))
         for k, o in meta.items():
             p = os.path.join(pd, k + '.png')

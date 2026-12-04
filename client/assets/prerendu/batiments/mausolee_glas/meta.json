@@ -1,0 +1,21 @@
+{
+ "id": "mausolee_glas",
+ "exterieur": {
+  "left": -2177.0,
+  "top": 2167.0,
+  "width": 194,
+  "height": 251,
+  "rogne": true
+ },
+ "ombre": {
+  "left": -2175.0,
+  "top": 2299.0,
+  "width": 352,
+  "height": 126,
+  "echelle": 0.5
+ },
+ "origine": {
+  "x0": 40,
+  "y0": 105
+ }
+}
