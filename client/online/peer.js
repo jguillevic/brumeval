@@ -49,6 +49,7 @@ function wrap(dc) {
     send(text) { if (dc.open) dc.send(text); },
     close() { try { dc.close(); } catch { /* ignoré */ } fireClose(); },
     on(ev, f) { handlers[ev]?.push(f); },
+    peer: dc.peer, // identifiant de pair de l'autre bout (liste d'exclusion de l'hôte)
   };
 }
 

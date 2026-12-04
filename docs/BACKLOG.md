@@ -28,7 +28,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 
 - [ ] **tech-2** (M) Aucune barrière d'erreur : une exception dans `Zone.tick` fige le jeu sans message, et fait tomber le serveur Node. try/catch par sous-système, bandeau d'erreur et sauvegarde côté client, sortie propre et écriture atomique côté Node.
 - [ ] **tech-3** (L) `main.js` (1 422 lignes, sans test, touché par un tiers des commits), `scene.js` et `zone.js` (1 787 lignes) sont monolithiques. Découpe progressive : `shared/combat.js` pur, table de commandes pour `handle`, handlers réseau par domaine.
-- [ ] **reseau-1** (S) L'invité perd les objets inconnus de l'hôte (versions différentes) : sa sauvegarde est écrasée par la version filtrée. Version de protocole dérivée du contenu, refus si elle diffère.
+- [x] **reseau-1** (S) L'invité perd les objets inconnus de l'hôte (versions différentes) : sa sauvegarde est écrasée par la version filtrée. Version de protocole dérivée du contenu, refus si elle diffère.
 - [ ] **qa-1** (S) Le double-clic du sac et du commerce ne fait jamais rien à la souris : le redessin détruit la cible entre les deux clics. Gérer `e.detail === 2` dans `click`.
 - [ ] **design-1** (M) Les camps de départ sont mortels au niveau 1 : la quête des loups est gagnée 20 à 33 % du temps par un guerrier, 0 à 1 % par un clerc (simulation, 4 000 combats par cas). Zone d'apprentissage, meutes réduites.
 - [ ] **design-2** (M) Rien d'utile à acheter : la boucle « gagner puis dépenser » est vide. Donner un effet au sel, à la chandelle, à la pierre à aiguiser ; objets à rareté chez les marchands.
@@ -46,10 +46,10 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 - [ ] tech-7 (S) Mort et réveil, paralysie, Ténacité, Renversement, Fougue sans tests → `test/combat.test.js` avec dés imposés.
 
 **Multijoueur**
-- [ ] reseau-2 (M) Import trop permissif (niveau 20, 1 M d'or, objets de quête, histoire sautée) : liste blanche de champs, plafonds.
+- [x] reseau-2 (M) Import trop permissif (niveau 20, 1 M d'or, objets de quête, histoire sautée) : liste blanche de champs, plafonds.
 - [ ] reseau-3 (S) Serveur Node : scrypt synchrone, essais illimités, un client peut figer la partie.
-- [ ] reseau-4 (S) Un invité peut basculer la pause 40 fois par seconde et inonder le chat.
-- [ ] reseau-5 (S) Exclusion sans effet durable ; places occupées par des connexions sans personnage.
+- [x] reseau-4 (S) Un invité peut basculer la pause 40 fois par seconde et inonder le chat.
+- [x] reseau-5 (S) Exclusion sans effet durable ; places occupées par des connexions sans personnage.
 - [ ] reseau-6 (M) L'invité enregistre sans contrôle ce que l'hôte envoie ; pas d'image clé périodique.
 - [ ] reseau-7 (M) Pas de reconnexion automatique ; hôte en arrière-plan probablement ralenti.
 
@@ -95,7 +95,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 
 ## D : finitions
 
-tech-8 (spawns sans version de carte) · reseau-8 (préfixe des fichiers statiques, MJ par nom) · reseau-9 (limites de taille incohérentes) · qa-7 (formulaire serveur affiché un instant en solo) · qa-9 (coquilles d'interface) · design-8 (écarts au SRD du bestiaire) · narration-finitions (apostrophes, tutoiement) · monde-9 (deux familles d'arbres) · perf-7 (petits coûts par image) · perf-8 (démo un seul fichier de 16 Mo).
+tech-8 (spawns sans version de carte) · reseau-8 (préfixe des fichiers statiques, MJ par nom) · ~~reseau-9 (limites de taille incohérentes)~~ fait · qa-7 (formulaire serveur affiché un instant en solo) · qa-9 (coquilles d'interface) · design-8 (écarts au SRD du bestiaire) · narration-finitions (apostrophes, tutoiement) · monde-9 (deux familles d'arbres) · perf-7 (petits coûts par image) · perf-8 (démo un seul fichier de 16 Mo).
 
 ## Lots proposés
 

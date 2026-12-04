@@ -1257,6 +1257,7 @@ button.mode:hover { background: rgba(255, 248, 225, 0.5); border-color: var(--in
 .party-list li { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid rgba(212, 174, 98, 0.15); font-size: 14.5px; }
 .party-list li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .party-list .rate { color: var(--muted); font-size: 12px; }
+.party-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .party-hint { color: var(--muted); font-size: 13px; font-style: italic; line-height: 1.35; margin: 8px 0 6px; }
 .party-page > .btn { width: 100%; }
 body.touch #party { top: calc(88px + env(safe-area-inset-top, 0px)); width: min(280px, calc(100% - 24px)); max-height: calc(100% - 220px); }
