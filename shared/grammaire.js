@@ -1,6 +1,6 @@
 // Petits outils de grammaire pour les messages du jeu : l'article qui va devant le nom d'un objet (« le bouclier »,
 // « l'épée longue », « les gants de cuir »), pour écrire des phrases plutôt que des étiquettes. Module pur.
-import { ITEMS } from './rules.js';
+import { ITEMS, PORTRAITS, portraitOf } from './rules.js';
 
 // Genre et nombre des objets : féminin (f) ou pluriel (p) ; le reste est masculin singulier.
 const FEMININ = new Set([
@@ -31,4 +31,24 @@ export function leNom(id, maj = false) {
 export function accord(id, ms, fs, mp = `${ms}s`, fp = `${fs}s`) {
   if (pluriel(id)) return feminin(id) ? fp : mp;
   return feminin(id) ? fs : ms;
+}
+
+// --- Accords selon le personnage -------------------------------------------------------------------------------------
+// Le genre se lit sur le portrait choisi à la création (client/assets/portraits/index.json : gender 'f' ou 'm').
+// Personnage ancien ou sans portrait : le portrait par défaut de son espèce et de sa classe ; à défaut, masculin.
+export function genreDe(char) {
+  if (char === 'f' || char === 'm') return char;
+  return PORTRAITS[portraitOf(char)]?.gender === 'f' ? 'f' : 'm';
+}
+
+// Accorde un texte au personnage. Marques : {e} (« e » au féminin), {es} (pluriel : rare), {masc|fém} (forme libre :
+// {il|elle}, {héros|héroïne}, {Rendu|Rendue}), et {name} (nom du personnage) quand char en porte un.
+// Une marque qui n'en est pas une (accolade sans motif reconnu) reste telle quelle : le test des textes la repère.
+export function accorder(texte, char) {
+  if (typeof texte !== 'string' || !texte.includes('{')) return texte;
+  const fem = genreDe(char) === 'f';
+  return texte
+    .replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, m, f) => (fem ? f : m))
+    .replaceAll('{e}', fem ? 'e' : '')
+    .replaceAll('{name}', char && typeof char === 'object' && char.name ? char.name : '…');
 }

@@ -3,7 +3,7 @@
 // Joué une fois, à la création d'un personnage solo, avant le réveil dans le linceul (voir client/main.js).
 // Tout est dessiné ici (SVG et CSS, styles dans style.css, section « Prologue ») : aucune image à télécharger.
 import { audio } from './audio.js';
-import { PORTRAITS, portraitOf } from '../shared/rules.js';
+import { genreDe } from '../shared/grammaire.js';
 
 const INK = '#2b1c0e';
 const ink = (w = 2) => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
@@ -372,7 +372,7 @@ const words = (t) => t.split(/\s+/).length;
 const readMs = (t) => 2200 + words(t) * 230; // un peu plus vite que la voix : on lit, on n’écoute pas
 
 function steps(char) {
-  const fem = PORTRAITS[portraitOf(char)]?.gender === 'f';
+  const fem = genreDe(char) === 'f';
   const e = fem ? 'e' : '';
   const name = char?.name || '…';
   return [

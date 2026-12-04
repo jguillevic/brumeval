@@ -78,7 +78,7 @@ export const PRENOMS = {
 // Répliques en passant (bulle) : par période, météo, saison et métier. {name} = nom du joueur.
 export const SALUTS = {
   aube: ['Déjà debout ?', 'Le jour se lève. Enfin, ce qu\'il en reste.', 'Bien le bonjour.'],
-  jour: ['Bonne journée à vous.', 'Que la Veille vous garde.', 'Vous n\'êtes pas d\'ici, vous.', 'Le bonjour, voyageur.', 'Hm.', 'Faites place, je suis pressé.'],
+  jour: ['Bonne journée à vous.', 'Que la Veille vous garde.', 'Vous n\'êtes pas d\'ici, vous.', 'Le bonjour, {voyageur|voyageuse}.', 'Hm.', 'Faites place, je suis pressé.'],
   soir: ['Rentrez avant la nuit.', 'Les volets se ferment tôt, ici.', 'Bonne soirée. Ne traînez pas.', 'La cloche ne sonne plus le couvre-feu. On rentre quand même.'],
   nuit: ['Halte. Ah, c\'est vous. Passez.', 'Restez près des lanternes.', 'Rien ne bouge. C\'est ce qui m\'inquiète.'],
 };
@@ -97,7 +97,7 @@ export const SAISONS = {
 };
 export const PAR_TYPE = {
   boulanger: ['Pain chaud ! Enfin… tiède.', 'La farine est grise. Ce n\'est pas ma faute.'],
-  marchand: ['Approchez, approchez !', 'Du fil, des chandelles, du sel… quand il y en a.', 'Prix d\'ami, pour un vivant.'],
+  marchand: ['Approchez, approchez !', 'Du fil, des chandelles, du sel… quand il y en a.', 'Prix d\'ami, pour {un vivant|une vivante}.'],
   paysanne: ['Navets, choux, navets !', 'Mes poules ne pondent plus que des œufs gris.'],
   paysan: ['La terre est lourde, cette saison.', 'Le travail ne se fait pas tout seul.'],
   lavandiere: ['Le linge ne sèche jamais blanc. Toujours gris.', 'Attention, ça éclabousse.'],
@@ -129,7 +129,7 @@ export const AUMONE = {
   merci: [
     'Que la Veille vous le rende. Elle rend tout, ici. Même ce qu’on ne veut pas.',
     'Deux pièces… Je boirai à votre santé. Elle en a besoin, votre santé, ça se voit.',
-    'Vous êtes bon. On le dira. Je le dirai, moi, et on m’écoute plus qu’on croit.',
+    'Vous êtes {bon|bonne}. On le dira. Je le dirai, moi, et on m’écoute plus qu’on croit.',
   ],
   deja: 'Vous m’avez déjà donné aujourd’hui. Gardez-en pour demain : je serai encore là. Je suis toujours là.',
   pauvre: 'Vous n’avez rien non plus ? Asseyez-vous donc. On sera deux.',

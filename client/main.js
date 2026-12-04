@@ -4,6 +4,7 @@ import {
 } from '../shared/rules.js';
 import { LORE_ITEMS, fragmentOf } from '../shared/lore.js';
 import { journalOf } from '../shared/quests.js';
+import { accorder } from '../shared/grammaire.js';
 import { ordinal } from '../shared/calendar.js';
 import { buildingAt } from '../shared/map.js';
 import { decodeFog, encodeFog } from '../shared/brouillard.js';
@@ -539,6 +540,7 @@ net.handlers.self = (m) => {
   game.self = m.char; game.stats = m.stats; game.myId = m.id;
   game.scene?.setMyId(m.id, m.char.name);
   $('#death').classList.toggle('hidden', !m.dead);
+  if (m.dead) for (const t of document.querySelectorAll('#death .death-title, #death small')) t.textContent = accorder(t.dataset.t ??= t.textContent, m.char);
   renderHud();
   renderLoot(); // le sac change : la fenêtre de transfert aussi
   shopUi.render(); // et celle du commerce
@@ -565,9 +567,9 @@ net.handlers.state = (m) => {
   const etatsKey = etats.join(',');
   if ($('#h-etats').dataset.k !== etatsKey) {
     $('#h-etats').dataset.k = etatsKey;
-    $('#h-etats').innerHTML = etats.map((id) => id === 'paralyse' ? '<span style="color:#8899ff">Paralysé</span>'
+    $('#h-etats').innerHTML = etats.map((id) => id === 'paralyse' ? `<span style="color:#8899ff">${accorder('Paralysé{e}', game.self)}</span>`
       : id.startsWith('charge:') ? `<span style="color:${charge.desavantage ? '#ff8a7a' : '#f0b24a'}" title="${livres(charge.poids)} / ${charge.capacite} lb">${charge.nom}</span>`
-      : `<span style="color:${CONDITIONS[id].css}">${CONDITIONS[id].name}</span>`).join('');
+      : `<span style="color:${CONDITIONS[id].css}">${accorder(CONDITIONS[id].name, game.self)}</span>`).join('');
   }
   const cd = Math.min(1, Math.max(0, (m.me.cooldown ?? 0) / 2));
   for (const s of document.querySelectorAll('#hotbar .slot.timed')) s.style.setProperty('--cd', cd.toFixed(3));
@@ -1130,7 +1132,7 @@ $('#toggles').addEventListener('click', (e) => {
 $('#title-btn').addEventListener('click', () => {
   const ask = game.mode === 'host' ? "Revenir à l'écran titre ? La partie en ligne s'arrêtera pour tous les joueurs."
     : game.mode === 'guest' ? "Revenir à l'écran titre ? Vous quitterez la partie en ligne."
-      : !SOLO ? "Revenir à l'écran titre ? Vous serez déconnecté." : null;
+      : !SOLO ? accorder("Revenir à l'écran titre ? Vous serez déconnecté{e}.", game.self) : null;
   if (ask && !confirm(ask)) return;
   location.reload();
 });

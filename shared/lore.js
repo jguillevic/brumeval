@@ -11,7 +11,7 @@
 // d'arrêter Aldegonde ; il erre dans les ruines, devenu goule. Les gobelins ramassent les éclats
 // de cloche, car leurs morts dorment près des éclats « qui ne chantent plus ».
 
-import { PORTRAITS, portraitOf } from './rules.js';
+import { accorder } from './grammaire.js';
 
 // --- Le réveil (première scène jouable, docs/narration/pitch-introduction.md) -------
 // Le nouveau personnage se relève du septième linceul ; Aldegonde lui parle la première (sujet « reveil »).
@@ -47,8 +47,8 @@ const question = (id, label, text, extra = {}) => ({
   replies: REVEIL_QUESTIONS, // les autres questions, puis le silence (liste partagée, remplie ci-dessous)
 });
 REVEIL_QUESTIONS.push(
-  question('autres', 'Où sont les autres ?', 'On vous a descendus du col à sept. Bertil vous a couchés. La terre ne vous a pas gardés. Six sont partis avant matines, vers le sud-ouest. … Vous, vous êtes resté. Je me demande ce que cela dit de vous.'),
-  question('mort', 'Suis-je mort ?', 'Vous l\'étiez. Ici, ce n\'est plus une condition, c\'est un état. On en guérit mal. La cendre vous a rendu. Ne la remerciez pas.'),
+  question('autres', 'Où sont les autres ?', 'On vous a descendus du col à sept. Bertil vous a couchés. La terre ne vous a pas gardés. Six sont partis avant matines, vers le sud-ouest. … Vous, vous êtes resté{e}. Je me demande ce que cela dit de vous.'),
+  question('mort', 'Suis-je mort{e} ?', 'Vous l\'étiez. Ici, ce n\'est plus une condition, c\'est un état. On en guérit mal. La cendre vous a rendu{e}. Ne la remerciez pas.'),
   question('qui', 'Qui êtes-vous ?', 'Celle qui garde la flamme. Si elle s\'éteint, plus rien ne retiendra ce qui remonte.', { after: '(Ses lèvres continuent de bouger, sans un son.)' }),
   question('prie', '[Clerc] Vous priez qui, ici ?', 'Ce qui écoute encore.', { cond: (c) => c.cls === 'clerc' }),
   REVEIL_SILENCE,
@@ -70,7 +70,7 @@ export const NPCS = {
     schedule: [[0, 24, 'temple']], wander: 0.5,
     greet: [
       { cond: (c) => !c.known, text: 'Une âme de plus que la cendre nous rend. Approchez de la flamme, elle ne brûle que ceux qui doutent.' },
-      { cond: (c) => c.deaths > 0, text: 'La cendre vous a rendu {deaths} fois. Ne la remerciez pas.' },
+      { cond: (c) => c.deaths > 0, text: 'La cendre vous a rendu{e} {deaths} fois. Ne la remerciez pas.' },
       { cond: (c) => c.night, text: 'La nuit, la flamme a besoin de moi. Parlez bas.' },
       { text: 'Que la Veille vous garde, {name}.' },
     ],
@@ -86,7 +86,7 @@ export const NPCS = {
         text: "La flamme ne demande rien. Elle prend. Chaque nuit sous elle, vous respirez ce qu'elle brûle, et ce qu'elle brûle, c'est nous. Ysabeau loue des paillasses, si votre âme vous est plus chère que cinq pièces.",
         after: '(Ses lèvres continuent de bouger, comme une prière qu’on ne lâche plus.)' },
       { id: 'faim', label: 'Cette faim…', cond: (c) => c.communion >= 1,
-        text: "La cendre nourrit ce qui en est fait. Vous en êtes fait, maintenant, un peu. Buvez moins. Jeûnez. Le corps finit par se rappeler qu'il préférait le pain.",
+        text: "La cendre nourrit ce qui en est fait. Vous en êtes {fait|faite}, maintenant, un peu. Buvez moins. Jeûnez. Le corps finit par se rappeler qu'il préférait le pain.",
         after: '(Elle ne vous regarde pas. Elle regarde vos mains.)' },
       { id: 'pleure', label: 'Où prie-t-on, ici ?', cond: (c) => c.background === 'acolyte' && c.questAt('qui_me_pleure', 'acolyte_heures'),
         text: "Ici, on ne prie plus. On veille. (Un temps.) Un rouleau des morts est passé avant la neige, de couvent en couvent. Le porteur n'a pas voulu repasser le col avec : il l'a laissé sur le lutrin. Les clercs y cherchent toujours leur nom. Ils ont tort. Ils le cherchent quand même.",
@@ -111,7 +111,7 @@ export const NPCS = {
     name: 'Garin', title: 'forgeron', look: { body: 0x5a4030, head: 0xb08a6a, apron: true },
     schedule: [[6, 18, 'forge'], [18, 22, 'taverne_table'], [22, 30, 'maison_garin']], wander: 0.4,
     greet: [
-      { cond: (c) => !c.known, text: 'Hm. Un revenant ou un vivant ? Dans les deux cas, ne touchez pas à l\'enclume.' },
+      { cond: (c) => !c.known, text: 'Hm. {Un revenant ou un vivant|Une revenante ou une vivante} ? Dans les deux cas, ne touchez pas à l\'enclume.' },
       { cond: (c) => c.period === 'soir', text: 'La forge est froide. Je bois. Qu\'est-ce que vous voulez ?' },
       { cond: (c) => c.reputation <= 5, text: "Vous. On m'a parlé de vous. Dites ce que vous voulez et partez." },
       { cond: (c) => c.reputation >= 15 && c.done('tablier'), text: "(Il pose le marteau, ce qui ne lui arrive jamais.) Entrez. Le feu est bon, aujourd'hui." },
@@ -125,7 +125,7 @@ export const NPCS = {
             text: 'Brun. Brûlé à la poche gauche, là où il rangeait sa pierre à aiguiser. … Seulement le tablier. Le reste, laissez-le où il est.',
             after: '(Il reprend son marteau, puis s\'arrête.) Certaines nuits, j\'entends une charrette, dehors, sur le chemin de l\'ouest. L\'essieu grince comme celui qu\'il ne graissait jamais. Je ne sors pas. Je ne sors plus.',
             does: [{ start: 'tablier' }] },
-          { id: 'desole', label: 'Je suis désolé pour votre fils.', text: 'Gardez vos « désolé ». J\'ai assez de cendre ici pour en remplir une forge.' },
+          { id: 'desole', label: 'Je suis désolé{e} pour votre fils.', text: 'Gardez vos « désolé ». J\'ai assez de cendre ici pour en remplir une forge.' },
           { id: 'mort', label: 'Il est sans doute mort, Garin.', text: '(Le marteau s\'arrête net.) Mort, ici, ça ne veut plus rien dire. Sortez de ma forge.', does: [{ flag: 'garin_vexe' }, { rep: -2, once: 'garin_vexe', why: "Garin le répète à qui veut l'entendre" }] },
         ] },
       { id: 'lettre', label: 'La lettre du régent', cond: (c) => c.active('lettre') && c.has('lettre_regent'),
@@ -167,8 +167,8 @@ export const NPCS = {
     greet: [
       { cond: (c) => !c.known, text: 'Bienvenue au Dernier Glas ! Enfin, « bienvenue »… On dit ça par habitude. Il ne reste plus grand monde pour l\'entendre.' },
       { cond: (c) => c.reputation <= 5, text: 'Vous… asseyez-vous dans le coin, là. Pas près de la porte. Les gens parlent.' },
-      { cond: (c) => c.reputation >= 16, text: 'Le voilà ! Faites place, vous autres. Ce soir, la soupe a presque un goût.' },
-      { cond: (c) => c.level >= 3, text: 'Ah, notre héros ! On parle de vous, vous savez. Enfin, Garin grogne, ça compte.' },
+      { cond: (c) => c.reputation >= 16, text: '{Le voilà|La voilà} ! Faites place, vous autres. Ce soir, la soupe a presque un goût.' },
+      { cond: (c) => c.level >= 3, text: 'Ah, notre {héros|héroïne} ! On parle de vous, vous savez. Enfin, Garin grogne, ça compte.' },
       { text: 'Vous revoilà ! Asseyez-vous, la soupe est presque chaude.' },
     ],
     topics: [
@@ -178,10 +178,10 @@ export const NPCS = {
         text: "Cinq pièces, la paillasse du fond et une couverture. Pas de chandelle : la dernière, je la garde pour la salle. Dormez, je fais le guet.",
         does: [{ rest: 'auberge', cost: 5 }] },
       { id: 'chambre_pauvre', label: 'Une chambre pour la nuit (5 po)', cond: (c) => c.gold < 5,
-        text: "Cinq pièces, mon brave. Je ne fais pas crédit aux revenants : ils ne paient jamais deux fois." },
+        text: "Cinq pièces, {mon brave|ma brave}. Je ne fais pas crédit aux revenants : ils ne paient jamais deux fois." },
       { id: 'pleure', label: 'La moitié de denier', cond: (c) => c.background === 'criminel' && c.questAt('qui_me_pleure', 'criminel_ysabeau') && c.has('demi_denier'),
         text: "(Elle tourne la pièce entre ses doigts, et cesse de sourire.) Mon père en a vu passer, des comme ça. Dans les geôles, la veille du gibet, on coupe un denier : une moitié pour celui qui part, une pour celui qui attend. Celui qui part la serre jusqu'au bout. (Elle vous la rend.) Vous, on ne vous a pas pendu. Le régent paie ses sales besognes en lettres de rémission. Mais l'autre moitié, quelqu'un l'a gardée.",
-        after: 'On ne revient pas pour une moitié de denier, mon brave. … Enfin. Vous, si, peut-être.',
+        after: 'On ne revient pas pour une moitié de denier, {mon brave|ma brave}. … Enfin. Vous, si, peut-être.',
         does: [{ finish: 'qui_me_pleure' }] },
       { id: 'auberge', label: 'Le nom de l\'auberge', text: 'Le Dernier Glas ? Mon père l\'a appelée comme ça le soir où la cloche s\'est tue. Il disait qu\'on avait entendu sept coups, mais qu\'ils sonnaient… à l\'envers. Il buvait beaucoup, mon père.' },
     ],
@@ -288,15 +288,15 @@ export const NPCS = {
     name: 'Vieux Bertil', title: 'ancien fossoyeur', look: { body: 0x4a4436, head: 0xa89a80, bent: true },
     schedule: [[0, 24, 'cimetiere']], wander: 0.5,
     greet: [
-      { cond: (c) => !c.known && c.flag('reveil_fini'), text: "Tiens. Toi, je t'ai couché. Je me souviens de la terre que j'ai mise. Elle était bonne, cette terre." },
+      { cond: (c) => !c.known && c.flag('reveil_fini'), text: "Tiens. Toi, je t'ai couché{e}. Je me souviens de la terre que j'ai mise. Elle était bonne, cette terre." },
       { cond: (c) => !c.known, text: 'J\'ai creusé ta place aussi, va. Il y a de la place pour tout le monde, en bas.' },
       { text: 'Sept coups, sept hivers, sept fois rien.' },
     ],
     topics: [
       { id: 'cendre', label: 'Ma peau…', cond: (c) => c.communion >= 2,
-        text: "T'as la couleur de ceux que je couchais en dernier. Ceux qui avaient trop prié. Arrête de boire leur cendre, gamin, ou c'est moi qui te creuse une place pour de bon." },
-      { id: 'couche', label: 'Vous m\'avez couché ?', cond: (c) => c.flag('reveil_fini'),
-        text: "Je t'ai couché proprement. J'ai même dit les mots. … Ça n'a pas tenu non plus." },
+        text: "T'as la couleur de ceux que je couchais en dernier. Ceux qui avaient trop prié. Arrête de boire leur cendre, {gamin|gamine}, ou c'est moi qui te creuse une place pour de bon." },
+      { id: 'couche', label: 'Vous m\'avez couché{e} ?', cond: (c) => c.flag('reveil_fini'),
+        text: "Je t'ai couché{e} proprement. J'ai même dit les mots. … Ça n'a pas tenu non plus." },
       { id: 'pleure', label: 'Ma main fermée', cond: (c) => c.background === 'criminel' && c.questAt('qui_me_pleure', 'criminel_main'),
         text: "Ta main ? Elle serrait si fort que j'ai dû casser la glace autour. Y avait ça dedans. (Il fouille sa poche et vous tend une moitié de pièce.) On n'enterre pas les gens avec la moitié de quelque chose. Ça les fait revenir chercher l'autre.",
         does: [{ give: 'demi_denier' }, { step: ['qui_me_pleure', 'criminel_denier'] }] },
@@ -318,13 +318,13 @@ export const NPCS = {
     greet: [
       { cond: (c) => !c.known, text: 'Fennec, colporteur, pour vous servir ! Du sel, du suif, des potions : la route du col était… cendreuse, mais les caisses ont tenu.' },
       { cond: (c) => c.reputation <= 3, text: "Ah. Vous. (Il pousse ses caisses du pied.) Je n'ai plus rien, voyez-vous. Plus rien du tout." },
-      { cond: (c) => c.reputation <= 6, text: "Vous payez d'avance, l'ami. Ce n'est pas personnel. Enfin, si." },
-      { cond: (c) => c.reputation >= 19, text: 'Le héros de Cendrefort à mon étal ! Prenez, prenez, à ce prix-là je vous fais presque la charité.' },
-      { cond: (c) => c.reputation >= 12, text: 'Ah, mon client préféré ! On dit du bien de vous, au bourg. Ça se paie, le bien : en remises.' },
+      { cond: (c) => c.reputation <= 6, text: "Vous payez d'avance, {l'ami|l'amie}. Ce n'est pas personnel. Enfin, si." },
+      { cond: (c) => c.reputation >= 19, text: '{Le héros|L’héroïne} de Cendrefort à mon étal ! Prenez, prenez, à ce prix-là je vous fais presque la charité.' },
+      { cond: (c) => c.reputation >= 12, text: 'Ah, {mon client préféré|ma cliente préférée} ! On dit du bien de vous, au bourg. Ça se paie, le bien : en remises.' },
       { text: 'Toujours en vie ? Excellent pour les affaires.' },
     ],
     topics: [
-      { id: 'col', label: 'Au-delà du col', text: 'Là-bas ? Il pleut, il neige, il fait soleil. Mais pas une cendre. C\'est ici seulement. Votre vallée a un problème, l\'ami, et ce n\'est pas la météo.' },
+      { id: 'col', label: 'Au-delà du col', text: 'Là-bas ? Il pleut, il neige, il fait soleil. Mais pas une cendre. C\'est ici seulement. Votre vallée a un problème, {l\'ami|l\'amie}, et ce n\'est pas la météo.' },
       { id: 'commerce', label: 'Vos marchandises', cond: (c) => c.hour >= 9 && c.hour < 19 && c.reputation > 3,
         text: 'Voyez, voyez ! Du sel pour le seuil, du suif pour la fenêtre, de quoi se recoudre le dedans, et un arc de chasse : son chasseur n’est pas redescendu de la forêt. Je reprends aussi ce que vous trouvez dehors… presque tout.',
         does: [{ shop: 'fennec' }] },
@@ -342,7 +342,7 @@ export const NPCS = {
       { cond: (c) => c.season === 'hiver', text: 'Le col sera fermé tout l\'hiver. Me voilà votre voisin, hé hé.' },
       { cond: (c) => c.weather === 'cendres', text: 'Encore cette pluie grise. Mes étoffes ne s\'en remettront pas.' },
       { text: 'Du sel, du suif, des potions ! Approchez !' },
-      { cond: (c) => c.reputation >= 15, text: "Pour vous, l'ami, le prix des vivants. Les autres paient le prix des morts." },
+      { cond: (c) => c.reputation >= 15, text: "Pour vous, {l'ami|l'amie}, le prix des vivants. Les autres paient le prix des morts." },
       { cond: (c) => c.night, text: 'Je ne voyage jamais de nuit ici. Jamais.' },
     ],
   },
@@ -398,7 +398,6 @@ export const LORE_NOTES = {
 export function fragmentOf(id, char) {
   const f = LORE_OBJECTS.find((x) => x.id === id) ?? LORE_ITEMS[id] ?? LORE_NOTES[id];
   if (!f) return null;
-  const fem = PORTRAITS[portraitOf(char)]?.gender === 'f';
-  const text = f.text.replaceAll('{name}', char?.name ?? '…').replaceAll('{e}', fem ? 'e' : '').replace(/~~(.+?)~~/g, '$1');
+  const text = accorder(f.text, char).replace(/~~(.+?)~~/g, '$1');
   return { title: f.title, text };
 }
