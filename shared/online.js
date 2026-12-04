@@ -80,6 +80,8 @@ const KNOWN_FLAGS = new Set(), QUEST_OF_ITEM = {}, KNOWN_ONCE = new Set(), KNOWN
 })([NPCS, NPC_EXCHANGES, LORE_OBJECTS, LORE_ITEMS, TRIGGERS, QUESTS]);
 for (const f of ECLATS_RENDUS) KNOWN_FLAGS.add(f); // posés par l'effet « eclat » (server/quests.js)
 for (const f of ['rendu_compte', 'rendu_en_trop']) KNOWN_FLAGS.add(f); // posés au réveil (server/zone.js, startPrologue)
+// La crypte du Glas : la grille ouverte (world.gates de shared/map.js) et le gambison du sergent (MONSTERS.sergent.boss.unique).
+for (const f of ['grille_crypte', 'eu_gambison']) KNOWN_FLAGS.add(f);
 // Étapes « avoir l'objet » : l'objet appartient à la quête de l'étape.
 for (const [qid, q] of Object.entries(QUESTS)) {
   for (const st of Object.values(q.steps)) {

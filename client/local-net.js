@@ -7,6 +7,7 @@ import { Zone } from '../server/zone.js';
 import { askPersistence, saves } from './saves.js';
 import { LOCKED_MESSAGE, lockSlot } from './verrou.js';
 import { reportError, setSaveHook } from './barriere.js';
+import { accesDeLAdresse } from './acces.js';
 
 // Une partie par personnage (client/saves.js) : l'emplacement est choisi à l'accueil, puis figé à l'ouverture de la
 // partie et passé à chaque écriture (un autre onglet peut changer l'emplacement « courant » entre-temps).
@@ -40,6 +41,7 @@ export function createLocalNet(dispatch, opts = {}) {
       solo: !opts.host, // en solo : pause libre et messages au journal ; en hébergeant : pause de partie, annoncée dans le chat
       onSaveWorld: (w) => { if (!frozen) saves.storeWorld(w, slot); },
       onFault: (label, e) => reportError(e), // bug dans la simulation : bandeau et sauvegarde (la zone continue)
+      acces: accesDeLAdresse(), // la crypte du Glas, en carte grise : ?crypte (ou ?debug) dans l'adresse
     });
     if (new URLSearchParams(location.search).has('debug')) window.__zone = zone;
   };

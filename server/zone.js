@@ -14,7 +14,7 @@ import {
 } from '../shared/rules.js';
 import { EMPLACEMENTS, emplacementPour, equiper, genre, oter, phraseEquipement, reprendre } from '../shared/equipement.js';
 import { accorder, leNom } from '../shared/grammaire.js';
-import { applyLevelChoice, choiceLabel, pendingCount, pendingLevel, validateLevelChoice } from '../shared/niveaux.js';
+import { applyLevelChoice, choiceKind, choiceLabel, pendingCount, pendingLevel, subclassesFor, validateLevelChoice } from '../shared/niveaux.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
 import { NpcSystem } from './npcs.js';
 import { QuestSystem } from './quests.js';
@@ -90,6 +90,9 @@ export class Zone {
     this.onFault = opts.onFault ?? (() => {});
     this.faults = new Set();
     this.isGM = opts.isGM ?? (() => false);
+    // Accès fermés au public (passages gate: …, shared/map.js) : 'crypte' ouvre la descente à la crypte du Glas,
+    // encore en carte grise (?crypte dans l’adresse en solo et pour l’hôte, ACCES=crypte pour le serveur Node).
+    this.acces = new Set(opts.acces ?? []);
     // Pause tactique : état de la partie, partagé par toutes ses zones (voir server/pause.js).
     this.solo = !!opts.solo;
     this.pause = opts.pause ?? new GamePause({ rights: opts.pauseRights });
@@ -166,7 +169,19 @@ export class Zone {
   mapOf(e) { return e?.map ?? MAIN_MAP; }
   worldOf(e) { return (this.maps.get(this.mapOf(e)) ?? this.maps.get(MAIN_MAP)).world; }
   // Grille des déplacements (portes fermées aux joueurs) de la carte de cette entité.
-  pw(e) { return (this.maps.get(this.mapOf(e)) ?? this.maps.get(MAIN_MAP)).pworld; }
+  // Un joueur qui a ouvert une grille (world.gates, drapeau gate.flag) la traverse ; les monstres, jamais.
+  pw(e) {
+    const m = this.maps.get(this.mapOf(e)) ?? this.maps.get(MAIN_MAP);
+    if (e?.kind !== 'player' || !m.world.gates?.length) return m.pworld;
+    const open = m.world.gates.filter((g) => e.char.flags?.[g.flag]).map((g) => g.id).sort();
+    if (!open.length) return m.pworld;
+    const key = open.join(',');
+    m.open ??= new Map();
+    if (!m.open.has(key)) m.open.set(key, { ...m.world, walkable: m.world.playerWalkableWith(new Set(open)) });
+    return m.open.get(key);
+  }
+  // Grilles de sa carte que ce joueur a ouvertes (identifiants).
+  grillesOuvertes(p) { return (this.worldOf(p).gates ?? []).filter((g) => p.char.flags?.[g.flag]).map((g) => g.id); }
   // Zone dans sa carte : 'dehors' ou l'identifiant du bâtiment où elle se trouve (ce que voit le client).
   areaOf(e) { return this.worldOf(e).buildingAt(e.x, e.y) ?? OUTSIDE; }
   // Espace d'une entité : sa carte, puis sa zone. On ne voit, ne frappe et ne parle que dans son espace.
@@ -193,6 +208,9 @@ export class Zone {
       fortitudeUsed: false, etats: {}, fled: false, lure: null, dreaded: new Set(),
       foes: new Set(), // joueurs qui l'ont combattu (frappé ou été frappés) : ils se partagent sa cendre
     };
+    // Endormi dans son linceul (les cinq du dauphin) : compté comme mort, sans date de retour, jusqu'à ce que son
+    // chef le réveille (tickBoss). Rien d'autre ne le voit ni ne le touche.
+    if (spawn.dormant) { m.dead = true; m.dormant = true; m.respawnAt = Infinity; }
     this.monsters.set(m.id, m);
     return m;
   }
@@ -431,6 +449,8 @@ export class Zone {
           }
           break;
         }
+        const g = this.gateOf(p, msg.id);
+        if (g) return this.approachGate(p, g);
         const b = this.worldOf(p).doors?.find((d) => d.id === msg.id);
         if (!b) return;
         const here = this.areaOf(p);
@@ -733,9 +753,13 @@ export class Zone {
     if (p.openShop && this.shopRefusal(p, p.openShop)) this.sendShop(p, null);
     if (p.pendingDoor) {
       const ps = this.passageOf(p, p.pendingDoor);
-      const b = ps ? null : this.worldOf(p).doors.find((d) => d.id === p.pendingDoor);
+      const g = ps ? null : this.gateOf(p, p.pendingDoor);
+      const b = ps || g ? null : this.worldOf(p).doors.find((d) => d.id === p.pendingDoor);
       if (ps) {
         if (dist(p, { x: ps.entry.x + 0.5, y: ps.entry.y + 0.5 }) <= 1.2) this.takePassage(p, ps);
+        else if (!p.path.length) p.pendingDoor = null;
+      } else if (g) {
+        if (dist(p, { x: g.inner.x + 0.5, y: g.inner.y + 0.5 }) <= 1.2) this.openGate(p, g);
         else if (!p.path.length) p.pendingDoor = null;
       } else if (!b) p.pendingDoor = null;
       else {
@@ -747,8 +771,39 @@ export class Zone {
     }
   }
 
-  // Passage de la carte de ce joueur, par son identifiant (ou undefined).
-  passageOf(p, id) { return this.worldOf(p).passages?.find((ps) => ps.id === id); }
+  // Passage de la carte de ce joueur, par son identifiant (ou undefined). Un passage fermé au public (gate) n'existe
+  // pas tant que la partie n'en a pas ouvert l'accès (this.acces).
+  passageOf(p, id) { return this.worldOf(p).passages?.find((ps) => ps.id === id && (!ps.gate || this.acces.has(ps.gate))); }
+
+  // Grille de la carte de ce joueur (world.gates), par son identifiant (ou undefined).
+  gateOf(p, id) { return this.worldOf(p).gates?.find((g) => g.id === id); }
+
+  // Clic sur une grille : on va l'ouvrir, du côté où elle s'ouvre (inner). De l'autre côté, elle reste fermée.
+  approachGate(p, g) {
+    p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = null; p.dir = null;
+    if (p.char.flags?.[g.flag]) { p.pendingDoor = null; return this.log(p, `${g.name} est ouverte.`, 'system'); }
+    const inner = { x: g.inner.x + 0.5, y: g.inner.y + 0.5 }, outer = { x: g.outer.x + 0.5, y: g.outer.y + 0.5 };
+    const near = dist(p, inner) <= 1.2;
+    const path = near ? [] : findPath(this.pw(p), p.x, p.y, inner.x, inner.y);
+    // Du mauvais côté (plus près de l'extérieur, ou le loquet n'est qu'au bout d'un long détour) : elle reste fermée.
+    const detour = !path?.length || dist(p, outer) < dist(p, inner) || path.length > dist(p, inner) * 1.5 + 12;
+    if (!near && detour) {
+      p.pendingDoor = null; p.path = [];
+      return this.log(p, '[Texte provisoire] La grille est fermée. Le loquet est de l’autre côté.', 'warn');
+    }
+    p.pendingDoor = g.id; p.path = path ?? [];
+    if (near) this.openGate(p, g);
+  }
+
+  // La grille s'ouvre, pour ce personnage, une fois pour toutes (drapeau sauvegardé) : le raccourci est ouvert.
+  openGate(p, g) {
+    p.pendingDoor = null; p.path = [];
+    if (p.char.flags?.[g.flag]) return;
+    (p.char.flags ??= {})[g.flag] = true;
+    this.log(p, '[Texte provisoire] Vous tirez le loquet. La grille grince, et s’ouvre : le chemin du retour sera court.', 'story');
+    this.sendSelf(p);
+    this.persist(p);
+  }
 
   // Prendre un passage : on arrive sur l'autre carte, à l'endroit qu'il indique (fondu au noir côté client).
   takePassage(p, ps) {
@@ -815,6 +870,7 @@ export class Zone {
       target = best;
     }
     m.target = target?.id ?? null;
+    if (def.boss) this.tickBoss(m, target, dt);
     if (target) {
       if (def.pack) this.callPack(m, target);
       // Effroi (pendu) : la première fois qu'il remarque quelqu'un, jet de Sagesse ou la peur.
@@ -836,7 +892,7 @@ export class Zone {
       if (struck && away <= def.leash * 2) { m.returning = false; m.target = m.provoker; target = struck; } // frappée en chemin : elle fait face
       else {
         m.target = null; target = null;
-        if (away < 1) { m.returning = false; m.hp = m.hpMax; m.path = []; } // rentrée au repaire : elle récupère
+        if (away < 1) { m.returning = false; m.hp = m.hpMax; m.path = []; if (def.boss) this.resetSquad(m); } // rentrée au repaire : elle récupère
         else if (!m.path.length) m.path = findPath(pw, m.x, m.y, m.home.x, m.home.y) ?? [];
       }
     }
@@ -870,6 +926,88 @@ export class Zone {
       if (dest) m.path = findPath(pw, m.x, m.y, dest.x, dest.y, 400) ?? [];
     }
     this.moveAlong(m, def.speed * 0.5, dt);
+  }
+
+  // ---------------------------------------------------------------- boss et sa troupe (la crypte du Glas)
+  // Troupe d'un chef (spawn.squad) : les autres monstres de la même troupe, sur sa carte.
+  squadOf(m) {
+    const sq = m.spawn.squad;
+    return sq ? [...this.monsters.values()].filter((o) => o !== m && o.spawn.squad === sq && o.map === m.map) : [];
+  }
+
+  // Message de l'histoire à tous ceux qui sont dans l'espace de ce monstre.
+  announce(m, text) {
+    const space = this.spaceOf(m);
+    for (const p of this.players.values()) if (!p.dead && this.spaceOf(p) === space) this.log(p, text, 'story');
+  }
+
+  // Le boss engagé (def.boss) : il compte en voyant le joueur ; ses hommes se lèvent de leurs linceuls par vagues
+  // (seuils de ses PV : boss.waves) ; « Rassemblement » : boss.rally fois par combat, il relève un des siens tombé,
+  // au prix de son attaque. Sans cible quelques secondes (le joueur est mort ou parti), tout se rendort.
+  tickBoss(m, target, dt) {
+    const b = m.def.boss;
+    if (!target) {
+      if (m.engaged && (m.calm = (m.calm ?? 0) + dt) > 6) this.resetSquad(m);
+      return;
+    }
+    m.calm = 0;
+    if (!m.engaged) {
+      Object.assign(m, { engaged: true, wave: 0, rallies: 0, rallyIn: b.rallyEvery });
+      this.announce(m, '[Texte provisoire] Le sergent lève la tête et compte ses hommes : « Six. … Sept ? »');
+    }
+    const squad = this.squadOf(m);
+    while (m.wave < b.waves.length && m.hp <= m.hpMax * b.waves[m.wave][0] + 1e-9) {
+      const n = b.waves[m.wave++][1];
+      const sleepers = squad.filter((o) => o.dormant).slice(0, n);
+      for (const o of sleepers) {
+        Object.assign(o, { dead: false, dormant: false, risen: true, hp: o.hpMax, x: o.home.x, y: o.home.y, respawnAt: 0, cooldown: 1, path: [], etats: {} });
+        o.target = target.id;
+      }
+      const reste = squad.filter((o) => o.dormant).length;
+      if (sleepers.length) this.announce(m, `[Texte provisoire] ${sleepers.length > 1 ? 'Des linceuls se soulèvent' : 'Un linceul se soulève'}${reste ? '' : ' : le dernier'}.`);
+    }
+    m.rallyIn -= dt;
+    if (m.rallies < b.rally && m.rallyIn <= 0 && m.cooldown === 0) {
+      const fallen = squad.find((o) => o.dead && !o.dormant && o.risen);
+      if (fallen) {
+        m.rallies++; m.rallyIn = b.rallyEvery; m.cooldown = ACTION_COOLDOWN;
+        Object.assign(fallen, { dead: false, hp: Math.ceil(fallen.hpMax / 2), respawnAt: 0, cooldown: 1, path: [], etats: {}, fortitudeUsed: false, sansCendre: true });
+        fallen.target = target.id;
+        this.announce(m, '[Texte provisoire] Rassemblement ! Le sergent frappe le sol du pommeau : un des siens se relève.');
+      }
+    }
+  }
+
+  // Fin de combat sans vainqueur : le boss reprend ses PV et rentre ; ses hommes, debout ou tombés, se recouchent.
+  resetSquad(m) {
+    Object.assign(m, { engaged: false, calm: 0, wave: 0, rallies: 0 });
+    if (!m.dead) {
+      m.hp = m.hpMax; m.etats = {}; m.fortitudeUsed = false;
+      if (dist(m, m.home) > 1) m.path = findPath(this.pw(m), m.x, m.y, m.home.x, m.home.y) ?? [];
+    }
+    for (const o of this.squadOf(m)) {
+      if (o.dormant || (o.dead && !o.risen)) continue;
+      Object.assign(o, { dead: true, dormant: true, risen: false, respawnAt: Infinity, hp: o.hpMax, x: o.home.x, y: o.home.y,
+        target: null, path: [], etats: {}, sansCendre: false, fortitudeUsed: false });
+      for (const p of this.players.values()) if (p.target === o.id) p.target = null;
+    }
+  }
+
+  // Le boss tombe : ceux des siens qui sont debout tombent avec lui, et chacun de ses combattants reçoit son
+  // butin unique (boss.unique : [objet, drapeau], une fois par personnage).
+  bossDown(killer, m, near) {
+    m.engaged = false;
+    this.announce(m, '[Texte provisoire] « Six… » Le compte s’arrête. Au bout de la rangée, le septième linceul est vide.');
+    for (const o of this.squadOf(m)) if (!o.dead) this.killMonster(killer, o);
+    const [item, flag] = m.def.boss.unique ?? [];
+    if (!item) return;
+    for (const p of near) {
+      if (p.char.flags?.[flag]) continue;
+      (p.char.flags ??= {})[flag] = true;
+      this.giveItem(p, item, 1);
+      this.log(p, `Vous recevez : ${ITEMS[item].name}.`, 'loot');
+      this.sendSelf(p);
+    }
   }
 
   // ---------------------------------------------------------------- meute et fuite
@@ -1135,9 +1273,11 @@ export class Zone {
     const near = [...(m.foes ?? [])].map((id) => this.players.get(id)).filter((p) => p && !p.dead);
     if (killer.kind === 'player' && !killer.dead && !near.includes(killer)) near.push(killer);
     m.foes?.clear();
-    const share = partDeCendre(cendreDuMonstre(m.def, this.rng), near.length);
+    // Un Levé relevé par son sergent (Rassemblement) ne rend pas sa cendre une seconde fois.
+    const share = m.sansCendre ? 0 : partDeCendre(cendreDuMonstre(m.def, this.rng), near.length);
     for (const p of near) this.gainCendre(p, share);
     this.quests.onKill(near, m.type);
+    if (m.def.boss) this.bossDown(killer, m, near);
     // Butin. Un objet de quête ([objet, chance, { quest, step }]) ne tombe que si un de ses combattants en a besoin.
     const items = {};
     for (const [item, chance, rule] of m.def.drops) {
@@ -1148,11 +1288,17 @@ export class Zone {
     this.dropLoot(m.x, m.y, 0, items, `Dépouille : ${m.def.name}`, null, DEATH.corpseLifetime, { monster: m.type, map: m.map });
   }
 
+  // Une attaque de monstre : attack.strikes frappes (le sergent des six en porte deux), chacune avec son jet.
   monsterAttack(m, p) {
-    const def = m.def;
     m.cooldown = ACTION_COOLDOWN;
     m.foes?.add(p.id);
     this.enterCombat(p);
+    const n = m.def.attack.strikes ?? 1;
+    for (let i = 0; i < n && !p.dead && !m.dead; i++) this.monsterStrike(m, p);
+  }
+
+  monsterStrike(m, p) {
+    const def = m.def;
     const dis = m.sapped; m.sapped = false;
     const res = this.attackRoll(def.attack.bonus, p.stats.ac, { adv: p.prone > 0 || p.paralyzed > 0 || !!p.etats.etourdi, dis });
     const jet = rollText(res, def.attack.bonus, p.stats.ac);
@@ -1545,9 +1691,10 @@ export class Zone {
     (sleeper.char.flags ??= {}).a_dormi = true; // Hugues et Aldegonde en parlent ensuite (shared/lore.js)
     let risen = 0;
     for (const m of [...this.monsters.values()]) {
-      if (m.dead) { this.monsters.delete(m.id); this.spawnMonster(m.spawn, m.map); risen++; continue; }
+      if (m.dead) { this.monsters.delete(m.id); this.spawnMonster(m.spawn, m.map); if (!m.dormant) risen++; continue; }
       const busy = m.target && this.players.get(m.target)?.inCombatFor > 0; // en ligne : on n'interrompt pas le combat d'un autre
       if (busy) continue;
+      if (m.def.boss) this.resetSquad(m); // ses hommes se recouchent dans leurs linceuls
       m.hp = m.hpMax; m.x = m.home.x; m.y = m.home.y; m.path = []; m.target = null;
       m.prone = 0; m.sapped = false; m.fortitudeUsed = false;
       m.etats = {}; m.fled = false; m.lure = null; m.dreaded.clear();
@@ -1608,6 +1755,16 @@ export class Zone {
       this.changeMap(p, id, w.respawn.x, w.respawn.y);
       return this.log(p, `Vous voici : ${w.name}.`, 'system');
     }
+    // Playtest de la crypte du Glas (carte grise) : seulement si la partie en a ouvert l'accès (?crypte, ?debug).
+    // /crypte : le MJ descend au narthex ; s'il est sous le niveau 3, son personnage devient un personnage de test
+    // de niveau 3 (choix par défaut, PV, fioles et sorts pleins). Absente de l'aide.
+    if (c === 'crypte') {
+      if (!this.acces.has('crypte')) return this.log(p, 'La crypte du Glas est fermée dans cette partie (ajoutez ?crypte à l’adresse).', 'warn');
+      if (p.char.level < 3) this.personnageDeTest(p, 3);
+      const w = this.loadMap('crypte').world;
+      this.changeMap(p, 'crypte', w.respawn.x, w.respawn.y);
+      return this.log(p, `Vous voici : ${w.name} (playtest, niveau ${p.char.level}).`, 'system');
+    }
     if (c === 'heure') {
       const h = Number(args[0]);
       if (!Number.isFinite(h) || h < 0 || h >= 24) return aide();
@@ -1617,6 +1774,24 @@ export class Zone {
     aide();
   }
 
+  // Personnage de test (playtest) : monté au niveau `level` avec les choix par défaut (Endurci, la sous-classe de sa
+  // classe), PV, fioles et sorts pleins. Il garde son sac, son nom et ses drapeaux.
+  personnageDeTest(p, level) {
+    const c = p.char;
+    c.level = level;
+    c.levelUps ??= {};
+    for (let l = 2; l <= level; l++) {
+      if (c.levelUps[l]) continue;
+      const kind = choiceKind(l);
+      c.levelUps[l] = kind === 'talent' ? { talent: 'endurci' } : kind === 'subclass' ? { subclass: subclassesFor(c.cls)[0] } : {};
+    }
+    p.stats = deriveStats(c);
+    c.hp = p.stats.hpMax;
+    c.resources = { ...maxResources(c), relentless: c.resources?.relentless ?? 0, inspiration: c.resources?.inspiration ?? 0 };
+    this.log(p, `Personnage de test : niveau ${level}, ${p.stats.hpMax} PV, ${c.resources.fioles} fioles. Cette sauvegarde est modifiée.`, 'warn');
+    this.sendSelf(p);
+  }
+
   // ---------------------------------------------------------------- écrits
   discover(p, id, title, text, flag) {
     const c = p.char;
@@ -1624,7 +1799,10 @@ export class Zone {
     const isNew = !c.notes.includes(id);
     if (isNew) c.notes.push(id);
     const fragment = flag && FRAGMENTS_CLOCHE.includes(flag) && !c.flags[flag];
+    // Écrit qui remet un objet à la première lecture (le gisant de la crypte et sa masse).
+    const give = flag && !c.flags[flag] ? LORE_OBJECTS.find((o) => o.id === id)?.give : null;
     if (flag) c.flags[flag] = true;
+    if (give) { this.giveItem(p, give, 1); this.log(p, `Vous recevez : ${ITEMS[give].name}.`, 'loot'); }
     if (fragment) { // un éclat d'Ossanne : dans le sac, à rapporter à la Veille (server/quests.js, effet « eclat »)
       this.giveItem(p, 'eclat_cloche', 1);
       this.log(p, 'Vous emportez l’éclat d’Ossanne. Rapportez-le à la Veille : Mère Aldegonde saura en tirer une fiole.', 'loot');
@@ -2132,7 +2310,7 @@ export class Zone {
         npcs: npcs.filter((n, i) => npcArea[i] === space),
         lore: LORE_OBJECTS.filter((o) => (o.map ?? MAIN_MAP) === map)
           .map((o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, title: o.title, read: !!p.char.notes?.includes(o.id) })),
-        me: { map, area: this.areaOf(p), cooldown: p.cooldown, inCombat: p.inCombatFor > 0, region: w.regionName(p.x, p.y), safe: w.inSafeZone(p.x, p.y), nearTemple: this.nearTemple(p), canPause: this.canControlPause(p) },
+        me: { map, area: this.areaOf(p), acces: [...this.acces], grilles: this.grillesOuvertes(p), cooldown: p.cooldown, inCombat: p.inCombatFor > 0, region: w.regionName(p.x, p.y), safe: w.inSafeZone(p.x, p.y), nearTemple: this.nearTemple(p), canPause: this.canControlPause(p) },
       });
     }
   }
@@ -2144,7 +2322,7 @@ export class Zone {
     for (const p of this.players.values()) this.persist(p);
     // Morts en attente : par identifiant de point d'apparition, avec la carte et sa version (docs/BACKLOG.md, tech-8).
     // Ceux d'une carte pas encore chargée cette fois-ci sont gardés tels quels.
-    const respawns = [...this.monsters.values()].filter((m) => m.dead && m.spawn.id)
+    const respawns = [...this.monsters.values()].filter((m) => m.dead && !m.dormant && m.spawn.id)
       .map((m) => ({ id: m.spawn.id, map: m.map, v: this.worldOf(m).version ?? 1, at: m.respawnAt }))
       .concat(this.pendingRespawns.filter((r) => !this.maps.has(r?.map)));
     this.onSaveWorld({ clock: this.clock, weather: this.weather.save(), respawns, shops: this.shops, rendus: this.rendus });

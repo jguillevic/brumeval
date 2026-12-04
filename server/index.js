@@ -32,6 +32,8 @@ const zone = new Zone('monde', world, {
   // Pause tactique : PAUSE_DROITS=hote la réserve à l'hôte et aux MJ (par défaut : tous les joueurs).
   pauseRights: process.env.PAUSE_DROITS ?? 'tous',
   onSaveWorld: (w) => writeAtomic(WORLD_FILE, JSON.stringify(w)), // fichier temporaire puis renommé : jamais tronqué
+  // Accès fermés au public : ACCES=crypte ouvre la crypte du Glas (carte grise, playtest).
+  acces: (process.env.ACCES ?? '').split(',').map((s) => s.trim()).filter(Boolean),
 });
 const online = new Set(); // noms connectés (un seul client par personnage)
 

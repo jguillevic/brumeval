@@ -445,6 +445,14 @@ export const LORE_OBJECTS = [
     text: '(Enfoncé dans la terre noire, entre deux dalles, un éclat de bronze couvert de cendre. On y lit encore trois lettres d’une inscription : « …ERS ».)\nIl est tiède. Sous le vert-de-gris, quelque chose remue encore.\nÀ l’endroit, à rebours : la cloche n’a jamais su qu’un mot.' },
   { id: 'tombe_abbe', kind: 'tombe', ...at('tombe_abbe'), title: 'Tombe de l’abbé', flag: 'lu_tombe',
     text: 'DOM HÉLIER, ABBÉ DU GLAS.\nIL A FAIT FONDRE LA CLOCHE.\nPUISSE-T-ELLE LUI PARDONNER.\n\n(La dalle est fendue. Il n’y a rien dessous.)' },
+  // --- La crypte du Glas (docs/niveaux/crypte.md), carte grise : TEXTES PROVISOIRES, à réécrire après le playtest
+  // (section 6). La révélation : la petite caisse (drapeau vu_caisse). give : objet remis à la première lecture.
+  { id: 'petite_caisse', kind: 'caisse', map: 'crypte', ...at('caisse', 'crypte'), title: 'Une petite caisse', flag: 'vu_caisse',
+    text: '[Texte provisoire] Une petite caisse, clouée, à l’écart des os des frères. Les clous sont tordus vers l’extérieur : le couvercle a été soulevé de l’intérieur.\nDedans, pas d’os. Une coiffe de sœur, pliée.\nGravé au couvercle : « MÉLIS ». En dessous, d’une autre main : « rouverte par sa mère ».' },
+  { id: 'cloche_crypte', kind: 'cloche', map: 'crypte', ...at('eclat_chapelle', 'crypte'), title: 'Éclat d’Ossanne', flag: 'cloche_crypte',
+    text: '[Texte provisoire] Au fond de la chapelle basse, derrière la cloison, un éclat de bronze dans l’eau. Il est tiède.' },
+  { id: 'gisant_masse', kind: 'tombe', map: 'crypte', ...at('gisant_masse', 'crypte'), title: 'Gisant d’un frère', flag: 'eu_masse_frere', give: 'masse_frere',
+    text: '[Texte provisoire] Un gisant de pierre, les mains croisées sur une masse de fer. La masse, elle, n’est pas de pierre. Vous la prenez.' },
 ];
 
 // Objets porteurs d'histoire (description = indice). Les objets « lisibles » ouvrent un texte.

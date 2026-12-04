@@ -88,6 +88,8 @@ export const RARE_CHANCE = 0.35;
 export const RARE_DUREE = 3;
 export const RARE_REP_MIN = 12;
 for (const b of PIECES_RARES) VALUE[b + SUFFIXE_RARE] = VALUE[b] + RARE_SURCOUT;
+// Récompenses uniques de la crypte du Glas : le prix d'une pièce +1 de leur modèle (on peut les revendre).
+for (const id of ['masse_frere', 'gambison_sergent']) VALUE[id] = VALUE[ITEMS[id].base] + RARE_SURCOUT;
 export const estPieceRare = (id) => Object.hasOwn(ITEMS, id) && !!ITEMS[id].base;
 // Le marchand montre-t-il cet article à un client de cette réputation ?
 export const rareVisible = (id, rep) => !estPieceRare(id) || rep >= RARE_REP_MIN;
