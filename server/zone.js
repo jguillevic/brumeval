@@ -3,8 +3,9 @@
 import { findPath, nearestWalkable } from './pathfinding.js';
 import { MONSTERS } from '../shared/monsters.js';
 import {
-  ABILITY_DEFS, ACTION_COOLDOWN, BACKGROUNDS, CLASSES, CONDITIONS, CONDITION_ORDER, CONE_HALF_ANGLE, DEATH, FRAGMENTS_CLOCHE, ITEMS, SPECIES, USABLES,
-  MAX_LEVEL, abilityLocked, cantripDice, d20, deriveStats, hpMaxFor, maxResources, mod, resistsCondition, roll, shotWeapon, tirEnMain, weaponStats,
+  ABILITY_DEFS, ACTION_COOLDOWN, BACKGROUNDS, CHANDELLE, CLASSES, CONDITIONS, CONDITION_ORDER, CONE_HALF_ANGLE, DEATH, FRAGMENTS_CLOCHE, ITEMS, SPECIES, USABLES,
+  MAX_LEVEL, abilityLocked, cantripDice, d20, deriveStats, hpMaxFor, mainWeaponId, maxResources, mod, rangedWeaponId, resistsCondition, roll, shotWeapon, tirEnMain,
+  usableAffects, weaponStats,
 } from '../shared/rules.js';
 import { EMPLACEMENTS, emplacementPour, equiper, genre, oter, phraseEquipement, reprendre } from '../shared/equipement.js';
 import { accorder, leNom } from '../shared/grammaire.js';
@@ -13,7 +14,8 @@ import { applyLevelChoice, choiceLabel, pendingCount, pendingLevel, validateLeve
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
 import { NpcSystem } from './npcs.js';
 import { QuestSystem } from './quests.js';
-import { REP_MAX, REP_MIN, SHOPS, SHOP_MIN_REP, SHOP_REACH, buyPrice, reputationLabel, reputationOf, restock, sellPrice, sellRefusal } from '../shared/commerce.js';
+import { REP_MAX, REP_MIN, SHOPS, SHOP_MIN_REP, SHOP_REACH, VALUE, buyPrice, rareVisible, reputationLabel, reputationOf, restock, sellPrice, sellRefusal } from '../shared/commerce.js';
+import { ACHATS_VEILLE, MESSE, MESSES_PAR_JOUR, OFFRANDE, partageRachat } from '../shared/services.js';
 import { COMMUNION, COMMUNION_MAX, FAST_PER_DAY, STAGES, communionStage } from '../shared/communion.js';
 import { ajouter, combienTient, deplacer, encombrement, enBesace, ranger, refusAjout, retirer, trier } from '../shared/inventaire.js';
 import { cendreDuMonstre, cendres, coutNiveau, partDeCendre } from '../shared/cendre.js';
@@ -529,7 +531,13 @@ export class Zone {
     p.cooldown = Math.max(0, p.cooldown - dt);
     p.prone = Math.max(0, p.prone - dt);
     p.paralyzed = Math.max(0, p.paralyzed - dt);
+    const enCombat = p.inCombatFor > 0;
     p.inCombatFor = Math.max(0, p.inCombatFor - dt);
+    // La pierre à aiguiser tient le temps d’un combat (USABLES.pierre_aiguiser) : le fil s’émousse quand il finit.
+    if (enCombat && p.inCombatFor === 0 && p.etats.affute) {
+      delete p.etats.affute;
+      this.log(p, 'Le combat fini, le fil de votre lame s’émousse.', 'system');
+    }
     if (p.inCombatFor === 0) {
       p.outOfCombat += dt;
       if (p.outOfCombat >= SHORT_REST_AFTER && p.outOfCombat - dt < SHORT_REST_AFTER) this.shortRest(p);
@@ -671,7 +679,9 @@ export class Zone {
       for (const p of this.players.values()) {
         if (p.dead || p.dlgLock || shelter(p) || areaOf(p) !== areaOf(m)) continue;
         const fx = this.weather.effects;
-        const aggro = def.aggro - (p.char.species === 'elfe' ? 2 : 0) - (p.stats.sightMalus ?? 0) + (this.isNight() ? 2 : 0) + fx.aggro + (def.undead ? fx.undeadAggro : 0);
+        // Chandelle allumée (USABLES.chandelle) : les morts voient qu’il y a quelqu’un et passent leur chemin.
+        const aggro = def.aggro - (p.char.species === 'elfe' ? 2 : 0) - (p.stats.sightMalus ?? 0) + (this.isNight() ? 2 : 0) + fx.aggro + (def.undead ? fx.undeadAggro : 0)
+          - (p.etats.chandelle ? CHANDELLE.aggro : 0);
         const d = dist(m, p);
         if (d < aggro && d < bestD) { best = p; bestD = d; }
       }
@@ -865,7 +875,8 @@ export class Zone {
     const n = w.dice[0] * (res.crit ? 2 : 1);
     let dmg = roll(n, w.dice[1], this.rng);
     if (BACKGROUNDS[p.char.background].feat === 'attaquant_sauvage') dmg = Math.max(dmg, roll(n, w.dice[1], this.rng));
-    dmg = Math.max(1, dmg + ws.dmgMod);
+    const affute = p.etats.affute && !w.unarmed ? USABLES.pierre_aiguiser.degats : 0; // pierre à aiguiser
+    dmg = Math.max(1, dmg + ws.dmgMod + affute);
     this.damageMonster(p, m, dmg, w.dmgType, res.crit, label(res), extra);
     if (!m.dead && mastery && w.mastery) this.applyMastery(p, m, w.mastery);
     if (!m.dead && res.crit) this.critEffect(p, m, w.dmgType);
@@ -1320,15 +1331,35 @@ export class Zone {
     if (dst !== src) this.sendSelf(dst);
   }
 
-  // Objets utilisables contre le bestiaire (USABLES dans shared/rules.js), consommés à l'usage.
-  // Clochette : la sonnerie fige les squelettes alentour. Pain bénit : jeté à terre, il attire les goules.
+  // Objets utilisables (USABLES dans shared/rules.js), consommés à l’usage ; chacun suit la règle des morts.
+  // Clochette : la sonnerie fige les squelettes alentour. Sel : les morts proches s’agenouillent. Pain bénit : jeté à
+  // terre, il attire les goules et les Levés. Chandelle : allumée, elle éloigne les morts et éclaire la nuit. Pierre à
+  // aiguiser : +1 aux dégâts des armes pour un combat.
   useItem(p, item) {
     const use = USABLES[item];
     if (!use || !(p.char.inventory[item] > 0)) return;
+    // Ce qui ne servirait à rien n’est pas gâché.
+    if (use.kind === 'chandelle' && p.etats.chandelle) return this.log(p, 'Une chandelle brûle déjà. Gardez celle-ci pour plus tard.', 'warn');
+    if (use.kind === 'affutage') {
+      if (p.etats.affute) return this.log(p, 'Votre lame est déjà affûtée.', 'warn');
+      if (mainWeaponId(p.char) === 'mains_nues' && !rangedWeaponId(p.char)) return this.log(p, 'Il vous faut une arme en main pour l’aiguiser.', 'warn');
+    }
     const inv = p.char.inventory;
     if (--inv[item] <= 0) delete inv[item];
-    const near = [...this.monsters.values()].filter((m) => !m.dead && m.type === use.affects && dist(m, p) <= use.radius && areaOf(m) === areaOf(p));
-    if (use.kind === 'sonnerie') {
+    const near = use.radius ? [...this.monsters.values()].filter((m) => !m.dead && usableAffects(use, m.def, m.type) && dist(m, p) <= use.radius && areaOf(m) === areaOf(p)) : [];
+    if (use.kind === 'sel') {
+      // Les morts s’agenouillent pour compter les grains : à terre, ils n’agissent plus et l’on frappe avec l’avantage.
+      for (const m of near) { m.prone = Math.max(m.prone, use.seconds); m.path = []; }
+      this.log(p, near.length
+        ? `Vous jetez le sel en cercle autour de vous. ${near.length > 1 ? 'Les morts tombent à genoux et se mettent' : 'Le mort tombe à genoux et se met'} à compter les grains, un à un.`
+        : 'Vous jetez le sel en cercle autour de vous. Les grains se perdent dans la cendre ; aucun mort n’est là pour les compter.', near.length ? 'good' : 'system');
+    } else if (use.kind === 'chandelle') {
+      this.inflict(p, 'chandelle', use.seconds, p);
+      this.log(p, `Vous allumez la chandelle. Elle fume plus qu’elle n’éclaire, mais les morts voient qu’il y a quelqu’un (${Math.round(use.seconds / 60)} min).`, 'good');
+    } else if (use.kind === 'affutage') {
+      this.inflict(p, 'affute', 1e6, p); // jusqu’à la fin du combat (tickPlayer)
+      this.log(p, `Vous passez la pierre sur le fil, sept fois. +${use.degats} aux dégâts de vos armes ${p.inCombatFor > 0 ? 'jusqu’à la fin de ce combat' : 'pour le prochain combat'}. La pierre s’effrite.`, 'good');
+    } else if (use.kind === 'sonnerie') {
       for (const m of near) this.inflict(m, 'etourdi', use.seconds, p);
       this.log(p, near.length
         ? `Vous sonnez la clochette. ${near.length > 1 ? 'Les squelettes s’arrêtent net' : 'Le squelette s’arrête net'}, la mâchoire entrouverte, comme pour compter. La clochette se fend.`
@@ -1341,7 +1372,7 @@ export class Zone {
       const at = cell ? { x: cell.x + 0.5, y: cell.y + 0.5 } : { x: p.x, y: p.y };
       for (const m of near) { m.lure = { x: at.x, y: at.y, t: use.seconds }; m.target = null; m.path = []; }
       this.log(p, near.length
-        ? 'Vous jetez le pain bénit. La goule se détourne de vous et rampe vers lui, les mains d’abord.'
+        ? `Vous jetez le pain bénit. ${near.some((m) => m.type === 'goule') ? 'La goule se détourne de vous et rampe vers lui, les mains d’abord.' : `${near.length > 1 ? 'Les Levés se détournent' : 'Le Levé se détourne'} de vous et ${near.length > 1 ? 'vont' : 'va'} vers lui, la bouche ouverte.`}`
         : 'Vous jetez le pain bénit dans la cendre. Rien ne vient le prendre.', near.length ? 'good' : 'system');
     }
     this.sendSelf(p);
@@ -1462,6 +1493,81 @@ export class Zone {
     p.send({ t: 'reading', id, title, text: accorder(text, c), isNew });
     if (isNew) this.log(p, `Nouveau fragment : ${title}.`, 'level');
     this.sendSelf(p);
+  }
+
+  // ---------------------------------------------------------------- services du bourg (shared/services.js)
+  // La dépouille de ce joueur qui garde encore quelque chose (la plus récente), hors celle que Bertil a déjà ramenée.
+  depouilleDe(p) {
+    let d = null;
+    for (const l of this.loot.values()) if (l.corpse && l.owner === p.char.name && !l.monster && !l.chezBertil && !this.lootEmpty(l)) d = l;
+    return d;
+  }
+
+  // Ce que les dialogues des services ont besoin de savoir (contexte des PNJ, server/quests.js).
+  servicesCtx(p) {
+    const c = p.char, l = this.depouilleDe(p);
+    const r = l ? partageRachat(l.cendre, c.cendre) : null;
+    return {
+      messeDite: c.messes?.jour === this.calendar().totalDays && (c.messes?.n ?? 0) >= MESSES_PAR_JOUR,
+      depouille: !!l, rachatPossible: !!r?.possible, rachat: r ? cendres(r.prix) : '',
+    };
+  }
+
+  // Messe ou offrande à la Veille : payée en cendre, elle fait redescendre la Communion. kind : 'messe' | 'offrande'.
+  messe(p, kind) {
+    const c = p.char, s = kind === 'messe' ? MESSE : OFFRANDE;
+    const today = this.calendar().totalDays;
+    if (kind === 'messe' && c.messes?.jour === today && c.messes.n >= MESSES_PAR_JOUR) return this.log(p, 'Une messe a déjà été dite pour vous aujourd’hui.', 'warn');
+    if (c.cendre < s.prix) return this.log(p, `Il vous faut ${cendres(s.prix)} (vous en avez ${c.cendre}).`, 'warn');
+    c.cendre -= s.prix;
+    if (kind === 'messe') c.messes = { jour: today, n: (c.messes?.jour === today ? c.messes.n : 0) + 1 };
+    const avant = communionStage(c), had = c.communion ?? 0;
+    c.communion = Math.max(0, had - s.communion);
+    this.log(p, `−${cendres(s.prix)}`, 'loot');
+    this.log(p, !had ? 'La flamme prend la cendre. Vous n’aviez pas faim ; elle la prend quand même.'
+      : communionStage(c) < avant ? 'Quelque chose en vous se tait. La faim desserre les dents, et votre peau reprend un peu de couleur.'
+        : 'Quelque chose en vous se tait un peu. La cendre que vous avez bue pèse moins.', 'story');
+    this.sendSelf(p);
+    this.persist(p);
+    return true;
+  }
+
+  // Un objet béni à la Veille (shared/services.js, ACHATS_VEILLE), au prix de sa valeur : Aldegonde ne marchande pas.
+  acheterVeille(p, id) {
+    const c = p.char;
+    if (!ACHATS_VEILLE.includes(id)) return false;
+    const prix = VALUE[id];
+    if (c.cendre < prix) return this.log(p, `Il vous faut ${cendres(prix)} (vous en avez ${c.cendre}).`, 'warn');
+    const no = refusAjout(c, id, 1);
+    if (no) return this.log(p, no, 'warn');
+    c.cendre -= prix;
+    ajouter(c, id, 1);
+    this.log(p, `Vous recevez : ${ITEMS[id].name} (−${cendres(prix)}).`, 'loot');
+    this.sendSelf(p);
+    return true;
+  }
+
+  // Bertil va chercher la dépouille à la brouette et la couche près des tombes, au cimetière, où elle attend son
+  // propriétaire (shared/services.js : le tiers de sa cendre, pris d’abord sur la dépouille, puis dans la bourse).
+  rachatDepouille(p) {
+    const c = p.char, l = this.depouilleDe(p);
+    if (!l) return this.log(p, 'Bertil n’a rien à aller chercher : votre dépouille n’est plus nulle part.', 'warn');
+    const r = partageRachat(l.cendre, c.cendre);
+    if (!r.possible) return this.log(p, `Bertil veut ${cendres(r.prix)} : vous n’avez pas de quoi.`, 'warn');
+    l.cendre -= r.surDepouille;
+    c.cendre -= r.enBourse;
+    const lieu = this.world.places.cimetiere;
+    const cell = nearestWalkable(this.pworld, lieu.x + 1.5, lieu.y + 1.5, 4);
+    for (const q of this.players.values()) if (q.openLoot === l.id) this.sendContainer(q, null);
+    l.x = cell ? cell.x + 0.5 : lieu.x; l.y = cell ? cell.y + 0.5 : lieu.y;
+    l.chezBertil = true;
+    l.expiresAt = Math.max(l.expiresAt, this.time + DEATH.corpseLifetime);
+    l.ownerUntil = l.expiresAt; // Bertil la garde pour vous : personne d’autre n’y touche
+    const detail = [r.surDepouille && `${cendres(r.surDepouille)} prises sur la dépouille`, r.enBourse && `${cendres(r.enBourse)} de votre bourse`].filter(Boolean).join(', ');
+    this.log(p, `Bertil ramène votre dépouille au cimetière, près des tombes (−${cendres(r.prix)} : ${detail}).`, 'loot');
+    this.sendSelf(p);
+    this.persist(p);
+    return true;
   }
 
   // ---------------------------------------------------------------- butin
@@ -1639,7 +1745,7 @@ export class Zone {
 
   // Stock d'un marchand, renouvelé selon les jours écoulés depuis la dernière visite.
   shopStock(key) {
-    this.shops[key] = restock(SHOPS[key], this.shops[key], this.calendar().totalDays);
+    this.shops[key] = restock(SHOPS[key], this.shops[key], this.calendar().totalDays, this.rng); // et ses pièces peu communes
     return this.shops[key].stock;
   }
 
@@ -1669,7 +1775,8 @@ export class Zone {
   sendShop(p, key) {
     if (!key) { p.send({ t: 'shop', id: p.openShop, closed: true }); p.openShop = null; return; }
     const rep = reputationOf(p.char);
-    const stock = Object.fromEntries(Object.entries(this.shopStock(key)).filter(([, n]) => n > 0)
+    // Une pièce peu commune ne se montre qu’à qui le marchand estime (shared/commerce.js, RARE_REP_MIN).
+    const stock = Object.fromEntries(Object.entries(this.shopStock(key)).filter(([id, n]) => n > 0 && rareVisible(id, rep))
       .map(([id, n]) => [id, { n, price: buyPrice(id, rep) }]));
     const sell = {};
     for (const [id, n] of Object.entries(p.char.inventory)) {
@@ -1690,7 +1797,7 @@ export class Zone {
     const c = p.char, rep = reputationOf(c), stock = this.shopStock(key);
     const name = ITEMS[item]?.name ?? item;
     if (buy) {
-      if (!((stock[item] ?? 0) > 0)) return this.log(p, `${name} : plus en stock.`, 'warn');
+      if (!((stock[item] ?? 0) > 0) || !rareVisible(item, rep)) return this.log(p, `${name} : plus en stock.`, 'warn');
       const price = buyPrice(item, rep);
       if (price == null) return;
       if (c.cendre < price) return this.log(p, `${name} : il vous faut ${cendres(price)} (vous en avez ${c.cendre}).`, 'warn');

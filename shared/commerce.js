@@ -1,6 +1,6 @@
 // Commerce et réputation du bourg (façon Baldur's Gate). Données et fonctions pures, communes au serveur
 // (qui fait autorité : cendre, stock, distance, horaires) et au client (affichage des prix, libellé de la fiche).
-import { ITEMS } from './rules.js';
+import { ITEMS, PIECES_RARES, SUFFIXE_RARE } from './rules.js';
 
 // --- Réputation du bourg -------------------------------------------------------------------------
 // Une valeur par personnage (char.reputation), de 1 à 20, 10 au départ. Elle monte avec les quêtes accomplies,
@@ -37,12 +37,16 @@ export const ALMS_COST = 20;
 
 // --- Valeur des objets (en cendres : les prix d'autrefois en pièces d'or × 10, shared/cendre.js) ---------
 // Sans valeur : l'objet ne se vend pas (objets de quête, écrits).
+// Consommables thématiques (lot 6c) : calibrés sur les gains réels de cendre pour qu’un niveau 1 à 3 hésite entre un
+// niveau et un achat (calcul : tools/simulation/economie.mjs, docs/ETAT.md). Une chandelle, un sel et une pierre pour
+// une expédition (130) valent 43 % du niveau 2 ou 22 % du niveau 3, soit environ trois loups.
 export const VALUE = {
   potion_soins: 100,
-  chandelle: 30,
-  sel: 40,
-  pierre_aiguiser: 30,
+  chandelle: 40,
+  sel: 50,
+  pierre_aiguiser: 40,
   clochette: 60,
+  pain_benit: 50,        // béni par Mère Aldegonde, vendu à la Veille (shared/services.js)
   dent_loup: 50,
   os_grave: 80,
   eclat_cloche: 120,
@@ -72,6 +76,21 @@ export const VALUE = {
   ceinture: 20,
   bottes: 40,
 };
+
+// --- Pièces peu communes (+1) ---------------------------------------------------------------------
+// De temps en temps, un marchand sort une pièce peu commune (ITEMS[`${base}_p1`], shared/rules.js) : chaque jour de
+// jeu, RARE_CHANCE de chances qu’il en ait une (s’il n’en a pas déjà), tirée parmi les pièces de son étal ; elle reste
+// RARE_DUREE jours, ou jusqu’à ce qu’on l’achète. Il ne la montre qu’à ceux qu’il estime (réputation RARE_REP_MIN,
+// « Respecté ») : la réputation ouvre l’accès. Prix : celui de la pièce ordinaire, plus RARE_SURCOUT, soit à peu près
+// un niveau 2 (300) : un bouclier +1 (350) ou une hache +1 (370) se paient d’un niveau retardé.
+export const RARE_SURCOUT = 250;
+export const RARE_CHANCE = 0.35;
+export const RARE_DUREE = 3;
+export const RARE_REP_MIN = 12;
+for (const b of PIECES_RARES) VALUE[b + SUFFIXE_RARE] = VALUE[b] + RARE_SURCOUT;
+export const estPieceRare = (id) => Object.hasOwn(ITEMS, id) && !!ITEMS[id].base;
+// Le marchand montre-t-il cet article à un client de cette réputation ?
+export const rareVisible = (id, rep) => !estPieceRare(id) || rep >= RARE_REP_MIN;
 
 export function buyPrice(item, rep) {
   const v = VALUE[item];
@@ -105,11 +124,27 @@ export const SHOP_REACH = 3;          // distance (cases) au marchand pour comme
 export const RESTOCK_DAYS_MAX = 7;    // au-delà d'une semaine sans passer, le stock est simplement plein
 
 // Stock du jour : chaque jour écoulé, chaque article manquant revient d'une unité (ce que le joueur a vendu reste).
-export function restock(shop, state, today) {
+// rng (facultatif) : le tirage des pièces peu communes, un par jour écoulé ; st.rare = { id, until } tant qu’il en a une.
+export function restock(shop, state, today, rng = null) {
   const st = state ?? { day: today, stock: { ...shop.stock } };
   const days = Math.min(RESTOCK_DAYS_MAX, Math.max(0, today - st.day));
+  const premier = today - days + 1;
   for (let i = 0; i < days; i++) {
     for (const [id, n] of Object.entries(shop.stock)) if ((st.stock[id] ?? 0) < n) st.stock[id] = (st.stock[id] ?? 0) + 1;
+    const jour = premier + i;
+    if (st.rare && (!(st.stock[st.rare.id] > 0) || jour > st.rare.until)) { // vendue, ou remballée
+      if (st.stock[st.rare.id] > 0) st.stock[st.rare.id] -= 1;
+      if (!(st.stock[st.rare.id] > 0)) delete st.stock[st.rare.id];
+      delete st.rare;
+    }
+    if (!st.rare && rng && rng() < RARE_CHANCE) {
+      const choix = Object.keys(shop.stock).filter((id) => Object.hasOwn(ITEMS, id + SUFFIXE_RARE));
+      if (choix.length) {
+        const id = choix[Math.min(choix.length - 1, Math.floor(rng() * choix.length))] + SUFFIXE_RARE;
+        st.stock[id] = (st.stock[id] ?? 0) + 1;
+        st.rare = { id, until: jour + RARE_DUREE - 1 };
+      }
+    }
   }
   st.day = Math.max(st.day, today);
   return st;

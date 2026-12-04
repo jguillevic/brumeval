@@ -60,6 +60,8 @@ export const GABARITS = {
   meche_cousue: { w: 1, h: 1, lb: 0, pile: 1, besace: true },
   carnet_anselme: { w: 1, h: 1, lb: 0, pile: 1, besace: true },
 };
+// Pièces peu communes (+1, shared/rules.js) : le gabarit de leur modèle.
+for (const [id, it] of Object.entries(ITEMS)) if (it.base && GABARITS[it.base] && !GABARITS[id]) GABARITS[id] = GABARITS[it.base];
 const PAR_DEFAUT = { w: 1, h: 1, lb: 1, pile: 1 };
 
 export const gabarit = (id) => GABARITS[id] ?? PAR_DEFAUT;

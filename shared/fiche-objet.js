@@ -1,7 +1,7 @@
 // Fiche d'un objet, pour l'infobulle au survol (client/ui-bulle.js) : ce qu'il est, ce qu'il fait, ce qu'il pèse et
 // vaut, et, s'il se porte, ce qu'il changerait pour ce personnage. Fonctions pures, sans navigateur (test/fiche-objet.test.js).
 import {
-  ABILITIES, ABILITY_DEFS, ABILITY_LABELS, ARMORS, ARMOR_CATS, ITEMS, MASTERIES, USABLES, WEAPONS, WEAPON_CATS, WEAPON_PROPS,
+  ABILITIES, ABILITY_DEFS, ABILITY_LABELS, ARMORS, ARMOR_CATS, CHANDELLE, ITEMS, MASTERIES, USABLES, WEAPONS, WEAPON_CATS, WEAPON_PROPS,
   bodyArmor, deriveStats, equipmentOf, fmtMod, mod, scoreOf,
 } from './rules.js';
 import { LORE_ITEMS } from './lore.js';
@@ -15,6 +15,23 @@ import { EMPLACEMENTS, apercuTexte, avertissements, echange, emplacementPour, eq
 const des = (d) => `${d[0]}d${d[1]}`;
 const cases = (n) => `${n} case${n > 1 ? 's' : ''}`;
 const livres = (n) => `${String(Math.round(n * 10) / 10).replace('.', ',')} lb`;
+
+// ------------------------------------------------------------------ objets utilisables (USABLES)
+const CIBLES = { squelette: 'squelettes', goule: 'goules', zombie: 'Levés' };
+const cibles = (u) => (u.affects === 'mort' ? 'tous les morts' : `les ${u.affects.map((t) => CIBLES[t] ?? t).join(' et les ')}`);
+// Ce que fait un objet utilisable, tel que le serveur le résout (server/zone.js, useItem). Consommé à l’usage.
+export function effetUsable(id) {
+  const it = ITEMS[id], u = USABLES[id];
+  if (!it || !u) return null;
+  switch (u.kind) {
+    case 'sonnerie': return `${it.usable} : fige ${cibles(u)} à ${cases(u.radius)} pendant ${u.seconds} s. Se fend à l’usage.`;
+    case 'sel': return `${it.usable} : ${cibles(u)} à ${cases(u.radius)} s’agenouillent ${u.seconds} s : ils n’agissent plus, et on les frappe avec l’avantage. Consommé à l’usage.`;
+    case 'appat': return `${it.usable} : attire ${cibles(u)} à ${cases(u.radius)} pendant ${u.seconds} s. Consommé à l’usage.`;
+    case 'chandelle': return `${it.usable} : ${Math.round(u.seconds / 60)} min durant, les monstres vous remarquent de ${cases(CHANDELLE.aggro)} moins loin (ce que la nuit leur donne), et vous voyez la nuit comme au soir. Consommée à l’usage.`;
+    case 'affutage': return `${it.usable} : +${u.degats} aux dégâts de vos armes jusqu’à la fin du combat (ou du prochain, si vous aiguisez au calme). Il faut une arme en main. Consommée à l’usage.`;
+    default: return null;
+  }
+}
 
 // ------------------------------------------------------------------ impact sur le personnage
 const virgule = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
@@ -138,11 +155,7 @@ export function ficheObjet(id, char = null, slot = null) {
     effet = `Rend ${des(p.dice)}+${p.bonus} PV (clic droit pour la boire). Coupée de cendre : la Communion monte un peu (+${COMMUNION.potion_soins}).`;
     sous = 'Potion';
   } else if (USABLES[id]) {
-    const u = USABLES[id];
-    const cible = { squelette: 'les squelettes', goule: 'les goules' }[u.affects] ?? u.affects;
-    effet = u.kind === 'sonnerie'
-      ? `${it.usable} : fige ${cible} à ${cases(u.radius)} pendant ${u.seconds} s. Se fend à l’usage.`
-      : `${it.usable} : attire ${cible} à ${cases(u.radius)} pendant ${u.seconds} s. Consommé à l’usage.`;
+    effet = effetUsable(id);
     sous = 'Objet utilisable';
   } else if (it?.readable || lore) {
     effet = 'Se lit depuis le sac (bouton « Lire »).';
@@ -155,6 +168,11 @@ export function ficheObjet(id, char = null, slot = null) {
     else {
       const g = gabarit(id);
       lignes.push(['Poids', `${livres(g.lb)} · ${g.w} × ${g.h} case${g.w * g.h > 1 ? 's' : ''}${g.pile > 1 ? ` · par ${g.pile}` : ''}`]);
+    }
+    // Pièce peu commune (+1) : son bonus, lu sur l’objet (equipmentBonus).
+    if (it.bonus) {
+      const txt = Object.entries(it.bonus).filter(([, v]) => v).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${{ ca: 'à la CA', attaque: 'à l’attaque', degats: 'aux dégâts' }[k] ?? `en ${ABILITY_LABELS[k] ?? k}`}`);
+      if (txt.length) lignes.push(['Bonus', txt.join(', ')]);
     }
     if (VALUE[id]) lignes.push(['Valeur', cendres(VALUE[id])]);
     else if (it.quest) lignes.push(['Valeur', 'ne se vend pas']);

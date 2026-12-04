@@ -7,6 +7,8 @@ import { MONSTERS } from '../shared/monsters.js';
 import { buildWorld } from '../shared/map.js';
 import { Zone } from '../server/zone.js';
 import { ICONS } from '../client/icons.js';
+import { SHOPS } from '../shared/commerce.js';
+import { ACHATS_VEILLE } from '../shared/services.js';
 
 const input = { name: 'Aldric', species: 'humain', cls: 'guerrier', background: 'soldat',
   scores: { for: 15, dex: 13, con: 14, int: 10, sag: 12, cha: 8 }, bonus: { mode: 'deux', plus2: 'for', plus1: 'con' } };
@@ -204,11 +206,13 @@ test('pain bénit : la goule va dévorer le pain, puis le lâche au premier coup
   assert.equal(g.lure, null);
 });
 
-test('objets nouveaux : décrits, utilisables, avec une icône, et trouvables dans le butin', () => {
+test('objets nouveaux : décrits, utilisables, avec une icône, et trouvables dans le butin ou en vente', () => {
   for (const id of Object.keys(USABLES)) {
     assert.ok(ITEMS[id]?.usable, id);
     assert.ok(ICONS[id], `icône ${id}`);
-    assert.ok(Object.values(MONSTERS).some((d) => d.drops.some(([it]) => it === id)), `${id} dans un butin`);
+    const butin = Object.values(MONSTERS).some((d) => d.drops.some(([it]) => it === id));
+    const vente = Object.values(SHOPS).some((s) => s.stock[id] > 0) || ACHATS_VEILLE.includes(id);
+    assert.ok(butin || vente, `${id} dans un butin ou en vente`);
   }
 });
 

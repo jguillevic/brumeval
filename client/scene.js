@@ -20,7 +20,7 @@ const FONT_NOM = '"EB Garamond", Garamond, Georgia, serif';
 const PENDU_TINT = 0xa8b0a0; // le pendu emprunte la planche du Levé : plus gris, plus pâle
 function stateTint(data) {
   if (data?.paralyzed) return 0x8899ff;
-  const first = data?.etats?.[0];
+  const first = data?.etats?.find((id) => !CONDITIONS[id]?.bienfait); // une chandelle ou une lame affûtée ne teintent pas
   if (first && CONDITIONS[first]) return CONDITIONS[first].color;
   return MONSTERS[data?.type]?.floating ? PENDU_TINT : 0xffffff;
 }
@@ -1006,6 +1006,7 @@ class WorldScene extends Phaser.Scene {
       } else if (!v.rising && !v.floating) v.sprite.setAngle(data.prone ? 80 : 0);
       v.sprite.setTint(stateTint(data));
       const etats = (data.etats ?? []).filter((id) => CONDITIONS[id]);
+      v.etats = etats;
       const key = etats.join(',');
       if (v.etat && v.etatKey !== key) {
         v.etatKey = key;
@@ -1103,7 +1104,7 @@ class WorldScene extends Phaser.Scene {
     const meV = this.views.get(this.myId);
     if (this.aim?.at) this.drawAim(this.aim.at); // le cône suit le personnage qui marche
     if (meV && this.buildings) this.refreshSpace(buildingAt(meV.x, meV.y));
-    if (meV && this.fogLayer) this.fogLayer.update(meV, this.cal?.period, this.space);
+    if (meV && this.fogLayer) this.fogLayer.update(meV, this.cal?.period, this.space, !!meV.etats?.includes('chandelle'));
     if (this.buildings) {
       // Lanternes allumées du soir à l'aube.
       const on = !!this.cal && this.cal.period !== 'jour';

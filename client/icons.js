@@ -1,6 +1,8 @@
 // Icônes d'objets en SVG (vectorielles, nettes sur tous les écrans).
 const svg = (body) => `<svg viewBox="0 0 32 32" aria-hidden="true">${body}</svg>`;
 
+import { ITEMS } from '../shared/rules.js';
+
 export const ICONS = {
   // La cendre, monnaie unique : un petit tas gris, deux braises encore vives.
   cendre: svg('<path d="M4 25c2-6 6-10 12-10s10 4 12 10z" fill="#4a4540"/><path d="M7 25c2-5 5-8 9-8s7 3 9 8z" fill="#7c766d"/><path d="M11 25c1.5-3.5 3-5 5-5s3.5 1.5 5 5z" fill="#a8a196"/><circle cx="13" cy="21.5" r="1.3" fill="#e0803a"/><circle cx="19.5" cy="22.5" r="1" fill="#f0b060"/><path d="M15 14c-1-2 0-4 1.5-5.5M18 13c.5-1.5 0-3-1-4" stroke="#8a847a" stroke-width="1" fill="none" stroke-linecap="round" opacity=".7"/>'),
@@ -63,6 +65,8 @@ export const ICONS = {
   mains_nues: svg('<path d="M9 28V16l-2-5 2-1 3 4V6h2v8V5h2v9V6h2v9l1-6h2l-1 10-3 9z" fill="#d8b89a" stroke="#6a4a2e" stroke-width="1"/>'),
 };
 ICONS.potion = ICONS.potion_soins;
+// Pièces peu communes (+1, shared/rules.js) : l'icône de leur modèle (le cadre de rareté les distingue).
+for (const [id, it] of Object.entries(ITEMS)) if (it.base && ICONS[it.base] && !ICONS[id]) ICONS[id] = ICONS[it.base];
 // Fiole de cendre (shared/rules.js, FIOLES_DEPART) : verre fumé, bouchon de cire, cendre grise.
 ICONS.fiole = svg('<rect x="13" y="3" width="6" height="4" rx="1" fill="#7a2a1a"/><path d="M13 7h6v6l4 6a7 7 0 0 1-6 9h-2a7 7 0 0 1-6-9l4-6z" fill="#2a2622" stroke="#cfc7b6" stroke-width="1.2"/><path d="M9.6 19h12.8a6 6 0 0 1-5 8h-2.8a6 6 0 0 1-5-8z" fill="#8a847a"/><circle cx="13" cy="22" r="0.9" fill="#d8d2c6"/><circle cx="17" cy="24" r="0.7" fill="#d8d2c6"/><circle cx="19" cy="21" r="0.6" fill="#d8d2c6"/>');
 

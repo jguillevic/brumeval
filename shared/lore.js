@@ -6,6 +6,9 @@
 // ou à l'acte 2 ne doit s'afficher avant ses conditions (test/recit.test.js).
 
 import { accorder } from './grammaire.js';
+import { cendres } from './cendre.js';
+import { VALUE } from './commerce.js';
+import { MESSE, OFFRANDE } from './services.js';
 
 // --- Le réveil (première scène jouable, docs/narration/pitch-introduction.md) -------
 // Le nouveau personnage se relève du septième linceul ; Aldegonde lui parle la première (sujet « reveil »).
@@ -98,6 +101,31 @@ export const NPCS = {
         text: '(Elle prend le bronze à deux mains, comme une relique.) Ossanne. … Elle la garde encore, la cendre de ceux qu’on y a coulés. (Elle racle l’éclat au-dessus d’une fiole vide, longtemps. Une poussière tiède y tombe.) Tenez. Une de plus. Ne me remerciez pas.',
         after: '(Elle garde l’éclat contre elle. Ses lèvres comptent quelque chose.)',
         does: [{ eclat: true }] },
+      // Messes et offrandes (lot 6c, shared/services.js) : payées en cendre, elles font redescendre la Communion.
+      { id: 'messe', label: 'Une messe pour moi', cond: (c) => c.flag('reveil_fini'),
+        text: 'Une messe. Pour un Rendu. … (Ses lèvres comptent quelque chose, puis s’arrêtent.) La cendre que vous avez bue ne se rend pas. Mais on peut prier pour qu’elle pèse moins. La flamme en vit, de cette cendre-là. Elle la prend en paiement.',
+        after: '(Elle attend, les mains jointes.)',
+        replies: [
+          { id: 'dire', label: `Faites dire une messe. (${cendres(MESSE.prix)})`, cond: (c) => !c.messeDite && c.cendre >= MESSE.prix,
+            text: '(Elle allume sept cierges, un à un, et dit la messe des morts à voix basse. Vous ne reconnaissez pas tous les mots ; certains ne sont pas du latin.) … C’est dit. Ne me remerciez pas.',
+            after: '(La flamme de l’autel se couche, puis se relève, plus haute.)', does: [{ messe: 'messe' }] },
+          { id: 'encore', label: 'Une autre messe.', cond: (c) => c.messeDite,
+            text: 'Une par jour. Les morts n’entendent pas mieux quand on crie.' },
+          { id: 'offrande', label: `Laisser une offrande à la flamme. (${cendres(OFFRANDE.prix)})`, cond: (c) => c.cendre >= OFFRANDE.prix,
+            text: '(Vous versez la cendre au pied de l’autel. La flamme se penche vers elle.) Elle a pris. Un peu. C’est déjà ça.',
+            does: [{ messe: 'offrande' }] },
+          { id: 'rien', label: 'Je n’ai pas de quoi.', cond: (c) => c.cendre < OFFRANDE.prix,
+            text: 'Alors jeûnez. Cela ne coûte rien. Cela prend plus longtemps.' },
+          { id: 'plus_tard', label: 'Plus tard.', text: 'La flamme attendra. Elle a l’habitude.' },
+        ] },
+      { id: 'pain', label: 'Le pain bénit', cond: (c) => c.flag('reveil_fini'),
+        text: 'Je le bénis quand il y a du pain. Il y en a moins chaque hiver. Les goules le préfèrent à vous. Les Levés aussi : ils ont gardé la faim, à défaut du reste. Jetez-le loin de vous.',
+        replies: [
+          { id: 'prendre', label: `En prendre un. (${cendres(VALUE.pain_benit)})`, cond: (c) => c.cendre >= VALUE.pain_benit,
+            text: '(Elle enveloppe un quignon rassis dans un linge.) Ne le mangez pas. Vous n’y trouveriez plus de goût.',
+            does: [{ achat: 'pain_benit' }] },
+          { id: 'non', label: 'Pas maintenant.', text: 'Comme vous voudrez.' },
+        ] },
       { id: 'faim', label: 'Cette faim…', cond: (c) => c.communion >= 1,
         text: "La cendre nourrit ce qui en est fait. Vous en êtes {fait|faite}, maintenant, un peu. Buvez moins. Jeûnez. Le corps finit par se rappeler qu’il préférait le pain.",
         after: '(Elle ne vous regarde pas. Elle regarde vos mains.)' },
@@ -321,6 +349,18 @@ export const NPCS = {
         text: "Je t’ai couché{e} proprement. J’ai même dit les mots. … Ça n’a pas tenu non plus." },
       { id: 'couche', label: 'Vous m’avez couché{e} ?', cond: (c) => c.flag('reveil_fini') && c.flag('rendu_en_trop'),
         text: "Non. Sept, j’en ai couché. Sept linceuls, sept trous, sept fois les mots. T’en étais pas. … Alors qui t’a cousu{e} dans ce drap-là ? Pas moi. Pas moi, je te dis." },
+      // Rachat de sa dépouille (lot 6c, shared/services.js) : Bertil la ramène au cimetière contre le tiers de sa cendre.
+      { id: 'depouille', label: 'Ma dépouille, là-bas…', cond: (c) => c.depouille,
+        text: 'Ta carcasse ? Je l’ai pas vue tomber, mais je sais où elles tombent, va. Toutes. J’irai la chercher avec la brouette et je te la coucherai près des tombes. Je prends le tiers de ta cendre pour la peine. Ça fait {rachat}.',
+        after: '(Il tapote la brouette, comme on flatte un vieux cheval.)',
+        replies: [
+          { id: 'va', label: 'Va la chercher.', cond: (c) => c.rachatPossible,
+            text: '(Il crache dans ses mains et s’en va en poussant la brouette. Il revient longtemps après, essoufflé.) Elle est là, près des tombes. Je l’ai pas fouillée. J’ai pris ma part, c’est tout.',
+            does: [{ rachat: true }] },
+          { id: 'pas_de_quoi', label: 'Je n’ai pas de quoi.', cond: (c) => !c.rachatPossible,
+            text: 'Alors t’iras toi-même. Moi, je creuse pas à crédit.' },
+          { id: 'moi', label: 'J’irai moi-même.', text: 'Comme tu veux. Mais grouille. La cendre, ça refroidit.' },
+        ] },
       { id: 'pleure', label: 'Ma main fermée', cond: (c) => c.background === 'criminel' && c.questAt('qui_me_pleure', 'criminel_main'),
         text: "Ta main ? Elle serrait si fort que j’ai dû casser la glace autour. Y avait ça dedans. (Il fouille sa poche et vous tend une moitié de pièce.) On n’enterre pas les gens avec la moitié de quelque chose. Ça les fait revenir chercher l’autre.",
         does: [{ give: 'demi_denier' }, { step: ['qui_me_pleure', 'criminel_denier'] }] },

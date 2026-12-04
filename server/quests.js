@@ -19,7 +19,7 @@ export class QuestSystem {
   // Contexte des conditions : celui des PNJ (heure, météo, objets, drapeaux) + les quêtes.
   ctx(p) {
     const c = p.char;
-    return { ...this.zone.npcs.context(p), ...questHelpers(c), cendre: c.cendre };
+    return { ...this.zone.npcs.context(p), ...questHelpers(c), cendre: c.cendre, ...this.zone.servicesCtx(p) };
   }
 
   tick(dt) {
@@ -196,6 +196,10 @@ export class QuestSystem {
       } else if (e.communion) { // gorgée coupée de cendre : nombre, ou clé de shared/communion.js (COMMUNION)
         this.zone.addCommunion(p, typeof e.communion === 'number' ? e.communion : (COMMUNION[e.communion] ?? 0));
       }
+      // Services du bourg payés en cendre (shared/services.js), tout vérifié par la Zone.
+      else if (e.messe) this.zone.messe(p, e.messe); // 'messe' | 'offrande' : la Communion redescend
+      else if (e.achat) this.zone.acheterVeille(p, e.achat); // pain bénit, à la Veille
+      else if (e.rachat) this.zone.rachatDepouille(p); // Bertil ramène la dépouille au cimetière
       else if (e.note) { // fragment ajouté sans ouvrir de fenêtre (on est au milieu d'un dialogue)
         c.notes ??= [];
         const f = fragmentOf(e.note, c);

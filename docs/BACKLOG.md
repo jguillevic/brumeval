@@ -31,7 +31,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 - [x] **reseau-1** (S) L'invité perd les objets inconnus de l'hôte (versions différentes) : sa sauvegarde est écrasée par la version filtrée. Version de protocole dérivée du contenu, refus si elle diffère.
 - [x] **qa-1** (S) Le double-clic du sac et du commerce ne fait jamais rien à la souris : le redessin détruit la cible entre les deux clics. Gérer `e.detail === 2` dans `click`.
 - [x] **design-1** (M) Les camps de départ sont mortels au niveau 1 : la quête des loups est gagnée 20 à 33 % du temps par un guerrier, 0 à 1 % par un clerc (simulation, 4 000 combats par cas). Zone d'apprentissage, meutes réduites.
-- [ ] **design-2** (M) Rien d'utile à acheter : la boucle « gagner puis dépenser » est vide. Donner un effet au sel, à la chandelle, à la pierre à aiguiser ; objets à rareté chez les marchands.
+- [x] **design-2** (M) Rien d'utile à acheter : la boucle « gagner puis dépenser » est vide. Donner un effet au sel, à la chandelle, à la pierre à aiguiser ; objets à rareté chez les marchands. **Fait** (lot 6c) : consommables, pièces +1, messes et offrandes, rachat de la dépouille par Bertil.
 - [x] **design-3** (S) Le repos court automatique (+50 % des PV après 30 s) supprime l'usure entre les combats. Dés de vie du SRD, ou repos courts limités. **Cap décidé** : plus de repos court, fioles de cendre et repos à la Veille (lot 6b).
 - [x] **narration-accords-genre** (M) Personnage féminin : le journal et les PNJ restent au masculin. Fonction partagée `accorder(texte, char)` pour `{e}`, `{il|elle}`…
 - [x] **narration-un-des-sept-en-ligne** (L) L'histoire « l'un des sept » ne tient pas à plusieurs joueurs. Réveil différent à partir du 8e Rendu, vocabulaire du multijoueur.
@@ -110,7 +110,7 @@ Chaque lot touche ses propres fichiers et peut tourner dans sa propre session.
 | 5. Perf et build | perf-1, perf-3, perf-5 | Tout de suite |
 | 6a. La cendre, monnaie unique | Fusion de l'or et de l'XP, montée de niveau à la Veille, cendre laissée sur la dépouille, Communion perdue à la mort, migration des sauvegardes (commence par tech-5), partage en ligne ; design-5 | Ensuite (cap décidé, voir `docs/PILIERS.md`) |
 | 6b. Soins, repos et difficulté | Fioles de cendre (3, + fragments de cloche), fin du repos court, la Veille seul lieu de repos (soins, fioles, sorts, Second Souffle, réapparition), Fougue rechargée hors combat, auberge sans repos, potions retirées des boutiques ; design-1 (zone d'apprentissage, camps échelonnés), design-3, design-6, design-7, design-9 | En parallèle de 6a, en coordonnant `server/zone.js` |
-| 6c. Usages de la cendre | design-2 : consommables thématiques, rareté chez les marchands, messes et offrandes, services du bourg | Après 6a |
+| 6c. Usages de la cendre | design-2 : consommables thématiques, rareté chez les marchands, messes et offrandes, services du bourg | **Fait** (prix : `tools/simulation/economie.mjs`) |
 | 7a. Bible narrative | narration-bible-absente, puis arbitrage des contradictions (contradictions-monde, calendrier-registre, regent-1356, aubin-ankou) | **Fait** : `docs/narration/bible.md` |
 | 7b. Accords au féminin | narration-accords-genre | Dès maintenant (aucune décision requise) |
 | 7c. Récit de la tranche | Section 10 de la bible : Rendus en trop (un-des-sept-en-ligne), mystère (mystere-evente), pas des six, Aubin, faits de monde, calendrier, « le dauphin », finitions | **Fait** : `test/recit.test.js` |

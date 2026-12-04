@@ -49,9 +49,10 @@ export class FogLayer {
 
   // Une fois par image : révèle autour du personnage (position en cases) et repeint si quelque chose a changé.
   // space : bâtiment où il se trouve (son intérieur est entièrement vu, le dehors ne l'est pas).
-  update(me, period, space) {
+  // chandelle : une chandelle allumée (shared/rules.js, USABLES) éclaire la nuit.
+  update(me, period, space, chandelle = false) {
     if (!me) return;
-    const tx = Math.floor(me.x), ty = Math.floor(me.y), r = visionRadius(period);
+    const tx = Math.floor(me.x), ty = Math.floor(me.y), r = visionRadius(period, chandelle);
     const at = `${tx},${ty},${r},${space ?? ''}`;
     this.layer.setVisible(!space); // dedans, l'obscurité de la scène masque déjà tout le reste
     if (at === this.at) return;

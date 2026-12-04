@@ -6,7 +6,9 @@
 
 // Rayon de vision (en cases) selon le moment de la journée (shared/calendar.js, periodAt).
 export const VISION = { jour: 13, aube: 10, soir: 10, nuit: 7 };
-export const visionRadius = (period) => VISION[period] ?? VISION.jour;
+// Une chandelle allumée (shared/rules.js, USABLES et CHANDELLE) éclaire la nuit : au moins la vision du soir.
+export const VISION_CHANDELLE = 10;
+export const visionRadius = (period, chandelle = false) => Math.max(VISION[period] ?? VISION.jour, chandelle ? VISION_CHANDELLE : 0);
 
 export const FOG_VERSION = 1;
 
