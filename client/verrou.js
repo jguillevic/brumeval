@@ -23,8 +23,10 @@ export async function lockSlot(slot, { wait = 1500, locks = globalThis.navigator
   if (locks?.request) {
     let granted;
     const got = new Promise((resolve) => { granted = resolve; });
-    const signal = typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(wait) : undefined;
-    locks.request(`brumeval-perso-${slot}`, signal ? { signal } : { ifAvailable: true }, (lock) => {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), wait) : null;
+    locks.request(`brumeval-perso-${slot}`, ctrl ? { signal: ctrl.signal } : { ifAvailable: true }, (lock) => {
+      clearTimeout(timer);
       if (!lock) { granted(false); return undefined; }
       held.add(slot);
       granted(true);
