@@ -3,7 +3,8 @@ dist/
 data/*.sqlite*
 .DS_Store
 dist-solo/
-.claude/
+.claude/*
+!.claude/workflows/
 __pycache__/
 *.bundle
 data/monde.json
