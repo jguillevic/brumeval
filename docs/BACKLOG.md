@@ -32,7 +32,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 - [x] **qa-1** (S) Le double-clic du sac et du commerce ne fait jamais rien à la souris : le redessin détruit la cible entre les deux clics. Gérer `e.detail === 2` dans `click`.
 - [ ] **design-1** (M) Les camps de départ sont mortels au niveau 1 : la quête des loups est gagnée 20 à 33 % du temps par un guerrier, 0 à 1 % par un clerc (simulation, 4 000 combats par cas). Zone d'apprentissage, meutes réduites.
 - [ ] **design-2** (M) Rien d'utile à acheter : la boucle « gagner puis dépenser » est vide. Donner un effet au sel, à la chandelle, à la pierre à aiguiser ; objets à rareté chez les marchands.
-- [ ] **design-3** (S) Le repos court automatique (+50 % des PV après 30 s) supprime l'usure entre les combats. Dés de vie du SRD, ou repos courts limités.
+- [ ] **design-3** (S) Le repos court automatique (+50 % des PV après 30 s) supprime l'usure entre les combats. Dés de vie du SRD, ou repos courts limités. **Cap décidé** : plus de repos court, fioles de cendre et repos à la Veille (lot 6b).
 - [ ] **narration-accords-genre** (M) Personnage féminin : le journal et les PNJ restent au masculin. Fonction partagée `accorder(texte, char)` pour `{e}`, `{il|elle}`…
 - [ ] **narration-un-des-sept-en-ligne** (L) L'histoire « l'un des sept » ne tient pas à plusieurs joueurs. Réveil différent à partir du 8e Rendu, vocabulaire du multijoueur.
 - [ ] **monde-3** (L) Aucune infrastructure multi-cartes : un donjon casserait sauvegardes et rendu. Registre `MAPS`, `char.pos.map`, une Zone par carte, id stables des points d'apparition. **Prérequis du donjon.**
@@ -63,7 +63,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 
 **Game design**
 - [ ] design-4 (L) Contenu plafonné au FP 1, tout réapparaît au repos long : viser les niveaux 1 à 4, boss de fin d'acte.
-- [ ] design-5 (S) La mort « lourde » coûte peu. **Décision de cap à prendre** (légère assumée, ou liée à la Communion).
+- [ ] design-5 (S) La mort « lourde » coûte peu. **Cap décidé** : la mort laisse la cendre sur la dépouille et coûte de la Communion (lot 6a).
 - [ ] design-6 (S) Le clerc est nettement plus faible au niveau 1 à 3 (Flamme sacrée en attaque automatique).
 - [ ] design-7 (S) Fracassement (sort du 2e niveau) utilisable au niveau 1.
 - [ ] design-9 (S) Une nuit à l'auberge peut tuer un personnage de niveau 1.
@@ -108,6 +108,12 @@ Chaque lot touche ses propres fichiers et peut tourner dans sa propre session.
 | 3. Interface | qa-1, qa-2, qa-3, qa-4, qa-6, qa-7, qa-9, perf-4 | Tout de suite (coordonner avec le lot 1 sur `main.js`) |
 | 4. Réseau | reseau-1, reseau-2, reseau-4, reseau-5, reseau-9 | Tout de suite |
 | 5. Perf et build | perf-1, perf-3, perf-5 | Tout de suite |
-| 6. Boucle de jeu | design-1, 2, 3, 5, 6, 7, 9 | **Après la séance de vision** (caps à décider) |
-| 7. Narration | bible, accords, mystère, « pas des six », « l'un des sept » | **Après la séance de vision** (bible d'abord) |
-| 8. Socle du donjon | monde-3, tech-5, monde-4, puis tech-3 | Avant la tranche verticale |
+| 6a. La cendre, monnaie unique | Fusion de l'or et de l'XP, montée de niveau à la Veille, cendre laissée sur la dépouille, Communion perdue à la mort, migration des sauvegardes (commence par tech-5), partage en ligne ; design-5 | Ensuite (cap décidé, voir `docs/PILIERS.md`) |
+| 6b. Soins, repos et difficulté | Fioles de cendre en nombre fixe, fin du repos court, repos à la Veille (soins, fioles, capacités, réapparition des monstres) ; design-1 (zone d'apprentissage, camps échelonnés), design-3, design-6, design-7, design-9 | En parallèle de 6a, en coordonnant `server/zone.js` ; trancher d'abord les questions ouvertes de `PILIERS.md` |
+| 6c. Usages de la cendre | design-2 : consommables thématiques, rareté chez les marchands, messes et offrandes, services du bourg | Après 6a |
+| 7a. Bible narrative | narration-bible-absente, puis arbitrage des contradictions (contradictions-monde, calendrier-registre, regent-1356, aubin-ankou) | Ensuite : ébauche par Claude, arbitrages par toi |
+| 7b. Accords au féminin | narration-accords-genre | Dès maintenant (aucune décision requise) |
+| 7c. Récit de la tranche | Les Rendus en trop (un-des-sept-en-ligne), mystère révélé dans la crypte (mystere-evente), pas des six | Après 7a |
+| 8. Socle du donjon | monde-3, monde-4, puis tech-3 (tech-5 part avec 6a) | Avant la crypte de la tranche verticale |
+
+Caps décidés en séance de vision : voir `docs/PILIERS.md`.
