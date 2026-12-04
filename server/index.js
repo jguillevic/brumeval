@@ -10,6 +10,7 @@ import { buildWorld } from '../shared/map.js';
 import { buildCharacter, validateCreation, maxResources } from '../shared/rules.js';
 import { openDb } from './db.js';
 import { Zone } from './zone.js';
+import { FloodGuard } from '../shared/online.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const PORT = Number(process.env.PORT ?? 2567);
@@ -72,6 +73,7 @@ const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 16 * 10
 
 wss.on('connection', (ws) => {
   let player = null;
+  const flood = new FloodGuard(); // pause et chat : limites propres à chaque joueur (shared/online.js)
   let msgBudget = 30; // limite anti-spam : ~30 messages par seconde
   const refill = setInterval(() => { msgBudget = 30; }, 1000);
   const send = (msg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg)); };
@@ -108,6 +110,8 @@ wss.on('connection', (ws) => {
       player = zone.addPlayer(char, send);
       return;
     }
+    const warn = flood.check(msg);
+    if (warn) return send({ t: 'log', text: warn, kind: 'warn' });
     zone.handle(player, msg);
   });
 

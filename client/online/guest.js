@@ -2,7 +2,7 @@
 // Le personnage de l'invité vit CHEZ LUI (même sauvegarde que le jeu solo, comme l'import de BG1) :
 // il est présenté à l'hôte à l'arrivée, puis réenregistré à chaque changement reçu de l'hôte.
 import { buildCharacter, validateCreation } from '../../shared/rules.js';
-import { PROTOCOL_VERSION, StateDecoder } from '../../shared/online.js';
+import { MAX_CHAR_BYTES, PROTOCOL, StateDecoder, keepLocal, setAside, tooBig } from '../../shared/online.js';
 import { loadSave, storeChar } from '../local-net.js';
 import { saves } from '../saves.js';
 
@@ -12,6 +12,9 @@ const SILENCE = 12000;
 export function createGuestNet(dispatch, conn, { onEnd = () => {} } = {}) {
   const decoder = new StateDecoder();
   let pending = null, pendingNew = false, joined = false, ended = false, heard = Date.now();
+  // Ce que l'hôte n'a pas repris (objet inconnu de sa version…) : rajouté à chaque enregistrement, jamais perdu.
+  let aside = null;
+  const store = (char) => storeChar(keepLocal(char, aside));
   const fail = (error) => dispatch({ t: 'error', error });
   const out = (msg) => conn.send(JSON.stringify(msg));
 
@@ -29,8 +32,8 @@ export function createGuestNet(dispatch, conn, { onEnd = () => {} } = {}) {
     try { m = JSON.parse(text); } catch { return; }
     switch (m.t) {
       case 'sd': { const s = decoder.decode(m); if (s) dispatch(s); return; }
-      case 'self': storeChar(m.char); break;
-      case 'save': storeChar(m.char); return;
+      case 'self': if (pending && !aside) aside = setAside(pending, m.char); store(m.char); break;
+      case 'save': store(m.char); return;
       case 'welcome': joined = true; if (pending) { if (pendingNew) saves.create(); storeChar(pending); } break;
       case 'hello': return;
       case 'refused': case 'kicked': case 'bye': return end(m.error);
@@ -61,8 +64,10 @@ export function createGuestNet(dispatch, conn, { onEnd = () => {} } = {}) {
         char = loadSave();
         if (!char) return fail('Aucun personnage enregistré dans ce navigateur : créez-en un.');
       } else return;
+      const size = JSON.stringify(char).length;
+      if (size > MAX_CHAR_BYTES) return fail(tooBig(size));
       pending = char;
-      out({ t: 'join', v: PROTOCOL_VERSION, char });
+      out({ t: 'join', v: PROTOCOL, char });
     },
     leave() { if (!ended) { out({ t: 'leave' }); end('Vous avez quitté la partie. Votre personnage est enregistré dans ce navigateur.'); } },
   };

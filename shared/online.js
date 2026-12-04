@@ -4,16 +4,19 @@
 // - import et validation basique d'un personnage apporté par un invité (façon BG1) ;
 // - compression des messages « state » : seuls les changements partent sur le réseau.
 import {
-  ABILITIES, BACKGROUNDS, ITEMS, XP_TABLE, buildCharacter, finalScores, hpMaxFor, levelForXp, maxResources, validateCreation,
+  ABILITIES, BACKGROUNDS, ITEMS, PORTRAITS, XP_TABLE, buildCharacter, finalScores, hpMaxFor, levelForXp, maxResources, validateCreation,
 } from './rules.js';
-import { LORE_ITEMS, LORE_NOTES, LORE_OBJECTS } from './lore.js';
-import { TRIGGERS, sanitizeQuests } from './quests.js';
+import { LORE_ITEMS, LORE_NOTES, LORE_OBJECTS, NPCS, NPC_EXCHANGES } from './lore.js';
+import { QUESTS, TRIGGERS, sanitizeQuests } from './quests.js';
+import { REP_MAX, REP_MIN } from './commerce.js';
+import { SAC_H, SAC_L, gabarit } from './inventaire.js';
 import { replayLevelUps } from './niveaux.js';
 import { reprendre, separerArmes, trierEquipement } from './equipement.js';
 
 export const MAX_PLAYERS = 16;        // hôte compris
-export const PROTOCOL_VERSION = 1;
-export const PEER_PREFIX = 'brumeval-v1-';
+export const PROTOCOL_VERSION = 1;    // format des messages ; le contenu du jeu a sa propre empreinte (PROTOCOL)
+export const PEER_PREFIX = 'brumeval-v1-'; // inchangé : deux versions différentes se trouvent, puis se refusent poliment
+export const MAX_CHAR_BYTES = 32 * 1024;   // fiche de personnage présentée à l'hôte (JSON)
 
 // ------------------------------------------------------------------ code de partie
 // 6 caractères pris dans un alphabet sans ambiguïté à l'oral comme à l'écrit :
@@ -46,52 +49,117 @@ export function joinRefusal(playerCount, max = MAX_PLAYERS) {
     : null;
 }
 
+// ------------------------------------------------------------------ version du contenu
+// L'hôte et l'invité doivent connaître les mêmes objets, quêtes, déclencheurs, écrits et PNJ : sinon l'hôte
+// écarterait des objets de l'invité. L'empreinte est calculée sur ces identifiants : elle change d'elle-même
+// à chaque ajout de contenu, sans qu'on ait à penser à monter PROTOCOL_VERSION.
+function fnv1a(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36);
+}
+
+// Parcours des données du jeu : drapeaux qu'elles peuvent poser, objets de quête et la quête qui les donne,
+// réputation « une fois », chapitres. Sert à n'importer que ce que le jeu sait produire.
+const KNOWN_FLAGS = new Set(), QUEST_OF_ITEM = {}, KNOWN_ONCE = new Set(), KNOWN_CHAPTERS = new Set();
+(function walk(o, seen = new Set()) {
+  if (!o || typeof o !== 'object' || seen.has(o)) return;
+  seen.add(o);
+  if (Array.isArray(o)) {
+    // Une liste d'effets qui donne un objet de quête et fait avancer une quête : l'objet appartient à cette quête.
+    const quest = o.map((e) => e?.start ?? e?.finish ?? e?.fail ?? (Array.isArray(e?.step) ? e.step[0] : null)).find((q) => typeof q === 'string');
+    for (const e of o) if (quest && typeof e?.give === 'string' && ITEMS[e.give]?.quest) QUEST_OF_ITEM[e.give] ??= quest;
+  } else {
+    for (const k of ['flag', 'unflag', 'sets', 'setsOnSight']) if (typeof o[k] === 'string') KNOWN_FLAGS.add(o[k]);
+    if (typeof o.once === 'string') KNOWN_ONCE.add(o.once);
+    if (Array.isArray(o.chapter) && typeof o.chapter[0] === 'string') KNOWN_CHAPTERS.add(o.chapter[0]);
+  }
+  for (const v of Object.values(o)) walk(v, seen);
+})([NPCS, NPC_EXCHANGES, LORE_OBJECTS, LORE_ITEMS, TRIGGERS, QUESTS]);
+// Étapes « avoir l'objet » : l'objet appartient à la quête de l'étape.
+for (const [qid, q] of Object.entries(QUESTS)) {
+  for (const st of Object.values(q.steps)) {
+    const id = st.done?.has;
+    if (id && ITEMS[id]?.quest) QUEST_OF_ITEM[id] ??= qid;
+  }
+}
+
+export function contentFingerprint() {
+  const keys = (o) => Object.keys(o).sort().join(',');
+  return fnv1a([
+    keys(ITEMS), keys(LORE_ITEMS), keys(LORE_NOTES), LORE_OBJECTS.map((o) => o.id).sort().join(','),
+    Object.entries(QUESTS).map(([id, q]) => `${id}:${Object.keys(q.steps).join('+')}`).sort().join(','),
+    TRIGGERS.map((t) => t.id).sort().join(','), keys(NPCS), [...KNOWN_FLAGS].sort().join(','),
+  ].join('|'));
+}
+export const PROTOCOL = `${PROTOCOL_VERSION}.${contentFingerprint()}`;
+export const VERSION_MISMATCH = 'Votre version du jeu diffère de celle de l\'hôte (objets, quêtes ou lieux différents). '
+  + 'Rechargez la page tous les deux pour avoir la même version, puis réessayez.';
+
 // ------------------------------------------------------------------ import de personnage
 const KNOWN_NOTES = new Set([...LORE_OBJECTS.map((o) => o.id), ...Object.keys(LORE_ITEMS), ...Object.keys(LORE_NOTES)]);
-const MAX_GOLD = 1_000_000;
-const MAX_STACK = 999;
+// Bornes plausibles, pas des maximums de règles : l'or pèse (50 pièces par livre, Force × 15 lb), une pile tient
+// dans une case et le sac a SAC_L × SAC_H cases ; un objet de quête est unique.
+export const MAX_GOLD = 25_000;
+export const MAX_XP = XP_TABLE[XP_TABLE.length - 1];
+const maxStack = (id) => (ITEMS[id]?.quest ? 1 : gabarit(id).pile * SAC_L * SAC_H);
 const isInt = (n) => Number.isInteger(n);
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
-function boolMap(v, max = 500) {
+function boolMap(v, max = 500, known = null) {
   const out = {};
-  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  if (!isObj(v)) return out;
   let n = 0;
   for (const [k, b] of Object.entries(v)) {
-    if (b === true && k.length <= 80 && n++ < max) out[k] = true;
+    if (b === true && k.length <= 80 && (!known || known.has(k)) && n++ < max) out[k] = true;
   }
   return out;
 }
 
-// Valide un personnage présenté par un invité. Contrôle simple et raisonnable (pas d'anti-triche lourd) :
+// Champs du personnage que l'hôte accepte (liste blanche) : un champ ajouté plus tard n'est pas importé tant
+// qu'il n'est pas validé ici. L'invité garde chez lui ce que l'hôte n'a pas repris (voir keepLocal).
+export const IMPORT_FIELDS = [
+  'name', 'species', 'cls', 'background', 'portrait', 'baseScores', 'bonus', 'scores', 'level', 'xp', 'gold',
+  'inventory', 'equipment', 'bag', 'hp', 'resources', 'levelUps', 'reputation', 'repDone', 'chapter', 'almsDay',
+  'notes', 'flags', 'met', 'heard', 'quests', 'trig', 'communion', 'communionDay', 'prologue', 'deaths', 'pos',
+];
+
+// Valide un personnage présenté par un invité. Contrôle simple (jeu entre amis, pas d'anti-triche lourd),
+// mais qui ferme les abus grossiers :
 // - la création doit être légale (achat de points, bonus d'historique) : les scores sont recalculés ;
-// - XP, or, objets dans des bornes plausibles ; le niveau est déduit de l'XP ;
-// - PV et ressources ramenés à leur maximum.
+// - XP ramenée au maximum des règles, or et piles dans des bornes plausibles ; le niveau est déduit de l'XP ;
+// - objets de quête : un exemplaire, et seulement si la quête qui les donne est commencée ;
+// - drapeaux d'histoire, PNJ rencontrés, réputation « une fois » : seulement ceux que le jeu sait poser ;
+// - PV et ressources ramenés à leur maximum. Tout autre champ est ignoré.
 // Renvoie { ok, char, errors }.
 export function validateImport(input) {
   const errors = [];
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, errors: ['Personnage illisible.'] };
+  if (!isObj(input)) return { ok: false, errors: ['Personnage illisible.'] };
   let raw;
   try {
     const json = JSON.stringify(input);
-    if (json.length > 32 * 1024) return { ok: false, errors: ['Fiche de personnage trop volumineuse.'] };
+    if (json.length > MAX_CHAR_BYTES) return { ok: false, errors: [tooBig(json.length)] };
     raw = JSON.parse(json);
   } catch { return { ok: false, errors: ['Personnage illisible.'] }; }
 
-  const creation = { name: raw.name, species: raw.species, cls: raw.cls, background: raw.background, scores: raw.baseScores, bonus: raw.bonus };
+  const creation = { name: raw.name, species: raw.species, cls: raw.cls, background: raw.background, scores: raw.baseScores, bonus: raw.bonus, portrait: raw.portrait };
   const v = validateCreation(creation);
   if (!v.ok) return { ok: false, errors: v.errors.map((e) => `Création invalide : ${e}`) };
 
-  // Base saine reconstruite par les règles, puis progression importée par-dessus.
-  const char = { ...raw, ...buildCharacter({ ...creation, name: v.name }) };
+  // Base saine reconstruite par les règles, puis progression importée champ par champ (jamais ...raw).
+  const char = buildCharacter({ ...creation, name: v.name });
   const xp = raw.xp ?? 0;
-  if (!isInt(xp) || xp < 0 || xp > XP_TABLE[XP_TABLE.length - 1] * 2) errors.push('Expérience impossible.');
+  if (!isInt(xp) || xp < 0) errors.push('Expérience impossible.');
   const gold = raw.gold ?? 0;
-  if (!isInt(gold) || gold < 0 || gold > MAX_GOLD) errors.push('Or impossible.');
+  if (!isInt(gold) || gold < 0 || gold > MAX_GOLD) errors.push(`Or impossible (${MAX_GOLD} pièces au plus).`);
+  const quests = sanitizeQuests(raw.quests);
   const inventory = {};
-  if (raw.inventory && typeof raw.inventory === 'object' && !Array.isArray(raw.inventory)) {
+  if (isObj(raw.inventory)) {
     for (const [id, n] of Object.entries(raw.inventory)) {
-      if (!ITEMS[id] && !LORE_ITEMS[id]) continue; // objet inconnu de cette version : ignoré
-      if (!isInt(n) || n < 0 || n > MAX_STACK) { errors.push(`Quantité impossible : ${id}.`); continue; }
+      if (!ITEMS[id] && !LORE_ITEMS[id]) continue; // objet inconnu de cette version : ignoré (l'invité le garde chez lui)
+      if (!isInt(n) || n < 0 || n > maxStack(id)) { errors.push(`Quantité impossible : ${id}.`); continue; }
+      // Objet de quête sans la quête qui le donne : ignoré (l'invité le garde chez lui).
+      if (ITEMS[id]?.quest && !(QUEST_OF_ITEM[id] ? quests[QUEST_OF_ITEM[id]] : Object.keys(quests).length)) continue;
       if (n > 0) inventory[id] = n;
     }
   }
@@ -99,7 +167,7 @@ export function validateImport(input) {
   // Absent (personnage d'avant le mannequin) : il reçoit le kit de sa classe à la reprise, juste après.
   let equipment = null;
   if (raw.equipment != null) {
-    if (typeof raw.equipment !== 'object' || Array.isArray(raw.equipment)) errors.push('Équipement illisible.');
+    if (!isObj(raw.equipment)) errors.push('Équipement illisible.');
     else {
       // Épée, bouclier et arc ensemble (sauvegarde d'avant les deux mains de l'arc) : l'arc retourne au sac, sans refus.
       const eq = { ...raw.equipment };
@@ -112,11 +180,18 @@ export function validateImport(input) {
   }
   if (errors.length) return { ok: false, errors };
 
-  char.xp = xp;
-  char.level = levelForXp(xp);
+  char.xp = Math.min(xp, MAX_XP);
+  char.level = levelForXp(char.xp);
   char.gold = gold;
   char.inventory = inventory;
-  char.equipment = equipment ?? undefined;
+  if (equipment) char.equipment = equipment;
+  else delete char.equipment;
+  // Disposition du sac : réparée par ranger() au premier usage si elle ne colle pas aux quantités.
+  if (Array.isArray(raw.bag?.items)) {
+    char.bag = { items: raw.bag.items.slice(0, SAC_L * SAC_H)
+      .filter((e) => isObj(e) && typeof e.id === 'string' && isInt(e.n) && isInt(e.x) && isInt(e.y))
+      .map((e) => ({ id: e.id, n: e.n, x: e.x, y: e.y, rot: e.rot === true })) };
+  }
   reprendre(char);
   char.scores = finalScores(creation);
   // Choix de montée de niveau rejoués un à un par les règles : un choix illégal et les suivants restent en attente.
@@ -124,15 +199,20 @@ export function validateImport(input) {
   const hpMax = hpMaxFor(char);
   char.hp = isInt(raw.hp) ? Math.max(1, Math.min(hpMax, raw.hp)) : hpMax;
   const max = maxResources(char);
-  const res = raw.resources && typeof raw.resources === 'object' ? raw.resources : {};
+  const res = isObj(raw.resources) ? raw.resources : {};
   char.resources = Object.fromEntries(Object.entries(max).map(([k, m]) => [k, isInt(res[k]) ? Math.max(0, Math.min(m, res[k])) : m]));
+  if (isInt(raw.reputation)) char.reputation = Math.max(REP_MIN, Math.min(REP_MAX, raw.reputation));
+  const repDone = boolMap(raw.repDone, 200, KNOWN_ONCE);
+  if (Object.keys(repDone).length) char.repDone = repDone;
+  if (KNOWN_CHAPTERS.has(raw.chapter)) char.chapter = raw.chapter;
+  if (isInt(raw.almsDay)) char.almsDay = raw.almsDay;
   char.notes = Array.isArray(raw.notes) ? [...new Set(raw.notes.filter((id) => KNOWN_NOTES.has(id)))] : [];
-  char.flags = boolMap(raw.flags);
-  char.met = boolMap(raw.met);
+  char.flags = boolMap(raw.flags, 500, KNOWN_FLAGS);
+  char.met = boolMap(raw.met, 200);
   char.heard = boolMap(raw.heard, 2000);
-  char.quests = sanitizeQuests(raw.quests);
-  char.communion = Number.isInteger(raw.communion) ? Math.max(0, Math.min(100, raw.communion)) : 0;
-  char.communionDay = Number.isInteger(raw.communionDay) ? raw.communionDay : undefined;
+  char.quests = quests;
+  char.communion = isInt(raw.communion) ? Math.max(0, Math.min(100, raw.communion)) : 0;
+  if (isInt(raw.communionDay)) char.communionDay = raw.communionDay;
   char.prologue = raw.prologue === true; // personnage créé à l'instant (création) : il se réveillera dans le linceul
   char.trig = Object.fromEntries(Object.keys(boolMap(raw.trig)).filter((id) => TRIGGERS.some((t) => t.id === id)).map((id) => [id, true]));
   char.deaths = isInt(raw.deaths) && raw.deaths >= 0 ? raw.deaths : 0;
@@ -141,6 +221,67 @@ export function validateImport(input) {
   for (const a of ABILITIES) if (!isInt(char.scores[a])) return { ok: false, errors: ['Scores invalides.'] };
   if (!BACKGROUNDS[char.background]) return { ok: false, errors: ['Historique inconnu.'] };
   return { ok: true, char, errors: [] };
+}
+export const tooBig = (bytes) => `Fiche de personnage trop volumineuse (${Math.ceil(bytes / 1024)} Ko, ${MAX_CHAR_BYTES / 1024} Ko au plus).`;
+
+// ------------------------------------------------------------------ côté invité : ne rien perdre chez soi
+// L'invité réenregistre chez lui le personnage que l'hôte lui renvoie. Ce que l'hôte n'a pas repris à l'import
+// (objet inconnu de sa version, objet de quête non vérifiable, champ hors liste blanche) ne doit pas disparaître
+// de la sauvegarde de l'invité : on le met de côté à l'arrivée et on le rajoute à chaque enregistrement.
+const countItems = (c) => {
+  const n = { ...(isObj(c?.inventory) ? c.inventory : {}) };
+  for (const e of Object.values(isObj(c?.equipment) ? c.equipment : {})) {
+    const id = typeof e === 'string' ? e : e?.id;
+    if (id) n[id] = (n[id] ?? 0) + 1;
+  }
+  return n;
+};
+// before : personnage présenté ; after : premier personnage renvoyé par l'hôte, avant toute partie jouée.
+export function setAside(before, after) {
+  const items = {};
+  const had = countItems(before), got = countItems(after);
+  for (const [id, n] of Object.entries(had)) if (isInt(n) && n > (got[id] ?? 0)) items[id] = n - (got[id] ?? 0);
+  const fields = {};
+  for (const [k, v] of Object.entries(before ?? {})) if (!IMPORT_FIELDS.includes(k)) fields[k] = v;
+  return { items, fields };
+}
+// Copie du personnage de l'hôte, complétée de ce qui a été mis de côté (rangé dans le sac par ranger() au chargement).
+export function keepLocal(char, aside) {
+  if (!aside) return char;
+  const out = { ...aside.fields, ...char, inventory: { ...char.inventory } };
+  for (const [id, n] of Object.entries(aside.items)) out.inventory[id] = (out.inventory[id] ?? 0) + n;
+  return out;
+}
+
+// ------------------------------------------------------------------ limites par invité (pause, chat)
+// Un invité ne peut ni figer et relancer la partie en boucle, ni inonder le chat : une bascule de pause par
+// seconde, trois lignes de chat par seconde (rafale de cinq), jamais deux fois la même ligne d'affilée.
+export const PAUSE_GAP = 1000;   // ms entre deux bascules de pause
+export const CHAT_RATE = 3;      // lignes par seconde
+export const CHAT_BURST = 5;
+export class FloodGuard {
+  constructor(now = () => Date.now()) {
+    this.now = now; this.lastPause = -Infinity; this.tokens = CHAT_BURST; this.at = now(); this.lastLine = null;
+  }
+  // Renvoie null si le message passe, sinon un avertissement pour le seul expéditeur.
+  check(msg) {
+    const t = this.now();
+    if (msg.t === 'pause') {
+      if (t - this.lastPause < PAUSE_GAP) return 'Doucement : une pause par seconde au plus.';
+      this.lastPause = t;
+      return null;
+    }
+    if (msg.t !== 'chat') return null;
+    this.tokens = Math.min(CHAT_BURST, this.tokens + ((t - this.at) / 1000) * CHAT_RATE);
+    this.at = t;
+    const line = String(msg.text ?? '').slice(0, 200).trim();
+    if (this.tokens < 1) return 'Doucement : vos messages partent trop vite.';
+    if (line && !line.startsWith('/') && line === this.lastLine) return 'Message déjà envoyé.';
+    if (/^\/pause\s*$/i.test(line)) { const w = this.check({ t: 'pause' }); if (w) return w; }
+    this.tokens -= 1;
+    this.lastLine = line;
+    return null;
+  }
 }
 
 // ------------------------------------------------------------------ compression de « state »

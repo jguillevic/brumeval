@@ -3,7 +3,7 @@
 import { createLocalNet } from '../local-net.js';
 import { saves } from '../saves.js';
 import { boutonFermer } from '../ui-fermer.js';
-import { MAX_PLAYERS, formatCode, generateCode, normalizeCode } from '../../shared/online.js';
+import { MAX_PLAYERS, PROTOCOL, VERSION_MISMATCH, formatCode, generateCode, normalizeCode } from '../../shared/online.js';
 
 const $ = (s) => document.querySelector(s);
 const FLASH = 'brumeval-message';
@@ -78,7 +78,8 @@ export function setupWelcome({ onChosen }) {
         const t = setTimeout(() => reject(new Error('L\'hôte ne répond pas.')), 8000);
         conn.on('message', (text) => {
           let m; try { m = JSON.parse(text); } catch { return; }
-          if (m.t === 'hello') { clearTimeout(t); resolve(m); }
+          // Versions différentes : refus dès l'accueil, avant de choisir un personnage (rien n'est écrasé).
+          if (m.t === 'hello') { clearTimeout(t); if (m.v === PROTOCOL) resolve(m); else { conn.close(); reject(new Error(VERSION_MISMATCH)); } }
           if (m.t === 'refused') { clearTimeout(t); reject(new Error(m.error)); }
         });
         conn.on('close', () => { clearTimeout(t); reject(new Error('L\'hôte a fermé la liaison.')); });
@@ -174,6 +175,15 @@ function renderHostPanel() {
     retry.addEventListener('click', openRoom);
     code.append(retry);
   }
+  // Fermer aux nouveaux : les joueurs présents restent ; les exclus le restent jusqu'à la fin de l'hébergement.
+  const lock = el('button', { type: 'button', className: 'btn btn-petit', id: 'party-lock',
+    textContent: online.host.closed ? 'Rouvrir aux nouveaux' : 'Fermer aux nouveaux',
+    title: online.host.closed ? 'La partie est fermée : personne ne peut plus entrer.' : 'Plus personne ne pourra entrer ; les joueurs présents restent.' });
+  lock.addEventListener('click', () => online.host.setClosed());
+  const bans = online.host.banned.size;
+  const unban = bans ? el('button', { type: 'button', className: 'btn btn-petit', textContent: 'Lever les exclusions' }) : null;
+  unban?.addEventListener('click', () => online.host.unbanAll());
+  const tools = el('div', { className: 'party-tools' }, lock, ...(unban ? [unban] : []));
   const me = el('li', {}, el('span', { textContent: `${online.host.hostName()} (vous, MJ)` }));
   const items = roster.map((g) => {
     const kick = el('button', { type: 'button', className: 'btn-danger btn-petit', textContent: 'Exclure', title: `Exclure ${g.name}` });
@@ -186,7 +196,7 @@ function renderHostPanel() {
     return li;
   });
   box.replaceChildren(el('div', { className: 'party-page' }, head, el('div', { className: 'orn-rule', ariaHidden: 'true' }), code,
-    el('ul', { className: 'party-list' }, me, ...items),
+    el('ul', { className: 'party-list' }, me, ...items), tools,
     el('p', { className: 'party-hint', textContent: 'Liaison directe entre navigateurs : gardez cet onglet ouvert, la partie s\'arrête quand vous le fermez.' })));
 }
 
