@@ -5,6 +5,7 @@
 import { findPath, nearestWalkable } from './pathfinding.js';
 import { SPRITES, SPRITE_BASE, LOOKS, METIERS, PRENOMS, SALUTS, METEO, SAISONS, PAR_TYPE, RUMEURS, SUJETS, CAUSERIES, PAR_REPUTATION, AUMONE } from '../shared/villageois.js';
 import { ALMS_COST, ALMS_MAX_REP, reputationOf } from '../shared/commerce.js';
+import { cendres } from '../shared/cendre.js';
 import { buildingAt } from '../shared/map.js';
 import { accorder } from '../shared/grammaire.js';
 
@@ -239,7 +240,7 @@ export class Villageois {
     else if (topicId === 'aumone' && beggar) text = this.alms(p, pick);
     else return;
     const topics = [{ id: 'nouvelles', label: 'Les nouvelles' }, { id: 'glas', label: 'Le Glas' }];
-    if (beggar) topics.push({ id: 'aumone', label: `Faire l'aumône (${ALMS_COST} po)` });
+    if (beggar) topics.push({ id: 'aumone', label: `Faire l'aumône (${cendres(ALMS_COST)})` });
     p.send({ t: 'dialogue', id: v.id, name: v.def.name, title: v.def.title, text: accorder(text, p.char), topics });
   }
 
@@ -247,10 +248,10 @@ export class Villageois {
   alms(p, pick) {
     const c = p.char, today = this.zone.calendar().totalDays;
     if (c.almsDay === today) return AUMONE.deja;
-    if (c.gold < ALMS_COST) return AUMONE.pauvre;
-    c.gold -= ALMS_COST;
+    if (c.cendre < ALMS_COST) return AUMONE.pauvre;
+    c.cendre -= ALMS_COST;
     c.almsDay = today;
-    this.zone.log(p, `−${ALMS_COST} po`, 'loot');
+    this.zone.log(p, `−${cendres(ALMS_COST)}`, 'loot');
     if (reputationOf(c) < ALMS_MAX_REP) this.zone.addReputation(p, 1, 'aumône');
     this.zone.sendSelf(p);
     return pick(AUMONE.merci);

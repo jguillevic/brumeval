@@ -15,6 +15,7 @@
 //   - double-clic : équiper (à la place naturelle de l'objet) ou retirer ;
 //   - sur téléphone : toucher un objet puis un emplacement, ou un emplacement puis une case vide.
 import { ITEMS, fmtMod } from '../shared/rules.js';
+import { cendres } from '../shared/cendre.js';
 import { SAC_H, SAC_L, besace, deplacer, dims, disposition, encombrement, gabarit, livres, placeLibre } from '../shared/inventaire.js';
 import { EMPLACEMENTS, apercuTexte, echange, emplacementsPossibles, refusEchange, texteRanges } from '../shared/equipement.js';
 import { attrRarete, rangRarete, rarete } from '../shared/raretes.js';
@@ -47,7 +48,7 @@ export function grilleHtml(char, opts = {}) {
     const price = opts.price?.(e.id);
     const no = opts.no?.(e.id);
     return `<button type="button" class="pile${opts.sel === i ? ' sel' : ''}${no ? ' no' : ''}" data-pile="${i}" data-id="${e.id}"${attrRarete(e.id)}`
-      + ` style="grid-area:${e.y + 1}/${e.x + 1}/span ${h}/span ${w}" title="${esc(nameOf(e.id))}${price != null ? ` — ${price} po` : ''}">`
+      + ` style="grid-area:${e.y + 1}/${e.x + 1}/span ${h}/span ${w}" title="${esc(nameOf(e.id))}${price != null ? ` — ${cendres(price)}` : ''}">`
       + `${grandeIcone(e.id, e.rot)}${price != null ? `<span class="pr">${price}</span>` : ''}${e.n > 1 ? `<span class="n">${e.n}</span>` : ''}</button>`;
   });
   return `<div class="sac-grille" data-drop="sac" style="--l:${SAC_L};--h:${SAC_H}">${cases.join('')}${piles.join('')}</div>`;
@@ -106,11 +107,10 @@ export function mannequinHtml(char, stats, opts = {}) {
 export function jaugeHtml(char) {
   const e = encombrement(char);
   const pct = Math.min(100, (e.poids / e.capacite) * 100);
-  const or = char.gold ? ` dont ${livres(char.gold / 50)} lb d’or` : '';
   const effet = e.etat === 'leger' ? '' : e.desavantage ? ' · vitesse très réduite, attaques désavantagées' : ' · vitesse réduite';
   return `<div class="charge c-${e.etat}" title="Capacité : Force × 15 lb. Encombré au-delà de ${livres(e.seuils[0])} lb, lourdement encombré au-delà de ${livres(e.seuils[1])} lb.">
     <div class="barre"><i style="width:${pct}%"></i><b style="left:33.33%"></b><b style="left:66.67%"></b></div>
-    <span><b>${livres(e.poids)}</b> / ${e.capacite} lb${or} · <em>${e.nom}</em>${effet}</span></div>`;
+    <span><b>${livres(e.poids)}</b> / ${e.capacite} lb · <em>${e.nom}</em>${effet}</span></div>`;
 }
 
 // Besace : écrits et objets de quête légers, hors grille et sans poids.
@@ -144,7 +144,7 @@ export function installBagDrag({ net, game, onSelectCell, onEnd }) {
     const pile = el.dataset.pile != null ? disposition(game.self)[Number(el.dataset.pile)] : null;
     const slot = el.dataset.slot ?? null;
     const id = pile?.id ?? el.dataset.take ?? el.dataset.buy ?? (slot && el.dataset.id);
-    if (!id || id === 'or') return null;
+    if (!id || id === 'cendre') return null;
     const g = gabarit(id);
     if (g.besace && !pile) return null; // un écrit se prend d'un toucher : il va dans la besace
     const r = el.getBoundingClientRect();

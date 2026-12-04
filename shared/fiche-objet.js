@@ -7,6 +7,7 @@ import {
 import { LORE_ITEMS } from './lore.js';
 import { gabarit, enBesace, encombrement } from './inventaire.js';
 import { VALUE } from './commerce.js';
+import { cendres } from './cendre.js';
 import { COMMUNION } from './communion.js';
 import { rarete } from './raretes.js';
 import { EMPLACEMENTS, apercuTexte, avertissements, echange, emplacementPour, equipable, genre, porte, refusEchange } from './equipement.js';
@@ -155,7 +156,7 @@ export function ficheObjet(id, char = null, slot = null) {
       const g = gabarit(id);
       lignes.push(['Poids', `${livres(g.lb)} · ${g.w} × ${g.h} case${g.w * g.h > 1 ? 's' : ''}${g.pile > 1 ? ` · par ${g.pile}` : ''}`]);
     }
-    if (VALUE[id]) lignes.push(['Valeur', `${VALUE[id]} po`]);
+    if (VALUE[id]) lignes.push(['Valeur', cendres(VALUE[id])]);
     else if (it.quest) lignes.push(['Valeur', 'ne se vend pas']);
   }
 

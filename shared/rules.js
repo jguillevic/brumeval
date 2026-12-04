@@ -475,8 +475,7 @@ export function buildCharacter(input) {
     bonus: { ...input.bonus },
     scores: finalScores(input),
     level: 1,
-    xp: 0,
-    gold: 10,
+    cendre: 100,         // la cendre, monnaie unique (shared/cendre.js) : 10 po d'autrefois
     inventory: { potion_soins: 2, ...CLASSES[input.cls].sac }, // l'arme à distance de départ attend dans le sac
     equipment: kitOf(input.cls),
     pos: null,
@@ -516,7 +515,8 @@ export function deriveStats(char) {
     maxResources: maxResources(char),
     className: c.name,
     feat: FEATS[BACKGROUNDS[char.background].feat],
-    nextXp: XP_TABLE[char.level] ?? null,
+    // Cendre à consacrer à la Veille pour le niveau suivant (shared/cendre.js, coutNiveau), null au niveau maximum.
+    nextLevelCost: char.level < MAX_LEVEL ? XP_TABLE[char.level] - XP_TABLE[char.level - 1] : null,
     // Effets des choix de niveau (shared/niveaux.js), appliqués par server/zone.js.
     subclass: levelSubclass(char),
     critOn: levelSubclass(char) === 'champion' ? 19 : 20,
@@ -537,12 +537,13 @@ export const d20 = (rng = Math.random) => roll(1, 20, rng);
 // Dés des sorts mineurs (augmentent aux niveaux 5, 11, 17).
 export const cantripDice = (level) => 1 + (level >= 5) + (level >= 11) + (level >= 17);
 
-// --- Mort (gravité lourde, choisie pour Brumeval) ------------------------------
+// --- Mort, liée à la cendre et à la Communion (docs/PILIERS.md) ----------------
+// Toute la cendre non dépensée reste sur la dépouille ; mourir avant de l'avoir reprise la fait perdre. Revenir à la
+// Veille coûte de la Communion (shared/communion.js, COMMUNION.mort).
 export const DEATH = {
-  dropGold: true,          // tout l'or tombe dans la dépouille
+  dropCendre: true,        // toute la cendre non dépensée tombe dans la dépouille
   dropInventory: true,     // tout le sac tombe dans la dépouille
   dropEquipment: false,    // l'équipement porté reste (réglable)
-  xpLossRatio: 0.10,       // perte de 10 % de l'XP du niveau en cours (pas de perte de niveau)
   ownerOnlySeconds: 60,    // seul le défunt peut fouiller sa dépouille pendant 60 s, ensuite tout le monde
   corpseLifetime: 600,     // la dépouille disparaît après 10 min
   respawnHpRatio: 0.5,     // retour à l'église avec la moitié des PV

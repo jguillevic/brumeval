@@ -7,7 +7,7 @@ import { buildWorld } from '../shared/map.js';
 import { SHOPS, buyPrice } from '../shared/commerce.js';
 import {
   GABARITS, SAC_H, SAC_L, ajouter, besace, capacite, combienTient, deplacer, dims, disposition, encombrement, enBesace,
-  gabarit, orTient, poids, premierePlace, ranger, refusAjout, retirer, trier,
+  gabarit, poids, premierePlace, resteAPorter, ranger, refusAjout, retirer, trier,
 } from '../shared/inventaire.js';
 import { Zone } from '../server/zone.js';
 
@@ -15,7 +15,11 @@ const input = { name: 'Aldric', species: 'nain', cls: 'guerrier', background: 's
   scores: { for: 15, dex: 13, con: 14, int: 10, sag: 12, cha: 8 }, bonus: { mode: 'deux', plus2: 'for', plus1: 'con' } };
 const rng = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 const world = buildWorld();
-const perso = (inventory = {}, gold = 0, force = 10) => ({ inventory: { ...inventory }, gold, scores: { for: force } });
+const perso = (inventory = {}, cendre = 0, force = 10) => ({ inventory: { ...inventory }, cendre, scores: { for: force } });
+// Charge le personnage de cottes de mailles (55 lb) jusqu'à dépasser `lb` (le poids ne regarde pas la grille).
+function chargerAuDela(char, lb) {
+  while (poids(char) <= lb) char.inventory.cotte_mailles = (char.inventory.cotte_mailles ?? 0) + 1;
+}
 // Toutes les cases occupées, et aucune deux fois.
 function sansChevauchement(items) {
   const vu = new Set();
@@ -159,27 +163,27 @@ test('reprise d’un ancien personnage : sans disposition, son sac est rangé to
 });
 
 // ------------------------------------------------------------------ poids
-test('poids : capacité = Force × 15 lb, l’or pèse (50 pièces par livre), la besace ne pèse rien', () => {
-  const c = perso({ potion_soins: 4, arbalete_legere: 1, lettre_regent: 1 }, 100, 12);
+test('poids : capacité = Force × 15 lb ; la besace et la cendre ne pèsent rien', () => {
+  const c = perso({ potion_soins: 4, arbalete_legere: 1, lettre_regent: 1 }, 100000, 12);
   assert.equal(capacite(c), 180);
-  assert.equal(poids(c), 4 * 0.5 + 5 + 100 / 50);
-  assert.equal(orTient(c), (180 - 9) * 50);
+  assert.equal(poids(c), 4 * 0.5 + 5);
+  assert.equal(resteAPorter(c), 180 - 7);
 });
 
 test('seuils d’encombrement : léger, encombré au-delà du tiers, lourdement encombré au-delà des deux tiers', () => {
   const c = perso({}, 0, 10); // 150 lb : seuils à 50 et 100
   assert.equal(encombrement(c).etat, 'leger');
-  c.gold = 50 * 50;            // 50 lb : pile au seuil, encore léger
+  c.inventory.potion_soins = 100; // 50 lb : pile au seuil, encore léger
   assert.equal(encombrement(c).etat, 'leger');
-  c.gold += 1;
+  c.inventory.potion_soins += 1;
   const e1 = encombrement(c);
   assert.equal(e1.etat, 'encombre');
   assert.ok(e1.vitesse < 1 && !e1.desavantage);
-  c.gold = 101 * 50;
+  c.inventory.potion_soins = 202;
   const e2 = encombrement(c);
   assert.equal(e2.etat, 'lourd');
   assert.ok(e2.vitesse < e1.vitesse && e2.desavantage);
-  c.gold = 151 * 50;
+  c.inventory.potion_soins = 302;
   assert.equal(encombrement(c).etat, 'surcharge');
 });
 
@@ -188,7 +192,7 @@ test('refus : sac plein ou trop lourd, avec un message clair', () => {
   assert.equal(combienTient(plein, 'potion_soins', 3), 0);
   assert.match(refusAjout(plein, 'potion_soins'), /sac est plein/);
   assert.equal(refusAjout(plein, 'lettre_miroir'), null, 'la besace accueille toujours les écrits');
-  const lourd = perso({ arbalete_legere: 1 }, 7050, 10); // 5 + 141 = 146 lb sur 150
+  const lourd = perso({ cotte_mailles: 2, chemise_mailles: 1, armure_cuir: 1, arbalete_legere: 1, potion_soins: 2 }, 0, 10); // 146 lb sur 150
   assert.equal(combienTient(lourd, 'potion_soins', 20), 8, '4 lb de marge : 8 potions');
   assert.match(refusAjout(lourd, 'arbalete_legere'), /Trop lourd/);
 });
@@ -225,9 +229,11 @@ test('serveur : la fiche envoyée porte une disposition réparée, et la vitesse
   p.x = x + 0.5; p.y = Math.floor(y) + 0.5;
   const v0 = vitesse(zone, p);
   const cap = capacite(p.char);
-  p.char.gold = Math.ceil((cap / 3) + 1) * 50;
+  chargerAuDela(p.char, cap / 3);
+  assert.ok(poids(p.char) <= (cap * 2) / 3);
   const v1 = vitesse(zone, p);
-  p.char.gold = Math.ceil((cap * 2) / 3 + 1) * 50;
+  chargerAuDela(p.char, (cap * 2) / 3);
+  assert.ok(poids(p.char) <= cap);
   const v2 = vitesse(zone, p);
   assert.ok(v0 > 3.5, `léger : ${v0}`);
   assert.ok(Math.abs(v1 - (v0 * 2) / 3) < 0.25, `encombré : ${v1} contre ${v0}`);
@@ -238,12 +244,12 @@ test('serveur : lourdement encombré, les attaques d’arme sont désavantagées
   const { zone, msgs, p } = setup();
   const m = [...zone.monsters.values()].find((x) => x.type === 'gobelin');
   p.x = m.x + 1; p.y = m.y;
-  p.char.gold = Math.ceil((capacite(p.char) * 2) / 3 + 1) * 50;
+  chargerAuDela(p.char, (capacite(p.char) * 2) / 3);
   zone.performAttack(p, m, zone.autoAbility(p));
   assert.ok(msgs.some((x) => x.t === 'fx' && /encombré/.test(x.label ?? '')), 'le journal le dit');
 });
 
-test('serveur : prendre dans une dépouille ce qui tient, refuser le reste (sac plein, trop lourd, or)', () => {
+test('serveur : prendre dans une dépouille ce qui tient, refuser le reste (sac plein, trop lourd) ; la cendre vient toujours', () => {
   const { zone, msgs, p } = setup();
   const l = zone.dropLoot(p.x, p.y, 0, {}, 'Dépouille : test', null, 600, { monster: 'gobelin' });
   p.openLoot = l.id;
@@ -257,19 +263,18 @@ test('serveur : prendre dans une dépouille ce qui tient, refuser le reste (sac 
   assert.equal(p.char.inventory.lettre_miroir, 1, 'la lettre va dans la besace');
   assert.equal(l.items.arbalete_legere, 2, 'elles restent dans la dépouille');
   assert.ok(logs(msgs).some((t) => /sac est plein/.test(t)));
-  // Trop lourd : l'or ne vient qu'en partie, et un objet est refusé.
+  // Trop lourd : un objet est refusé, mais la cendre, qui ne pèse rien, vient en entier.
   const { zone: z2, msgs: m2, p: q } = setup();
   const l2 = z2.dropLoot(q.x, q.y, 100000, { arbalete_legere: 1 }, 'Dépouille : test', null, 600, { monster: 'gobelin' });
   q.openLoot = l2.id;
-  q.char.gold = 0;
-  const peut = orTient(q.char);
-  z2.handle(q, { t: 'take', id: l2.id, item: 'or' });
-  assert.equal(q.char.gold, peut);
-  assert.equal(l2.gold, 100000 - peut);
+  q.char.cendre = 0;
+  q.char.scores.for = 3; // 45 lb : l'équipement porté suffit à surcharger
+  z2.handle(q, { t: 'take', id: l2.id, item: 'cendre' });
+  assert.equal(q.char.cendre, 100000);
+  assert.equal(l2.cendre, 0);
   z2.handle(q, { t: 'take', id: l2.id, item: 'arbalete_legere' });
   assert.equal(q.char.inventory.arbalete_legere, undefined);
   assert.ok(logs(m2).some((t) => /Trop lourd/.test(t)));
-  assert.ok(logs(m2).some((t) => /l’or pèse/.test(t)));
 });
 
 test('serveur : prendre vers une case précise, puis déplacer et ranger par messages', () => {
@@ -287,7 +292,7 @@ test('serveur : prendre vers une case précise, puis déplacer et ranger par mes
   assert.deepEqual([p.char.bag.items[0].id, p.char.bag.items[0].x, p.char.bag.items[0].y], ['arbalete_legere', 0, 0]);
 });
 
-test('serveur : le marchand ne vend pas ce qui ne tient pas, et l’or n’est pas pris', () => {
+test('serveur : le marchand ne vend pas ce qui ne tient pas, et la cendre n’est pas prise', () => {
   const { zone, msgs, p } = setup();
   const garin = zone.npcs.npcs.get('garin');
   p.x = garin.x - 1; p.y = garin.y; p.path = [];
@@ -296,22 +301,22 @@ test('serveur : le marchand ne vend pas ce qui ne tient pas, et l’or n’est p
   p.char.inventory = {}; delete p.char.bag;
   ajouter(p.char, 'arbalete_legere', 10);
   p.char.scores.for = 20;
-  p.char.gold = 100;
+  p.char.cendre = 1000;
   zone.handle(p, { t: 'buy', shop: 'garin', item: 'arbalete_legere' });
-  assert.equal(p.char.gold, 100, 'rien n’est payé');
+  assert.equal(p.char.cendre, 1000, 'rien n’est payé');
   assert.equal(zone.shops.garin.stock.arbalete_legere, SHOPS.garin.stock.arbalete_legere);
   assert.ok(logs(msgs).some((t) => /sac est plein/.test(t)));
   // Une place libre : l'achat passe et l'objet est rangé.
   retirer(p.char, 'arbalete_legere', 1);
   zone.handle(p, { t: 'buy', shop: 'garin', item: 'arbalete_legere' });
-  assert.equal(p.char.gold, 100 - buyPrice('arbalete_legere', 10));
+  assert.equal(p.char.cendre, 1000 - buyPrice('arbalete_legere', 10));
   assert.equal(p.char.bag.items.filter((e) => e.id === 'arbalete_legere').length, 10);
 });
 
 test('serveur : à la mort, le sac tombe dans la dépouille, la besace et les objets de quête restent', () => {
   const { zone, p } = setup();
   p.char.inventory = { potion_soins: 3, sel: 2, carnet_anselme: 1, lettre_regent: 1, tablier_aubin: 1 };
-  p.char.gold = 20;
+  p.char.cendre = 20;
   zone.killPlayer(p);
   const l = [...zone.loot.values()].find((x) => x.owner === 'Aldric');
   assert.deepEqual(l.items, { potion_soins: 3, sel: 2 });

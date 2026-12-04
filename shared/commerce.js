@@ -1,5 +1,5 @@
 // Commerce et réputation du bourg (façon Baldur's Gate). Données et fonctions pures, communes au serveur
-// (qui fait autorité : or, stock, distance, horaires) et au client (affichage des prix, libellé de la fiche).
+// (qui fait autorité : cendre, stock, distance, horaires) et au client (affichage des prix, libellé de la fiche).
 import { ITEMS } from './rules.js';
 
 // --- Réputation du bourg -------------------------------------------------------------------------
@@ -33,44 +33,44 @@ export const SHOP_MIN_REP = 3;
 export const RESALE = 0.4;
 // Plafond des gains d'aumône : la charité ne fait pas un héros.
 export const ALMS_MAX_REP = 13;
-export const ALMS_COST = 2;
+export const ALMS_COST = 20;
 
-// --- Valeur des objets (en pièces d'or) ------------------------------------------------------------
+// --- Valeur des objets (en cendres : les prix d'autrefois en pièces d'or × 10, shared/cendre.js) ---------
 // Sans valeur : l'objet ne se vend pas (objets de quête, écrits).
 export const VALUE = {
-  potion_soins: 10,
-  chandelle: 3,
-  sel: 4,
-  pierre_aiguiser: 3,
-  clochette: 6,
-  dent_loup: 5,
-  os_grave: 8,
-  eclat_cloche: 12,
-  arc_court: 25,        // armes à distance (shared/rules.js) : Fennec vend l’arc, Garin l’arbalète
-  arbalete_legere: 35,
+  potion_soins: 100,
+  chandelle: 30,
+  sel: 40,
+  pierre_aiguiser: 30,
+  clochette: 60,
+  dent_loup: 50,
+  os_grave: 80,
+  eclat_cloche: 120,
+  arc_court: 250,        // armes à distance (shared/rules.js) : Fennec vend l’arc, Garin l’arbalète
+  arbalete_legere: 350,
   // Équipement (shared/equipement.js) : d'après les prix du SRD 5.2.1, ramenés à la bourse d'un village ruiné.
   // Ce qu'on porte ne se vend pas : il faut d'abord le retirer (il retourne au sac).
-  arc_long: 50,
-  epee_longue: 15,
-  masse: 5,
-  baton: 2,
-  dague: 3,
-  rapiere: 25,
-  hache: 12,
-  marteau: 15,
-  robe: 2,
-  armure_cuir: 12,
-  cuir_cloute: 45,
-  chemise_mailles: 50,
-  cotte_mailles: 75,
-  bouclier: 10,
-  chaperon: 2,
-  chapelet: 4,
-  cape: 3,
-  gants_cuir: 3,
-  anneau_fer: 6,
-  ceinture: 2,
-  bottes: 4,
+  arc_long: 500,
+  epee_longue: 150,
+  masse: 50,
+  baton: 20,
+  dague: 30,
+  rapiere: 250,
+  hache: 120,
+  marteau: 150,
+  robe: 20,
+  armure_cuir: 120,
+  cuir_cloute: 450,
+  chemise_mailles: 500,
+  cotte_mailles: 750,
+  bouclier: 100,
+  chaperon: 20,
+  chapelet: 40,
+  cape: 30,
+  gants_cuir: 30,
+  anneau_fer: 60,
+  ceinture: 20,
+  bottes: 40,
 };
 
 export function buyPrice(item, rep) {

@@ -99,7 +99,7 @@ svg { display: block; }
    .btn-primaire   : l'action principale (rouge sang) ; .btn-bloc : pleine largeur, grande, cerclée de laiton.
    .btn-danger     : retirer, exclure (sang caillé) ; .btn-petit : version compacte.
    Onglet choisi (.tabs .active, .lv-tabs .on) : couleurs du primaire. Désactivé : même rendu pour les trois. */
-.btn-secondaire, .btn, .use, #rest-btn, .tabs button, .score button {
+.btn-secondaire, .btn, .use, #rest-btn, #consacrer-btn, .tabs button, .score button {
   min-height: 44px; padding: 0 14px; border-radius: 3px;
   font-family: var(--f-title); font-weight: 600; font-size: 13px; letter-spacing: 0.06em; color: var(--btn-texte);
   background: var(--btn-secondaire-fond);
@@ -107,8 +107,8 @@ svg { display: block; }
   box-shadow: inset 0 1px 0 rgba(255, 226, 160, 0.25), inset 0 -2px 4px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.8);
   text-shadow: 0 1px 1px #000;
 }
-:is(.btn-secondaire, .btn, .use, #rest-btn, .tabs button):hover:not(:disabled) { border-color: var(--gold-hi); color: var(--btn-texte-hi); }
-:is(.btn-secondaire, .btn, .use, #rest-btn, .score button):active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7); }
+:is(.btn-secondaire, .btn, .use, #rest-btn, #consacrer-btn, .tabs button):hover:not(:disabled) { border-color: var(--gold-hi); color: var(--btn-texte-hi); }
+:is(.btn-secondaire, .btn, .use, #rest-btn, #consacrer-btn, .score button):active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7); }
 .btn-primaire {
   min-height: 44px; padding: 0 14px; border-radius: 3px;
   font-family: var(--f-title); font-weight: 700; font-size: 13px; letter-spacing: 0.08em; color: var(--btn-primaire-texte); text-shadow: 0 1px 2px #000;
@@ -445,12 +445,17 @@ body.touch #tip { display: none; }
 .slot.auto { cursor: default; }
 .slot.auto .key { font-size: 11px; }
 
-#rest-btn {
+/* Sous la flamme de la Veille : se reposer, et consacrer la cendre (monter de niveau). */
+#veille {
   position: absolute; bottom: calc(134px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
-  color: #d9ecc0; border-color: #7aa060; background: linear-gradient(180deg, #2e4022, #18240f);
+  display: flex; gap: 8px; white-space: nowrap;
 }
-/* Le centrage passe par transform : l'enfoncement au clic doit le garder, sinon le bouton saute de côté. */
-#rest-btn:active { transform: translate(-50%, 1px); }
+#rest-btn { color: #d9ecc0; border-color: #7aa060; background: linear-gradient(180deg, #2e4022, #18240f); }
+#consacrer-btn { color: #f3dcc0; border-color: #b0703e; background: linear-gradient(180deg, #4a2c1a, #22130a); }
+#consacrer-btn:not(:disabled) { box-shadow: inset 0 1px 0 rgba(255, 200, 140, 0.25), 0 0 10px rgba(230, 130, 60, 0.45); }
+#consacrer-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+/* Cendre assez pour le niveau suivant : la barre luit comme une braise. */
+.bar.xp.pret div { background: linear-gradient(180deg, #ffd9a0, #e0803a 60%, #8a3a14); box-shadow: 0 0 8px rgba(240, 140, 60, 0.8); }
 
 /* Bouton « Révéler » (téléphone) : détoure ce qui est interactif. Sur ordinateur, la touche Tab fait de même. */
 #reveal-btn { display: none; }
@@ -713,9 +718,9 @@ body.touch #shop { position: fixed; inset: 0; transform: none; width: auto; max-
   background: linear-gradient(180deg, var(--gold-hi), #b98a35 55%, #8a6424); border: 1px solid #3a2810; border-radius: 2px;
   box-shadow: inset 0 1px 0 rgba(255, 250, 220, 0.6), 0 2px 3px rgba(0, 0, 0, 0.6); text-shadow: 0 1px 0 rgba(255, 240, 200, 0.5);
 }
-.bag-head .gold { display: flex; align-items: center; gap: 5px; padding: 3px 10px 3px 5px; border-radius: 16px; background: rgba(0, 0, 0, 0.4); box-shadow: inset 0 1px 3px #000; color: var(--gold-hi); font: 700 16px/1 var(--f-title); }
-.bag-head .gold small { font: italic 13px var(--f-text); color: #c8b48a; }
-.bag-head .gold svg { width: 24px; height: 24px; }
+.bag-head .bourse { display: flex; align-items: center; gap: 5px; padding: 3px 10px 3px 5px; border-radius: 16px; background: rgba(0, 0, 0, 0.4); box-shadow: inset 0 1px 3px #000; color: #e6dfd2; font: 700 16px/1 var(--f-title); }
+.bag-head .bourse small { font: italic 13px var(--f-text); color: #b8afa2; }
+.bag-head .bourse svg { width: 24px; height: 24px; }
 .equip { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
 .eq { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 3px; font-size: 14px; line-height: 1.15; color: var(--text); background: rgba(0, 0, 0, 0.32); box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.7); }
 .eq small { display: block; font: 600 10.5px var(--f-title); letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); }
@@ -1068,8 +1073,9 @@ body.touch .slot .face { opacity: 0.95; }
 body.touch .slot { background: radial-gradient(circle at 50% 35%, rgba(59, 49, 40, 0.88) 0%, rgba(26, 20, 15, 0.86) 62%, rgba(12, 9, 7, 0.9) 100%) padding-box, var(--brass-ring) border-box; }
 body.touch .slot.auto, body.touch .slot .key { display: none; }
 body.touch .slot .name { width: calc(var(--slot) + var(--slot-gap) + 4px); font-size: 11.5px; line-height: 1.05; }
-body.touch #rest-btn { left: auto; right: calc(14px + env(safe-area-inset-right, 0px)); transform: none; bottom: calc(126px + env(safe-area-inset-bottom, 0px)); font-size: 12.5px; padding: 0 12px; }
-body.touch #rest-btn:active { transform: translateY(1px); }
+/* Téléphone : à gauche, au-dessus du joystick (à droite, les boutons ronds pause et révéler prennent la place). */
+body.touch #veille { left: calc(14px + env(safe-area-inset-left, 0px)); transform: none; bottom: calc(126px + env(safe-area-inset-bottom, 0px)); flex-direction: column; align-items: flex-start; gap: 6px; }
+body.touch #veille button { font-size: 12.5px; padding: 0 12px; }
 
 /* Joystick virtuel (déplacement en 8 directions), en bas à gauche : libre sur téléphone, le chat s'ouvre par-dessus. */
 #joystick { display: none; }

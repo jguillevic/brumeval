@@ -3,7 +3,8 @@
 // la faim, puis un malus de Charisme, puis des PNJ qui ne vous reconnaissent plus, puis la goule.
 // On redescend en jeûnant : un peu chaque jour de jeu sans cendre avalée.
 // La foi aussi corrompt : chaque repos gratuit sous la flamme de la Veille (l'église) fait monter la jauge, comme une fiole.
-// La chambre payée de l'auberge, elle, ne coûte que de l'or.
+// La chambre payée de l'auberge, elle, ne coûte que de la cendre.
+// La mort aussi : chaque retour à la Veille rapproche de ce que deviennent les morts mal pleurés (docs/PILIERS.md).
 
 export const COMMUNION_MAX = 100;
 export const COMMUNION = {
@@ -11,6 +12,7 @@ export const COMMUNION = {
   fiole: 10,         // la fiole d'Aldegonde, au réveil
   veille: 4,         // dormir sous la flamme de la Veille, sans payer : on y respire sa cendre, on y prie sans le vouloir
   hostie: 9,         // hostie de cendre (soigne aussi)
+  mort: 10,          // revenir à la Veille après la mort : dix morts sans jeûner mènent à la goule
 };
 export const FAST_PER_DAY = 4; // jeûne : baisse par jour de jeu sans cendre avalée
 

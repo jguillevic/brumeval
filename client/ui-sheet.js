@@ -3,13 +3,14 @@
 import { STAGES, communionStage } from '../shared/communion.js';
 import { REP_MAX, reputationLabel, reputationOf } from '../shared/commerce.js';
 import {
-  ABILITIES, ABILITY_LABELS, ABILITY_DEFS, ARMORS, ARMOR_CATS, BACKGROUNDS, CLASSES, ITEMS, MASTERIES, SPECIES, WEAPONS, WEAPON_PROPS, XP_TABLE,
+  ABILITIES, ABILITY_LABELS, ABILITY_DEFS, ARMORS, ARMOR_CATS, BACKGROUNDS, CLASSES, ITEMS, MASTERIES, SPECIES, WEAPONS, WEAPON_PROPS,
   cantripDice, fmtMod, mod, portraitOf,
 } from '../shared/rules.js';
 import { EMPLACEMENTS } from '../shared/equipement.js';
 import { accorder } from '../shared/grammaire.js';
 import { SUBCLASSES, choiceLabel, pendingLevel, subclassOf } from '../shared/niveaux.js';
 import { iconeObjet } from './icones-objets.js';
+import { cendres } from '../shared/cendre.js';
 import { charPortraitUrl, focusPosition } from './ui-portraits.js';
 import { boutonFermerHtml } from './ui-fermer.js';
 
@@ -22,8 +23,9 @@ export function sheetHtml(c, s, calHtml = '') {
   const cls = CLASSES[c.cls];
   const prof = s.prof;
   const saves = SAVE_PROFS[c.cls] ?? [];
-  const lo = XP_TABLE[c.level - 1], hi = XP_TABLE[c.level] ?? lo;
-  const xpPct = hi > lo ? Math.max(0, Math.min(100, ((c.xp - lo) / (hi - lo)) * 100)) : 100;
+  // Cendre (shared/cendre.js) : vers le prix du niveau suivant, à consacrer à la Veille.
+  const cout = s.nextLevelCost;
+  const xpPct = cout ? Math.max(0, Math.min(100, (c.cendre / cout) * 100)) : 100;
   const url = charPortraitUrl(c);
   // Progression (shared/niveaux.js) : choix validés niveau par niveau, et ce qui attend encore.
   const sub = subclassOf(c) && SUBCLASSES[subclassOf(c)];
@@ -98,13 +100,13 @@ export function sheetHtml(c, s, calHtml = '') {
       </div>
       <h4 class="eq-h">Équipement</h4>
       <div class="doll">${doll}
-        <div class="doll-slot gold"><span class="doll-ico">${iconeObjet('or')}</span><span class="doll-txt"><small>Bourse</small>${c.gold} pièces d'or</span></div>
+        <div class="doll-slot gold"><span class="doll-ico">${iconeObjet('cendre')}</span><span class="doll-txt"><small>Cendre</small>${cendres(c.cendre)}</span></div>
       </div>
     </div>
     <div class="sh-right">
       <header class="sh-head"><div class="sh-name">${esc(c.name)}</div>
         <div class="sh-sub">${SPECIES[c.species].name} · ${cls.name}${sub ? ` (${sub.name})` : ''} de niveau ${c.level} · ${BACKGROUNDS[c.background].name}</div></header>
-      <div class="sh-xp" title="Expérience"><div class="sh-xp-bar"><i style="width:${xpPct.toFixed(1)}%"></i></div><small>Expérience ${c.xp}${s.nextXp ? ` / ${s.nextXp}` : ''}</small></div>
+      <div class="sh-xp" title="Cendre"><div class="sh-xp-bar"><i style="width:${xpPct.toFixed(1)}%"></i></div><small>${cout ? `Cendre : ${c.cendre} sur les ${cout} du niveau ${c.level + 1}${c.cendre >= cout ? ', à consacrer à la Veille' : ''}` : `Cendre : ${c.cendre}`}</small></div>
       <div class="orn-rule" aria-hidden="true"></div>
       <div class="stat-block">${stats}</div>
       <h4>Jets de sauvegarde</h4>

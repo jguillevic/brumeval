@@ -23,7 +23,7 @@ const containers = (msgs) => msgs.filter((x) => x.t === 'container');
 
 test('un monstre tué laisse toujours sa dépouille, même vide', () => {
   const { zone, p, m } = setup();
-  m.def = { ...m.def, gold: [0, 0], drops: [] }; // rien à prendre
+  m.def = { ...m.def, cendre: [0, 0], drops: [] }; // rien à prendre
   zone.killMonster(p, m);
   const l = [...zone.loot.values()].find((x) => x.monster === 'gobelin');
   assert.ok(l, 'dépouille posée');
@@ -43,20 +43,20 @@ test('fouiller : la fenêtre s’ouvre, on prend un objet, tout le reste, puis e
   const { zone, msgs, p, m } = setup();
   zone.killMonster(p, m);
   const l = [...zone.loot.values()].find((x) => x.monster === 'gobelin');
-  l.gold = 7; l.items = { potion_soins: 2, eclat_cloche: 1 };
-  const potions = p.char.inventory.potion_soins ?? 0, gold = p.char.gold;
+  l.cendre = 7; l.items = { potion_soins: 2, eclat_cloche: 1 };
+  const potions = p.char.inventory.potion_soins ?? 0, cendre = p.char.cendre;
   zone.handle(p, { t: 'pickup', id: l.id });
   for (let i = 0; i < 40 && !containers(msgs).length; i++) zone.tick(0.1);
   const open = containers(msgs).at(-1);
   assert.equal(open.id, l.id);
-  assert.equal(open.gold, 7);
+  assert.equal(open.cendre, 7);
   assert.deepEqual(open.items, { potion_soins: 2, eclat_cloche: 1 });
-  assert.equal(p.char.gold, gold, 'rien n’est ramassé tout seul');
+  assert.equal(p.char.cendre, cendre, 'rien n’est ramassé tout seul');
   zone.handle(p, { t: 'take', id: l.id, item: 'potion_soins' });
   assert.equal(p.char.inventory.potion_soins, potions + 2);
   assert.deepEqual(containers(msgs).at(-1).items, { eclat_cloche: 1 });
   zone.handle(p, { t: 'take', id: l.id, item: 'tout' });
-  assert.equal(p.char.gold, gold + 7);
+  assert.equal(p.char.cendre, cendre + 7);
   assert.equal(p.char.inventory.eclat_cloche, 1);
   assert.ok(zone.lootEmpty(l), 'la dépouille est vide');
   assert.equal(containers(msgs).at(-1).closed, true, 'la fenêtre se ferme');
@@ -67,7 +67,7 @@ test('déposer un objet du sac dans la dépouille, et la fenêtre se ferme si l�
   const { zone, msgs, p, m } = setup();
   zone.killMonster(p, m);
   const l = [...zone.loot.values()].find((x) => x.monster === 'gobelin');
-  l.gold = 1; l.items = {};
+  l.cendre = 1; l.items = {};
   p.char.inventory.potion_soins = 3;
   zone.handle(p, { t: 'pickup', id: l.id });
   for (let i = 0; i < 40 && !containers(msgs).length; i++) zone.tick(0.1);
@@ -94,7 +94,7 @@ test('la dépouille d’un joueur reste réservée à son propriétaire pendant 
 
 test('un joueur mort laisse toujours sa dépouille, même les poches vides', () => {
   const { zone, p } = setup();
-  p.char.gold = 0; p.char.inventory = {};
+  p.char.cendre = 0; p.char.inventory = {};
   zone.killPlayer(p);
   const l = [...zone.loot.values()].find((x) => x.owner === 'Aldric');
   assert.ok(l, 'dépouille posée');

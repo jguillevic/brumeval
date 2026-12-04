@@ -90,10 +90,10 @@ test('acolyte : Aldegonde, le rouleau des morts sur le lutrin, puis complies dan
   zone.quests.tick(1);
   assert.equal(quest(p).st, 'actif');
   at(zone, 20.5);
-  const xp = p.char.xp;
+  const cendre = p.char.cendre;
   zone.quests.tick(1);
   assert.equal(quest(p).st, 'fini');
-  assert.equal(p.char.xp, xp + 100);
+  assert.equal(p.char.cendre, cendre + 100);
   assert.equal(ending(p).entries.at(-1), accorder(QUESTS.qui_me_pleure.endBy.acolyte, p.char));
   assert.deepEqual(quest(p).j, ['acolyte_heures', 'acolyte_rouleau', 'acolyte_complies']);
 });

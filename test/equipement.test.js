@@ -373,9 +373,9 @@ test('serveur : on ne vend pas ce qu’on porte ; à la mort, l’équipement re
   assert.equal(shop.sell.bouclier, undefined);
   // Vendre l'épée sans l'avoir retirée : rien ne se passe.
   p.openShop = 'garin';
-  const gold = p.char.gold;
+  const cendre = p.char.cendre;
   zone.trade(p, { shop: 'garin', item: 'epee_longue' }, false);
-  assert.equal(p.char.gold, gold);
+  assert.equal(p.char.cendre, cendre);
   assert.equal(p.char.equipment.main.id, 'epee_longue');
   // Mort lourde : le sac tombe, l'équipement porté reste.
   zone.killPlayer(p);

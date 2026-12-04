@@ -88,12 +88,11 @@ test('le tablier d’Aubin : laissé de nuit au gibet par la charrette, puis ren
   assert.deepEqual(p.char.quests.tablier.j, ['chercher', 'rendre']);
   assert.equal(last(msgs, 'quest').kind, 'step');
   assert.equal(last(msgs, 'self').char.quests.tablier.s, 'rendre', 'la fiche (et donc le journal) suit l’étape');
-  const xp = p.char.xp, gold = p.char.gold;
+  const cendre = p.char.cendre;
   talk(zone, p, 'garin', 'tablier_rendre');
   assert.equal(p.char.quests.tablier.st, 'fini');
   assert.equal(p.char.inventory.tablier_aubin, undefined, 'le tablier est rendu');
-  assert.equal(p.char.xp, xp + 150);
-  assert.equal(p.char.gold, gold + 12);
+  assert.equal(p.char.cendre, cendre + 150 + 12 * 10, '150 XP et 12 po d’autrefois');
   // Garin demande à qui l'on parle : on peut taire la charrette ou la lui avouer.
   assert.deepEqual(last(msgs, 'dialogue').replies.map((r) => r.id), ['tablier_rendre.taire', 'tablier_rendre.charrette']);
   talk(zone, p, 'garin', 'tablier_rendre.charrette');
@@ -106,7 +105,7 @@ test('le tablier d’Aubin : laissé de nuit au gibet par la charrette, puis ren
 test('un objet de quête ne tombe pas pour qui n’a pas la quête', () => {
   const { zone, p } = setup();
   const z = [...zone.monsters.values()].find((m) => m.type === 'zombie');
-  z.def = { ...z.def, gold: [0, 0], drops: [['tablier_aubin', 1, { quest: 'tablier', step: 'chercher' }]] };
+  z.def = { ...z.def, cendre: [0, 0], drops: [['tablier_aubin', 1, { quest: 'tablier', step: 'chercher' }]] };
   p.x = z.x + 1; p.y = z.y;
   zone.killMonster(p, z);
   const l = [...zone.loot.values()].find((x) => x.monster === 'zombie');
@@ -125,10 +124,10 @@ test('compteur de monstres : trois loups, puis le rapport à Hugues', () => {
     if (i < 2) assert.equal(journalOf(p.char)[0].goal, `${i + 1} / 3`);
   }
   assert.equal(p.char.quests.loups.s, 'rapport');
-  const gold = p.char.gold;
+  const cendre = p.char.cendre;
   talk(zone, p, 'hugues', 'loups_fait');
   assert.equal(p.char.quests.loups.st, 'fini');
-  assert.equal(p.char.gold, gold + 15);
+  assert.equal(p.char.cendre, cendre + 100 + 15 * 10);
 });
 
 test('déclencheur de lieu : joué une seule fois, seulement si la condition est remplie', () => {

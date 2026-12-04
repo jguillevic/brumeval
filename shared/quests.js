@@ -12,14 +12,13 @@
 //   { finish: 'quete' }              quête accomplie (+ récompense de la quête)
 //   { fail: 'quete' }                quête échouée
 //   { give: 'objet', n?: 1 }         donne un objet ;  { take: 'objet', n?: 1 } en retire
-//   { gold: 10 }                     or (négatif : on paie)
-//   { xp: 50 }                       expérience
+//   { cendre: 50 }                   cendre (négatif : prise au joueur)
 //   { flag: 'drapeau' }              pose un drapeau ;  { unflag: 'drapeau' } l'enlève
 //   { log: 'texte' }                 message dans le journal des événements
 //   { rep: 1, once?: 'id', why? }    réputation du bourg (négatif : elle baisse) ; once : une seule fois par personnage
 //   { shop: 'fennec' }               ouvre la fenêtre de commerce du marchand (shared/commerce.js, SHOPS)
 //
-// Récompense (« reward ») : { xp, gold, items, reputation } ; reputation : points de réputation du bourg.
+// Récompense (« reward ») : { cendre, items, reputation } (cendre : XP + or × 10 d'autrefois, shared/cendre.js) ; reputation : points de réputation du bourg.
 //
 // --- Conditions de fin d'étape (« done ») -------------------------------------------------------
 //   { kill: 'loup', count: 3 }       tuer (ou aider à tuer) des monstres de ce type
@@ -54,7 +53,7 @@ export const QUESTS = {
       },
     },
     end: "Garin n'a pas lu la lettre. Il a seulement dit que le bronze du Glas avait de la mémoire.",
-    reward: { xp: 50 },
+    reward: { cendre: 50 },
   },
   tablier: {
     title: 'Le tablier d\'Aubin',
@@ -69,7 +68,7 @@ export const QUESTS = {
       },
     },
     end: 'Garin a repris le tablier sans un mot. Il l\'a plié en quatre, lentement, puis il est retourné à son enclume. Sept coups. Il ne m\'a pas demandé qui l\'avait laissé là. Je crois qu\'il le sait.',
-    reward: { xp: 150, gold: 12, reputation: 2 },
+    reward: { cendre: 270, reputation: 2 },
   },
   loups: {
     title: 'Les loups de la lisière',
@@ -84,7 +83,7 @@ export const QUESTS = {
       },
     },
     end: 'Hugues m\'a compté{e} « deux fois » dans son registre des vivants. Venant de lui, c\'est presque un remerciement.',
-    reward: { xp: 100, gold: 15, reputation: 1 },
+    reward: { cendre: 250, reputation: 1 },
   },
   // Quête personnelle, ouverte à la fin du réveil : une piste par historique (BACKGROUNDS de shared/rules.js),
   // choisie par « first ». Le pitch (docs/narration/pitch-introduction.md) : on revient parce que quelqu'un, quelque part,
@@ -144,7 +143,7 @@ export const QUESTS = {
       sage: "De la porte nord, sur le col, là où il n'y a ni maison ni chemin, une lueur tient dans la nuit. Une seule. Hugues l'a vue aussi ; il ne l'a pas inscrite dans son registre. Une chandelle à une fenêtre, à dix lieues, on ne la voit pas. Je la vois.",
       soldat: "Garin a tenu la mèche longtemps. « Chez nous, on coud ça dans la doublure de ceux qui partent. Celle qui l'a cousue ne l'a pas décousue. Tant qu'on ne découd pas, on attend. » Il me l'a rendue. Il ne m'a pas demandé à qui elle était. Je ne le sais pas. Elle, si.",
     },
-    reward: { xp: 100 },
+    reward: { cendre: 100 },
   },
 };
 

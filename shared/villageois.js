@@ -128,7 +128,7 @@ export const PAR_REPUTATION = {
 export const AUMONE = {
   merci: [
     'Que la Veille vous le rende. Elle rend tout, ici. Même ce qu’on ne veut pas.',
-    'Deux pièces… Je boirai à votre santé. Elle en a besoin, votre santé, ça se voit.',
+    'Une pincée de cendre… Je la boirai à votre santé. Elle en a besoin, votre santé, ça se voit.',
     'Vous êtes {bon|bonne}. On le dira. Je le dirai, moi, et on m’écoute plus qu’on croit.',
   ],
   deja: 'Vous m’avez déjà donné aujourd’hui. Gardez-en pour demain : je serai encore là. Je suis toujours là.',
