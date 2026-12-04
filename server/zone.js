@@ -449,6 +449,9 @@ export class Zone {
           }
           break;
         }
+        // Passage fermé au public (gate) dont on a cliqué la porte : elle ne s'ouvre pas, mais elle répond.
+        const scelle = this.worldOf(p).passages?.find((x) => x.id === msg.id && x.gate);
+        if (scelle) { this.log(p, scelle.ferme ?? 'C’est fermé.', 'warn'); break; }
         const g = this.gateOf(p, msg.id);
         if (g) return this.approachGate(p, g);
         const b = this.worldOf(p).doors?.find((d) => d.id === msg.id);
