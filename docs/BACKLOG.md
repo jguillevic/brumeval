@@ -1,0 +1,113 @@
+# Backlog de Brumeval
+
+Source : **revue du POC du 4 décembre 2026** (workflow `.claude/workflows/revue-jalon.js`). Sept relecteurs ont travaillé en parallèle, puis chaque constat A ou B a été vérifié par un contradicteur indépendant. Les gravités ci-dessous sont celles **après vérification**.
+
+Gravité : **A** bloquant · **B** majeur · **C** mineur · **D** finition. Coût : **S** moins d'une heure · **M** une session · **L** plusieurs sessions.
+Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
+
+## Bulletin
+
+| Discipline | Note /10 | En une phrase |
+|---|---|---|
+| Performance et build | 7,5 | La discipline la plus soignée : tick à 0,3 ms, 50 octets par invité et par tick. Un pic A* à corriger, aucun budget de taille surveillé. |
+| Technique | 7 | Un seul moteur autoritaire, `shared/` pur, 96 % de couverture. Mais : écrasement de sauvegarde, aucune barrière d'erreur, trois fichiers monolithiques. |
+| Narration | 7 | Le meilleur point du POC (voix, prologue, « Qui me pleure ? »). Mais : pas de bible, accords au féminin absents, mystère éventé trop tôt. |
+| Multijoueur | 6,5 | L'hôte revalide les ordres et résiste au fuzz. L'import de personnage reste trop permissif, et l'invité peut perdre des objets. |
+| QA et UX | 6,5 | Jouable de bout en bout sans erreur console. Le double-clic ne marche jamais à la souris ; l'accessibilité clavier est fragile. |
+| DA et level design | 6,5 | Bourg fait main et cohérent. Hors les murs, tout est aléatoire ; aucun crédit d'asset publié ; une seule carte possible. |
+| Game design | 5 | Combat SRD solide, mais la boucle est vide : camps mortels au niveau 1, rien d'utile à acheter, pas d'usure entre combats. |
+
+**À ne pas casser :** un seul moteur de règles pour solo, hôte et serveur ; `shared/` pur avec hasard injecté ; les tests ; l'encodeur différentiel ; les voix des PNJ ; l'éclairage commun des assets Blender.
+
+## A : bloquants
+
+- [ ] **tech-1** (S) Un deuxième onglet écrase un autre personnage : toutes les écritures visent l'emplacement « courant » partagé (`client/saves.js:64-73`, `local-net.js`, `guest.js`). Figer l'emplacement à l'ouverture, le passer explicitement, verrou par emplacement (`navigator.locks`), test de non-régression.
+- [ ] **monde-1** (S) La démo publique ne crédite aucun asset tiers (Flare CC-BY-SA, Wesnoth GPL, CC-BY) : non-conformité de licence. Copier `LICENSE-ASSETS.md` dans les builds web et solo, écran « Crédits » à l'accueil.
+
+## B : majeurs
+
+- [ ] **tech-2** (M) Aucune barrière d'erreur : une exception dans `Zone.tick` fige le jeu sans message, et fait tomber le serveur Node. try/catch par sous-système, bandeau d'erreur et sauvegarde côté client, sortie propre et écriture atomique côté Node.
+- [ ] **tech-3** (L) `main.js` (1 422 lignes, sans test, touché par un tiers des commits), `scene.js` et `zone.js` (1 787 lignes) sont monolithiques. Découpe progressive : `shared/combat.js` pur, table de commandes pour `handle`, handlers réseau par domaine.
+- [ ] **reseau-1** (S) L'invité perd les objets inconnus de l'hôte (versions différentes) : sa sauvegarde est écrasée par la version filtrée. Version de protocole dérivée du contenu, refus si elle diffère.
+- [ ] **qa-1** (S) Le double-clic du sac et du commerce ne fait jamais rien à la souris : le redessin détruit la cible entre les deux clics. Gérer `e.detail === 2` dans `click`.
+- [ ] **design-1** (M) Les camps de départ sont mortels au niveau 1 : la quête des loups est gagnée 20 à 33 % du temps par un guerrier, 0 à 1 % par un clerc (simulation, 4 000 combats par cas). Zone d'apprentissage, meutes réduites.
+- [ ] **design-2** (M) Rien d'utile à acheter : la boucle « gagner puis dépenser » est vide. Donner un effet au sel, à la chandelle, à la pierre à aiguiser ; objets à rareté chez les marchands.
+- [ ] **design-3** (S) Le repos court automatique (+50 % des PV après 30 s) supprime l'usure entre les combats. Dés de vie du SRD, ou repos courts limités.
+- [ ] **narration-accords-genre** (M) Personnage féminin : le journal et les PNJ restent au masculin. Fonction partagée `accorder(texte, char)` pour `{e}`, `{il|elle}`…
+- [ ] **narration-un-des-sept-en-ligne** (L) L'histoire « l'un des sept » ne tient pas à plusieurs joueurs. Réveil différent à partir du 8e Rendu, vocabulaire du multijoueur.
+- [ ] **monde-3** (L) Aucune infrastructure multi-cartes : un donjon casserait sauvegardes et rendu. Registre `MAPS`, `char.pos.map`, une Zone par carte, id stables des points d'apparition. **Prérequis du donjon.**
+
+## C : mineurs
+
+**Technique**
+- [ ] tech-4 (M) Jets de sauvegarde hors SRD : données absentes des monstres, constantes en dur, maîtrise de classe ignorée.
+- [ ] tech-5 (M) Migrations du personnage dispersées et sans numéro de version → `shared/migrations.js`.
+- [ ] tech-6 (S) Index de sauvegarde illisible → tous les personnages disparaissent de la liste. Reconstruire depuis les clés.
+- [ ] tech-7 (S) Mort et réveil, paralysie, Ténacité, Renversement, Fougue sans tests → `test/combat.test.js` avec dés imposés.
+
+**Multijoueur**
+- [ ] reseau-2 (M) Import trop permissif (niveau 20, 1 M d'or, objets de quête, histoire sautée) : liste blanche de champs, plafonds.
+- [ ] reseau-3 (S) Serveur Node : scrypt synchrone, essais illimités, un client peut figer la partie.
+- [ ] reseau-4 (S) Un invité peut basculer la pause 40 fois par seconde et inonder le chat.
+- [ ] reseau-5 (S) Exclusion sans effet durable ; places occupées par des connexions sans personnage.
+- [ ] reseau-6 (M) L'invité enregistre sans contrôle ce que l'hôte envoie ; pas d'image clé périodique.
+- [ ] reseau-7 (M) Pas de reconnexion automatique ; hôte en arrière-plan probablement ralenti.
+
+**QA et UX**
+- [ ] qa-2 (S) À 1024 × 768, la barre d'actions passe sous le chat et le journal.
+- [ ] qa-3 (S) Création : le focus clavier se perd, l'état sélectionné n'est pas annoncé (`aria-pressed`).
+- [ ] qa-4 (S) Tab et Entrée pris par le jeu : pas de navigation clavier dans les panneaux.
+- [ ] qa-5 (S) Échecs d'écriture de la sauvegarde silencieux ; demander `navigator.storage.persist()`.
+- [ ] qa-6 (S) Éclairs plein écran et tremblement de caméra ignorent `prefers-reduced-motion`.
+- [ ] qa-8 (M) Étiquettes qui se chevauchent, scène presque noire en plein jour, porte invisible de l'intérieur.
+
+**Game design**
+- [ ] design-4 (L) Contenu plafonné au FP 1, tout réapparaît au repos long : viser les niveaux 1 à 4, boss de fin d'acte.
+- [ ] design-5 (S) La mort « lourde » coûte peu. **Décision de cap à prendre** (légère assumée, ou liée à la Communion).
+- [ ] design-6 (S) Le clerc est nettement plus faible au niveau 1 à 3 (Flamme sacrée en attaque automatique).
+- [ ] design-7 (S) Fracassement (sort du 2e niveau) utilisable au niveau 1.
+- [ ] design-9 (S) Une nuit à l'auberge peut tuer un personnage de niveau 1.
+
+**Narration**
+- [ ] narration-mystere-evente (S) Le mystère central se lit en deux répliques dès la première journée.
+- [ ] narration-six-impasse (S) « Les pas des six » ne se termine jamais.
+- [ ] narration-bible-absente (M) Pas de bible : l'en-tête SPOILER de `lore.js` est périmé. **→ `docs/narration/bible.md`.**
+- [ ] narration-aubin-ankou (S) Aubin redevient le mécanisme de réapparition, que le verdict avait coupé.
+- [ ] narration-contradictions-monde (S) Contradictions entre PNJ, villageois et notes (à trancher dans la bible).
+- [ ] narration-calendrier-registre (S) Deux calendriers pour la même page de registre.
+- [ ] narration-regent-1356 (S) « Le régent » en 1356 : anachronisme de titre.
+
+**DA et level design**
+- [ ] monde-2 (M) Camp, ruines et forêt sont du bruit aléatoire : dessiner à la main au moins le camp et l'entrée des ruines.
+- [ ] monde-4 (M) Coordonnées en dur dupliquées entre fichiers → `PLACES` seule source d'ancres.
+- [ ] monde-5 (M) Lac Noir vide, routes qui finissent dans le vide.
+- [ ] monde-6 (M) Les portraits Wesnoth contredisent sprite et rôle des PNJ.
+- [ ] monde-7 (S) Assets originaux non déclarés, sources Wesnoth non épinglées.
+- [ ] monde-8 (M) 6 bâtiments ouverts sur 68 : aucun signe des entrées praticables, aucune réponse au clic sur les autres.
+
+**Performance**
+- [ ] perf-1 (S) Poursuite d'une cible inaccessible : A* de 15 000 nœuds à chaque tick (×28 sur le coût du tick).
+- [ ] perf-2 (L) Zone solo sur le fil principal, sans budget de tick (Web Worker à terme).
+- [ ] perf-3 (S) Aucun budget de taille surveillé (code +40 %, CSS +69 %) → contrôle en CI.
+- [ ] perf-4 (S) Commentaire CSS cassé : avertissement à chaque build, règle `.modes` perdue.
+- [ ] perf-5 (S) `npm run build` + Node : un seul JS de 2,2 Mo, sans compression ni cache.
+- [ ] perf-6 (S) Serveur Node sans encodeur différentiel (100 fois le débit WebRTC).
+
+## D : finitions
+
+tech-8 (spawns sans version de carte) · reseau-8 (préfixe des fichiers statiques, MJ par nom) · reseau-9 (limites de taille incohérentes) · qa-7 (formulaire serveur affiché un instant en solo) · qa-9 (coquilles d'interface) · design-8 (écarts au SRD du bestiaire) · narration-finitions (apostrophes, tutoiement) · monde-9 (deux familles d'arbres) · perf-7 (petits coûts par image) · perf-8 (démo un seul fichier de 16 Mo).
+
+## Lots proposés
+
+Chaque lot touche ses propres fichiers et peut tourner dans sa propre session.
+
+| Lot | Contenu | Quand |
+|---|---|---|
+| 1. Sauvegardes et robustesse | tech-1, tech-6, qa-5, tech-2 | Tout de suite |
+| 2. Crédits et licences | monde-1, monde-7 | Tout de suite |
+| 3. Interface | qa-1, qa-2, qa-3, qa-4, qa-6, qa-7, qa-9, perf-4 | Tout de suite (coordonner avec le lot 1 sur `main.js`) |
+| 4. Réseau | reseau-1, reseau-2, reseau-4, reseau-5, reseau-9 | Tout de suite |
+| 5. Perf et build | perf-1, perf-3, perf-5 | Tout de suite |
+| 6. Boucle de jeu | design-1, 2, 3, 5, 6, 7, 9 | **Après la séance de vision** (caps à décider) |
+| 7. Narration | bible, accords, mystère, « pas des six », « l'un des sept » | **Après la séance de vision** (bible d'abord) |
+| 8. Socle du donjon | monde-3, tech-5, monde-4, puis tech-3 | Avant la tranche verticale |
