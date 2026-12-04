@@ -101,7 +101,7 @@ test('import de personnage : progression gardée, valeurs impossibles refusées'
   assert.equal(validateImport(null).ok, false);
 });
 
-test('protocole : l\'état compressé se reconstruit à l\'identique', () => {
+test('protocole : l’état compressé se reconstruit à l’identique', () => {
   const zone = new Zone('t', buildWorld());
   const states = [];
   const p = zone.addPlayer(buildCharacter(base('Aldric')), (m) => { if (m.t === 'state') states.push(m); });
@@ -150,7 +150,7 @@ test('hôte : un invité rejoint, joue, est sauvegardé chez lui à la déconnex
   host.closeAll();
 });
 
-test('hôte : les invités ne sont pas MJ, le nom est unique, l\'exclusion renvoie la sauvegarde', async () => {
+test('hôte : les invités ne sont pas MJ, le nom est unique, l’exclusion renvoie la sauvegarde', async () => {
   const { zone, host, hostPlayer } = makeHost();
   const g = await joinGuest(host, 'Corbin');
   g.conn.send(JSON.stringify({ t: 'chat', text: '/meteo orage' }));
@@ -210,7 +210,7 @@ test('débit : 16 joueurs à 10 Hz, octets envoyés par invité', async () => {
   for (const g of guests) g.hostSide.sent.length = 0;
   for (let t = 0; t < 100; t++) zone.tick(0.1);
   const idle = guests.reduce((n, g) => n + g.hostSide.sent.reduce((k, s) => k + Buffer.byteLength(s), 0), 0) / guests.length / 10;
-  console.log(`  à l'arrêt : ${(idle / 1024).toFixed(1)} ko/s par invité`);
+  console.log(`  à l’arrêt : ${(idle / 1024).toFixed(1)} ko/s par invité`);
   assert.ok(idle < avg);
   host.closeAll();
 });
@@ -228,7 +228,7 @@ test('reseau-1 : version dérivée du contenu, refus explicite si elle diffère'
   host.closeAll();
 });
 
-test('reseau-1 : l\'invité ne perd jamais un objet que l\'hôte n\'a pas repris', () => {
+test('reseau-1 : l’invité ne perd jamais un objet que l’hôte n’a pas repris', () => {
   const mine = buildCharacter(base('Ysolde'));
   Object.assign(mine, { inventory: { ...mine.inventory, amulette_du_futur: 1, potion_soins: 3 }, futurChamp: { a: 1 } });
   mine.equipment.cou = { id: 'collier_du_futur' };
@@ -283,7 +283,7 @@ test('reseau-2 : liste blanche de champs, cendre plafonnée, piles plausibles, q
   assert.equal(validateImport(port).char.portrait, port.portrait);
 });
 
-test('reseau-2 : un personnage bien avancé passe l\'import sans rien perdre d\'importé', () => {
+test('reseau-2 : un personnage bien avancé passe l’import sans rien perdre d’importé', () => {
   const zone = new Zone('t', buildWorld());
   const p = zone.addPlayer(buildCharacter(base('Aldric')), () => {});
   zone.gainCendre(p, 3000);
@@ -308,7 +308,7 @@ test('reseau-4 : une bascule de pause par seconde, chat limité, ligne répété
   assert.match(f.check({ t: 'chat', text: '/pause' }), /une pause par seconde/);
   let passed = 0;
   for (let i = 0; i < 40; i++) if (!f.check({ t: 'chat', text: `ligne ${i}` })) passed++;
-  assert.ok(passed <= 5, `${passed} lignes passées d'un coup`);
+  assert.ok(passed <= 5, `${passed} lignes passées d’un coup`);
   t += 2000;
   assert.equal(f.check({ t: 'chat', text: 'bonjour' }), null);
   assert.match(f.check({ t: 'chat', text: 'bonjour' }), /déjà envoyé/);
@@ -325,13 +325,13 @@ test('reseau-4 : une bascule de pause par seconde, chat limité, ligne répété
   }
   await flush();
   const seen = b.conn.inbox.filter((m) => m.t === 'chat' || m.t === 'pause').length;
-  assert.ok(seen <= 8, `${seen} messages reçus par l'autre invité`);
+  assert.ok(seen <= 8, `${seen} messages reçus par l’autre invité`);
   assert.ok(a.conn.inbox.some((m) => m.t === 'log' && /Doucement/.test(m.text)));
   assert.equal(zone.pause.paused, true); // une seule bascule est passée
   host.closeAll();
 });
 
-test('reseau-5 : l\'exclu ne revient pas, fermeture aux nouveaux, places en attente limitées', async () => {
+test('reseau-5 : l’exclu ne revient pas, fermeture aux nouveaux, places en attente limitées', async () => {
   let now = 0;
   const { host } = makeHost({ now: () => now });
   const g = await joinGuest(host, 'Corbin', undefined, { peer: 'pair-corbin' });
@@ -350,7 +350,7 @@ test('reseau-5 : l\'exclu ne revient pas, fermeture aux nouveaux, places en atte
 
   host.setClosed(true);
   const late = await joinGuest(host, 'Retardataire');
-  assert.match(late.conn.inbox.find((m) => m.t === 'refused').error, /fermé la partie/);
+  assert.match(late.conn.inbox.find((m) => m.t === 'refused').error, /fermé la veillée/);
   host.setClosed(false);
 
   // Connexions qui ne choisissent jamais de personnage : MAX_PENDING au plus, renvoyées au bout de JOIN_TIMEOUT.
@@ -385,7 +385,7 @@ test('reseau-9 : une fiche trop lourde reçoit une erreur explicite', async () =
   host.closeAll();
 });
 
-test('reseau-5 : un invité qui choisit son personnage sans rien envoyer garde sa place jusqu\'au délai', async () => {
+test('reseau-5 : un invité qui choisit son personnage sans rien envoyer garde sa place jusqu’au délai', async () => {
   let now = 0;
   const { host } = makeHost({ now: () => now });
   const [h, gs] = channel();

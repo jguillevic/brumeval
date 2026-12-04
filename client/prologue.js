@@ -393,10 +393,10 @@ function steps(char) {
     { kind: 'planche', n: 'VI', art: artPoitiers, drolerie: 'lis', alt: 'Des fleurs de lis dans la boue. Un roi couronné, à genoux, devant un prince vêtu de noir.',
       text: 'Cette année, le roi Jean a été pris. Outre-mer aussi, les morts marchent, et l’on ne sait fondre une Mère qu’en Avignon. Les Anglais ne demandent pas seulement de l’or. Ils demandent nos cloches.' },
     { kind: 'planche', n: 'VII', art: artCol, drolerie: 'sceau', alt: 'Une charrette au pied d’un col enneigé. Sept hommes en marche. Au premier plan, une lettre fermée de cire rouge.',
-      text: 'Le régent a envoyé sept hommes au col de Brumeval pour descendre le bronze du Glas avant eux. On ne m’a pas dit ce qu’ils sont devenus. J’écris ceci pour que quelqu’un, plus tard, le sache.',
+      text: 'Le dauphin a envoyé sept hommes au col de Brumeval pour descendre le bronze du Glas avant eux. On ne m’a pas dit ce qu’ils sont devenus. J’écris ceci pour que quelqu’un, plus tard, le sache.',
       coda: 'La plume s’arrête. Une cendre se pose sur l’encre encore humide.' },
     { kind: 'registre', name, e, ms: 8500 },
-    { kind: 'carton', fin: true, lines: ['« Je ne sais pas qui te pleure. Mais quelqu’un te pleure. »'], ms: 6000 },
+    { kind: 'carton', fin: true, lines: ['« Je ne sais pas qui vous pleure. Mais quelqu’un vous pleure. »', 'Mère Aldegonde, prêtresse de la Veille'], ms: 6500 },
     { kind: 'comptine', text: '« Un coup pour dormir, deux coups pour rêver… sept coups à rebours, et maman vient me chercher. »', ms: 7000 },
     { kind: 'noir', sr: 'Silence. Une flamme crépite.', sound: 'flamme', ms: 2800, ash: 0.35 },
   ];
@@ -497,8 +497,8 @@ function renderRegistre(s) {
         <ol class="r-liste" start="5">
           ${row('Guillemette la Fileuse', 'le XXIe jour de septembre', 'Inhumée', 'r-d')}
           ${row('Thibaut Lorrain', 'le IVe jour d’octobre', 'Inhumé', 'r-a')}
-          ${row('L’enfant des Gaudry, sans baptême', 'le XIe jour d’octobre', 'Inhumé', 'r-b')}
-          <li class="r-moi"><span class="r-nom">${esc(s.name)}</span><span class="r-date">le XXVIIIe jour d’octobre</span>
+          ${row('Six hommes du col, sans nom', 'le Ier jour de décembre', 'Inhumés', 'r-b')}
+          <li class="r-moi"><span class="r-nom">${esc(s.name)}</span><span class="r-date">le Ier jour de décembre</span>
             <span class="r-mot"><del>Inhumé${s.e}</del><ins>Rouvert${s.e}</ins></span></li>
         </ol>
         <p class="pro-sr" aria-live="polite"></p>

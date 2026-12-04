@@ -15,7 +15,7 @@ test('une case appartient à la zone de ses coordonnées divisées par la taille
   assert.equal(zoneKey(3, 4), '3,4');
 });
 
-test('la boîte d\'une zone contient le losange de toutes ses cases', () => {
+test('la boîte d’une zone contient le losange de toutes ses cases', () => {
   const z = zoneBox(2, 3);
   for (const [x, y] of [[32, 48], [47.99, 48], [32, 63.99], [47.99, 63.99], [40, 55]]) {
     const p = iso(x, y);
@@ -23,7 +23,7 @@ test('la boîte d\'une zone contient le losange de toutes ses cases', () => {
   }
 });
 
-test('la vue d\'un joueur ne garde que quelques zones, dont la sienne', () => {
+test('la vue d’un joueur ne garde que quelques zones, dont la sienne', () => {
   const pos = { x: 62.5, y: 72.5 };
   const near = zonesNear(viewAround(pos, 1280, 720), opts);
   assert.ok(near.has(zoneOfTile(pos.x, pos.y)));
@@ -34,7 +34,7 @@ test('la vue d\'un joueur ne garde que quelques zones, dont la sienne', () => {
   assert.ok(wide.size < (world.W / ZONE) * (world.H / ZONE), 'pas toute la carte');
 });
 
-test('chaque case visible à l\'écran est dans une zone retenue', () => {
+test('chaque case visible à l’écran est dans une zone retenue', () => {
   const rect = viewAround({ x: 40, y: 90 }, 1000, 600);
   const near = zonesNear(rect, opts);
   for (let y = 0; y < world.H; y++) for (let x = 0; x < world.W; x++) {
@@ -54,7 +54,7 @@ test('« tall » retient les zones situées sous la vue (leurs objets hauts y d�
   }
 });
 
-test('planZones : entrée, maintien entre les deux marges, sortie, les plus proches d\'abord', () => {
+test('planZones : entrée, maintien entre les deux marges, sortie, les plus proches d’abord', () => {
   const cfg = { ...opts, enter: 100, leave: 600, tall: 0 };
   const r1 = viewAround({ x: 60, y: 60 }, 1280, 720);
   const first = planZones(new Set(), r1, cfg);
@@ -86,14 +86,14 @@ test('indexWorld : chaque décor, feu et bâtiment est rangé dans sa zone', () 
   for (const k of zs) assert.ok(idx.get(k).buildings.includes('eglise'));
 });
 
-test('startupKeys : base, planche, puis bâtiments proches (intérieur si l\'on arrive dedans), sans doublon', () => {
+test('startupKeys : base, planche, puis bâtiments proches (intérieur si l’on arrive dedans), sans doublon', () => {
   const keysOf = (b) => ({ ext: `ext_${b.id}`, int: b.closed ? null : `int_${b.id}`, ombre: `ombre_${b.id}` });
   const pos = world.respawn; // dans l'église
   assert.equal(buildingOf(world, pos)?.id, 'eglise');
   const keys = startupKeys({ world, pos, view: { w: 1280, h: 720 }, base: ['sol', 'obj'], sheets: ['pr_guerrier'], keysOf });
   assert.deepEqual(keys.slice(0, 3), ['sol', 'obj', 'pr_guerrier']);
   assert.equal(new Set(keys).size, keys.length);
-  assert.equal(keys[3], 'int_eglise', 'l\'intérieur où l\'on arrive passe en premier');
+  assert.equal(keys[3], 'int_eglise', 'l’intérieur où l’on arrive passe en premier');
   assert.ok(keys.includes('ext_eglise'));
   // Pas d'intérieur pour les bâtiments voisins, et pas toute la carte.
   assert.equal(keys.filter((k) => k.startsWith('int_')).length, 1);

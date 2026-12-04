@@ -17,6 +17,7 @@
 //   { log: 'texte' }                 message dans le journal des événements
 //   { rep: 1, once?: 'id', why? }    réputation du bourg (négatif : elle baisse) ; once : une seule fois par personnage
 //   { shop: 'fennec' }               ouvre la fenêtre de commerce du marchand (shared/commerce.js, SHOPS)
+//   unless: 'drapeau'                (sur n'importe quel effet) l'effet est sauté si le personnage porte ce drapeau
 //
 // Récompense (« reward ») : { cendre, items, reputation } (cendre : XP + or × 10 d'autrefois, shared/cendre.js) ; reputation : points de réputation du bourg.
 //
@@ -31,43 +32,59 @@ import { accorder } from './grammaire.js';
 
 export const QUESTS = {
   // Les deux objectifs du réveil (docs/narration/pitch-introduction.md, « Première scène jouable »).
+  // Un Rendu en trop (drapeau rendu_en_trop, shared/lore.js) commence par sa propre étape : il n'était pas des sept.
   les_six: {
     title: 'Les pas des six',
     giver: 'aldegonde',
+    first: (char) => (char.flags?.rendu_en_trop ? 'suivre_trop' : 'suivre'),
     steps: {
       suivre: {
-        text: "Je me suis relevé{e} du septième linceul, dans l'église de la Veille. Les six autres étaient vides. Sur la cendre de la nef, six séries de pas partaient du chœur vers le portail ; aucune ne revenait. Mère Aldegonde dit que les six sont partis avant matines, vers le sud-ouest. Vers les ruines du Glas.",
+        text: "Je me suis relevé{e} du septième linceul, dans l’église de la Veille. Les six autres étaient vides. Sur la cendre de la nef, six séries de pas partaient du chœur vers le portail ; aucune ne revenait. Mère Aldegonde dit que les six sont partis avant matines, vers le sud-ouest. Vers les ruines du Glas.",
+        done: { near: { x: 44.5, y: 101.5, r: 6 } }, next: 'ruines',
+      },
+      suivre_trop: {
+        text: "Je me suis relevé{e} d’un linceul au bout de la rangée, dans l’église de la Veille. Bertil n’en a cousu que sept ; Aldegonde n’a pas su me dire qui a cousu le mien. « On n’en avait descendu que sept, pourtant. » Sur la cendre de la nef, six séries de pas partaient du chœur vers le portail ; aucune ne revenait. Elles vont vers le sud-ouest. Vers les ruines du Glas.",
         done: { near: { x: 44.5, y: 101.5, r: 6 } }, next: 'ruines',
       },
       ruines: {
-        text: "Les pas des six se perdent dans la cendre, devant les ruines du Glas. Les morts y marchent, et ils n'ont pas l'air de m'attendre. Pas encore. Il faudra revenir plus fort, ou mourir pour apprendre.",
+        text: "Les pas des six se perdent dans la cendre, devant les ruines du Glas. Les morts y marchent, et ils n’ont pas l’air de m’attendre. Pas encore. Un frère en robe y rôde, sans visage, et ne s’éloigne jamais du clocher. Il faudra revenir plus fort, ou mourir pour apprendre.",
+        done: { has: 'carnet_anselme' }, next: 'anselme',
+      },
+      anselme: {
+        text: "Le Frère sans visage est tombé. Sous sa robe, contre ce qui lui restait de poitrine, il gardait un carnet de sonneur. Le lire.",
+        done: { flag: 'lu_carnet' },
       },
     },
+    end: "Le carnet de Frère Anselme raconte une femme montée au clocher, la septième nuit, qui a pris la corde à rebours. Il s’arrête au milieu d’un mot : « Je vais redescendre et ». Sous les dalles de l’abbaye, il y a une crypte. Les pas des six y descendent. Aucun ne remonte.",
   },
   lettre: {
-    title: 'La lettre du régent',
+    title: 'La lettre du dauphin',
     giver: 'aldegonde',
+    first: (char) => (char.flags?.rendu_en_trop ? 'entendre' : 'montrer'),
     steps: {
       montrer: {
-        text: "On a trouvé sur moi une lettre scellée du régent, au cachet brisé, l'encre délavée par la neige. Il y est question de « descendre le bronze du Glas ». Aldegonde ne l'a pas lue. Le forgeron, Garin, connaît le bronze : le lui montrer, à la forge, au matin.",
+        text: "On a trouvé sur moi une lettre scellée du dauphin, au cachet brisé, l’encre délavée par la neige. Il y est question de « descendre le bronze du Glas ». Aldegonde ne l’a pas lue. Le forgeron, Garin, connaît le bronze : le lui montrer, à la forge, au matin.",
+      },
+      entendre: {
+        text: "On n’a pas trouvé de lettre sur moi. Il n’y en avait qu’une, scellée du dauphin, pour les sept du col, et d’autres Rendus l’ont lue avant moi ; on me l’a lue à mon tour. Il y est question de « descendre le bronze du Glas ». Le forgeron, Garin, connaît le bronze : lui en parler, à la forge, au matin.",
       },
     },
-    end: "Garin n'a pas lu la lettre. Il a seulement dit que le bronze du Glas avait de la mémoire.",
+    end: "Garin n’a pas lu la lettre. Il a seulement dit que le bronze du Glas avait de la mémoire.",
     reward: { cendre: 50 },
   },
   tablier: {
-    title: 'Le tablier d\'Aubin',
+    title: 'Le tablier d’Aubin',
     giver: 'garin',
     steps: {
       chercher: {
-        text: 'Aubin, le fils de Garin le forgeron, est parti chercher du bronze aux ruines du Glas il y a deux hivers. Il portait le vieux tablier de son père, trop grand pour lui. Garin ne veut pas qu\'on lui parle s\'il le voit : seulement qu\'on lui rapporte le tablier. Certaines nuits, depuis la forge, il entend une charrette grincer hors les murs, du côté du chemin de l\'ouest. Il ne sort pas voir.',
+        text: 'Aubin, le fils de Garin le forgeron, est parti chercher du bronze aux ruines du Glas il y a deux hivers. Il portait le vieux tablier de son père, trop grand pour lui. Garin ne veut pas qu’on lui parle s’il le voit : seulement qu’on lui rapporte le tablier. Certaines nuits, depuis la forge, il entend une charrette grincer hors les murs, du côté du chemin de l’ouest. Il ne sort pas voir.',
         done: { has: 'tablier_aubin' }, next: 'rendre',
       },
       rendre: {
-        text: 'La nuit, sur le chemin de l\'ouest, un essieu a grincé dans la brume, tout près, puis s\'est tu. Je n\'ai vu personne. Au pied du gibet, posé sur la borne comme on pose un linge propre, il y avait un tablier de cuir trop grand, brûlé à la poche gauche. Les ornières repartaient vers le sud-ouest. Le rapporter à Garin, à la forge (ou à l\'auberge, le soir).',
+        text: 'La nuit, sur le chemin de l’ouest, un essieu a grincé dans la brume, tout près, puis s’est tu. Je n’ai vu personne. Au pied du gibet, posé sur la borne comme on pose un linge propre, il y avait un tablier de cuir trop grand, brûlé à la poche gauche. Les ornières repartaient vers le sud-ouest. Le rapporter à Garin, à la forge (ou à l’auberge, le soir).',
       },
     },
-    end: 'Garin a repris le tablier sans un mot. Il l\'a plié en quatre, lentement, puis il est retourné à son enclume. Sept coups. Il ne m\'a pas demandé qui l\'avait laissé là. Je crois qu\'il le sait.',
+    end: 'Garin a repris le tablier sans un mot. Il l’a plié en quatre, lentement, puis il est retourné à son enclume. Sept coups. Il ne m’a pas demandé qui l’avait laissé là. Je crois qu’il le sait.',
     reward: { cendre: 270, reputation: 2 },
   },
   loups: {
@@ -75,14 +92,14 @@ export const QUESTS = {
     giver: 'hugues',
     steps: {
       chasser: {
-        text: 'Hugues le Veilleur dit que les loups descendent de la forêt, au nord, et rôdent de plus en plus près de l\'enceinte. Deux d\'entre eux chassent seuls à la lisière, au bout de la route de la porte nord, passé le faubourg du Relais : il m\'a demandé de les abattre. Plus haut dans la forêt, ils vont en meute.',
+        text: 'Hugues le Veilleur dit que les loups descendent de la forêt, au nord, et rôdent de plus en plus près de l’enceinte. Deux d’entre eux chassent seuls à la lisière, au bout de la route de la porte nord, passé le faubourg du Relais : il m’a demandé de les abattre. Plus haut dans la forêt, ils vont en meute.',
         done: { kill: 'loup', count: 2 }, next: 'rapport',
       },
       rapport: {
         text: 'Deux loups de moins. Prévenir Hugues, qui fait sa ronde dans le bourg le jour et garde la porte nord la nuit.',
       },
     },
-    end: 'Hugues m\'a compté{e} « deux fois » dans son registre des vivants. Venant de lui, c\'est presque un remerciement.',
+    end: 'Hugues m’a compté{e} « deux fois » dans son registre des vivants. Venant de lui, c’est presque un remerciement.',
     reward: { cendre: 250, reputation: 1 },
   },
   // Quête personnelle, ouverte à la fin du réveil : une piste par historique (BACKGROUNDS de shared/rules.js),
@@ -97,51 +114,51 @@ export const QUESTS = {
     first: (char) => ({ acolyte: 'acolyte_heures', criminel: 'criminel_main', sage: 'sage_lettre', soldat: 'soldat_hugues' })[char.background],
     steps: {
       acolyte_heures: {
-        text: "Je ne sais pas qui me pleure. Aldegonde dit que quelqu'un le fait. Mes mains, elles, se souviennent des heures : tout à l'heure, sans y penser, j'ai compté jusqu'à complies. Un clerc a toujours quelqu'un qui prie pour lui, quelque part. Demander à Mère Aldegonde où l'on prie, ici.",
+        text: "Je ne sais pas qui me pleure. Aldegonde dit que quelqu’un le fait. Mes mains, elles, se souviennent des heures : tout à l’heure, sans y penser, j’ai compté jusqu’à complies. Un clerc a toujours quelqu’un qui prie pour lui, quelque part. Demander à Mère Aldegonde où l’on prie, ici.",
       },
       acolyte_rouleau: {
-        text: "Aldegonde dit qu'un rouleau des morts est passé par Cendrefort avant la neige, porté de couvent en couvent, et qu'il attend sur le lutrin de l'église. Chaque maison y ajoute ses morts et ses prières. Le lire.",
+        text: "Aldegonde dit qu’un rouleau des morts est passé par Cendrefort avant la neige, porté de couvent en couvent, et qu’il attend sur le lutrin de l’église. Chaque maison y ajoute ses morts et ses prières. Le lire.",
         done: { flag: 'lu_rouleau' }, next: 'acolyte_complies',
       },
       acolyte_complies: {
-        text: "Au bas du rouleau, d'une main jeune : on prie pour le frère monté au Glas avec les gens du régent, chaque soir, à complies, et l'on ne cessera pas. Être dans l'église à l'heure de complies, à la tombée de la nuit (entre la vingtième et la vingt-deuxième heure).",
+        text: "Au bas du rouleau, d’une main jeune : on prie pour le frère monté au Glas avec les gens du dauphin, chaque soir, à complies, et l’on ne cessera pas. Être dans l’église à l’heure de complies, à la tombée de la nuit (entre la vingtième et la vingt-deuxième heure).",
       },
       criminel_main: {
-        text: "Je ne sais pas qui me pleure. Aldegonde dit que quelqu'un le fait. Je me suis réveillé{e} le poing serré, comme on tient une chose qu'on a peur de se faire prendre. Il était vide. Bertil, qui nous a couchés, a dû l'ouvrir avant moi. Lui demander, au cimetière.",
+        text: "Je ne sais pas qui me pleure. Aldegonde dit que quelqu’un le fait. Je me suis réveillé{e} le poing serré, comme on tient une chose qu’on a peur de se faire prendre. Il était vide. Bertil, qui nous a couchés, a dû l’ouvrir avant moi. Lui demander, au cimetière.",
       },
       criminel_denier: {
-        text: "Bertil m'a rendu ce qu'il avait trouvé dans ma main : la moitié d'un denier, coupée au ciseau. Il l'a gardée « parce qu'on n'enterre pas les gens avec la moitié de quelque chose ». La regarder de près.",
+        text: "Bertil m’a rendu ce qu’il avait trouvé dans ma main : la moitié d’un denier, coupée au ciseau. Il l’a gardée « parce qu’on n’enterre pas les gens avec la moitié de quelque chose ». La regarder de près.",
         done: { flag: 'lu_denier' }, next: 'criminel_ysabeau',
       },
       criminel_ysabeau: {
-        text: "Au revers de la moitié de denier, quelqu'un a gratté trois lettres, la fin d'un mot : « …ENS ». Ysabeau a vu passer au Dernier Glas tous les larrons de la route du col. Lui montrer la pièce.",
+        text: "Au revers de la moitié de denier, quelqu’un a gratté trois lettres, la fin d’un mot : « …ENS ». Ysabeau a vu passer au Dernier Glas tous les larrons de la route du col. Lui montrer la pièce.",
       },
       sage_lettre: {
-        text: "Je ne sais pas qui me pleure. Aldegonde dit que quelqu'un le fait. Je me souviens d'avoir écrit, beaucoup, et d'avoir attendu des réponses. Les lettres passent le col avec les colporteurs. Fennec, à l'échoppe, est le dernier à l'avoir passé.",
+        text: "Je ne sais pas qui me pleure. Aldegonde dit que quelqu’un le fait. Je me souviens d’avoir écrit, beaucoup, et d’avoir attendu des réponses. Les lettres passent le col avec les colporteurs. Fennec, à l’échoppe, est le dernier à l’avoir passé.",
       },
       sage_miroir: {
-        text: "Fennec portait une lettre qui court après l'un des sept du régent depuis l'automne, adressée « au maître qui lit à l'envers ». Il me l'a donnée sans demander mon nom. La lire.",
+        text: "Fennec portait une lettre qui court après l’un des sept du dauphin depuis l’automne, adressée « au maître qui lit à l’envers ». Il me l’a donnée sans demander mon nom. La lire.",
         done: { flag: 'lu_miroir' }, next: 'sage_col',
       },
       sage_col: {
-        text: "La lettre est écrite en miroir, comme je l'avais, paraît-il, appris à quelqu'un. Elle finit sur une chandelle laissée à une fenêtre, « tournée vers le col ». Monter à la porte nord, la nuit, et regarder vers le col.",
+        text: "La lettre est écrite en miroir, comme je l’avais, paraît-il, appris à quelqu’un. Elle finit sur une chandelle laissée à une fenêtre, « tournée vers le col ». Monter à la porte nord, la nuit, et regarder vers le col.",
       },
       soldat_hugues: {
-        text: "Je ne sais pas qui me pleure. Aldegonde dit que quelqu'un le fait. Je me souviens du poids d'un gambison, et de l'odeur du cuir mouillé. Hugues le Veilleur compte les vivants ; il sait peut-être ce qu'on a fait de nos affaires.",
+        text: "Je ne sais pas qui me pleure. Aldegonde dit que quelqu’un le fait. Je me souviens du poids d’un gambison, et de l’odeur du cuir mouillé. Hugues le Veilleur compte les vivants ; il sait peut-être ce qu’on a fait de nos affaires.",
       },
       soldat_appentis: {
-        text: "Hugues dit qu'on n'enterre pas le fer, ni le cuir : ce qui restait des sept est sous l'appentis de Bertil, contre le mur du cimetière. Y aller.",
+        text: "Hugues dit qu’on n’enterre pas le fer, ni le cuir : ce qui restait des sept est sous l’appentis de Bertil, contre le mur du cimetière. Y aller.",
         done: { has: 'meche_cousue' }, next: 'soldat_garin',
       },
       soldat_garin: {
-        text: "Dans la doublure de mon gambison, cousue à petits points serrés, il y avait une mèche de cheveux nouée d'un fil rouge. Ce n'est pas ma couleur. Garin, à la forge, a vu partir des hommes à la guerre. Lui montrer la mèche.",
+        text: "Dans la doublure de mon gambison, cousue à petits points serrés, il y avait une mèche de cheveux nouée d’un fil rouge. Ce n’est pas ma couleur. Garin, à la forge, a vu partir des hommes à la guerre. Lui montrer la mèche.",
       },
     },
     endBy: {
-      acolyte: "À complies, la flamme de la Veille s'est couchée vers le nord, vers le col, comme sous un souffle que personne n'avait poussé. Puis elle s'est redressée. Quelque part, quelqu'un venait de finir de dire mon nom. Il recommencera demain. Aldegonde ne s'est pas retournée. Ses lèvres bougeaient.",
-      criminel: "Ysabeau dit qu'en prison on coupe un denier la veille du gibet : une moitié pour celui qui part, une pour celui qui attend. « …ENS » : reviens, peut-être. Je n'ai pas été pendu{e}. Le régent paie ses sales besognes en lettres de rémission. L'autre moitié, quelqu'un la tient encore. On ne revient pas pour une moitié de denier, dit Ysabeau. Je crois que si.",
-      sage: "De la porte nord, sur le col, là où il n'y a ni maison ni chemin, une lueur tient dans la nuit. Une seule. Hugues l'a vue aussi ; il ne l'a pas inscrite dans son registre. Une chandelle à une fenêtre, à dix lieues, on ne la voit pas. Je la vois.",
-      soldat: "Garin a tenu la mèche longtemps. « Chez nous, on coud ça dans la doublure de ceux qui partent. Celle qui l'a cousue ne l'a pas décousue. Tant qu'on ne découd pas, on attend. » Il me l'a rendue. Il ne m'a pas demandé à qui elle était. Je ne le sais pas. Elle, si.",
+      acolyte: "À complies, la flamme de la Veille s’est couchée vers le nord, vers le col, comme sous un souffle que personne n’avait poussé. Puis elle s’est redressée. Quelque part, quelqu’un venait de finir de dire mon nom. Il recommencera demain. Aldegonde ne s’est pas retournée. Ses lèvres bougeaient.",
+      criminel: "Ysabeau dit qu’en prison on coupe un denier la veille du gibet : une moitié pour celui qui part, une pour celui qui attend. « …ENS » : reviens, peut-être. Je n’ai pas été pendu{e}. Le dauphin paie ses sales besognes en lettres de rémission. L’autre moitié, quelqu’un la tient encore. On ne revient pas pour une moitié de denier, dit Ysabeau. Je crois que si.",
+      sage: "De la porte nord, sur le col, là où il n’y a ni maison ni chemin, une lueur tient dans la nuit. Une seule. Hugues l’a vue aussi ; il ne l’a pas inscrite dans son registre. Une chandelle à une fenêtre, à dix lieues, on ne la voit pas. Je la vois.",
+      soldat: "Garin a tenu la mèche longtemps. « Chez nous, on coud ça dans la doublure de ceux qui partent. Celle qui l’a cousue ne l’a pas décousue. Tant qu’on ne découd pas, on attend. » Il me l’a rendue. Il ne m’a pas demandé à qui elle était. Je ne le sais pas. Elle, si.",
     },
     reward: { cendre: 100 },
   },
@@ -154,19 +171,22 @@ export const QUESTS = {
 const GIBET = { x: 26.5, y: 64.5, r: 3.5 }; // au bord du chemin de l'ouest, hors les murs
 export const TRIGGERS = [
   { id: 'ruines_tablier', when: { near: { x: 44.5, y: 101.5, r: 5 } }, cond: (c) => c.questAt('tablier', 'chercher'),
-    does: [{ log: 'Devant les ruines, des ornières de charrette creusent la cendre. Elles viennent du chemin de l\'ouest et s\'arrêtent net au pied des murs, comme si la charrette était entrée dans la pierre.' }] },
+    does: [{ log: 'Devant les ruines, des ornières de charrette creusent la cendre. Elles viennent du chemin de l’ouest et s’arrêtent net au pied des murs, comme si la charrette était entrée dans la pierre.' }] },
   { id: 'gibet_jour', when: { near: GIBET }, cond: (c) => c.questAt('tablier', 'chercher') && !c.night,
-    does: [{ log: 'Au pied du gibet, des ornières fraîches dans la cendre, et rien d\'autre. La charrette ne passe pas le jour.' }] },
+    does: [{ log: 'Au pied du gibet, des ornières fraîches dans la cendre, et rien d’autre. La charrette ne passe pas le jour.' }] },
   { id: 'gibet_tablier', when: { near: GIBET }, cond: (c) => c.questAt('tablier', 'chercher') && c.night,
-    does: [{ log: 'Un essieu grince dans la brume, tout près, puis se tait. Personne. Au pied du gibet, sur la borne, quelqu\'un a posé un tablier de cuir, plié comme un linge propre.' }, { give: 'tablier_aubin' }] },
+    does: [{ log: 'Un essieu grince dans la brume, tout près, puis se tait. Personne. Au pied du gibet, sur la borne, quelqu’un a posé un tablier de cuir, plié comme un linge propre.' }, { give: 'tablier_aubin' }] },
   // « Qui me pleure ? » (QUESTS.qui_me_pleure) : les lieux des pistes.
   { id: 'pleure_complies', when: { near: { x: 49.5, y: 45.5, r: 4 } }, // dans l'église, à complies
     cond: (c) => c.questAt('qui_me_pleure', 'acolyte_complies') && c.hour >= 20 && c.hour < 22,
-    does: [{ log: "Complies. La flamme de la Veille se couche vers le nord, vers le col, comme sous un souffle. Personne n'a ouvert le portail. Elle se redresse. Vous avez entendu votre nom, ou vous l'avez cru." }, { finish: 'qui_me_pleure' }] },
+    does: [{ log: "Complies. La flamme de la Veille se couche vers le nord, vers le col, comme sous un souffle. Personne n’a ouvert le portail. Elle se redresse. Vous avez entendu votre nom, ou vous l’avez cru." }, { finish: 'qui_me_pleure' }] },
   { id: 'pleure_appentis', when: { near: { x: 58.5, y: 47.5, r: 3.5 } }, cond: (c) => c.questAt('qui_me_pleure', 'soldat_appentis'),
-    does: [{ log: "Sous l'appentis de Bertil, sept gambisons pliés, raidis par le gel. Le vôtre a gardé la forme de vos épaules. Dans la doublure, une bosse : quelqu'un y a cousu quelque chose, à petits points serrés." }, { give: 'meche_cousue' }] },
+    does: [{ log: "Sous l’appentis de Bertil, sept gambisons pliés, raidis par le gel. Le vôtre a gardé la forme de vos épaules. Dans la doublure, une bosse : quelqu’un y a cousu quelque chose, à petits points serrés." }, { give: 'meche_cousue' }] },
+  // Mélis ne laisse pas de traces (bible, section 6) : la nuit, seulement une petite main sans cendre sur la margelle.
+  { id: 'margelle', when: { near: { x: 46.6, y: 61.6, r: 2.5 } }, cond: (c) => c.night,
+    does: [{ log: 'Sur la margelle du puits, la cendre a pris partout, sauf à un endroit : la forme d’une petite main, posée à plat, les doigts écartés. Autour du puits, aucune trace de pas.' }] },
   { id: 'pleure_col', when: { near: { x: 64.5, y: 39.6, r: 3 } }, cond: (c) => c.questAt('qui_me_pleure', 'sage_col') && c.night,
-    does: [{ log: "Au-delà de la forêt, sur le col, une lueur. Une seule, immobile, là où il n'y a ni maison ni chemin. Hugues la regarde aussi, sans rien dire, et ne l'écrit pas." }, { finish: 'qui_me_pleure' }] },
+    does: [{ log: "Au-delà de la forêt, sur le col, une lueur. Une seule, immobile, là où il n’y a ni maison ni chemin. Hugues la regarde aussi, sans rien dire, et ne l’écrit pas." }, { finish: 'qui_me_pleure' }] },
 ];
 
 // Premier identifiant d'étape d'une quête (« first » : choisi d'après le personnage, comme l'historique).

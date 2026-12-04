@@ -54,8 +54,8 @@ test('pause : la reprise ne fait pas de saut', () => {
   zone.handle(p, { t: 'pause' });
   assert.equal(zone.pause.paused, false);
   zone.tick(0.1);
-  assert.ok(Math.abs(zone.time - t0 - 0.1) < 1e-9, 'le temps simulé n\'avance que d\'un tick');
-  assert.ok(Math.abs(zone.clock - c0 - 6) < 1e-6, 'l\'horloge du jour n\'avance que d\'une minute de jeu par seconde');
+  assert.ok(Math.abs(zone.time - t0 - 0.1) < 1e-9, 'le temps simulé n’avance que d’un tick');
+  assert.ok(Math.abs(zone.clock - c0 - 6) < 1e-6, 'l’horloge du jour n’avance que d’une minute de jeu par seconde');
   assert.ok(Math.abs(p.cooldown - 0.9) < 1e-9, 'le temps de recharge reprend où il en était');
 });
 
@@ -78,10 +78,10 @@ test('pause : aucune attaque ne se résout, les ordres sont exécutés à la rep
   zone.handle(p, { t: 'pause', on: false });
   assert.ok(p.char.hp > 500, 'le Second souffle part à la reprise');
   for (let i = 0; i < 3; i++) zone.tick(0.1);
-  assert.ok(msgs.some((m) => m.t === 'fx' && m.src === p.id && m.dst === sk.id), 'l\'attaque part à la reprise');
+  assert.ok(msgs.some((m) => m.t === 'fx' && m.src === p.id && m.dst === sk.id), 'l’attaque part à la reprise');
 });
 
-test('pause en ligne : n\'importe quel joueur fige toute la partie, le chat dit qui', () => {
+test('pause en ligne : n’importe quel joueur fige toute la partie, le chat dit qui', () => {
   const zone = makeZone();
   const chat = [];
   const a = join(zone, 'Aldric', chat);
@@ -97,7 +97,7 @@ test('pause en ligne : n\'importe quel joueur fige toute la partie, le chat dit 
   assert.ok(chat.some((m) => m.t === 'chat' && /Aldric relance la partie/.test(m.text)));
 });
 
-test('pause en ligne : droits réservés à l\'hôte (variable ou commande de MJ)', () => {
+test('pause en ligne : droits réservés à l’hôte (variable ou commande de MJ)', () => {
   const zone = makeZone({ pauseRights: 'hote', isGM: (p) => p.char.name === 'Ysolde' });
   const bramMsgs = [];
   const a = join(zone, 'Aldric');
@@ -107,7 +107,7 @@ test('pause en ligne : droits réservés à l\'hôte (variable ou commande de MJ
   assert.equal(zone.pause.paused, false, 'un invité ne peut pas figer la partie');
   assert.ok(bramMsgs.some((m) => m.t === 'log' && m.kind === 'warn' && /hôte/.test(m.text)));
   zone.handle(a, { t: 'pause' });
-  assert.ok(zone.pause.paused, 'le premier connecté est l\'hôte');
+  assert.ok(zone.pause.paused, 'le premier connecté est l’hôte');
   zone.handle(mj, { t: 'pause' });
   assert.equal(zone.pause.paused, false, 'un MJ peut relancer');
   zone.handle(mj, { t: 'chat', text: '/pause-droits tous' });
@@ -187,7 +187,7 @@ test('pauses automatiques : toutes désactivées par défaut (pause manuelle seu
   }
 });
 
-test('pause à l\'ouverture du sac : solo seulement, reprise seulement si c\'est elle qui a figé la partie', () => {
+test('pause à l’ouverture du sac : solo seulement, reprise seulement si c’est elle qui a figé la partie', () => {
   const zone = makeZone({ solo: true });
   const p = join(zone);
   zone.handle(p, { t: 'bagopen', open: true });

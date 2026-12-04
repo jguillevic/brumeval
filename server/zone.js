@@ -85,6 +85,9 @@ export class Zone {
       if (m && Number.isFinite(r.at)) { m.dead = true; m.hp = 0; m.respawnAt = r.at; }
     }
     this.shops = opts.world?.shops && typeof opts.world.shops === 'object' ? opts.world.shops : {}; // stocks des marchands
+    // Rendus réveillés dans cette partie : les sept premiers sont les sept du dauphin, les suivants sont « en trop »
+    // (docs/narration/bible.md, section 4 ; voir startPrologue).
+    this.rendus = Number.isInteger(opts.world?.rendus) && opts.world.rendus >= 0 ? opts.world.rendus : 0;
     this.npcs = new NpcSystem(this);
     this.quests = new QuestSystem(this);
   }
@@ -96,6 +99,7 @@ export class Zone {
     for (const s of this.world.spawns) for (let i = 0; i < s.count; i++) this.spawnMonster(s);
     this.loot.clear();
     this.shops = {};
+    this.rendus = 0;
     this.clock = this.startClock;
     this.weather = new Weather(this.rng);
     this.saveAll();
@@ -261,7 +265,7 @@ export class Zone {
       case 'target': {
         const m = this.monsters.get(msg.id);
         if (!m || m.dead) return;
-        if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Les armes restent au fourreau dans l\'enceinte de Cendrefort.', 'warn');
+        if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Les armes restent au fourreau dans l’enceinte de Cendrefort.', 'warn');
         p.target = m.id; p.pendingPickup = null; p.pendingDoor = null; p.path = []; p.dir = null; p.repathIn = 0; p.chaseFails = 0;
         p.stance = null; // un clic sur un ennemi reprend l'attaque de la classe (fin du tir à l'arc)
         break;
@@ -332,7 +336,7 @@ export class Zone {
         p.path = findPath(this.pworld, p.x, p.y, side.x + 0.5, side.y + 0.5) ?? [];
         if (!p.path.length && dist(p, { x: side.x + 0.5, y: side.y + 0.5 }) > 1.2) {
           p.pendingDoor = null;
-          this.log(p, "Impossible d'atteindre cette porte.", 'warn');
+          this.log(p, "Impossible d’atteindre cette porte.", 'warn');
         }
         break;
       }
@@ -408,12 +412,18 @@ export class Zone {
     if (!c.prologue || c.flags?.reveil_fini) return false;
     p.x = this.world.respawn.x; p.y = this.world.respawn.y;
     if (c.flags?.reveil_leve) { // parti au milieu de la scène : on la reprend où on l'avait laissée, debout
-      this.log(p, "Vous êtes de nouveau devant le chœur. Mère Aldegonde n'a pas bougé.", 'story');
+      this.log(p, "Vous êtes de nouveau devant le chœur. Mère Aldegonde n’a pas bougé.", 'story');
       this.after(1.2, () => { if (this.players.has(p.id) && !c.flags.reveil_fini) this.npcs.engage(p, 'aldegonde', 'reveil'); });
       return true;
     }
+    c.flags ??= {};
+    if (!c.flags.rendu_compte) { // compté une fois, même s'il se déconnecte avant de se relever
+      c.flags.rendu_compte = true;
+      this.rendus += 1;
+      if (this.rendus > 7) c.flags.rendu_en_trop = true;
+    }
     p.lying = true;
-    this.log(p, "Vous rouvrez les yeux sur les dalles froides de l'église de Cendrefort.", 'system');
+    this.log(p, "Vous rouvrez les yeux sur les dalles froides de l’église de Cendrefort.", 'system');
     this.log(p, 'Il y a de la cendre sur vous, mais pas autour de vous. (Cliquez pour vous relever.)', 'story');
     return true;
   }
@@ -962,7 +972,7 @@ export class Zone {
     if (m.lure && dmg > 0) { m.lure = null; if (p) this.log(p, `${m.def.name} lâche le pain et se retourne.`, 'warn'); }
     if (m.hp <= 0 && m.def.undeadFortitude && !m.fortitudeUsed && dmgType !== 'radiant' && !crit) {
       const save = d20(this.rng) + 3;
-      if (save >= 5 + dmg) { m.hp = 1; m.fortitudeUsed = true; if (p) this.log(p, `${m.def.name} se relève dans un craquement d'os…`, 'warn'); }
+      if (save >= 5 + dmg) { m.hp = 1; m.fortitudeUsed = true; if (p) this.log(p, `${m.def.name} se relève dans un craquement d’os…`, 'warn'); }
     }
     const extra = m.def.vulnerable?.includes(dmgType) && dmg > 0 ? (dmgType === 'feu' ? ' (le feu le dévore !)' : ' (vulnérable !)') : '';
     this.fx(src, m, crit ? 'crit' : 'hit', dmg, `${label}${crit ? ' : coup critique' : ''}${extra}`, visual);
@@ -980,7 +990,7 @@ export class Zone {
     m.respawnAt = this.clock + RESPAWN_DELAY;
     // Sans auteur (un saignement dont l'auteur est parti), on prend le joueur le plus proche.
     killer ??= [...this.players.values()].filter((p) => !p.dead).sort((a, b) => dist(a, m) - dist(b, m))[0] ?? m;
-    if (killer.kind === 'player') this.log(killer, `${m.def.name} s'effondre.`, 'good');
+    if (killer.kind === 'player') this.log(killer, `${m.def.name} s’effondre.`, 'good');
     if (killer.kind === 'player') this.autoPause(killer, 'kill', m.def.name);
     // Cendre partagée à parts égales entre ceux qui l'ont combattu et sont encore debout (shared/cendre.js).
     const near = [...(m.foes ?? [])].map((id) => this.players.get(id)).filter((p) => p && !p.dead);
@@ -1077,7 +1087,7 @@ export class Zone {
       p.x = this.world.respawn.x; p.y = this.world.respawn.y;
       c.hp = Math.max(1, Math.floor(p.stats.hpMax * DEATH.respawnHpRatio));
       p.prone = 0; p.paralyzed = 0;
-      this.log(p, 'Vous rouvrez les yeux sur les dalles froides de l\'église de Cendrefort.', 'system');
+      this.log(p, 'Vous rouvrez les yeux sur les dalles froides de l’église de Cendrefort.', 'system');
       // Revenir coûte : on remonte par la flamme, et l'on en garde le goût (shared/communion.js).
       this.log(p, 'Vous avez de la cendre grise plein la bouche. Quelqu’un, quelque part, vous pleure encore.', 'story');
       this.addCommunion(p, COMMUNION.mort);
@@ -1170,7 +1180,7 @@ export class Zone {
       if (!ab.weapon) return this.log(p, 'Équipez d’abord une arme à distance de ce genre (emplacement « arme à distance »).', 'warn');
       const m = this.monsters.get(targetId ?? p.target);
       if (!m || m.dead || areaOf(m) !== areaOf(p)) return this.log(p, 'Aucune cible : touchez d’abord un ennemi.', 'warn');
-      if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Les armes restent au fourreau dans l\'enceinte de Cendrefort.', 'warn');
+      if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Les armes restent au fourreau dans l’enceinte de Cendrefort.', 'warn');
       const w = weaponStats(p.char, ab.weapon).weapon;
       if (dist(p, m) > (w.long ?? w.range)) return this.log(p, 'Cible hors de portée.', 'warn');
       p.target = m.id; p.stance = id; p.path = []; p.pendingPickup = null; p.pendingDoor = null;
@@ -1185,7 +1195,7 @@ export class Zone {
         const n = ab.slotCost ?? 1;
         if (r.slots >= n) { r.slots -= n; return true; }
         if (n > 1 && r.slots > 0) { this.log(p, `${ab.name} demande ${n} emplacements de sort.`, 'warn'); return false; }
-        this.log(p, 'Plus d\'emplacement de sort. Dormez sous la flamme de la Veille.', 'warn'); return false;
+        this.log(p, 'Plus d’emplacement de sort. Dormez sous la flamme de la Veille.', 'warn'); return false;
       }
       if (ab.cost === 'fioles') {
         if (r.fioles > 0) { r.fioles--; return true; }
@@ -1193,7 +1203,7 @@ export class Zone {
       }
       if (ab.cost) {
         if (r[ab.cost] > 0) { r[ab.cost]--; return true; }
-        this.log(p, `${ab.name} n'est pas disponible (repos nécessaire).`, 'warn'); return false;
+        this.log(p, `${ab.name} n’est pas disponible (repos nécessaire).`, 'warn'); return false;
       }
       return true;
     };
@@ -1206,7 +1216,7 @@ export class Zone {
     }
     // Fiole de cendre : une gorgée soigne et coûte un peu de Communion (shared/communion.js).
     if (ab.kind === 'fiole') {
-      if (p.char.hp >= p.stats.hpMax) return this.log(p, 'Vous n’êtes pas blessé : la fiole reste bouchée.', 'warn');
+      if (p.char.hp >= p.stats.hpMax) return this.log(p, 'Vous n’êtes pas blessé{e} : la fiole reste bouchée.', 'warn');
       if (!payCost()) return;
       this.heal(p, p, roll(ab.dice[0], ab.dice[1], this.rng) + ab.bonus, `${ab.name} (encore ${r.fioles})`);
       return this.addCommunion(p, COMMUNION.gorgee);
@@ -1272,7 +1282,7 @@ export class Zone {
   // de sauvegarde contre le DD du lanceur, moitié des dégâts s'il le réussit (SRD 5.2.1).
   castArea(p, ab, point, payCost) {
     if (!point) return this.log(p, 'Choisissez où lancer le sort.', 'warn');
-    if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Pas de sort de guerre dans l\'enceinte de Cendrefort.', 'warn');
+    if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Pas de sort de guerre dans l’enceinte de Cendrefort.', 'warn');
     if (p.cooldown > 0) return;
     if (ab.shape === 'cone') {
       // Le cône part du lanceur : seul compte la direction du point visé.
@@ -1356,7 +1366,7 @@ export class Zone {
     p.etats = {};
     p.char.hp = p.stats.hpMax;
     p.char.resources = maxResources(p.char);
-    this.log(p, `Repos à la Veille : PV, sorts et capacités restaurés, fioles remplies (${p.char.resources.fioles}). Les prêtres veillent sur votre sommeil.`, 'good');
+    this.log(p, `Repos à la Veille : PV, sorts et capacités restaurés, fioles remplies (${p.char.resources.fioles}). Mère Aldegonde veille sur votre sommeil.`, 'good');
     this.wakeTheDead(p);
     // La foi corrompt : sous la flamme, on dort dans sa cendre (shared/communion.js).
     this.log(p, 'Au réveil, vous avez sur la langue le goût de la flamme. Vous avez prié en dormant, sans savoir qui.', 'story');
@@ -1395,7 +1405,7 @@ export class Zone {
     const sansAccents = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const aide = () => {
       this.log(p, 'Déplacement : clic, ou ZQSD (WASD en QWERTY) et les flèches ; deux touches pour les diagonales.', 'system');
-      this.log(p, 'Pause tactique : barre d\'Espace ou bouton « Pause » (ou /pause). Les ordres donnés pendant la pause (déplacement, cible, capacité) sont exécutés à la reprise. Pauses automatiques (désactivées par défaut) : menu, bouton « Pauses ».', 'system');
+      this.log(p, 'Pause tactique : barre d’Espace ou bouton « Pause » (ou /pause). Les ordres donnés pendant la pause (déplacement, cible, capacité) sont exécutés à la reprise. Pauses automatiques (désactivées par défaut) : menu, bouton « Pauses ».', 'system');
       if (!this.solo) this.log(p, `En ligne, la pause fige toute la partie. Droits actuels : ${this.pause.rights === 'hote' ? 'hôte et MJ seulement' : 'tous les joueurs'}.`, 'system');
       this.log(p, 'Commandes : /date, /pause. MJ : /meteo <clair|couvert|brume|pluie|orage|cendres> [0-100], /saison <printemps|ete|automne|hiver>, /heure <0-23>, /pause-droits <hote|tous>.', 'system');
     };
@@ -1426,7 +1436,7 @@ export class Zone {
       const r = sansAccents(args[0] ?? '');
       if (!PAUSE_RIGHTS.includes(r)) return this.log(p, `Droits de pause : ${this.pause.rights}. Usage : /pause-droits <hote|tous>.`, 'system');
       this.pause.rights = r;
-      return this.broadcastChat(null, r === 'hote' ? 'Le MJ réserve la pause à l\'hôte et aux MJ.' : 'Le MJ ouvre la pause à tous les joueurs.');
+      return this.broadcastChat(null, r === 'hote' ? 'Le MJ réserve la pause à l’hôte et aux MJ.' : 'Le MJ ouvre la pause à tous les joueurs.');
     }
     if (c === 'heure') {
       const h = Number(args[0]);
@@ -1499,9 +1509,9 @@ export class Zone {
   // Ouvre la fenêtre de transfert (dépouille d'un côté, sac de l'autre) une fois arrivé à côté.
   openLoot(p, l) {
     if (l.owner && l.owner !== p.char.name && this.time < l.ownerUntil) {
-      return this.log(p, `Seul ${l.owner} peut fouiller sa dépouille pour l'instant.`, 'warn');
+      return this.log(p, `Seul ${l.owner} peut fouiller sa dépouille pour l’instant.`, 'warn');
     }
-    if (this.lootEmpty(l)) return this.log(p, 'Il n\'y a plus rien à prendre.', 'system');
+    if (this.lootEmpty(l)) return this.log(p, 'Il n’y a plus rien à prendre.', 'system');
     p.openLoot = l.id;
     this.sendContainer(p, l);
   }
@@ -1638,7 +1648,7 @@ export class Zone {
     const shop = SHOPS[key];
     if (!shop) return 'Marchand inconnu.';
     const n = this.npcs.npcs.get(shop.npc);
-    if (!n || n.hidden) return `${NPC_NAME(n)} n'est pas là.`;
+    if (!n || n.hidden) return `${NPC_NAME(n)} n’est pas là.`;
     if (this.npcs.placeFor(n.def, this.hour()) !== this.world.places[shop.place] || (shop.day && this.isNight())) {
       return `${n.def.name} ne commerce pas à cette heure-ci.`;
     }
@@ -1754,7 +1764,7 @@ export class Zone {
   setPause(p, on, reason = null, detail = null) {
     if (on === this.pause.paused) return false;
     if (!this.canControlPause(p)) {
-      this.log(p, 'Seuls l\'hôte et les MJ peuvent mettre la partie en pause ou la relancer.', 'warn');
+      this.log(p, 'Seuls l’hôte et les MJ peuvent mettre la partie en pause ou la relancer.', 'warn');
       return false;
     }
     const name = p.char.name;
@@ -1882,7 +1892,7 @@ export class Zone {
   saveAll() {
     for (const p of this.players.values()) this.persist(p);
     const respawns = [...this.monsters.values()].filter((m) => m.dead).map((m) => ({ s: this.world.spawns.indexOf(m.spawn), at: m.respawnAt }));
-    this.onSaveWorld({ clock: this.clock, weather: this.weather.save(), respawns, shops: this.shops });
+    this.onSaveWorld({ clock: this.clock, weather: this.weather.save(), respawns, shops: this.shops, rendus: this.rendus });
   }
 }
 

@@ -16,7 +16,7 @@ let nextGuest = 1;
 
 export class OnlineHost {
   // zone : la Zone de la page ; hostName() : nom du personnage de l'hôte ; onChange(roster) : liste mise à jour.
-  constructor({ zone, hostName = () => 'Hôte', maxPlayers = MAX_PLAYERS, onChange = () => {}, now = () => Date.now() }) {
+  constructor({ zone, hostName = () => 'Sonneur', maxPlayers = MAX_PLAYERS, onChange = () => {}, now = () => Date.now() }) {
     this.zone = zone;
     this.hostName = hostName;
     this.maxPlayers = maxPlayers;
@@ -36,8 +36,8 @@ export class OnlineHost {
   pending() { let n = 0; for (const g of this.guests.values()) if (!g.player) n++; return n; }
 
   refusalFor(conn) {
-    if (conn.peer && this.banned.has(`peer:${conn.peer}`)) return 'L\'hôte vous a exclu de cette partie.';
-    if (this.closed) return 'L\'hôte a fermé la partie aux nouveaux joueurs.';
+    if (conn.peer && this.banned.has(`peer:${conn.peer}`)) return 'Le Sonneur vous a exclu de cette veillée.';
+    if (this.closed) return 'Le Sonneur a fermé la veillée aux nouveaux venus.';
     return joinRefusal(this.count(), this.maxPlayers)
       ?? (this.pending() >= MAX_PENDING ? 'Trop de joueurs choisissent leur personnage en ce moment : réessayez dans une minute.' : null);
   }
@@ -95,9 +95,9 @@ export class OnlineHost {
     const fail = (error) => this.raw(g, { t: 'error', error });
     if (msg.v !== PROTOCOL) return fail(VERSION_MISMATCH);
     const v = validateImport(msg.char);
-    if (!v.ok) return fail(`L'hôte refuse ce personnage : ${v.errors.join(' ')}`);
+    if (!v.ok) return fail(`Le Sonneur refuse ce personnage : ${v.errors.join(' ')}`);
     const name = v.char.name.toLowerCase();
-    if (this.banned.has(`nom:${name}`)) return this.kick(g.id, 'L\'hôte a exclu ce personnage de la partie.', { ban: false });
+    if (this.banned.has(`nom:${name}`)) return this.kick(g.id, 'Le Sonneur a exclu ce personnage de la veillée.', { ban: false });
     for (const p of this.zone.players.values()) {
       if (p.char.name.toLowerCase() === name) return fail('Un personnage de ce nom est déjà dans la partie.');
     }
@@ -129,7 +129,7 @@ export class OnlineHost {
 
   // Exclusion : la connexion est fermée et, par défaut, le nom du personnage et le pair restent refusés
   // jusqu'à la fin de l'hébergement (un délai dépassé, lui, n'exclut pas).
-  kick(id, reason = 'L\'hôte vous a exclu de la partie.', { ban = true } = {}) {
+  kick(id, reason = 'Le Sonneur vous a exclu de la veillée.', { ban = true } = {}) {
     const g = this.guests.get(id);
     if (!g) return false;
     if (ban) {
@@ -151,7 +151,7 @@ export class OnlineHost {
   closeAll() {
     for (const g of [...this.guests.values()]) {
       if (g.player) { this.zone.persist(g.player); }
-      this.raw(g, { t: 'bye', error: 'L\'hôte a quitté la partie.' });
+      this.raw(g, { t: 'bye', error: 'Le Sonneur a quitté la veillée.' });
       try { g.conn.close(); } catch { /* ignoré */ }
     }
     clearInterval(this.timer);

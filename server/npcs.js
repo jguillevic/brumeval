@@ -183,7 +183,7 @@ export class NpcSystem {
     let text, after, node = null;
     if (!topicId) {
       const g = n.def.greet.find((x) => !x.cond || x.cond(ctx));
-      text = forgotten ? `(${n.def.name} vous dévisage longuement.) On se connaît ? … Non. Je m'en souviendrais.` : this.fill(g.text, ctx);
+      text = forgotten ? `(${n.def.name} vous dévisage longuement.) On se connaît ? … Non. Je m’en souviendrais.` : this.fill(g.text, ctx);
       c.met[n.key] = true;
     } else {
       // Une réponse n'est valable que sous le nœud que ce joueur a ouvert en dernier avec ce PNJ.

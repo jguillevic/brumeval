@@ -1640,7 +1640,7 @@ export function startGame(parent, callbacks) {
     });
     canvas.addEventListener('webglcontextrestored', () => {
       const note = document.createElement('div');
-      note.textContent = 'L\'affichage a été interrompu. Rechargement…';
+      note.textContent = 'L’affichage a été interrompu. Rechargement…';
       note.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0b0d10;color:#e8d9a8;font:18px serif;z-index:99999';
       document.body.append(note);
       setTimeout(() => location.reload(), 600);

@@ -144,6 +144,7 @@ export class QuestSystem {
     const c = p.char;
     c.flags ??= {};
     for (const e of [].concat(does)) {
+      if (e.unless && c.flags[e.unless]) continue; // effet sauté si le personnage porte ce drapeau
       if (e.start) this.start(p, e.start);
       else if (e.step) this.setStep(p, e.step[0], e.step[1]);
       else if (e.finish) this.finish(p, e.finish);

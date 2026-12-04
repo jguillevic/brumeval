@@ -55,7 +55,7 @@ export function setupWelcome({ onChosen }) {
   $('#mode-solo').addEventListener('click', () => { online.mode = 'solo'; showBook(null); });
   $('#mode-host').addEventListener('click', () => {
     online.mode = 'host';
-    showBook(`Partie en ligne : vous serez l'hôte et le MJ. Le code à partager s'affichera une fois en jeu (jusqu'à ${MAX_PLAYERS} joueurs, vous compris).`);
+    showBook(`Veillée en ligne : vous serez le Sonneur et le MJ. Le code à partager s’affichera une fois en jeu (jusqu’à ${MAX_PLAYERS} joueurs, vous compris).`);
   });
 
   const codeInput = $('#join-code');
@@ -67,7 +67,7 @@ export function setupWelcome({ onChosen }) {
     e.preventDefault();
     const err = $('#welcome-error');
     const code = normalizeCode(codeInput.value);
-    if (!code) { err.textContent = 'Code invalide : 6 caractères, par exemple ACD-EFH. Vérifiez-le auprès de l\'hôte.'; return; }
+    if (!code) { err.textContent = 'Code invalide : 6 caractères, par exemple ACD-EFH. Vérifiez-le auprès du Sonneur.'; return; }
     const btn = $('#join-form button');
     btn.disabled = true; err.textContent = ''; $('#welcome-status').textContent = 'Recherche de la partie…';
     try {
@@ -75,17 +75,17 @@ export function setupWelcome({ onChosen }) {
       const conn = await joinGame(code);
       // Premier message de l'hôte : bienvenue ou refus poli (partie complète).
       const hello = await new Promise((resolve, reject) => {
-        const t = setTimeout(() => reject(new Error('L\'hôte ne répond pas.')), 8000);
+        const t = setTimeout(() => reject(new Error('Le Sonneur ne répond pas.')), 8000);
         conn.on('message', (text) => {
           let m; try { m = JSON.parse(text); } catch { return; }
           // Versions différentes : refus dès l'accueil, avant de choisir un personnage (rien n'est écrasé).
           if (m.t === 'hello') { clearTimeout(t); if (m.v === PROTOCOL) resolve(m); else { conn.close(); reject(new Error(VERSION_MISMATCH)); } }
           if (m.t === 'refused') { clearTimeout(t); reject(new Error(m.error)); }
         });
-        conn.on('close', () => { clearTimeout(t); reject(new Error('L\'hôte a fermé la liaison.')); });
+        conn.on('close', () => { clearTimeout(t); reject(new Error('Le Sonneur a fermé la liaison.')); });
       });
       online.mode = 'guest'; online.conn = conn; online.hello = hello; online.code = code;
-      conn.on('close', () => { if (online.conn === conn && !online.guestNet) backToWelcome('L\'hôte a quitté la partie.'); });
+      conn.on('close', () => { if (online.conn === conn && !online.guestNet) backToWelcome('Le Sonneur a quitté la veillée.'); });
       showBook(`Relié à la partie de ${hello.host} (${hello.players}/${hello.max} joueurs). Choisissez le personnage que vous lui présentez : il reste enregistré dans votre navigateur.`);
     } catch (ex) {
       err.textContent = ex.message;
@@ -127,7 +127,7 @@ async function startHosting(local) {
   const { OnlineHost } = await import('./host.js');
   online.host = new OnlineHost({
     zone: local.zone,
-    hostName: () => local.localPlayer()?.char.name ?? 'Hôte',
+    hostName: () => local.localPlayer()?.char.name ?? 'Sonneur',
     onChange: () => renderHostPanel(),
   });
   addEventListener('pagehide', () => online.host.closeAll());
@@ -165,7 +165,7 @@ function renderHostPanel() {
   if (!online.host) return;
   const roster = online.host.roster();
   const rates = online.rates ?? {};
-  const head = el('div', { className: 'party-head' }, el('b', { textContent: 'Partie en ligne' }),
+  const head = el('div', { className: 'party-head' }, el('b', { textContent: 'Veillée en ligne' }),
     el('span', { className: 'count', textContent: `${online.host.count()} / ${MAX_PLAYERS}` }), fermerPartie());
   const code = online.code
     ? el('div', { className: 'party-code' }, el('small', { textContent: 'Code à partager' }), el('strong', { id: 'party-code', textContent: formatCode(online.code) }))
@@ -184,7 +184,7 @@ function renderHostPanel() {
   const unban = bans ? el('button', { type: 'button', className: 'btn btn-petit', textContent: 'Lever les exclusions' }) : null;
   unban?.addEventListener('click', () => online.host.unbanAll());
   const tools = el('div', { className: 'party-tools' }, lock, ...(unban ? [unban] : []));
-  const me = el('li', {}, el('span', { textContent: `${online.host.hostName()} (vous, MJ)` }));
+  const me = el('li', {}, el('span', { textContent: `${online.host.hostName()} (vous, Sonneur et MJ)` }));
   const items = roster.map((g) => {
     const kick = el('button', { type: 'button', className: 'btn-danger btn-petit', textContent: 'Exclure', title: `Exclure ${g.name}` });
     kick.addEventListener('click', () => online.host.kick(g.id));
@@ -197,7 +197,7 @@ function renderHostPanel() {
   });
   box.replaceChildren(el('div', { className: 'party-page' }, head, el('div', { className: 'orn-rule', ariaHidden: 'true' }), code,
     el('ul', { className: 'party-list' }, me, ...items), tools,
-    el('p', { className: 'party-hint', textContent: 'Liaison directe entre navigateurs : gardez cet onglet ouvert, la partie s\'arrête quand vous le fermez.' })));
+    el('p', { className: 'party-hint', textContent: 'Liaison directe entre navigateurs : gardez cet onglet ouvert, la veillée s’arrête quand vous le fermez.' })));
 }
 
 // ------------------------------------------------------------------ invité

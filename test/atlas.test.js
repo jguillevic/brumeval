@@ -17,7 +17,7 @@ test('atlas des objets à jour (sinon : python3 scripts/atlas-props.py)', () => 
   assert.deepEqual(Object.keys(ATLAS.frames).sort(), names);
 });
 
-test('cadres de l\'atlas dans l\'image, sans chevauchement', () => {
+test('cadres de l’atlas dans l’image, sans chevauchement', () => {
   const png = readFileSync('client/assets/prerendu/batiments/_atlas/props.png');
   const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
   assert.equal(w, ATLAS.w); assert.equal(h, ATLAS.h);

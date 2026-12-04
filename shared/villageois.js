@@ -77,34 +77,34 @@ export const PRENOMS = {
 
 // Répliques en passant (bulle) : par période, météo, saison et métier. {name} = nom du joueur.
 export const SALUTS = {
-  aube: ['Déjà debout ?', 'Le jour se lève. Enfin, ce qu\'il en reste.', 'Bien le bonjour.'],
-  jour: ['Bonne journée à vous.', 'Que la Veille vous garde.', 'Vous n\'êtes pas d\'ici, vous.', 'Le bonjour, {voyageur|voyageuse}.', 'Hm.', 'Faites place, je suis pressé.'],
+  aube: ['Déjà debout ?', 'Le jour se lève. Enfin, ce qu’il en reste.', 'Bien le bonjour.'],
+  jour: ['Bonne journée à vous.', 'Que la Veille vous garde.', 'Vous n’êtes pas d’ici, vous.', 'Le bonjour, {voyageur|voyageuse}.', 'Hm.', 'Faites place, je suis pressé.'],
   soir: ['Rentrez avant la nuit.', 'Les volets se ferment tôt, ici.', 'Bonne soirée. Ne traînez pas.', 'La cloche ne sonne plus le couvre-feu. On rentre quand même.'],
-  nuit: ['Halte. Ah, c\'est vous. Passez.', 'Restez près des lanternes.', 'Rien ne bouge. C\'est ce qui m\'inquiète.'],
+  nuit: ['Halte. Ah, c’est vous. Passez.', 'Restez près des lanternes.', 'Rien ne bouge. C’est ce qui m’inquiète.'],
 };
 export const METEO = {
   pluie: ['Sale temps.', 'Au moins la pluie lave la cendre.', 'Les gouttières débordent de gris.'],
-  orage: ['Rentrez, l\'orage gronde.', 'Les nuits d\'orage, on barricade les portes.'],
-  brume: ['On n\'y voit pas à trois pas.', 'La brume colle aux os.'],
+  orage: ['Rentrez, l’orage gronde.', 'Les nuits d’orage, on barricade les portes.'],
+  brume: ['On n’y voit pas à trois pas.', 'La brume colle aux os.'],
   cendres: ['Couvrez-vous la bouche, la cendre tombe dru.', 'Encore la pluie grise…', 'Ne levez pas les yeux, ça pique.'],
-  couvert: ['Le ciel est bas, aujourd\'hui.'],
+  couvert: ['Le ciel est bas, aujourd’hui.'],
 };
 export const SAISONS = {
   printemps: ['On sème quand même. On verra bien ce qui pousse.', 'Les semailles sont grises, cette année encore.'],
-  ete: ['Même l\'été est gris, ici.', 'Il fait chaud sous la cendre.'],
-  automne: ['La Lune des Brumes… la plus longue de l\'année.', 'Il faudra rentrer le bois avant le Glas.'],
+  ete: ['Même l’été est gris, ici.', 'Il fait chaud sous la cendre.'],
+  automne: ['La Lune des Brumes… la plus longue de l’année.', 'Il faudra rentrer le bois avant les grands froids.'],
   hiver: ['Le froid mord.', 'La Lune du Glas. Personne ne sort plus, ou presque.'],
 };
 export const PAR_TYPE = {
-  boulanger: ['Pain chaud ! Enfin… tiède.', 'La farine est grise. Ce n\'est pas ma faute.'],
-  marchand: ['Approchez, approchez !', 'Du fil, des chandelles, du sel… quand il y en a.', 'Prix d\'ami, pour {un vivant|une vivante}.'],
+  boulanger: ['Pain chaud ! Enfin… tiède.', 'La farine est grise. Ce n’est pas ma faute.'],
+  marchand: ['Approchez, approchez !', 'Du fil, des chandelles, du sel… quand il y en a.', 'Prix d’ami, pour {un vivant|une vivante}.'],
   paysanne: ['Navets, choux, navets !', 'Mes poules ne pondent plus que des œufs gris.'],
   paysan: ['La terre est lourde, cette saison.', 'Le travail ne se fait pas tout seul.'],
   lavandiere: ['Le linge ne sèche jamais blanc. Toujours gris.', 'Attention, ça éclabousse.'],
-  garde: ['Pas d\'armes au clair dans l\'enceinte.', 'Circulez.', 'Les portes ferment à la nuit.'],
+  garde: ['Pas d’armes au clair dans l’enceinte.', 'Circulez.', 'Les portes ferment à la nuit.'],
   moine: ['Priez pour les couchés.', 'Que la terre les garde.'],
   vieillard: ['De mon temps, la cloche sonnait les heures.', 'Asseyez-vous donc, mes jambes et moi, on a le temps.'],
-  mendiant: ['Une piécette, pour un vieux qui a tout vu ?', 'J\'ai vu la nuit du Glas, moi. Je n\'en dirai rien pour rien.'],
+  mendiant: ['Une piécette, pour un vieux qui a tout vu ?', 'J’ai vu la nuit des sept coups, moi. Je n’en dirai rien pour rien.'],
   apprenti: ['Maître Garin ne parle pas beaucoup. Il frappe.', 'Sept coups, une pause. Toujours.'],
 };
 
@@ -113,13 +113,13 @@ export const PAR_REPUTATION = {
   haute: [
     'C’est vous, pour les loups ? Bonjour à vous, alors. Bonjour.',
     'Que la Veille vous garde. Vraiment, je veux dire.',
-    'Mon fils dit qu’il veut devenir comme vous. Je lui ai dit de rester vivant d’abord.',
+    'Mon frère dit qu’il veut devenir comme vous. Je lui ai dit de rester vivant d’abord.',
     'Hugues vous compte deux fois, à ce qu’on dit. Moi je vous compte trois.',
   ],
   basse: [
     'Pas si près. Je sais qui vous êtes.',
     '(Il crache par terre, juste assez loin de vos bottes.)',
-    'Rentre, Mahaut. Rentre, je te dis.',
+    'Rentre, Mahaut. Laisse le linge, rentre, je te dis.',
     'Les Rendus. Tous pareils. Ça revient, ça se sert, ça repart.',
   ],
 };
@@ -137,47 +137,53 @@ export const AUMONE = {
 
 // Rumeurs : rares, en passant ou dans « Les nouvelles ». Jamais la vérité d'un bloc.
 export const RUMEURS = [
-  'On dit qu\'il ne reste qu\'une cloche dans toute la vallée, là-haut, et qu\'elle est fendue.',
-  'Ma grand-mère disait qu\'on fondait les cloches de l\'abbaye avec autre chose que du bronze.',
-  'La Mère ne dort jamais. Je l\'ai vue à l\'autel à toute heure, à compter sur ses doigts.',
-  'Il y a des petites traces de pas près du puits, le matin. Toutes petites. Puis plus rien.',
+  'On dit qu’il ne reste qu’une cloche dans toute la vallée, là-haut, et qu’elle est fendue.',
+  'Ma grand-mère disait qu’on fondait les cloches de l’abbaye avec autre chose que du bronze.',
+  'La Mère ne dort jamais. Je l’ai vue à l’autel à toute heure, à compter sur ses doigts.',
+  'La nuit, sur la margelle du puits, il y a la marque d’une petite main. Toute la margelle est grise de cendre, sauf elle.',
   'Le vieux Bertil parle tout seul au cimetière. Il dit des noms. Toujours le même, à la fin.',
   'Les gobelins sont passés chez ma cousine. Ils ont laissé le chaudron et pris la clochette de la chèvre.',
   'Avant, on sonnait sept coups pour un enterrement. Depuis, on ne sonne plus rien du tout.',
   'Le fils de Garin ? On ne prononce pas ce nom devant la forge.',
-  'Quand le vent vient de l\'abbaye, la cendre a un goût de métal.',
-  'Mon père disait qu\'il ne fallait jamais tirer la corde à l\'envers. Je n\'ai jamais su ce que ça voulait dire.',
-  'Les enfants ? Il n\'y en a plus, depuis la fièvre. … Alors qui chante, près du puits ?',
-  'Les morts qui se relèvent marchent tous vers le sud-ouest. Comme s\'ils rentraient chez eux.',
-  'La cendre ne tombe pas sur l\'autel de la Veille. Jamais un grain.',
-  'Frère Anselme sonnait juste, lui. Puis il est monté, et on ne l\'a plus entendu.',
-  'Le registre de l\'église a une page grattée. Tout le monde le sait, personne ne l\'a lue.',
+  'Quand le vent vient de l’abbaye, la cendre a un goût de métal.',
+  'Mon père disait qu’il ne fallait jamais tirer la corde à l’envers. Je n’ai jamais su ce que ça voulait dire.',
+  'Les enfants ? Il n’y en a plus, depuis la fièvre. … Alors qui chante, près du puits ?',
+  'Les morts qui se relèvent marchent tous vers le sud-ouest. Comme s’ils rentraient chez eux.',
+  'La cendre ne tombe pas sur l’autel de la Veille. Jamais un grain.',
+  'Frère Anselme sonnait juste, lui. Puis il est monté, et on ne l’a plus entendu.',
+  'Le registre de l’église a une page grattée. Tout le monde le sait, personne ne l’a lue.',
 ];
 
 // Sujets de conversation d'un villageois (dialogue court).
+// Le col est fermé tout l'hiver (bible, section 6) : les nouvelles du dehors changent avec la saison (col).
 export const SUJETS = {
-  nouvelles: ['Rien de neuf. Rien de bon, en tout cas.', 'Hugues a encore compté de travers ce matin. Ou alors il a bien compté.', 'Le colporteur est revenu. Le col est ouvert, paraît-il. Personne ne part.'],
+  nouvelles: ['Rien de neuf. Rien de bon, en tout cas.', 'Hugues a encore compté de travers ce matin. Ou alors il a bien compté.'],
+  col: {
+    hiver: ['Le col est fermé jusqu’aux Semailles. Le colporteur dit qu’il s’en moque. Il compte ses chandelles.', 'Rien ne passe le col, l’hiver. Ni nouvelles, ni sel. Rien que la cendre.'],
+    autre: ['Le colporteur est revenu. Le col est ouvert, paraît-il. Personne ne part.'],
+  },
   glas: [
     'Le Glas ? On ne dit pas ce mot ici. On dit « la nuit », et tout le monde comprend.',
-    'J\'étais petit. J\'ai compté les coups, comme tout le monde. Sept. Ils sonnaient bizarre.',
-    'La cloche s\'est tue, la cendre est venue. Le reste, demandez à la Mère. Ou plutôt, ne lui demandez pas.',
+    'Ce mot-là ? Ici, il n’y a qu’Ysabeau pour l’avoir sur sa porte. Son père l’a peint sur l’enseigne, le soir où la cloche s’est tue. On ne le lui a jamais pardonné.',
+    'J’étais aux champs. J’ai compté les coups, comme tout le monde. Sept. Ils sonnaient bizarre.',
+    'La cloche s’est tue, la cendre est venue. Le reste, demandez à la Mère. Ou plutôt, ne lui demandez pas.',
   ],
 };
 
 // Conversations entre deux villageois qui se croisent (a parle, puis b, puis a…).
 export const CAUSERIES = [
   { lines: ['Le pain a goût de cendre, encore.', 'Tout a goût de cendre.'] },
-  { lines: ['Tu as entendu, cette nuit ?', 'Je n\'entends plus rien, la nuit. Je me bouche les oreilles.'] },
-  { lines: ['Combien, au compte de Hugues, ce matin ?', 'Il n\'a pas voulu dire.', 'Ça veut tout dire.'] },
-  { lines: ['Belle journée.', 'Belle ? Il tombe de la cendre.', 'Moins qu\'hier.'] },
+  { lines: ['Tu as entendu, cette nuit ?', 'Je n’entends plus rien, la nuit. Je me bouche les oreilles.'] },
+  { lines: ['Combien, au compte de Hugues, ce matin ?', 'Il n’a pas voulu dire.', 'Ça veut tout dire.'] },
+  { lines: ['Belle journée.', 'Belle ? Il tombe de la cendre.', 'Moins qu’hier.'] },
   { lines: ['Ta mère va mieux ?', 'Elle dort beaucoup. On la surveille, au cas où.'] },
   { lines: ['Trois navets pour un denier.', 'Deux. Et je prends le pain.'], cond: (c) => c.period === 'jour' },
-  { lines: ['On se voit au Dernier Glas ?', 'Si Ysabeau a autre chose que des navets.'], cond: (c) => c.period === 'soir' },
+  { lines: ['On se voit chez Ysabeau ?', 'Si elle a autre chose que des navets.'], cond: (c) => c.period === 'soir' },
   { lines: ['Au moins la pluie lave la cendre.', 'Et la rapporte dans les caves.'], cond: (c) => c.weather === 'pluie' },
   { lines: ['Couvre-toi, ça tombe dru.', 'Ça tombe toujours dru.'], cond: (c) => c.weather === 'cendres' },
-  { lines: ['Le fossoyeur parlait encore à quelqu\'un, au puits.', 'Il n\'y avait personne.', 'Justement.'] },
-  { lines: ['Tu crois qu\'ils reviendront, ceux qu\'on a couchés ?', 'Tais-toi donc. Pas ici.'] },
+  { lines: ['Le fossoyeur parlait encore à quelqu’un, au puits.', 'Il n’y avait personne.', 'Justement.'] },
+  { lines: ['Tu crois qu’ils reviendront, ceux qu’on a couchés ?', 'Tais-toi donc. Pas ici.'] },
   { lines: ['Il faudra rentrer le bois.', 'Avant la Lune du Glas, oui.'], cond: (c) => c.season === 'automne' },
-  { lines: ['Les loups sont descendus jusqu\'aux champs.', 'Ils ont faim de ce qui reste mort.'] },
-  { lines: ['Tu as vu la lumière, au clocher ?', 'Il n\'y a plus de lumière au clocher depuis sept hivers.', '… Alors je n\'ai rien vu.'] },
+  { lines: ['Les loups sont descendus jusqu’aux champs.', 'Ils ont faim de ce qui reste mort.'] },
+  { lines: ['Tu as vu la lumière, au clocher ?', 'Il n’y a plus de lumière au clocher depuis sept hivers.', '… Alors je n’ai rien vu.'] },
 ];

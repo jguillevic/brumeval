@@ -167,7 +167,7 @@ function dessinerCreation() {
   mode.append(el('option', { value: 'deux', textContent: '+2 / +1', selected: creation.bonus.mode !== 'trois' }),
     el('option', { value: 'trois', textContent: '+1 / +1 / +1', selected: creation.bonus.mode === 'trois' }));
   mode.addEventListener('change', () => { creation.bonus.mode = mode.value; renderCreation(); });
-  $('#bonus-row').replaceChildren(el('span', { textContent: 'Bonus d\'historique :' }), mode,
+  $('#bonus-row').replaceChildren(el('span', { textContent: 'Bonus d’historique :' }), mode,
     ...(creation.bonus.mode === 'trois' ? [] : [el('span', { textContent: '+2' }), sel('plus2'), el('span', { textContent: '+1' }), sel('plus1')]));
 
   // Achat de points.
@@ -198,7 +198,7 @@ function dessinerCreation() {
     const w = WEAPONS[cls.weapon];
     $('#summary').innerHTML = `<b>${cls.name} ${SPECIES[creation.species].name.toLowerCase()}, ${BACKGROUNDS[creation.background].name.toLowerCase()}</b> —
       PV <b>${hpMaxFor(c)}</b> · CA <b>${acFor(c)}</b> (${cls.tenue}) · Arme : ${w.name} ${w.dice[0]}d${w.dice[1]} (${MASTERIES[w.mastery]})<br>
-      Don d'origine : <b>${FEATS[BACKGROUNDS[creation.background].feat].name}</b> — ${FEATS[BACKGROUNDS[creation.background].feat].desc}<br>
+      Don d’origine : <b>${FEATS[BACKGROUNDS[creation.background].feat].name}</b> — ${FEATS[BACKGROUNDS[creation.background].feat].desc}<br>
       Capacités : ${[cls.auto, ...Object.values(cls.abilities)].map((id) => ABILITY_DEFS[id].name).join(', ')}`;
   }
 }
@@ -321,7 +321,7 @@ if (!SOLO) preloadOnTitle(null);
 
 const QUOTES = [
   'Sept hivers que la cendre tombe. On ne balaie plus le parvis : on attend.',
-  'Au Dernier Glas, on boit à ceux qui sont partis. Et l\'on garde un œil sur la porte.',
+  'Au Dernier Glas, on boit à ceux qui sont partis. Et l’on garde un œil sur la porte.',
   'La cloche de la Veille ne sonne plus que pour les vivants qui reviennent.',
   'Les lanternes du bourg brûlent toute la nuit. Personne ne demande pourquoi.',
   'Hors les murs, la brume garde ses morts debout.',
@@ -400,7 +400,7 @@ async function setupSoloLobby() {
       const del = el('button', { type: 'button', className: 'save-del', title: `Supprimer ${x.name}`, ariaLabel: `Supprimer ${x.name}`, innerHTML: ICO_SUPPRIMER });
       del.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (!confirm(`Supprimer ${x.name}, niveau ${x.level}, et sa partie ? C'est définitif.`)) return;
+        if (!confirm(`Supprimer ${x.name}, niveau ${x.level}, et sa partie ? C’est définitif.`)) return;
         saves.remove(x.id);
         render();
       });
@@ -414,11 +414,11 @@ async function setupSoloLobby() {
       card.addEventListener('click', (e) => { if (doubleClicSouris(e)) { saves.select(x.id); submit.click(); } });
       return card;
     }));
-    submit.textContent = mode === 'guest' ? `Présenter ${sel.name} (niv. ${sel.level}) à l'hôte` : `Reprendre avec ${sel.name} (niv. ${sel.level})`;
+    submit.textContent = mode === 'guest' ? `Présenter ${sel.name} (niv. ${sel.level}) au Sonneur` : `Reprendre avec ${sel.name} (niv. ${sel.level})`;
     $('#login-form input[name=name]').value = sel.name;
     note.textContent = mode === 'guest'
-      ? "Votre personnage reste enregistré dans ce navigateur ; l'hôte vérifie seulement qu'il est plausible."
-      : `Démo solo : chaque personnage a sa propre partie, enregistrée dans ce navigateur (${all.length} personnage${all.length > 1 ? 's' : ''}). Un nouveau personnage n'en remplace aucun.`;
+      ? "Votre personnage reste enregistré dans ce navigateur ; le Sonneur vérifie seulement qu’il est plausible."
+      : `Démo solo : chaque personnage a sa propre partie, enregistrée dans ce navigateur (${all.length} personnage${all.length > 1 ? 's' : ''}). Un nouveau personnage n’en remplace aucun.`;
   }
   // Export d'un personnage (et de son monde) dans un fichier ; import d'un fichier dans un nouvel emplacement.
   function exportSave(x) {
@@ -1150,9 +1150,9 @@ $('#toggles').addEventListener('click', (e) => {
 });
 // Retour à l'écran titre : la partie est enregistrée au déchargement de la page (local-net.js), puis la page repart à zéro.
 $('#title-btn').addEventListener('click', () => {
-  const ask = game.mode === 'host' ? "Revenir à l'écran titre ? La partie en ligne s'arrêtera pour tous les joueurs."
-    : game.mode === 'guest' ? "Revenir à l'écran titre ? Vous quitterez la partie en ligne."
-      : !SOLO ? accorder("Revenir à l'écran titre ? Vous serez déconnecté{e}.", game.self) : null;
+  const ask = game.mode === 'host' ? "Revenir à l’écran titre ? La veillée s’arrêtera pour tous les joueurs."
+    : game.mode === 'guest' ? "Revenir à l’écran titre ? Vous quitterez la veillée."
+      : !SOLO ? accorder("Revenir à l’écran titre ? Vous serez déconnecté{e}.", game.self) : null;
   if (ask && !confirm(ask)) return;
   location.reload();
 });
@@ -1181,7 +1181,7 @@ function renderLoot() {
         <button type="button" class="use take-all"${there.length ? '' : ' disabled'}>Tout prendre</button></section>
       <section><h5>Votre sac</h5>${grilleHtml(c)}${jaugeHtml(c)}${besaceHtml(c)}</section>
     </div>
-    <p class="xfer-hint">Touchez un objet de la dépouille pour le prendre, une pile du sac pour l'y déposer, ou glissez-les d'une grille à l'autre.</p>`;
+    <p class="xfer-hint">Touchez un objet de la dépouille pour le prendre, une pile du sac pour l’y déposer, ou glissez-les d’une grille à l’autre.</p>`;
 }
 $('#loot').addEventListener('click', (e) => {
   const l = game.loot;
@@ -1264,7 +1264,7 @@ net.handlers.dlgLocked = () => {
   box.classList.remove('nudge'); void box.offsetWidth; box.classList.add('nudge');
   if (performance.now() - (game.lockWarnAt ?? -1e9) > 4000) {
     game.lockWarnAt = performance.now();
-    addLog(`Répondez d'abord à ${box.querySelector('.dlg-head b')?.textContent ?? 'votre interlocuteur'}.`, 'warn');
+    addLog(`Répondez d’abord à ${box.querySelector('.dlg-head b')?.textContent ?? 'votre interlocuteur'}.`, 'warn');
   }
 };
 // Choix au clavier (1, 2, 3…) tant que le dialogue est ouvert.

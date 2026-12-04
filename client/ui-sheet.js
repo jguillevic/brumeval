@@ -116,7 +116,7 @@ export function sheetHtml(c, s, calHtml = '') {
       <table class="combat">${combat.join('')}</table>
       ${resHtml ? `<h4>Ressources</h4><ul class="sh-res">${resHtml}</ul>` : ''}
       ${prog ? `<h4>Progression</h4><ul class="sh-prog">${prog}</ul>${sub ? `<p><b>${sub.feature}</b> — ${sub.desc}</p>` : ''}` : ''}
-      <h4>Don d'origine</h4><p><b>${s.feat.name}</b> — ${s.feat.desc}</p>
+      <h4>Don d’origine</h4><p><b>${s.feat.name}</b> — ${s.feat.desc}</p>
       <h4>${SPECIES[c.species].name}</h4><p>${SPECIES[c.species].trait}</p>
       ${communionStage(c) ? `<h4>Communion</h4><p>${STAGES.slice(1, communionStage(c) + 1).map((st) => `<b>${st.name}</b> — ${accorder(st.sign, c)}`).join("<br>")}</p>` : ""}
       <h4>Réputation du bourg</h4><p class="sh-rep"><b>${rep.name}</b> <small>(${repVal} / ${REP_MAX})</small><span class="sh-rep-bar" aria-hidden="true"><i style="width:${((repVal / REP_MAX) * 100).toFixed(0)}%"></i></span><small>${rep.desc}</small></p>

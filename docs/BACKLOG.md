@@ -34,7 +34,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 - [ ] **design-2** (M) Rien d'utile à acheter : la boucle « gagner puis dépenser » est vide. Donner un effet au sel, à la chandelle, à la pierre à aiguiser ; objets à rareté chez les marchands.
 - [x] **design-3** (S) Le repos court automatique (+50 % des PV après 30 s) supprime l'usure entre les combats. Dés de vie du SRD, ou repos courts limités. **Cap décidé** : plus de repos court, fioles de cendre et repos à la Veille (lot 6b).
 - [x] **narration-accords-genre** (M) Personnage féminin : le journal et les PNJ restent au masculin. Fonction partagée `accorder(texte, char)` pour `{e}`, `{il|elle}`…
-- [ ] **narration-un-des-sept-en-ligne** (L) L'histoire « l'un des sept » ne tient pas à plusieurs joueurs. Réveil différent à partir du 8e Rendu, vocabulaire du multijoueur.
+- [x] **narration-un-des-sept-en-ligne** (L) L'histoire « l'un des sept » ne tient pas à plusieurs joueurs. Réveil différent à partir du 8e Rendu, vocabulaire du multijoueur.
 - [ ] **monde-3** (L) Aucune infrastructure multi-cartes : un donjon casserait sauvegardes et rendu. Registre `MAPS`, `char.pos.map`, une Zone par carte, id stables des points d'apparition. **Prérequis du donjon.**
 
 ## C : mineurs
@@ -69,13 +69,13 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 - [x] design-9 (S) Une nuit à l'auberge peut tuer un personnage de niveau 1.
 
 **Narration**
-- [ ] narration-mystere-evente (S) Le mystère central se lit en deux répliques dès la première journée.
-- [ ] narration-six-impasse (S) « Les pas des six » ne se termine jamais.
+- [x] narration-mystere-evente (S) Le mystère central se lit en deux répliques dès la première journée.
+- [x] narration-six-impasse (S) « Les pas des six » ne se termine jamais.
 - [x] narration-bible-absente (M) Pas de bible : l'en-tête SPOILER de `lore.js` est périmé. **→ `docs/narration/bible.md`.**
-- [ ] narration-aubin-ankou (S) Aubin redevient le mécanisme de réapparition, que le verdict avait coupé.
-- [ ] narration-contradictions-monde (S) Contradictions entre PNJ, villageois et notes (à trancher dans la bible).
-- [ ] narration-calendrier-registre (S) Deux calendriers pour la même page de registre.
-- [ ] narration-regent-1356 (S) « Le régent » en 1356 : anachronisme de titre.
+- [x] narration-aubin-ankou (S) Aubin redevient le mécanisme de réapparition, que le verdict avait coupé.
+- [x] narration-contradictions-monde (S) Contradictions entre PNJ, villageois et notes (à trancher dans la bible).
+- [x] narration-calendrier-registre (S) Deux calendriers pour la même page de registre.
+- [x] narration-regent-1356 (S) « Le régent » en 1356 : anachronisme de titre.
 
 **DA et level design**
 - [ ] monde-2 (M) Camp, ruines et forêt sont du bruit aléatoire : dessiner à la main au moins le camp et l'entrée des ruines.
@@ -95,7 +95,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 
 ## D : finitions
 
-tech-8 (spawns sans version de carte) · reseau-8 (préfixe des fichiers statiques, MJ par nom) · ~~reseau-9 (limites de taille incohérentes)~~ fait · ~~qa-7 (formulaire serveur affiché un instant en solo)~~ fait · ~~qa-9 (coquilles d'interface)~~ fait · design-8 (écarts au SRD du bestiaire) · narration-finitions (apostrophes, tutoiement) · monde-9 (deux familles d'arbres) · perf-7 (petits coûts par image) · perf-8 (démo un seul fichier de 16 Mo).
+tech-8 (spawns sans version de carte) · reseau-8 (préfixe des fichiers statiques, MJ par nom) · ~~reseau-9 (limites de taille incohérentes)~~ fait · ~~qa-7 (formulaire serveur affiché un instant en solo)~~ fait · ~~qa-9 (coquilles d'interface)~~ fait · design-8 (écarts au SRD du bestiaire) · ~~narration-finitions (apostrophes, tutoiement)~~ fait · monde-9 (deux familles d'arbres) · perf-7 (petits coûts par image) · perf-8 (démo un seul fichier de 16 Mo).
 
 ## Lots proposés
 
@@ -113,7 +113,7 @@ Chaque lot touche ses propres fichiers et peut tourner dans sa propre session.
 | 6c. Usages de la cendre | design-2 : consommables thématiques, rareté chez les marchands, messes et offrandes, services du bourg | Après 6a |
 | 7a. Bible narrative | narration-bible-absente, puis arbitrage des contradictions (contradictions-monde, calendrier-registre, regent-1356, aubin-ankou) | **Fait** : `docs/narration/bible.md` |
 | 7b. Accords au féminin | narration-accords-genre | Dès maintenant (aucune décision requise) |
-| 7c. Récit de la tranche | Section 10 de la bible : Rendus en trop (un-des-sept-en-ligne), mystère (mystere-evente), pas des six, Aubin, faits de monde, calendrier, « le dauphin », finitions | Après 7a |
+| 7c. Récit de la tranche | Section 10 de la bible : Rendus en trop (un-des-sept-en-ligne), mystère (mystere-evente), pas des six, Aubin, faits de monde, calendrier, « le dauphin », finitions | **Fait** : `test/recit.test.js` |
 | 8. Socle du donjon | monde-3, monde-4, puis tech-3 (tech-5 part avec 6a) | Avant la crypte de la tranche verticale |
 
 Caps décidés en séance de vision : voir `docs/PILIERS.md`.

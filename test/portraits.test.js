@@ -8,7 +8,7 @@ const input = { name: 'Aldric', species: 'nain', cls: 'guerrier', background: 's
   scores: { for: 15, dex: 13, con: 14, int: 10, sag: 12, cha: 8 }, bonus: { mode: 'deux', plus2: 'for', plus1: 'con' } };
 const file = (name) => new URL(`../client/assets/portraits/${name}`, import.meta.url);
 
-test('portrait : facultatif, parmi les portraits de joueurs de l\'index', () => {
+test('portrait : facultatif, parmi les portraits de joueurs de l’index', () => {
   assert.ok(validateCreation(input).ok);
   assert.ok(validateCreation({ ...input, portrait: Object.keys(PORTRAITS)[0] }).ok);
   assert.equal(validateCreation({ ...input, portrait: '../../etc/passwd' }).ok, false);

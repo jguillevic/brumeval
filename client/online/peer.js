@@ -19,8 +19,8 @@ const CONNECT_TIMEOUT = 20000;
 
 export const MESSAGES = {
   signal: 'Le service de mise en relation (PeerJS) est injoignable. Vérifiez votre connexion Internet, ou réessayez dans un moment.',
-  notFound: 'Aucune partie ne correspond à ce code. Vérifiez-le auprès de l\'hôte (la partie est peut-être fermée).',
-  direct: 'La liaison directe avec l\'hôte a échoué. Certains réseaux (entreprise, école, partage de connexion 4G/5G) bloquent les liaisons de navigateur à navigateur : essayez depuis un autre réseau (une box domestique fonctionne en général).',
+  notFound: 'Aucune veillée ne correspond à ce code. Vérifiez-le auprès du Sonneur (la veillée est peut-être fermée).',
+  direct: 'La liaison directe avec le Sonneur a échoué. Certains réseaux (entreprise, école, partage de connexion 4G/5G) bloquent les liaisons de navigateur à navigateur : essayez depuis un autre réseau (une box domestique fonctionne en général).',
 };
 
 function peerOptions() {

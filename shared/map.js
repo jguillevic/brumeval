@@ -163,7 +163,7 @@ BUILDINGS.push(placeTemplate('echoppe', 'echoppe', 'a', 67, 59, { name: 'Échopp
 BUILDINGS.push(placeTemplate('grange', 'grange', 'a', 36, 79));
 BUILDINGS.push(placeTemplate('ecurie', 'ecurie', 'a', 36, 87));
 // Écurie de l'auberge, derrière elle (à l'ouest, côté rue des Granges) : porte au sud sur une petite cour.
-BUILDINGS.push(placeTemplate('ecurie_auberge', 'ecurie', 'a', 38, 69, { name: "Écurie de l'auberge", closed: true }));
+BUILDINGS.push(placeTemplate('ecurie_auberge', 'ecurie', 'a', 38, 69, { name: "Écurie de l’auberge", closed: true }));
 
 // Logis. Nord-est, rangée 1 (portes sur la rue des Tonneliers, y 47..48).
 logis('maison_petite', 'a', 67, 43); logis('maison_petite', 'b', 73, 43); logis('masure', 'a', 79, 44);

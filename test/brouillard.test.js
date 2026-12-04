@@ -39,7 +39,7 @@ test('au bord du monde, la vision est coupée sans erreur', () => {
   assert.ok(isSeen(fog, 0, 0) && isSeen(fog, 3, 0));
 });
 
-test('la vision porte moins loin la nuit qu\'en plein jour', () => {
+test('la vision porte moins loin la nuit qu’en plein jour', () => {
   assert.ok(visionRadius('nuit') < visionRadius('soir'));
   assert.ok(visionRadius('soir') < visionRadius('jour'));
   assert.equal(visionRadius('aube'), VISION.aube);
@@ -57,7 +57,7 @@ test('entrer dans un bâtiment révèle tout son intérieur', () => {
   assert.equal(revealTiles(fog, auberge.tiles.values()), 0);
 });
 
-test('encodage compact : 2 Ko de bitmap en base64, relu à l\'identique', () => {
+test('encodage compact : 2 Ko de bitmap en base64, relu à l’identique', () => {
   const fog = createFog();
   reveal(fog, 49.5, 50.5, 13); reveal(fog, 0.5, 127.5, 6); markSeen(fog, 127, 127); markSeen(fog, 0, 0);
   const data = encodeFog(fog);
@@ -75,7 +75,7 @@ test('encodage compact : 2 Ko de bitmap en base64, relu à l\'identique', () => 
   }
 });
 
-test('une sauvegarde illisible ou d\'une autre carte donne un brouillard neuf', () => {
+test('une sauvegarde illisible ou d’une autre carte donne un brouillard neuf', () => {
   for (const bad of [null, undefined, 'abc', {}, { v: 2, W: 128, H: 128, b: '' }, { v: 1, W: 64, H: 64, b: '' }, { v: 1, W: 128, H: 128, b: '<script>' }]) {
     const f = decodeFog(bad);
     assert.equal(f.count, 0);
@@ -83,7 +83,7 @@ test('une sauvegarde illisible ou d\'une autre carte donne un brouillard neuf', 
   }
 });
 
-test('zones de 16 × 16 : vue dès qu\'une case l\'est', () => {
+test('zones de 16 × 16 : vue dès qu’une case l’est', () => {
   const fog = createFog();
   assert.equal(zoneSeen(fog, 2, 3), false);
   markSeen(fog, 2 * 16 + 15, 3 * 16 + 15);
