@@ -178,6 +178,13 @@ class WorldScene extends Phaser.Scene {
     g.fillStyle(0x4e4b47).fillPoints([{ x: 2, y: 16 }, { x: 22, y: 6 }, { x: 38, y: 14 }, { x: 18, y: 24 }], true);
     g.lineStyle(1.5, 0x1a1a1a).lineBetween(14, 12, 26, 19);
     g.generateTexture('lore_tombe', 40, 30);
+    // Petite caisse clouée (la crypte du Glas), en attendant son rendu.
+    g.clear();
+    g.fillStyle(0x000000, 0.3).fillEllipse(16, 24, 28, 8);
+    g.fillStyle(0x5a4630).fillRect(5, 10, 22, 13).fillStyle(0x6e5638).fillRect(4, 7, 24, 5);
+    g.fillStyle(0x9a9aa0).fillRect(7, 8, 2, 2).fillRect(23, 8, 2, 2);
+    g.lineStyle(1, 0x2a1e12).strokeRect(5, 10, 22, 13);
+    g.generateTexture('lore_caisse', 32, 28);
     // Éclat d'Ossanne : un morceau de la cloche fêlée posé à terre.
     g.clear();
     g.fillStyle(0x000000, 0.3).fillEllipse(16, 20, 26, 8);
@@ -296,11 +303,18 @@ class WorldScene extends Phaser.Scene {
     };
     for (const f of this.world.fires) fire(f.x, f.y, f.r, f.label ?? null, f.z ?? 0, f.s ?? 1, f);
     // Passages vers une autre carte (escalier, trappe) : une dalle sombre au sol, cliquable comme une porte.
+    // look 'porte' : la porte d'un bâtiment (le mausolée du Glas) ; pas de dalle, on clique la porte dessinée sur le mur.
+    // Un passage fermé au public (ps.gate) reste caché tant que le serveur n'en a pas ouvert l'accès (setAcces).
     this.passages = (this.world.passages ?? []).map((ps) => {
-      const c = iso(ps.x + 0.5, ps.y + 0.5);
-      const img = this.add.image(c.x, c.y, 'passage').setDepth((ps.x + ps.y) * 10 + 1);
+      const porte = ps.look === 'porte';
+      const c = porte ? iso(ps.entry.x, ps.entry.y + 0.5) : iso(ps.x + 0.5, ps.y + 0.5);
+      const img = this.add.image(c.x, c.y - (porte ? 20 : 0), 'passage').setDepth((ps.x + ps.y) * 10 + 1).setAlpha(porte ? 0 : 1)
+        .setVisible(!ps.gate || !!this.acces?.has(ps.gate));
       return { def: ps, img, mark: null };
     });
+    // Grilles (world.gates) : barreaux dessinés sur leurs cases, fermés ou levés selon notre personnage (setAcces).
+    this.gateViews = (this.world.gates ?? []).map((g) => ({ def: g, gfx: this.add.graphics(), open: null }));
+    this.drawGates();
     this.refreshSpace(null, true);
   }
 
@@ -317,6 +331,7 @@ class WorldScene extends Phaser.Scene {
     for (const bl of this.buildings.values()) { this.dropBuilding(bl); this.dropInside(bl); }
     for (const f of this.fires) for (const o of f.objs) o.destroy();
     for (const ps of this.passages ?? []) { ps.img.destroy(); ps.mark?.destroy(); }
+    for (const gv of this.gateViews ?? []) gv.gfx.destroy();
     for (const g of this.doorMarks?.values() ?? []) g.destroy();
     this.doorMarks = null;
     for (const [vid, v] of [...this.views]) this.dropView(vid, v);
@@ -326,6 +341,46 @@ class WorldScene extends Phaser.Scene {
     if (this.weatherFx) this.weatherFx.world = this.world;
     this.cameras.main.fadeIn(450, 0, 0, 0);
     return true;
+  }
+
+  // Accès ouverts par la partie (state.me.acces) et grilles ouvertes par notre personnage (state.me.grilles).
+  setAcces(acces = [], grilles = []) {
+    const key = `${acces.join(',')}|${grilles.join(',')}`;
+    if (key === this.accesKey) return;
+    this.accesKey = key;
+    this.acces = new Set(acces);
+    this.grilles = new Set(grilles);
+    for (const ps of this.passages ?? []) if (ps.def.gate) ps.img.setVisible(this.acces.has(ps.def.gate));
+    this.drawGates();
+  }
+
+  // Barreaux de chaque grille, sur la ligne de ses cases : fermée, ils touchent le sol ; ouverte, ils sont levés.
+  drawGates() {
+    for (const gv of this.gateViews ?? []) {
+      const open = !!this.grilles?.has(gv.def.id);
+      if (gv.open === open) continue;
+      gv.open = open;
+      const cs = gv.def.cells, xs = cs.map(([x]) => x), ys = cs.map(([, y]) => y);
+      const vertical = new Set(xs).size === 1; // grille le long d'une colonne (sinon d'une rangée)
+      const a = vertical ? { x: xs[0] + 0.5, y: Math.min(...ys) } : { x: Math.min(...xs), y: ys[0] + 0.5 };
+      const b = vertical ? { x: xs[0] + 0.5, y: Math.max(...ys) + 1 } : { x: Math.max(...xs) + 1, y: ys[0] + 0.5 };
+      const g = gv.gfx.clear().setDepth((b.x + b.y) * 10 + 5);
+      const lift = open ? 34 : 0, h = 46;
+      const n = cs.length * 5;
+      for (let i = 0; i <= n; i++) {
+        const p = iso(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n);
+        g.lineStyle(2.5, 0x1a1b1e, 1).lineBetween(p.x, p.y - lift, p.x, p.y - h);
+        g.lineStyle(1, 0x8a8e96, 0.9).lineBetween(p.x - 0.5, p.y - lift, p.x - 0.5, p.y - h);
+      }
+      const pa = iso(a.x, a.y), pb = iso(b.x, b.y);
+      for (const k of open ? [h] : [h, h * 0.55, 6]) g.lineStyle(3, 0x3a3c42, 1).lineBetween(pa.x, pa.y - k, pb.x, pb.y - k);
+    }
+  }
+
+  // Centre (écran) d'une grille, pour la viser au clic.
+  gateCenter(g) {
+    const n = g.cells.length;
+    return iso(g.cells.reduce((s, [x]) => s + x + 0.5, 0) / n, g.cells.reduce((s, [, y]) => s + y + 0.5, 0) / n);
   }
 
   // Sous terre ou dans un bâtiment : ni pluie, ni cendre qui tombe.
@@ -697,6 +752,7 @@ class WorldScene extends Phaser.Scene {
 
   applyState(state) {
     if (!this.ready) { this.pending = state; return; }
+    if (state.me) this.setAcces(state.me.acces, state.me.grilles);
     // Intervalle moyen entre deux états du serveur (~100 ms), pour l'interpolation des déplacements.
     const now = this.time.now;
     if (this.lastStateAt) this.stateDt = Phaser.Math.Clamp((this.stateDt ?? 100) * 0.8 + (now - this.lastStateAt) * 0.2, 50, 300);
@@ -835,8 +891,9 @@ class WorldScene extends Phaser.Scene {
     const ox = m * k, oy = m * k; // coin de l'écran dans la texture
     const season = SEASONS.find((x) => x.id === this.cal?.season) ?? SEASONS[2];
     const wdark = { couvert: 0.05, brume: 0.05, pluie: 0.1, orage: 0.18, neige: 0.04, cendres: 0.12 }[this.meteo?.type] ?? 0;
-    const dark = this.space ? 0.35 : Math.min(0.95, skyDarkness(this.hour, season) + wdark * (this.meteo?.intensity ?? 0));
-    const lit = this.darkAt.lit; // l'éclair illumine un instant toute la scène
+    // Sous terre (la crypte) : presque le noir complet ; seules la torche du personnage et quelques cierges éclairent.
+    const dark = this.space ? 0.35 : this.world.underground ? 0.97 : Math.min(0.95, skyDarkness(this.hour, season) + wdark * (this.meteo?.intensity ?? 0));
+    const lit = this.world.underground ? 0 : this.darkAt.lit; // l'éclair illumine un instant toute la scène (pas sous terre)
     rt.clear();
     if (this.space) {
       // Dedans : tout est noir sauf l'intérieur du bâtiment (même empreinte que dehors).
@@ -876,7 +933,7 @@ class WorldScene extends Phaser.Scene {
     };
     const flick = (seed) => 1 + Math.sin(time / 130 + seed) * 0.03 + Math.sin(time / 57 + seed * 3) * 0.02;
     const me = this.views.get(this.myId);
-    if (me) light(me.container.x, me.container.y - 20, (dark > 0.7 ? 190 : 330) * flick(1), 1);
+    if (me) light(me.container.x, me.container.y - 20, (this.world.underground ? 170 : dark > 0.7 ? 190 : 330) * flick(1), 1);
     for (const f of this.fires) if (f.space === this.space) light(f.x, f.y, f.r * flick(f.x), 0.95);
     for (const g of this.glows) light(g.x, g.y, 34 * flick(g.x), 0.55);
     if (this.lampsOn) for (const l of this.lamps) light(l.x, l.y + 20, 125 * flick(l.x), 0.9);
@@ -1342,7 +1399,12 @@ class WorldScene extends Phaser.Scene {
       if (d + 4 < bestD) { best = [`porte:${b.id}`, { kind: 'door', door: b }]; bestD = d + 4; }
     }
     // Passages vers une autre carte : la dalle au sol (dehors seulement).
+    for (const gv of this.space ? [] : this.gateViews ?? []) {
+      const c = this.gateCenter(gv.def), d = Math.hypot(wx - c.x, wy - (c.y - 20));
+      if (d + 4 < bestD) { best = [`grille:${gv.def.id}`, { kind: 'door', door: gv.def }]; bestD = d + 4; }
+    }
     if (!this.space) for (const ps of this.passages ?? []) {
+      if (!ps.img.visible) continue;
       const d = Math.hypot(wx - ps.img.x, wy - ps.img.y);
       if (d + 4 < bestD) { best = [`passage:${ps.def.id}`, { kind: 'door', door: ps.def }]; bestD = d + 4; }
     }
@@ -1584,8 +1646,9 @@ class WorldScene extends Phaser.Scene {
     for (const ps of this.passages ?? []) {
       const want = !this.space && (this.revealAll || this.hoverId === `passage:${ps.def.id}`);
       if (want && !ps.mark) {
-        const c = iso(ps.def.x, ps.def.y), pts = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([dx, dy]) => iso(ps.def.x + dx, ps.def.y + dy));
-        ps.mark = this.add.graphics().setDepth((ps.def.x + ps.def.y) * 10 + 2);
+        const at = ps.def.look === 'porte' ? ps.def.entry : ps.def; // devant une porte : la case où l'on se tient
+        const c = iso(at.x, at.y), pts = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([dx, dy]) => iso(at.x + dx, at.y + dy));
+        ps.mark = this.add.graphics().setDepth((at.x + at.y) * 10 + 2);
         ps.mark.lineStyle(4, HIGHLIGHT.door, 0.25).strokePoints(pts, true).lineStyle(1.5, HIGHLIGHT.door, 0.95).strokePoints(pts, true);
         ps.mark.c = c;
       }

@@ -12,8 +12,8 @@ const PLURIEL = new Set(['gants_cuir', 'bottes']);
 // Mots qui commencent par un h aspiré : pas d'élision (« la hache »).
 const H_ASPIRE = new Set(['hache']);
 
-// Une pièce +1 (shared/rules.js) garde le genre de son modèle.
-export const feminin = (id) => FEMININ.has(baseObjet(id));
+// Une pièce +1 (shared/rules.js) garde le genre de son modèle, sauf si elle dit le sien (ITEMS[id].genre).
+export const feminin = (id) => (Object.hasOwn(ITEMS, id) && ITEMS[id].genre ? ITEMS[id].genre === 'f' : FEMININ.has(baseObjet(id)));
 export const pluriel = (id) => PLURIEL.has(baseObjet(id));
 
 const nomDe = (id) => (Object.hasOwn(ITEMS, id) ? ITEMS[id].name : id);

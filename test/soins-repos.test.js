@@ -146,7 +146,7 @@ test('la Veille : soins complets, fioles remplies, sorts et Second souffle recha
   assert.equal(p.char.hp, p.stats.hpMax);
   assert.equal(p.char.resources.fioles, max.fioles);
   assert.equal(p.char.resources.slots, max.slots);
-  assert.ok(!zone.monsters.has(loup.id) && [...zone.monsters.values()].every((m) => !m.dead), 'réapparition');
+  assert.ok(!zone.monsters.has(loup.id) && [...zone.monsters.values()].every((m) => !m.dead || m.dormant), 'réapparition (les Levés de la crypte dorment)');
 
   const g = setup();
   g.p.char.resources.secondWind = 0;

@@ -22,7 +22,7 @@ Cinq ou six salles, environ 25 minutes pour un personnage de niveau 2-3. La Veil
 
 ```
             [Surface : ruines du Glas, stèle, tombe vide de Dom Hélier]
-                                   │ escalier sous les dalles
+                                   │ mausolée des abbés, au milieu du cimetière clos des ruines : escalier sous les dalles
                           ┌────────┴────────┐
                           │ 1. LE NARTHEX    │  pas des six dans la cendre ; 2 Levés
                           └───┬─────────┬───┘
@@ -90,7 +90,7 @@ Les six compagnons du dauphin, revenus **Levés** parce que personne ne les a pl
 ## 6. Textes à écrire
 
 Dans la voix de la bible (vouvoiement, ellipses, apostrophes courbes, accords par marques) :
-- l'entrée sous les dalles, et les pas des six dans la cendre ;
+- l'entrée : le mausolée des abbés, au milieu du cimetière clos des ruines (décision du joueur, décembre 2026), l'escalier sous ses dalles, et les pas des six dans la cendre ;
 - la petite caisse (examen) ;
 - le sergent : son compte, et une ou deux répliques à la mort ;
 - le septième linceul vide ;

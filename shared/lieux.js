@@ -20,6 +20,8 @@ export const PLACES = {
   // Tournée de nuit de la charrette d'Aubin, hors les murs (porte ouest, gibet, ruines du Glas, porte sud).
   porte_ouest_dehors: { x: 31.5, y: 65.5 }, gibet_route: { x: 27.5, y: 66.5 }, chemin_ouest: { x: 21.5, y: 66.5 },
   ruines_porte: { x: 42.5, y: 101.5 }, porte_sud_dehors: { x: 64.5, y: 96.5 },
+  // Devant la porte du mausolée des abbés, au milieu du cimetière des ruines : on descend à la crypte du Glas, on en remonte là.
+  crypte_mausolee: { x: 43.5, y: 106.5 },
   // Gibet de l'ouest : au bord du chemin, hors les murs (la borne où Aubin laisse le tablier).
   gibet: { x: 26.5, y: 64.5 },
   // Écrits à découvrir hors du bourg.
@@ -37,6 +39,18 @@ export const PLACES_BY_MAP = {
   cendrefort: PLACES,
   // Carte d'essai (shared/map.js, MAPS.essai) : la salle grise, et la sortie qui remonte aux ruines.
   essai: { arrivee: { x: 4.5, y: 11.5 }, centre: { x: 6.5, y: 6.5 } },
+  // La crypte du Glas (shared/map.js, buildCrypte ; docs/niveaux/crypte.md, section 2), en carte grise.
+  crypte: {
+    arrivee: { x: 23.5, y: 4.5 },          // au pied de l'escalier, dans le narthex
+    narthex: { x: 23.5, y: 7.5 },
+    ossuaire: { x: 8.5, y: 22.5 }, caisse: { x: 1.5, y: 26.5 }, // la petite caisse, dans le renfoncement
+    chapelle: { x: 39.5, y: 21.5 }, eclat_chapelle: { x: 44.5, y: 27.5 }, // derrière les piliers, au fond
+    caveau: { x: 22.5, y: 37.5 }, gisant_masse: { x: 15.5, y: 34.5 }, tombeau_helier: { x: 29.5, y: 40.5 },
+    antichambre: { x: 22.5, y: 49.5 },
+    grille: { x: 27.5, y: 48.5 },          // côté boss, devant la grille (on l'ouvre de là)
+    raccourci: { x: 29.5, y: 48.5 },       // derrière la grille, au bout du couloir qui descend du narthex
+    linceuls: { x: 23.5, y: 61.5 }, septieme_linceul: { x: 30.5, y: 65.5 },
+  },
 };
 
 // Coordonnées { x, y } d'un lieu nommé (carte du monde ouvert par défaut) ; une faute de nom est une erreur.

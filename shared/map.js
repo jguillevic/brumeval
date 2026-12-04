@@ -102,6 +102,11 @@ function cendrefortLayout() {
     { id: 'maison_2', name: 'Maison close', closed: true, rects: [{ x0: 19, y0: 41, x1: 23, y1: 43, height: 30, roof: 'pignon', roofColor: '#3e2418' }], colors: { top: '#3a2420', left: '#55463a', right: '#645446' }, timber: true, furniture: [] },
     { id: 'maison_3', name: 'Maison close', closed: true, rects: [{ x0: 19, y0: 21, x1: 23, y1: 23, height: 30, roof: 'pignon', roofColor: '#4a2a1c' }], colors: { top: '#3a2420', left: '#5a4a38', right: '#6a5844' }, timber: true, furniture: [] },
     { id: 'maison_4', name: 'Presbytère abandonné', closed: true, rects: [{ x0: 28, y0: 40, x1: 30, y1: 43, height: 30, roof: 'pignon', roofColor: '#2e3238' }], colors: SLATE, stone: true, furniture: [] },
+    // Mausolée des abbés, au milieu du cimetière clos des ruines du Glas : l'entrée de la crypte (docs/niveaux/crypte.md).
+    // Sans intérieur : sa porte (face est) est le passage « crypte_descente » (buildCendrefort, passages). Pas encore de
+    // rendu Blender : volume de pierre de repli (client/scene.js, tryBuilding).
+    { id: 'mausolee_glas', name: 'Mausolée des abbés', closed: true, rects: [{ x0: 40, y0: 105, x1: 42, y1: 107, height: 78, roof: 'pignon', roofColor: '#2a2f36' }],
+      door: { x: 42, y: 106 }, colors: SLATE, stone: true, furniture: [] },
   ];
 
   // Emplacements dans le bourg. Les bâtiments uniques sont décrits dans leurs coordonnées d'origine
@@ -229,6 +234,8 @@ function cendrefortLayout() {
   prop('abreuvoir', 38, 73); prop('botte_foin', 43, 73); prop('botte_foin', 44, 74); prop('charrette', 39, 67); prop('tonneaux', 43, 67);
   // Fourches patibulaires hors les murs, sur le bord nord du chemin de l'ouest, bien en vue des voyageurs.
   prop('gibet', 26, 63);
+  // Cimetière des ruines du Glas, autour du mausolée des abbés : clôture et portail au nord (x 43..44), devant la stèle.
+  palX(36, 42, 103); palX(45, 46, 103); palX(36, 46, 110); palY(36, 104, 109); palY(46, 104, 109);
   // Croix de carrefour : bord de chaussée aux grands croisements et à la sortie est.
   prop('croix', 66, 63); prop('croix', 82, 67); prop('croix', 99, 66);
   // Lanternes : marché, parvis, rues.
@@ -360,6 +367,12 @@ function buildCendrefort(seed = 1337) {
   // Enceinte épaisse de deux cases : face extérieure et créneaux, puis chemin de ronde côté bourg (portes ouvertes).
   for (let x = V.x0; x <= V.x1; x++) if (x < 63 || x > 65) { set(x, V.y0 + 1, T.WALL); set(x, V.y1 - 1, T.WALL); }
   for (let y = V.y0; y <= V.y1; y++) if (y < 64 || y > 66) { set(V.x0 + 1, y, T.WALL); set(V.x1 - 1, y, T.WALL); }
+  // Cimetière des ruines du Glas : un enclos clos de palissades (portail au nord, devant la stèle), des tombes en rangs et, au
+  // milieu, le mausolée des abbés (cendrefortLayout). Hors de portée des points d'apparition des ruines (dégagés plus bas).
+  // La clôture (palissades) est dans le décor (cendrefortLayout) : basse, elle laisse voir le mausolée de loin.
+  rect(36, 103, 46, 110, T.DEAD);
+  for (const [x, y] of [[38, 104], [38, 106], [38, 108], [40, 109], [42, 109], [44, 109], [45, 104]]) set(x, y, T.GRAVE);
+  rect(42, 101, 45, 102, T.PATH); // le chemin des ruines mène au portail
   // Cimetière contre l'église.
   for (let y = 42; y <= 52; y += 2) for (let x = 55; x <= 61; x += 2) if (!(x === 59 && y === 46)) set(x, y, T.GRAVE);
 
@@ -423,6 +436,7 @@ function buildCendrefort(seed = 1337) {
     { x: 55.4, y: 70.4, r: 90, label: 'Le Dernier Glas', lumiere: true }, // lanterne de l'auberge (dessinée dans le rendu)
     { x: 47.5, y: 57.5, r: 110, s: 0.75, brasero: true }, { x: 51.5, y: 57.5, r: 110, s: 0.75, brasero: true }, // braseros du parvis
     { x: 50.5, y: 78.6, r: 80, z: 10, s: 0.55, four: true },           // gueule du four à pain
+    { x: 43.4, y: 105.4, r: 70, s: 0.45 },                              // veilleuse à la porte du mausolée des abbés
   ];
   // Sources sonores fixes (client/audio.js) : coordonnées de la carte, espace (bâtiment) et fuite à travers les murs.
   const sounds = {
@@ -443,8 +457,12 @@ function buildCendrefort(seed = 1337) {
     buildings, decor, places: PLACES, patrols: PATROLS, work, regions: REGIONS,
     safeZone: { x0: V.x0, y0: V.y0, x1: V.x1, y1: V.y1 },
     respawn: at('reveil'), temple: at('autel'),
-    // Passages vers une autre carte (escaliers, trappes : voir buildEssai). La crypte des ruines viendra ici.
-    passages: [],
+    // Passages vers une autre carte (escaliers, trappes : voir buildEssai). gate : passage fermé tant que la partie
+    // ne l'ouvre pas (Zone.acces : la crypte du Glas, en carte grise, derrière ?crypte ; docs/niveaux/crypte.md).
+    // La porte du mausolée des abbés (look 'porte' : pas de dalle au sol, on clique la porte du bâtiment). Une position
+    // sauvegardée sur une case devenue mur retombe au réveil (Zone, position praticable) : pas de changement de version.
+    passages: [{ id: 'crypte_descente', name: 'Descendre dans le mausolée', gate: 'crypte', look: 'porte', x: 42, y: 106, entry: { x: 43, y: 106 },
+      to: { map: 'crypte', place: 'arrivee' } }],
   });
 }
 
@@ -470,6 +488,82 @@ function buildEssai() {
   });
 }
 
+// --- La crypte du Glas (carte grise) -----------------------------------------------------------
+// docs/niveaux/crypte.md, section 2 : six salles sous l'abbaye, murs et sols génériques (l'habillage viendra après le
+// playtest). Du haut vers le bas : 1. le narthex (escalier qui remonte aux ruines), 2. l'ossuaire à l'ouest (la petite
+// caisse dans un renfoncement), 3. la chapelle basse à l'est (facultative, l'éclat d'Ossanne au fond), 4. le caveau des
+// abbés, 5. l'antichambre de la grille, 6. la salle des six linceuls (le boss). La grille (world.gates) ferme un long
+// couloir qui remonte au narthex par l'est : on l'ouvre côté boss, une fois pour toutes, par personnage (drapeau
+// grille_crypte). Les cinq Levés du dauphin dorment dans leurs linceuls (spawn.dormant) jusqu'au réveil du sergent.
+// Fermée au public : le passage des ruines porte gate: 'crypte' (Zone, option acces).
+function buildCrypte() {
+  const W = 50, H = 70;
+  const tiles = new Uint8Array(W * H).fill(T.WALL);
+  const rect = (x0, y0, x1, y1, t = T.FLOOR) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) tiles[y * W + x] = t; };
+  const cell = (x, y, t) => { tiles[y * W + x] = t; };
+  // 1. Narthex, et l'escalier qui remonte (case de porte dans le mur du haut).
+  rect(18, 3, 29, 11);
+  cell(23, 2, T.DOOR);
+  // Vers l'ossuaire (ouest) et vers la chapelle (est).
+  rect(9, 7, 17, 8); rect(9, 9, 10, 15);
+  rect(30, 9, 39, 10); rect(39, 11, 40, 15);
+  // 2. Ossuaire : quatre piles d'os, et le renfoncement de la petite caisse, à l'écart.
+  rect(3, 16, 14, 28);
+  for (const [x, y] of [[6, 19], [7, 19], [11, 19], [12, 19], [6, 24], [7, 24], [11, 24], [12, 24]]) cell(x, y, T.WALL);
+  rect(1, 25, 2, 27);
+  // 3. Chapelle basse : quatre piliers, et un recoin derrière une cloison, où dort l'éclat.
+  rect(34, 16, 44, 27);
+  for (const [x, y] of [[37, 19], [41, 19], [37, 24], [41, 24], [42, 25], [43, 25], [42, 26], [42, 27]]) cell(x, y, T.WALL);
+  // Vers le caveau : un long boyau qui part du fond de l'ossuaire et entre dans le caveau par le sud-ouest. (La
+  // chapelle est un détour : on en revient par le narthex.)
+  rect(4, 29, 5, 45); rect(6, 44, 15, 45); rect(14, 43, 15, 43);
+  // 4. Caveau des abbés : quatre tombeaux (le tombeau vide d'Hélier fait écho à la surface).
+  rect(14, 33, 29, 42);
+  for (const [x, y] of [[18, 35], [18, 39], [26, 35], [26, 39], [29, 41]]) cell(x, y, T.GRAVE);
+  // 5. Antichambre de la grille. La grille est dans son mur est ; derrière, le raccourci remonte tout droit au
+  // narthex (son coin sud-est), entre le caveau et la chapelle : deux fois plus court que le chemin des salles.
+  rect(22, 43, 23, 46);
+  rect(18, 47, 27, 51);
+  rect(28, 48, 28, 49); // les deux cases de la grille (fermées par world.gates, pas par le sol)
+  rect(29, 48, 32, 49); rect(31, 14, 32, 47); rect(28, 12, 32, 13);
+  // 6. La salle des six linceuls : deux rangées, comme dans l'église de la Veille ; le septième est vide.
+  rect(22, 52, 23, 54);
+  rect(15, 55, 32, 68);
+  for (const [x, y] of [[18, 59], [22, 59], [26, 59], [30, 59], [18, 64], [22, 64], [26, 64], [30, 64]]) cell(x, y, T.GRAVE);
+  const linceul = (n, x, y) => ({ id: `crypte_linceul_${n}`, type: 'leve_dauphin', x, y, count: 1, radius: 0, dormant: true, squad: 'six' });
+  return makeWorld({
+    id: 'crypte', name: 'Crypte du Glas', W, H, tiles, underground: true,
+    places: PLACES_BY_MAP.crypte, respawn: at('arrivee', 'crypte'),
+    spawns: [
+      { id: 'crypte_narthex', type: 'zombie', x: 23, y: 8, count: 2, radius: 2 },
+      { id: 'crypte_ossuaire_a', type: 'squelette', x: 9, y: 18, count: 2, radius: 1 },
+      { id: 'crypte_ossuaire_b', type: 'squelette', x: 9, y: 26, count: 1, radius: 1 },
+      { id: 'crypte_chapelle', type: 'zombie', x: 39, y: 22, count: 1, radius: 2 },
+      { id: 'crypte_caveau_goule', type: 'goule_crypte', x: 22, y: 37, count: 1, radius: 1 },
+      { id: 'crypte_caveau_leves', type: 'zombie', x: 22, y: 40, count: 1, radius: 1 },
+      { id: 'crypte_sergent', type: 'sergent', x: 24, y: 62, count: 1, radius: 0, squad: 'six', boss: true },
+      linceul(1, 18, 60), linceul(2, 22, 60), linceul(3, 26, 60), linceul(4, 18, 65), linceul(5, 22, 65),
+    ],
+    // La grille : on l'ouvre depuis l'antichambre (inner), on la voit fermée depuis le raccourci (outer).
+    gates: [{ id: 'grille', name: 'La grille', flag: 'grille_crypte', cells: [[28, 48], [28, 49]], inner: { x: 27, y: 48 }, outer: { x: 29, y: 48 } }],
+    fires: [
+      { x: 20.5, y: 3.5, r: 70, s: 0.35 },                                 // un cierge au pied de l'escalier
+      { x: 15.5, y: 55.5, r: 90, s: 0.4 }, { x: 32.5, y: 55.5, r: 90, s: 0.4 }, // deux cierges aux linceuls
+    ],
+    regions: [
+      { name: 'Le narthex', test: (x, y) => y < 12 && x >= 17 && x <= 30 },
+      { name: 'L’ossuaire des frères', test: (x, y) => x < 15 && y >= 16 && y <= 28 },
+      { name: 'La chapelle basse', test: (x, y) => x >= 33 && x <= 45 && y >= 16 && y <= 28 },
+      { name: 'Le caveau des abbés', test: (x, y) => y >= 33 && y <= 42 && x >= 14 && x <= 30 },
+      { name: 'La grille', test: (x, y) => y >= 43 && y <= 51 && x <= 28 },
+      { name: 'La salle des six linceuls', test: (x, y) => y >= 52 },
+      { name: 'Le passage de la grille', test: (x, y) => x >= 28 && x <= 33 && y >= 12 && y <= 50 },
+    ],
+    passages: [{ id: 'crypte_sortie', name: 'Remonter aux ruines du Glas', x: 23, y: 2, entry: { x: 23, y: 3 },
+      to: { map: MAIN_MAP, place: 'crypte_mausolee' } }],
+  });
+}
+
 // --- Registre des cartes ---------------------------------------------------------------------
 // Chaque carte : son nom, sa version (une position ou un mort en attente sauvegardés sur une autre version sont
 // oubliés : on revient à la Veille, le monstre revient), la construction de son monde, et debug: true pour une carte
@@ -478,6 +572,8 @@ export const MAIN_MAP = 'cendrefort';
 export const MAPS = {
   cendrefort: { name: 'Cendrefort et ses terres', version: 2, build: () => buildCendrefort(1337) },
   essai: { name: 'Salle d’essai', version: 1, debug: true, build: buildEssai },
+  // Carte grise, fermée au public : on n'y descend que si la partie ouvre l'accès « crypte » (Zone, option acces).
+  crypte: { name: 'Crypte du Glas', version: 1, build: buildCrypte },
 };
 // Version de la carte du monde ouvert.
 export const MAP_VERSION = MAPS.cendrefort.version;
@@ -538,6 +634,12 @@ function makeWorld(o) {
   const safeZone = o.safeZone ?? null;
   const regions = o.regions ?? [];
   const passages = (o.passages ?? []).map((p) => ({ ...p, to: p.to.place ? { map: p.to.map, ...at(p.to.place, p.to.map) } : { ...p.to } }));
+  // Grilles (et autres fermetures qu'un personnage ouvre une fois pour toutes) : leurs cases ne se traversent pas,
+  // sauf pour le joueur qui l'a ouverte (drapeau gate.flag ; Zone.pw rend la grille où elles sont ouvertes).
+  const gates = (o.gates ?? []).map((g) => ({ ...g, cells: g.cells.map(([x, y]) => [x, y]) }));
+  const gateAt = new Map();
+  for (const g of gates) for (const [x, y] of g.cells) gateAt.set(y * W + x, g.id);
+  const free = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !BLOCKING.has(tiles[y * W + x]);
   return {
     id: o.id, name: o.name, W, H, tiles, spawns: o.spawns ?? [], safeZone, places: { ...(o.places ?? {}) },
     patrols: o.patrols ?? [], work: o.work ?? {}, sounds: o.sounds ?? {}, fires: o.fires ?? [], decor: o.decor ?? [],
@@ -545,9 +647,12 @@ function makeWorld(o) {
     underground: !!o.underground, // sous terre : ni météo, ni ciel
     respawn: o.respawn, temple: o.temple ?? null,
     buildingAt, areaAt: (x, y) => buildingAt(x, y) ?? OUTSIDE,
-    walkable: (x, y) => x >= 0 && y >= 0 && x < W && y < H && !BLOCKING.has(tiles[y * W + x]),
+    gates, gateAt: (x, y) => gateAt.get(Math.floor(y) * W + Math.floor(x)) ?? null,
+    walkable: (x, y) => free(x, y) && !gateAt.has(y * W + x),
     // Pour les joueurs, la case de porte ne se traverse pas : on change de zone en cliquant sur la porte.
-    playerWalkable: (x, y) => x >= 0 && y >= 0 && x < W && y < H && !BLOCKING.has(tiles[y * W + x]) && tiles[y * W + x] !== T.DOOR,
+    playerWalkable: (x, y) => free(x, y) && tiles[y * W + x] !== T.DOOR && !gateAt.has(y * W + x),
+    // Même chose, les grilles de `open` (ensemble d'identifiants) ouvertes.
+    playerWalkableWith: (open) => (x, y) => free(x, y) && tiles[y * W + x] !== T.DOOR && !(gateAt.has(y * W + x) && !open.has(gateAt.get(y * W + x))),
     inSafeZone: (x, y) => !!safeZone && x >= safeZone.x0 && x <= safeZone.x1 + 1 && y >= safeZone.y0 && y <= safeZone.y1 + 1,
     tileAt: (x, y) => tiles[Math.floor(y) * W + Math.floor(x)],
     // Nom du lieu sous ces coordonnées : le bâtiment, sinon la première région qui répond.

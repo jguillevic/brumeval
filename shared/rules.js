@@ -201,7 +201,8 @@ export const abilityLocked = (char, id) => (ABILITY_DEFS[id]?.minLevel ?? 1) > (
 // dans le sac (objet eclat_cloche, que les gobelins ramassent aussi). Chaque éclat rapporté à Aldegonde (effet
 // « eclat » de server/quests.js) pose un drapeau d'ECLATS_RENDUS et ajoute une fiole : deux au plus.
 export const FIOLES_DEPART = 3;
-export const FRAGMENTS_CLOCHE = ['cloche_camp', 'cloche_ruines'];
+// Le troisième est caché dans la chapelle basse de la crypte du Glas (docs/niveaux/crypte.md, section 5).
+export const FRAGMENTS_CLOCHE = ['cloche_camp', 'cloche_ruines', 'cloche_crypte'];
 export const ECLATS_RENDUS = ['ossanne_1', 'ossanne_2'];
 export const fiolesMax = (char) => FIOLES_DEPART + ECLATS_RENDUS.filter((f) => char?.flags?.[f]).length;
 
@@ -273,6 +274,17 @@ for (const b of PIECES_RARES) {
   };
 }
 export const baseObjet = (id) => (Object.hasOwn(ITEMS, id) && ITEMS[id].base) || id;
+
+// Récompenses uniques de la crypte du Glas (docs/niveaux/crypte.md, section 5), peu communes. Textes provisoires.
+// genre : 'm' ou 'f', quand il diffère de celui du modèle (shared/grammaire.js).
+ITEMS.masse_frere = {
+  ...ITEMS.masse, base: 'masse', name: 'Masse de frère', bonus: { attaque: 1 }, rarete: 'peu_commun',
+  desc: '[Texte provisoire] Une masse de frère, prise sur un gisant du caveau des abbés. Contondante, bonne contre les morts. +1 à l’attaque.',
+};
+ITEMS.gambison_sergent = {
+  ...ITEMS.armure_cuir, base: 'armure_cuir', name: 'Gambison du sergent', genre: 'm', bonus: { ca: 1 }, rarete: 'peu_commun',
+  desc: '[Texte provisoire] Le gambison du sergent des six, revenu le chercher sous l’appentis avant de descendre. Armure légère : CA 11 + Dextérité, +1.',
+};
 
 
 // Effet des objets utilisables (consommés à l’usage), résolus par le serveur (Zone.useItem) et décrits dans la fiche
