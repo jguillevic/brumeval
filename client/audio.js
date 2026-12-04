@@ -4,7 +4,7 @@
 //   marteau de Garin, feux, cloche de l'église, treuil du puits, rumeur de l'auberge, vent, corbeaux, chouettes, loups, pas, portes ;
 // - bruitages de jeu (coups, soins, butin…).
 // Ce qui n'est pas un échantillon est synthétisé ici (cloche, enclume, chouette, loup, luth, conversations, chocs).
-import { buildingAt, T } from '../shared/map.js';
+import { T } from '../shared/map.js';
 import urlVillage from './assets/audio/musique-village.mp3';
 import urlNuit from './assets/audio/musique-nuit.mp3';
 import urlExploration from './assets/audio/musique-exploration.mp3';
@@ -783,7 +783,7 @@ class SoundEngine {
     }
     if (!this.fireBeds && this.buf.feu && this.world) {
       this.fireBeds = this.world.fires.filter((f) => !f.lumiere).map((f) => {
-        const pos = { x: f.x, y: f.y, space: buildingAt(f.x, f.y) };
+        const pos = { x: f.x, y: f.y, space: this.world.buildingAt(f.x, f.y) };
         return this.emitter(loopSrc(this.buf.feu, LOOPS.feu, rand(0.85, 1.12)), pos, { ref: 1.3, max: 10, gain: VOLUMES.feu * clamp(f.s ?? 1, 0.35, 1) });
       });
     }
@@ -851,13 +851,15 @@ class SoundEngine {
   // Presque mort (moins d'un quart des PV) : l'essieu de la charrette se rapproche (voir tick).
   setDanger(on) { this.danger = !!on; }
 
-  setListener(x, y, space, { hour, period, npcs, world } = {}) {
+  // world : le monde ouvert (sources fixes du bourg, une fois) ; ground : la carte où l'on marche (sol des pas, zone sûre).
+  setListener(x, y, space, { hour, period, npcs, world, ground } = {}) {
     const L = this.L;
     const prevSpace = L.space;
     const moved = Math.hypot(x - L.x, y - L.y);
     if (moved > 0.03 && moved < 3) L.movingUntil = performance.now() + 260;
     Object.assign(L, { x, y, space: space ?? null });
     if (world && !this.world) { this.world = world; useWorldSounds(world); this.startBeds(); }
+    if (ground) this.ground = ground;
     if (npcs) this.npcs = npcs;
     if (period) this.period = period;
     if (this.ctx && L.init && prevSpace !== L.space && moved < 3) this.door(prevSpace ?? L.space);
@@ -876,7 +878,7 @@ class SoundEngine {
     this.outGain.gain.setTargetAtTime(inside ? 0.35 : 1, t, k);
     // Rumeur de l'auberge : selon le nombre de clients et l'heure.
     if (this.innBed) {
-      const patrons = this.npcs.filter((n) => buildingAt(n.x, n.y) === 'auberge').length;
+      const patrons = this.npcs.filter((n) => this.world?.buildingAt(n.x, n.y) === 'auberge').length;
       const evening = this.period === 'soir' || this.period === 'nuit';
       this.innBed.mul = clamp(patrons / 3, 0.25, 1) * (evening ? 1 : 0.45);
     }
@@ -900,7 +902,7 @@ class SoundEngine {
   applyWeather() {
     if (!this.ctx) return;
     const m = this.meteo, t = m?.type, k = m?.intensity ?? 0;
-    const wild = this.world ? !this.world.inSafeZone(this.L.x, this.L.y) : false;
+    const g = this.ground ?? this.world, wild = g ? !g.inSafeZone(this.L.x, this.L.y) : false;
     const rain = t === 'pluie' ? k : t === 'orage' ? 1.4 * k : 0;
     const wind = 0.45 + (wild ? 0.25 : 0) + (t === 'orage' ? 0.8 * k : t === 'neige' || t === 'brume' ? 0.4 * k : t === 'cendres' ? 0.5 * k : t === 'pluie' ? 0.3 * k : 0);
     const now = this.ctx.currentTime;
@@ -1083,7 +1085,7 @@ class SoundEngine {
       this.stepAt ??= 0;
       if (this.stepAt < now) this.stepAt = now + 0.02;
       while (this.stepAt < now + 0.15) {
-        const tile = this.world?.tileAt(L.x, L.y);
+        const tile = (this.ground ?? this.world)?.tileAt(L.x, L.y);
         const soft = tile === T.GRASS || tile === T.DEAD || tile === T.DIRT;
         const wood = tile === T.BFLOOR && L.space !== 'eglise' && L.space !== 'forge';
         const b = this.buf[`pas${1 + Math.floor(Math.random() * 4)}`];

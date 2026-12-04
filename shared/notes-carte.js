@@ -53,6 +53,21 @@ export function serialiserNotes(notes) {
   return { v: NOTES_V, notes: notes.map((n) => [n.id, n.x, n.y, n.texte]) };
 }
 
+// Plusieurs cartes : { v: 2, cartes: { <id>: serialiserNotes(…) } } ; l'ancien format (une seule liste) est celui du
+// monde ouvert. rangees : Map(id de carte -> serialiserNotes(liste de cette carte)).
+export const NOTES_CARTES_V = 2;
+export function serialiserNotesCartes(rangees) {
+  return { v: NOTES_CARTES_V, cartes: Object.fromEntries(rangees) };
+}
+// Données rangées -> Map(id de carte -> données d'une carte), lues à la demande par chargerNotes(…, monde).
+export function lireNotesCartes(data, carteParDefaut = 'cendrefort') {
+  const out = new Map();
+  if (!data || typeof data !== 'object') return out;
+  if (data.v === NOTES_CARTES_V && data.cartes && typeof data.cartes === 'object') for (const [id, d] of Object.entries(data.cartes)) out.set(id, d);
+  else if (data.v === NOTES_V) out.set(carteParDefaut, data);
+  return out;
+}
+
 // Lecture d'une sauvegarde : tout ce qui est illisible, hors de la carte, vide ou en double est écarté, sans erreur.
 export function chargerNotes(data, { W, H }) {
   if (!data || data.v !== NOTES_V || !Array.isArray(data.notes)) return [];

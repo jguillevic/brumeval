@@ -2,11 +2,10 @@
 // l'état envoyé par le serveur et transmet les clics.
 import Phaser from 'phaser';
 import { sceneCursor } from './curseurs.js';
-import { buildWorld, T } from '../shared/map.js';
+import { MAIN_MAP, buildWorld, T } from '../shared/map.js';
 import { MONSTERS } from '../shared/monsters.js';
 import { CONDITIONS } from '../shared/rules.js';
 import { NPCS } from '../shared/lore.js';
-import { buildingAt } from '../shared/map.js';
 import { SEASONS, skyDarkness } from '../shared/calendar.js';
 import { WeatherFx } from './weather-fx.js';
 import { FogLayer } from './brouillard-scene.js';
@@ -90,7 +89,9 @@ class WorldScene extends Phaser.Scene {
   constructor(callbacks) {
     super('world');
     this.cb = callbacks;
-    this.world = buildWorld();
+    // Carte affichée (shared/map.js, MAPS) : le monde ouvert au départ ; changeMap() en change, sans recharger la page.
+    this.mapId = MAIN_MAP;
+    this.world = buildWorld(MAIN_MAP);
     this.views = new Map(); // id -> vue (joueurs, monstres, butin)
     this.myId = null;
     this.targetId = null;
@@ -184,6 +185,13 @@ class WorldScene extends Phaser.Scene {
     g.fillStyle(0xc9a050).fillPoints([{ x: 9, y: 15 }, { x: 13, y: 9 }, { x: 22, y: 11 }], true);
     g.lineStyle(1, 0x3a2a10).lineBetween(14, 13, 20, 17);
     g.generateTexture('lore_cloche', 32, 26);
+    // Passage vers une autre carte : une dalle sombre, trois marches qui descendent (losange d'une case).
+    g.clear();
+    g.fillStyle(0x16120e).fillPoints([{ x: 32, y: 0 }, { x: 64, y: 16 }, { x: 32, y: 32 }, { x: 0, y: 16 }], true);
+    g.lineStyle(2, 0x4a4038, 0.9);
+    for (const k of [0.3, 0.5, 0.7]) g.lineBetween(32 * k, 16 + 16 * k, 32 + 32 * k, 16 * k);
+    g.lineStyle(1, 0x6a5e50, 0.8).strokePoints([{ x: 32, y: 0 }, { x: 64, y: 16 }, { x: 32, y: 32 }, { x: 0, y: 16 }], true);
+    g.generateTexture('passage', 64, 32);
     // Lumière : dégradé radial blanc (sert à percer l'obscurité).
     {
       const tex = this.textures.createCanvas('light', 256, 256);
@@ -271,7 +279,7 @@ class WorldScene extends Phaser.Scene {
     this.fires = [];
     const fire = (tx, ty, r, label, z = 0, scale = 1, opts = {}) => {
       const p = iso(tx, ty);
-      const space = buildingAt(tx, ty);
+      const space = this.world.buildingAt(tx, ty);
       // Bâtiment rendu dans Blender : la flamme se pose à la hauteur indiquée par le rendu (ex. la coupe de l'autel).
       const fz = space ? buildingRender(this, this.world.buildings.find((b) => b.id === space), true)?.meta.flammes?.[label] : undefined;
       if (fz !== undefined) z = fz * 39.19;
@@ -287,8 +295,41 @@ class WorldScene extends Phaser.Scene {
       this.fires.push({ x: p.x, y: p.y - 12 - z, r, space, objs });
     };
     for (const f of this.world.fires) fire(f.x, f.y, f.r, f.label ?? null, f.z ?? 0, f.s ?? 1, f);
+    // Passages vers une autre carte (escalier, trappe) : une dalle sombre au sol, cliquable comme une porte.
+    this.passages = (this.world.passages ?? []).map((ps) => {
+      const c = iso(ps.x + 0.5, ps.y + 0.5);
+      const img = this.add.image(c.x, c.y, 'passage').setDepth((ps.x + ps.y) * 10 + 1);
+      return { def: ps, img, mark: null };
+    });
     this.refreshSpace(null, true);
   }
+
+  // Changement de carte (message « map » du serveur, ou premier état reçu sur une autre carte) : tout le décor de
+  // l'ancienne carte est démonté (zones, bâtiments, feux, passages, vues), puis la nouvelle est construite autour du
+  // personnage, comme au chargement. Les textures inutiles partent ensuite d'elles-mêmes (collectTextures).
+  changeMap(id) {
+    if (id === this.mapId) return false;
+    this.mapId = id;
+    this.world = buildWorld(id);
+    if (!this.ready) return true; // create() construira directement la bonne carte
+    for (const k of [...this.zones.keys()]) this.dropZone(k);
+    this.zoneQueue = [];
+    for (const bl of this.buildings.values()) { this.dropBuilding(bl); this.dropInside(bl); }
+    for (const f of this.fires) for (const o of f.objs) o.destroy();
+    for (const ps of this.passages ?? []) { ps.img.destroy(); ps.mark?.destroy(); }
+    for (const g of this.doorMarks?.values() ?? []) g.destroy();
+    this.doorMarks = null;
+    for (const [vid, v] of [...this.views]) this.dropView(vid, v);
+    this.cameras.main.stopFollow();
+    this.followed = false; this.zonesAt = null; this.hoverId = null; this.targetId = null;
+    this.setupWorld();
+    if (this.weatherFx) this.weatherFx.world = this.world;
+    this.cameras.main.fadeIn(450, 0, 0, 0);
+    return true;
+  }
+
+  // Sous terre ou dans un bâtiment : ni pluie, ni cendre qui tombe.
+  sheltered() { return !!this.space || !!this.world.underground; }
 
   // Visibilité voulue d'un objet du décor extérieur (masqué dans un intérieur rendu, qui couvre tout).
   hideWorld() { return !!this.buildings.get(this.space)?.mask; }
@@ -1099,11 +1140,11 @@ class WorldScene extends Phaser.Scene {
 
   update(time, delta) {
     if (!!this.wantFrozen !== !!this.frozen) this.applyFrozen(!!this.wantFrozen);
-    if (!this.frozen) this.weatherFx?.update(delta / 1000, this.cal, this.meteo, !!this.space);
-    if (this.ash) this.ash.frequency = this.meteo?.type === 'cendres' && !this.space ? Math.max(60, 420 - 360 * this.meteo.intensity) : 420;
+    if (!this.frozen) this.weatherFx?.update(delta / 1000, this.cal, this.meteo, this.sheltered());
+    if (this.ash) this.ash.frequency = this.meteo?.type === 'cendres' && !this.sheltered() ? Math.max(60, 420 - 360 * this.meteo.intensity) : 420;
     const meV = this.views.get(this.myId);
     if (this.aim?.at) this.drawAim(this.aim.at); // le cône suit le personnage qui marche
-    if (meV && this.buildings) this.refreshSpace(buildingAt(meV.x, meV.y));
+    if (meV && this.buildings) this.refreshSpace(this.world.buildingAt(meV.x, meV.y));
     if (meV && this.fogLayer) this.fogLayer.update(meV, this.cal?.period, this.space, !!meV.etats?.includes('chandelle'));
     if (this.buildings) {
       // Lanternes allumées du soir à l'aube.
@@ -1122,7 +1163,7 @@ class WorldScene extends Phaser.Scene {
     for (const v of this.views.values()) {
       const c = v.container;
       const near = c.x > wv.x - vm && c.x < wv.right + vm && c.y > wv.y - vm && c.y < wv.bottom + vm + 100;
-      const vis = near && buildingAt(v.x, v.y) === this.space && (!this.fogLayer || v === meV || this.fogLayer.shows(v));
+      const vis = near && this.world.buildingAt(v.x, v.y) === this.space && (!this.fogLayer || v === meV || this.fogLayer.shows(v));
       c.setVisible(vis);
       if (vis !== v.awake) this.wakeView(v, vis);
     }
@@ -1255,7 +1296,7 @@ class WorldScene extends Phaser.Scene {
     if (v.tx === x && v.ty === y) return;
     v.tx = x; v.ty = y;
     // Téléportation (réapparition) ou changement de zone (porte) : pas de glissade à travers les murs.
-    if (Math.hypot(x - v.x, y - v.y) > 4 || buildingAt(x, y) !== buildingAt(v.x, v.y)) { v.x = x; v.y = y; }
+    if (Math.hypot(x - v.x, y - v.y) > 4 || this.world.buildingAt(x, y) !== this.world.buildingAt(v.x, v.y)) { v.x = x; v.y = y; }
     v.fromX = v.x; v.fromY = v.y; v.t0 = this.time.now;
   }
 
@@ -1299,6 +1340,11 @@ class WorldScene extends Phaser.Scene {
       const c = this.doorCenter(b);
       const d = Math.hypot(wx - c.x, wy - c.y);
       if (d + 4 < bestD) { best = [`porte:${b.id}`, { kind: 'door', door: b }]; bestD = d + 4; }
+    }
+    // Passages vers une autre carte : la dalle au sol (dehors seulement).
+    if (!this.space) for (const ps of this.passages ?? []) {
+      const d = Math.hypot(wx - ps.img.x, wy - ps.img.y);
+      if (d + 4 < bestD) { best = [`passage:${ps.def.id}`, { kind: 'door', door: ps.def }]; bestD = d + 4; }
     }
     return best;
   }
@@ -1525,7 +1571,7 @@ class WorldScene extends Phaser.Scene {
       const want = id !== this.myId && !v.data?.dead && !(v.kind === 'loot' && v.data?.empty) && v.container.visible && (this.revealAll || this.hoverId === id);
       if (!!v.lit !== want) this.setHighlight(v, want);
     }
-    if (this.hoverId && !this.views.has(this.hoverId) && !String(this.hoverId).startsWith('porte:')) { this.hoverId = null; this.game.canvas.style.cursor = ''; delete this.game.canvas.dataset.cur; }
+    if (this.hoverId && !this.views.has(this.hoverId) && !/^(porte|passage):/.test(String(this.hoverId))) { this.hoverId = null; this.game.canvas.style.cursor = ''; delete this.game.canvas.dataset.cur; }
     for (const b of this.world.doors ?? []) {
       const want = this.doorVisible(b) && (this.revealAll || this.hoverId === `porte:${b.id}`);
       const g = this.doorMarks?.get(b.id);
@@ -1534,6 +1580,16 @@ class WorldScene extends Phaser.Scene {
       const key = `${this.space === b.id ? 1 : 0}`;
       if (!g || g.key !== key) { g?.destroy(); this.doorMarks.set(b.id, this.drawDoorMark(b, key)); }
       else g.setVisible(true);
+    }
+    for (const ps of this.passages ?? []) {
+      const want = !this.space && (this.revealAll || this.hoverId === `passage:${ps.def.id}`);
+      if (want && !ps.mark) {
+        const c = iso(ps.def.x, ps.def.y), pts = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([dx, dy]) => iso(ps.def.x + dx, ps.def.y + dy));
+        ps.mark = this.add.graphics().setDepth((ps.def.x + ps.def.y) * 10 + 2);
+        ps.mark.lineStyle(4, HIGHLIGHT.door, 0.25).strokePoints(pts, true).lineStyle(1.5, HIGHLIGHT.door, 0.95).strokePoints(pts, true);
+        ps.mark.c = c;
+      }
+      ps.mark?.setVisible(want);
     }
   }
 

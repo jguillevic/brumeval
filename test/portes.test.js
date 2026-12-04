@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCharacter } from '../shared/rules.js';
-import { DOORS, OUTSIDE, T, areaAt, buildWorld } from '../shared/map.js';
+import { OUTSIDE, T, buildWorld } from '../shared/map.js';
 import { findPath } from '../server/pathfinding.js';
 import { Zone } from '../server/zone.js';
 
@@ -11,6 +11,7 @@ const input = { name: 'Aldric', species: 'nain', cls: 'guerrier', background: 's
   scores: { for: 15, dex: 13, con: 14, int: 10, sag: 12, cha: 8 }, bonus: { mode: 'deux', plus2: 'for', plus1: 'con' } };
 const rng = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 const world = buildWorld();
+const DOORS = world.doors, areaAt = world.areaAt;
 const makeZone = () => new Zone('t', world, { onSave: () => {}, rng: rng(5), startHour: 12 });
 const at = (p, c) => { p.x = c.x + 0.5; p.y = c.y + 0.5; p.path = []; };
 const lastState = (msgs) => msgs.filter((m) => m.t === 'state').at(-1);

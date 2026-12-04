@@ -11,6 +11,8 @@ import { reprendre } from './equipement.js';
 import { leNom } from './grammaire.js';
 import { CENDRE_PAR_PO, CENDRE_PAR_XP, cendres } from './cendre.js';
 
+// Identifiant de la carte du monde ouvert (MAIN_MAP de shared/map.js, recopié ici pour ne pas charger toute la carte).
+export const CARTE_PRINCIPALE = 'cendrefort';
 const entier = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
 
 // Chaque migration reçoit le personnage (modifié sur place) et renvoie des lignes de journal pour le joueur (ou rien).
@@ -44,6 +46,16 @@ export const MIGRATIONS = [
       c.cendre = entier(c.cendre) + gagnee;
       delete c.xp; delete c.gold;
       if (gagnee) return [`Les pièces ne passent plus le col, et ce que vous aviez appris s’est mêlé à la cendre qui se souvient : vous en portez ${cendres(gagnee)}, tièdes. Consacrez-la sous la Veille pour vous souvenir.`];
+    },
+  },
+  {
+    v: 4, nom: 'carte',
+    // Plusieurs cartes (shared/map.js, MAPS) : la position porte sa carte. Avant, il n'y en avait qu'une, le monde
+    // ouvert. La version de carte (pos.v) reste celle de cette carte-là.
+    run(c) {
+      const p = c.pos;
+      if (!p || typeof p !== 'object' || Array.isArray(p)) return;
+      if (typeof p.map !== 'string' || !p.map) p.map = CARTE_PRINCIPALE;
     },
   },
 ];

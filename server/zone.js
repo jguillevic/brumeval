@@ -1,5 +1,10 @@
-// Une Zone = un espace de jeu simulé par le serveur (monde ouvert aujourd'hui,
-// donjons instanciés demain : une instance sera simplement une nouvelle Zone).
+// Une Zone = une partie simulée par le serveur : toutes ses cartes (le monde ouvert, la crypte des ruines…),
+// avec une seule horloge, une seule météo, une seule pause, les mêmes PNJ, quêtes et chat.
+//
+// Plusieurs cartes (docs/BACKLOG.md, monde-3) : chaque entité porte sa carte (e.map, absente = le monde ouvert,
+// MAIN_MAP) et ses coordonnées dans la grille de cette carte. Deux entités n'interagissent que si elles sont dans le
+// même espace (spaceOf : la carte, puis dehors ou le bâtiment), comme déjà d'un bâtiment à l'autre. Le serveur Node,
+// l'hôte en ligne et le solo gardent ainsi une seule Zone chacun, et rien ne change dans leur façon de la mener.
 import { findPath, nearestWalkable } from './pathfinding.js';
 import { MONSTERS } from '../shared/monsters.js';
 import {
@@ -9,7 +14,6 @@ import {
 } from '../shared/rules.js';
 import { EMPLACEMENTS, emplacementPour, equiper, genre, oter, phraseEquipement, reprendre } from '../shared/equipement.js';
 import { accorder, leNom } from '../shared/grammaire.js';
-import { regionName } from '../shared/map.js';
 import { applyLevelChoice, choiceLabel, pendingCount, pendingLevel, validateLevelChoice } from '../shared/niveaux.js';
 import { LORE_ITEMS, LORE_OBJECTS } from '../shared/lore.js';
 import { NpcSystem } from './npcs.js';
@@ -22,7 +26,7 @@ import { cendreDuMonstre, cendres, coutNiveau, partDeCendre } from '../shared/ce
 import { migrer, notesDeMigration } from '../shared/migrations.js';
 import { Weather } from './weather.js';
 import { DAY, DAYS_PER_SEASON, DISABLED_WEATHERS, SEASONS, WEATHERS, calendarAt, ordinal } from '../shared/calendar.js';
-import { OUTSIDE, buildingAt } from '../shared/map.js';
+import { MAIN_MAP, MAPS, OUTSIDE, buildWorld } from '../shared/map.js';
 import { AUTO_PAUSES, ENEMY_FORGET, ENEMY_SIGHT, GamePause, PAUSE_RIGHTS, WOUNDED_RATIO, sanitizeAutoPause } from './pause.js';
 
 const PLAYER_SPEED = 4;          // cases par seconde
@@ -46,19 +50,30 @@ const rollText = (res, bonus, ac) => `${res.r} ${bonus >= 0 ? '+' : '−'} ${Mat
 // Registre des vivants de Hugues : vingt-neuf habitants, plus les Rendus (les joueurs).
 export const VIVANTS = 29;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-// Zone d'une entité : 'dehors' ou l'identifiant du bâtiment où elle se trouve.
-const areaOf = (e) => buildingAt(e.x, e.y) ?? OUTSIDE;
 const NPC_NAME = (n) => n?.def?.name ?? 'Le marchand';
 // Case du sac visée par un glisser-déposer ({ x, y, rot }), ou null.
 const cellOf = (a) => (a && Number.isInteger(a.x) && Number.isInteger(a.y) ? { x: a.x, y: a.y, rot: !!a.rot } : null);
+
+// Stocks des marchands rechargés d'une sauvegarde : un objet retiré du jeu depuis disparaît des étals (tech-8).
+function cleanShops(shops) {
+  if (!shops || typeof shops !== 'object') return {};
+  for (const sh of Object.values(shops)) {
+    if (sh?.stock && typeof sh.stock === 'object') for (const id of Object.keys(sh.stock)) if (!ITEMS[id]) delete sh.stock[id];
+  }
+  return shops;
+}
 
 export class Zone {
   constructor(id, world, opts = {}) {
     const { rng = Math.random, onSave = () => {} } = opts;
     this.id = id;
-    this.world = world;
-    // Grille vue par les joueurs : les portes ne s'y traversent pas (on change de zone en cliquant dessus).
-    this.pworld = world.playerWalkable ? { ...world, walkable: world.playerWalkable } : world;
+    this.world = world; // le monde ouvert (carte MAIN_MAP)
+    // Cartes chargées : id -> { world, pworld }. pworld : grille vue par les joueurs, où les portes ne se traversent
+    // pas (on change de zone en cliquant dessus). Les autres cartes se construisent à la demande (buildMap).
+    this.buildMap = opts.buildMap ?? buildWorld;
+    this.maps = new Map();
+    this.registerMap(MAIN_MAP, world);
+    this.pworld = this.maps.get(MAIN_MAP).pworld;
     this.rng = rng;
     this.onSave = onSave;
     this.players = new Map();   // id -> joueur
@@ -79,14 +94,12 @@ export class Zone {
     this.solo = !!opts.solo;
     this.pause = opts.pause ?? new GamePause({ rights: opts.pauseRights });
     this.timers = [];           // minuteries en temps simulé (figées pendant la pause)
-    for (const s of world.spawns) for (let i = 0; i < s.count; i++) this.spawnMonster(s);
-    // Monstres tués avant la dernière sauvegarde : ils restent morts jusqu'à leur date de retour.
-    for (const r of opts.world?.respawns ?? []) {
-      const spawn = world.spawns[r.s];
-      const m = spawn && [...this.monsters.values()].find((x) => x.spawn === spawn && !x.dead);
-      if (m && Number.isFinite(r.at)) { m.dead = true; m.hp = 0; m.respawnAt = r.at; }
-    }
-    this.shops = opts.world?.shops && typeof opts.world.shops === 'object' ? opts.world.shops : {}; // stocks des marchands
+    // Monstres tués avant la dernière sauvegarde : ils restent morts jusqu'à leur date de retour (voir loadMap).
+    this.pendingRespawns = Array.isArray(opts.world?.respawns) ? opts.world.respawns : [];
+    this.spawnMap(MAIN_MAP);
+    // Les autres cartes (sauf celles de mise au point) vivent dès le départ : leurs monstres y attendent.
+    for (const id of Object.keys(MAPS)) if (id !== MAIN_MAP && !MAPS[id].debug) this.loadMap(id);
+    this.shops = cleanShops(opts.world?.shops); // stocks des marchands
     // Rendus réveillés dans cette partie : les sept premiers sont les sept du dauphin, les suivants sont « en trop »
     // (docs/narration/bible.md, section 4 ; voir startPrologue).
     this.rendus = Number.isInteger(opts.world?.rendus) && opts.world.rendus >= 0 ? opts.world.rendus : 0;
@@ -98,7 +111,8 @@ export class Zone {
   // en attente de retour, l'heure, la météo ni les dépouilles de la partie précédente, puis il est enregistré.
   resetWorld() {
     this.monsters.clear();
-    for (const s of this.world.spawns) for (let i = 0; i < s.count; i++) this.spawnMonster(s);
+    this.pendingRespawns = [];
+    for (const id of this.maps.keys()) this.spawnMap(id);
     this.loot.clear();
     this.shops = {};
     this.rendus = 0;
@@ -111,19 +125,68 @@ export class Zone {
   calendar() { return calendarAt(this.clock); }
   isNight() { return this.calendar().period === 'nuit'; }
 
+  // ---------------------------------------------------------------- cartes
+  // Une carte entre dans la partie : son monde, et la grille vue par les joueurs.
+  registerMap(id, world) {
+    const pworld = world.playerWalkable ? { ...world, walkable: world.playerWalkable } : world;
+    this.maps.set(id, { world, pworld });
+  }
+
+  // Carte construite à la première visite (ou au chargement de la partie) ; ses monstres apparaissent, et ceux qui
+  // étaient morts à la sauvegarde restent morts jusqu'à leur date de retour. Une carte inconnue : null.
+  loadMap(id) {
+    if (this.maps.has(id)) return this.maps.get(id);
+    if (!MAPS[id]) return null;
+    const world = this.buildMap(id);
+    world.id ??= id;
+    this.registerMap(id, world);
+    this.spawnMap(id);
+    return this.maps.get(id);
+  }
+
+  // Monstres d'une carte, puis les morts en attente qui la concernent (respawns : { id, map, v, at }, ou l'ancien
+  // format { s: indice dans les spawns du monde ouvert }). Un mort sauvegardé sur une autre version de la carte est
+  // oublié : son monstre revient tout de suite (docs/BACKLOG.md, tech-8).
+  spawnMap(id) {
+    const world = this.maps.get(id).world;
+    for (const s of world.spawns) for (let i = 0; i < s.count; i++) this.spawnMonster(s, id);
+    const keep = [];
+    for (const r of this.pendingRespawns) {
+      const legacy = Number.isInteger(r?.s);
+      const map = legacy ? MAIN_MAP : r?.map;
+      if (map !== id) { keep.push(r); continue; }
+      if (!legacy && (r.v ?? 1) !== (world.version ?? 1)) continue;
+      const spawn = legacy ? world.spawns[r.s] : world.spawns.find((s) => s.id === r.id);
+      const m = spawn && [...this.monsters.values()].find((x) => x.spawn === spawn && !x.dead);
+      if (m && Number.isFinite(r.at)) { m.dead = true; m.hp = 0; m.respawnAt = r.at; }
+    }
+    this.pendingRespawns = keep;
+  }
+
+  mapOf(e) { return e?.map ?? MAIN_MAP; }
+  worldOf(e) { return (this.maps.get(this.mapOf(e)) ?? this.maps.get(MAIN_MAP)).world; }
+  // Grille des déplacements (portes fermées aux joueurs) de la carte de cette entité.
+  pw(e) { return (this.maps.get(this.mapOf(e)) ?? this.maps.get(MAIN_MAP)).pworld; }
+  // Zone dans sa carte : 'dehors' ou l'identifiant du bâtiment où elle se trouve (ce que voit le client).
+  areaOf(e) { return this.worldOf(e).buildingAt(e.x, e.y) ?? OUTSIDE; }
+  // Espace d'une entité : sa carte, puis sa zone. On ne voit, ne frappe et ne parle que dans son espace.
+  spaceOf(e) { return `${this.mapOf(e)}|${this.areaOf(e)}`; }
+  sameMap(a, b) { return this.mapOf(a) === this.mapOf(b); }
+
   // ---------------------------------------------------------------- monstres
-  spawnMonster(spawn) {
+  spawnMonster(spawn, map = MAIN_MAP) {
     const def = MONSTERS[spawn.type];
+    const world = this.maps.get(map).world;
     let pos = null;
     for (let tries = 0; tries < 30 && !pos; tries++) {
       const x = Math.floor(spawn.x + (this.rng() * 2 - 1) * spawn.radius);
       const y = Math.floor(spawn.y + (this.rng() * 2 - 1) * spawn.radius);
-      if (this.world.walkable(x, y)) pos = { x: x + 0.5, y: y + 0.5 };
+      if (world.walkable(x, y)) pos = { x: x + 0.5, y: y + 0.5 };
     }
     pos ??= { x: spawn.x + 0.5, y: spawn.y + 0.5 };
     const hp = roll(def.hp[0], def.hp[1], this.rng) + def.hp[2];
     const m = {
-      id: `m${nextId++}`, kind: 'monster', type: spawn.type, def, spawn,
+      id: `m${nextId++}`, kind: 'monster', type: spawn.type, def, spawn, map,
       x: pos.x, y: pos.y, home: { ...pos }, hp, hpMax: hp,
       target: null, path: [], cooldown: 0, wanderIn: this.rng() * 5, repathIn: 0,
       prone: 0, sapped: false, paralyzedTarget: null, dead: false, respawnAt: 0,
@@ -136,18 +199,18 @@ export class Zone {
 
   // ---------------------------------------------------------------- joueurs
   addPlayer(char, send) {
-    // Position sauvegardée, si elle date de la carte actuelle (sinon retour au temple).
-    const pos = char.pos && (char.pos.v ?? 1) === (this.world.version ?? 1) && this.pworld.walkable(Math.floor(char.pos.x), Math.floor(char.pos.y))
-      ? char.pos : { ...this.world.respawn };
     // Anciennes sauvegardes (shared/migrations.js) : ressources, équipement porté, or et expérience devenus cendre.
     // Sans effet sur un personnage déjà à jour (déjà migré au chargement ou à l'import). Puis l'équipement est remis
     // en ordre : ce qui ne peut plus être porté (objet disparu de cette version, par exemple) retourne au sac.
     migrer(char);
+    // Position sauvegardée, si sa carte existe encore dans la même version et que la case est praticable
+    // (sinon retour à la Veille, dans le monde ouvert).
+    const pos = this.savedPos(char.pos) ?? { map: MAIN_MAP, ...this.world.respawn };
     const notes = notesDeMigration(char);
     char.cendre = Number.isInteger(char.cendre) && char.cendre >= 0 ? char.cendre : 0;
     const rendus = reprendre(char);
     const p = {
-      id: `p${nextId++}`, kind: 'player', char, send,
+      id: `p${nextId++}`, kind: 'player', char, send, map: pos.map,
       x: pos.x, y: pos.y, path: [], dir: null, target: null, pendingPickup: null, pendingTalk: null, pendingRead: null, pendingDoor: null, openLoot: null, openShop: null,
       cooldown: 0, inCombatFor: 0, outOfCombat: SHORT_REST_AFTER, repathIn: 0,
       prone: 0, paralyzed: 0, sapped: false, surge: 0, dead: false, etats: {},
@@ -175,10 +238,38 @@ export class Zone {
     this.broadcastChat(null, `${p.char.name} quitte les terres. Registre des vivants : ${VIVANTS + this.players.size}.`);
   }
 
+  // Position enregistrée : la carte, les coordonnées et la version de la carte (shared/migrations.js, « carte »).
   persist(p) {
     this.syncBag(p);
-    p.char.pos = p.dead ? null : { x: p.x, y: p.y, v: this.world.version ?? 1 };
+    p.char.pos = p.dead ? null : { map: this.mapOf(p), x: p.x, y: p.y, v: this.worldOf(p).version ?? 1 };
     this.onSave(p.char);
+  }
+
+  // Position sauvegardée encore valable ({ map, x, y }), ou null.
+  savedPos(pos) {
+    if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return null;
+    const map = typeof pos.map === 'string' ? pos.map : MAIN_MAP;
+    const m = this.loadMap(map);
+    if (!m || (pos.v ?? 1) !== (m.world.version ?? 1) || !m.pworld.walkable(Math.floor(pos.x), Math.floor(pos.y))) return null;
+    return { map, x: pos.x, y: pos.y };
+  }
+
+  // Passage d'une carte à l'autre (escalier, commande du MJ) : on arrive en (x, y) sur la carte `map`. Ce qui tient
+  // à l'ancien espace est lâché (cible, fenêtres, poursuites) ; le client reconstruit la scène (message « map »).
+  changeMap(p, map, x, y) {
+    const m = this.loadMap(map);
+    if (!m) return false;
+    for (const q of this.monsters.values()) if (q.target === p.id) q.target = null;
+    if (p.openLoot) this.sendContainer(p, null);
+    if (p.openShop) this.sendShop(p, null);
+    if (p.voyage) this.finVoyage(p, 'annule');
+    p.map = map; p.x = x; p.y = y;
+    p.path = []; p.dir = null; p.target = null; p.stance = null;
+    p.pendingDoor = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = null;
+    p.seenEnemies?.clear();
+    p.send({ t: 'map', map, name: m.world.name, area: this.areaOf(p) });
+    this.persist(p);
+    return true;
   }
 
   // ---------------------------------------------------------------- barrière d'erreur
@@ -241,9 +332,9 @@ export class Zone {
         const x = Number(msg.x), y = Number(msg.y);
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
         p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = null; p.pendingDoor = null; p.dir = null;
-        const dest = nearestWalkable(this.pworld, x, y);
+        const dest = nearestWalkable(this.pw(p), x, y);
         if (!dest) { if (msg.voyage) this.log(p, 'Vous ne voyez pas comment vous y rendre.', 'warn'); return; }
-        p.path = findPath(this.pworld, p.x, p.y, dest.x, dest.y) ?? [];
+        p.path = findPath(this.pw(p), p.x, p.y, dest.x, dest.y) ?? [];
         // Voyage demandé depuis la carte : le client reçoit le chemin (tracé et fanion) jusqu'à l'arrivée ou l'arrêt.
         if (msg.voyage) {
           if (p.path.length) {
@@ -266,27 +357,27 @@ export class Zone {
       }
       case 'target': {
         const m = this.monsters.get(msg.id);
-        if (!m || m.dead) return;
-        if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Les armes restent au fourreau dans l’enceinte de Cendrefort.', 'warn');
+        if (!m || m.dead || !this.sameMap(m, p)) return;
+        if (this.worldOf(p).inSafeZone(p.x, p.y)) return this.log(p, 'Les armes restent au fourreau dans l’enceinte de Cendrefort.', 'warn');
         p.target = m.id; p.pendingPickup = null; p.pendingDoor = null; p.path = []; p.dir = null; p.repathIn = 0; p.chaseFails = 0;
         p.stance = null; // un clic sur un ennemi reprend l'attaque de la classe (fin du tir à l'arc)
         break;
       }
       case 'talk': {
         const n = [...this.npcs.npcs.values()].find((x) => x.id === msg.id);
-        if (!n || n.hidden || areaOf(n) !== areaOf(p)) return; // on ne parle pas à travers les murs
+        if (!n || n.hidden || this.spaceOf(n) !== this.spaceOf(p)) return; // on ne parle pas à travers les murs
         if (msg.topic) return this.npcs.talk(p, n.id, String(msg.topic));
         p.target = null; p.pendingPickup = null; p.pendingRead = null; p.pendingDoor = null; p.pendingTalk = n.id; p.dir = null;
-        const dest = nearestWalkable(this.pworld, n.x, n.y, 2);
-        p.path = dest ? (findPath(this.pworld, p.x, p.y, dest.x, dest.y) ?? []) : [];
+        const dest = nearestWalkable(this.pw(p), n.x, n.y, 2);
+        p.path = dest ? (findPath(this.pw(p), p.x, p.y, dest.x, dest.y) ?? []) : [];
         break;
       }
       case 'read': {
         const o = LORE_OBJECTS.find((x) => x.id === msg.id);
-        if (!o) return;
+        if (!o || !this.sameMap(o, p)) return;
         p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingDoor = null; p.pendingRead = o.id; p.dir = null;
-        const dest = nearestWalkable(this.pworld, o.x, o.y + 1, 2);
-        p.path = dest ? (findPath(this.pworld, p.x, p.y, dest.x, dest.y) ?? []) : [];
+        const dest = nearestWalkable(this.pw(p), o.x, o.y + 1, 2);
+        p.path = dest ? (findPath(this.pw(p), p.x, p.y, dest.x, dest.y) ?? []) : [];
         break;
       }
       case 'readItem': {
@@ -321,21 +412,33 @@ export class Zone {
       }
       case 'pickup': {
         const l = this.loot.get(msg.id);
-        if (!l || this.lootEmpty(l)) return;
+        if (!l || this.lootEmpty(l) || !this.sameMap(l, p)) return;
         p.target = null; p.pendingPickup = l.id; p.pendingDoor = null; p.dir = null;
-        p.path = findPath(this.pworld, p.x, p.y, l.x, l.y) ?? [];
+        p.path = findPath(this.pw(p), p.x, p.y, l.x, l.y) ?? [];
         break;
       }
       // Porte d'un bâtiment ouvert : on va jusqu'à elle (du côté où l'on est), puis on passe de l'autre côté.
+      // Passage vers une autre carte (escalier) : même chose, on va jusqu'à la case devant lui (voir passOf).
       case 'door': {
-        const b = this.world.doors?.find((d) => d.id === msg.id);
+        const ps = this.passageOf(p, msg.id);
+        if (ps) {
+          p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = null; p.dir = null;
+          p.pendingDoor = ps.id;
+          p.path = findPath(this.pw(p), p.x, p.y, ps.entry.x + 0.5, ps.entry.y + 0.5) ?? [];
+          if (!p.path.length && dist(p, { x: ps.entry.x + 0.5, y: ps.entry.y + 0.5 }) > 1.2) {
+            p.pendingDoor = null;
+            this.log(p, 'Impossible d’atteindre ce passage.', 'warn');
+          }
+          break;
+        }
+        const b = this.worldOf(p).doors?.find((d) => d.id === msg.id);
         if (!b) return;
-        const here = areaOf(p);
+        const here = this.areaOf(p);
         if (here !== OUTSIDE && here !== b.id) return; // depuis l'intérieur d'un autre bâtiment : pas cette porte
         const side = here === b.id ? b.inner : b.entry;
         p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = null; p.dir = null;
         p.pendingDoor = b.id;
-        p.path = findPath(this.pworld, p.x, p.y, side.x + 0.5, side.y + 0.5) ?? [];
+        p.path = findPath(this.pw(p), p.x, p.y, side.x + 0.5, side.y + 0.5) ?? [];
         if (!p.path.length && dist(p, { x: side.x + 0.5, y: side.y + 0.5 }) > 1.2) {
           p.pendingDoor = null;
           this.log(p, "Impossible d’atteindre cette porte.", 'warn');
@@ -412,7 +515,7 @@ export class Zone {
   startPrologue(p) {
     const c = p.char;
     if (!c.prologue || c.flags?.reveil_fini) return false;
-    p.x = this.world.respawn.x; p.y = this.world.respawn.y;
+    p.map = MAIN_MAP; p.x = this.world.respawn.x; p.y = this.world.respawn.y;
     if (c.flags?.reveil_leve) { // parti au milieu de la scène : on la reprend où on l'avait laissée, debout
       this.log(p, "Vous êtes de nouveau devant le chœur. Mère Aldegonde n’a pas bougé.", 'story');
       this.after(1.2, () => { if (this.players.has(p.id) && !c.flags.reveil_fini) this.npcs.engage(p, 'aldegonde', 'reveil'); });
@@ -478,10 +581,10 @@ export class Zone {
 
   // Le carré du joueur (demi-largeur PLAYER_RADIUS) centré en (x, y) ne touche-t-il que des cases praticables ?
   // Murs, bâtiments, mobilier, décor bloquant et eau sont tous des cases non praticables (world.walkable).
-  fits(x, y) {
+  fits(x, y, w = this.pworld) {
     const r = PLAYER_RADIUS, e = 1e-6;
     for (let ty = Math.floor(y - r); ty <= Math.floor(y + r - e); ty++) {
-      for (let tx = Math.floor(x - r); tx <= Math.floor(x + r - e); tx++) if (!this.pworld.walkable(tx, ty)) return false;
+      for (let tx = Math.floor(x - r); tx <= Math.floor(x + r - e); tx++) if (!w.walkable(tx, ty)) return false;
     }
     return true;
   }
@@ -491,7 +594,8 @@ export class Zone {
   moveDir(p, speed, dt) {
     let budget = speed * dt;
     // Joueur déjà à cheval sur un obstacle (ancienne sauvegarde, réapparition) : test au centre seulement.
-    const fits = this.fits(p.x, p.y) ? (x, y) => this.fits(x, y) : (x, y) => this.pworld.walkable(Math.floor(x), Math.floor(y));
+    const w = this.pw(p);
+    const fits = this.fits(p.x, p.y, w) ? (x, y) => this.fits(x, y, w) : (x, y) => w.walkable(Math.floor(x), Math.floor(y));
     while (budget > 1e-9) {
       const s = Math.min(budget, 0.2); // petits pas : jamais de traversée d'un obstacle, contact précis
       budget -= s;
@@ -513,8 +617,8 @@ export class Zone {
   // (porte, passage d'une case), on recentre doucement sur la rangée pour s'y engager au lieu de bloquer.
   nudge(p, axis, s, fits) {
     const ahead = axis === 'y'
-      ? this.pworld.walkable(Math.floor(p.x + Math.sign(p.dir.x) * (PLAYER_RADIUS + 0.05)), Math.floor(p.y))
-      : this.pworld.walkable(Math.floor(p.x), Math.floor(p.y + Math.sign(p.dir.y) * (PLAYER_RADIUS + 0.05)));
+      ? this.pw(p).walkable(Math.floor(p.x + Math.sign(p.dir.x) * (PLAYER_RADIUS + 0.05)), Math.floor(p.y))
+      : this.pw(p).walkable(Math.floor(p.x), Math.floor(p.y + Math.sign(p.dir.y) * (PLAYER_RADIUS + 0.05)));
     if (!ahead) return false;
     const c = Math.floor(p[axis]) + 0.5, d = c - p[axis];
     if (Math.abs(d) < 1e-6) return false;
@@ -547,7 +651,8 @@ export class Zone {
     if (p.paralyzed > 0 || p.etats.etourdi) return;
 
     // Encombrement (shared/inventaire.js) : le poids du sac et de l'équipement ralentit, quel que soit le déplacement.
-    const slow = (p.prone > 0 ? 0.3 : 1) * (buildingAt(p.x, p.y) ? 1 : this.weather.effects.speed) * encombrement(p.char).vitesse;
+    const abri = this.worldOf(p).underground || this.areaOf(p) !== OUTSIDE; // sous terre ou sous un toit : pas de météo
+    const slow = (p.prone > 0 ? 0.3 : 1) * (abri ? 1 : this.weather.effects.speed) * encombrement(p.char).vitesse;
     if (p.etats.peur) { // effrayé : on tourne le dos à ce qui fait peur, quoi qu'on ait demandé
       const from = this.monsters.get(p.etats.peur.src);
       p.target = null; p.path = [];
@@ -565,7 +670,7 @@ export class Zone {
       // n'est pas poursuivie, mais l'attaque automatique part si elle est à portée.
       this.moveDir(p, PLAYER_SPEED * slow * (p.stats.speedMul ?? 1), dt);
       const m = p.target && this.monsters.get(p.target);
-      if (p.target && (!m || m.dead)) p.target = null;
+      if (p.target && (!m || m.dead || !this.sameMap(m, p))) p.target = null;
       else if (m) {
         const ab = this.autoAbility(p);
         if (dist(p, m) <= (ab.range ?? p.stats.weapon.range) && p.cooldown === 0 && p.prone === 0) this.performAttack(p, m, ab);
@@ -574,7 +679,7 @@ export class Zone {
     }
     if (p.target) {
       const m = this.monsters.get(p.target);
-      if (!m || m.dead) { p.target = null; return; }
+      if (!m || m.dead || !this.sameMap(m, p)) { p.target = null; return; }
       const ab = this.autoAbility(p);
       const range = ab.range ?? p.stats.weapon.range;
       if (dist(p, m) <= range) {
@@ -585,8 +690,8 @@ export class Zone {
         // on attend plus longtemps et, au bout de CHASE_FAILS échecs, on abandonne la cible.
         p.repathIn -= dt;
         if (p.repathIn <= 0) {
-          const dest = nearestWalkable(this.pworld, m.x, m.y, 2);
-          const path = dest ? findPath(this.pworld, p.x, p.y, dest.x, dest.y, CHASE_NODES) : null;
+          const dest = nearestWalkable(this.pw(p), m.x, m.y, 2);
+          const path = dest ? findPath(this.pw(p), p.x, p.y, dest.x, dest.y, CHASE_NODES) : null;
           if (path) { p.path = path; p.repathIn = 0.4; p.chaseFails = 0; }
           else {
             p.path = []; p.repathIn = 1;
@@ -600,38 +705,59 @@ export class Zone {
     this.moveAlong(p, PLAYER_SPEED * slow * (p.stats.speedMul ?? 1), dt);
     if (p.pendingTalk) {
       const n = [...this.npcs.npcs.values()].find((x) => x.id === p.pendingTalk);
-      if (!n || n.hidden || areaOf(n) !== areaOf(p)) p.pendingTalk = null;
+      if (!n || n.hidden || this.spaceOf(n) !== this.spaceOf(p)) p.pendingTalk = null;
       else if (dist(p, n) <= 2.4) { p.path = []; p.pendingTalk = null; this.npcs.talk(p, n.id); }
       else if (!p.path.length) {
-        const dest = nearestWalkable(this.pworld, n.x, n.y, 2);
-        p.path = dest ? (findPath(this.pworld, p.x, p.y, dest.x, dest.y) ?? []) : [];
+        const dest = nearestWalkable(this.pw(p), n.x, n.y, 2);
+        p.path = dest ? (findPath(this.pw(p), p.x, p.y, dest.x, dest.y) ?? []) : [];
         if (!p.path.length) p.pendingTalk = null;
       }
     }
     if (p.pendingRead) {
       const o = LORE_OBJECTS.find((x) => x.id === p.pendingRead);
-      if (dist(p, o) <= 2.6) { p.path = []; p.pendingRead = null; this.discover(p, o.id, o.title, o.text, o.flag); }
+      if (!o || !this.sameMap(o, p)) p.pendingRead = null;
+      else if (dist(p, o) <= 2.6) { p.path = []; p.pendingRead = null; this.discover(p, o.id, o.title, o.text, o.flag); }
       else if (!p.path.length) p.pendingRead = null;
     }
     if (p.pendingPickup) {
       const l = this.loot.get(p.pendingPickup);
-      if (!l) p.pendingPickup = null;
+      if (!l || !this.sameMap(l, p)) p.pendingPickup = null;
       else if (dist(p, l) <= 1.5) { p.pendingPickup = null; p.path = []; this.openLoot(p, l); }
     }
     // Fenêtre de transfert : elle se ferme si l'on s'éloigne de la dépouille.
     if (p.openLoot) {
       const l = this.loot.get(p.openLoot);
-      if (!l || dist(p, l) > LOOT_REACH) this.sendContainer(p, null);
+      if (!l || !this.sameMap(l, p) || dist(p, l) > LOOT_REACH) this.sendContainer(p, null);
     }
     // Fenêtre de commerce : elle se ferme si l'on s'éloigne du marchand, ou s'il ferme boutique.
     if (p.openShop && this.shopRefusal(p, p.openShop)) this.sendShop(p, null);
     if (p.pendingDoor) {
-      const b = this.world.doors.find((d) => d.id === p.pendingDoor);
-      const inside = areaOf(p) === b.id;
-      const side = inside ? b.inner : b.entry;
-      if (dist(p, { x: side.x + 0.5, y: side.y + 0.5 }) <= 1.2) this.passDoor(p, b, inside);
-      else if (!p.path.length) p.pendingDoor = null;
+      const ps = this.passageOf(p, p.pendingDoor);
+      const b = ps ? null : this.worldOf(p).doors.find((d) => d.id === p.pendingDoor);
+      if (ps) {
+        if (dist(p, { x: ps.entry.x + 0.5, y: ps.entry.y + 0.5 }) <= 1.2) this.takePassage(p, ps);
+        else if (!p.path.length) p.pendingDoor = null;
+      } else if (!b) p.pendingDoor = null;
+      else {
+        const inside = this.areaOf(p) === b.id;
+        const side = inside ? b.inner : b.entry;
+        if (dist(p, { x: side.x + 0.5, y: side.y + 0.5 }) <= 1.2) this.passDoor(p, b, inside);
+        else if (!p.path.length) p.pendingDoor = null;
+      }
     }
+  }
+
+  // Passage de la carte de ce joueur, par son identifiant (ou undefined).
+  passageOf(p, id) { return this.worldOf(p).passages?.find((ps) => ps.id === id); }
+
+  // Prendre un passage : on arrive sur l'autre carte, à l'endroit qu'il indique (fondu au noir côté client).
+  takePassage(p, ps) {
+    const to = ps.to;
+    if (!this.changeMap(p, to.map, to.x, to.y)) {
+      p.pendingDoor = null;
+      return this.log(p, 'Ce passage ne mène nulle part.', 'warn');
+    }
+    this.log(p, `${ps.name}.`, 'system');
   }
 
   // Passage d'une porte : le joueur réapparaît de l'autre côté, dans l'autre zone (le client fait un fondu au noir).
@@ -639,12 +765,12 @@ export class Zone {
     const to = inside ? b.entry : b.inner;
     p.x = to.x + 0.5; p.y = to.y + 0.5;
     p.path = []; p.dir = null; p.pendingDoor = null; p.target = null;
-    p.send({ t: 'area', area: areaOf(p), name: inside ? null : b.name });
+    p.send({ t: 'area', area: this.areaOf(p), name: inside ? null : b.name });
   }
 
   tickMonster(m, dt) {
     if (m.dead) {
-      if (this.clock >= m.respawnAt) { this.monsters.delete(m.id); this.spawnMonster(m.spawn); }
+      if (this.clock >= m.respawnAt) { this.monsters.delete(m.id); this.spawnMonster(m.spawn, m.map); }
       return;
     }
     m.cooldown = Math.max(0, m.cooldown - dt);
@@ -652,7 +778,8 @@ export class Zone {
     const def = m.def;
     this.tickEtats(m, dt);
     if (m.dead) return;
-    const shelter = (p) => this.world.inSafeZone(p.x, p.y);
+    const shelter = (p) => this.worldOf(p).inSafeZone(p.x, p.y);
+    const pw = this.pw(m), space = this.spaceOf(m);
 
     // Appât (pain bénit) : la goule va au pain et le dévore, sourde à tout le reste.
     if (m.lure) {
@@ -661,7 +788,7 @@ export class Zone {
       else {
         m.target = null;
         if (dist(m, m.lure) > 0.8) {
-          if (!m.path.length) m.path = findPath(this.pworld, m.x, m.y, m.lure.x, m.lure.y, 800) ?? [];
+          if (!m.path.length) m.path = findPath(pw, m.x, m.y, m.lure.x, m.lure.y, 800) ?? [];
           this.moveAlong(m, def.speed, dt);
         } else m.path = [];
         return;
@@ -673,11 +800,11 @@ export class Zone {
     // Choix de la cible.
     let target = m.target ? this.players.get(m.target) : null;
     // Pas de poursuite ni de coup d'une zone à l'autre (un joueur rentré dans un bâtiment est à l'abri).
-    if (target && (target.dead || target.dlgLock || shelter(target) || areaOf(target) !== areaOf(m))) target = null;
+    if (target && (target.dead || target.dlgLock || shelter(target) || this.spaceOf(target) !== space)) target = null;
     if (!target) {
       let best = null, bestD = Infinity;
       for (const p of this.players.values()) {
-        if (p.dead || p.dlgLock || shelter(p) || areaOf(p) !== areaOf(m)) continue;
+        if (p.dead || p.dlgLock || shelter(p) || this.spaceOf(p) !== space) continue;
         const fx = this.weather.effects;
         // Chandelle allumée (USABLES.chandelle) : les morts voient qu’il y a quelqu’un et passent leur chemin.
         const aggro = def.aggro - (p.char.species === 'elfe' ? 2 : 0) - (p.stats.sightMalus ?? 0) + (this.isNight() ? 2 : 0) + fx.aggro + (def.undead ? fx.undeadAggro : 0)
@@ -710,7 +837,7 @@ export class Zone {
       else {
         m.target = null; target = null;
         if (away < 1) { m.returning = false; m.hp = m.hpMax; m.path = []; } // rentrée au repaire : elle récupère
-        else if (!m.path.length) m.path = findPath(this.pworld, m.x, m.y, m.home.x, m.home.y) ?? [];
+        else if (!m.path.length) m.path = findPath(pw, m.x, m.y, m.home.x, m.home.y) ?? [];
       }
     }
 
@@ -723,8 +850,8 @@ export class Zone {
         m.repathIn -= dt;
         if (m.repathIn <= 0 || !m.path.length) {
           m.repathIn = 0.5;
-          const dest = nearestWalkable(this.pworld, target.x, target.y, 2);
-          m.path = dest ? (findPath(this.pworld, m.x, m.y, dest.x, dest.y, 1500) ?? []) : [];
+          const dest = nearestWalkable(pw, target.x, target.y, 2);
+          m.path = dest ? (findPath(pw, m.x, m.y, dest.x, dest.y, 1500) ?? []) : [];
         }
         this.moveAlong(m, def.speed, dt);
       }
@@ -739,8 +866,8 @@ export class Zone {
       const c = near ?? m.home, r = near ? 2 : m.spawn.radius;
       const x = c.x + (this.rng() * 2 - 1) * r;
       const y = c.y + (this.rng() * 2 - 1) * r;
-      const dest = nearestWalkable(this.pworld, x, y, 1);
-      if (dest) m.path = findPath(this.pworld, m.x, m.y, dest.x, dest.y, 400) ?? [];
+      const dest = nearestWalkable(pw, x, y, 1);
+      if (dest) m.path = findPath(pw, m.x, m.y, dest.x, dest.y, 400) ?? [];
     }
     this.moveAlong(m, def.speed * 0.5, dt);
   }
@@ -759,13 +886,14 @@ export class Zone {
 
   // Effrayée, la créature tourne le dos à ce qui lui fait peur (ou à sa cible) et court.
   flee(m, dt) {
-    const from = this.players.get(m.etats.peur.src) ?? this.players.get(m.target);
+    let from = this.players.get(m.etats.peur.src) ?? this.players.get(m.target);
+    if (from && !this.sameMap(from, m)) from = null;
     m.repathIn -= dt;
     if (from && (m.repathIn <= 0 || !m.path.length)) {
       m.repathIn = 0.5;
       const d = dist(m, from) || 1;
-      const dest = nearestWalkable(this.pworld, m.x + ((m.x - from.x) / d) * 5, m.y + ((m.y - from.y) / d) * 5, 2);
-      m.path = dest ? (findPath(this.pworld, m.x, m.y, dest.x, dest.y, 600) ?? []) : [];
+      const dest = nearestWalkable(this.pw(m), m.x + ((m.x - from.x) / d) * 5, m.y + ((m.y - from.y) / d) * 5, 2);
+      m.path = dest ? (findPath(this.pw(m), m.x, m.y, dest.x, dest.y, 600) ?? []) : [];
     }
     this.moveAlong(m, m.def.speed, dt);
   }
@@ -830,9 +958,9 @@ export class Zone {
 
   // Attaque à distance au contact d'un ennemi : désavantage (SRD 5.2.1), s'il est vivant, debout, dans la même zone.
   enemyAdjacent(p) {
-    const area = areaOf(p);
+    const area = this.spaceOf(p);
     for (const m of this.monsters.values()) {
-      if (!m.dead && m.prone <= 0 && dist(p, m) <= (m.def.attack?.range ?? 1.6) && areaOf(m) === area) return true;
+      if (!m.dead && m.prone <= 0 && dist(p, m) <= (m.def.attack?.range ?? 1.6) && this.spaceOf(m) === area) return true;
     }
     return false;
   }
@@ -939,7 +1067,7 @@ export class Zone {
       const d = Math.hypot(m.x - p.x, m.y - p.y) || 1;
       for (let k = 2; k > 0; k--) {
         const x = m.x + ((m.x - p.x) / d) * k, y = m.y + ((m.y - p.y) / d) * k;
-        if (this.world.walkable(Math.floor(x), Math.floor(y))) { m.x = x; m.y = y; m.path = []; break; }
+        if (this.worldOf(m).walkable(Math.floor(x), Math.floor(y))) { m.x = x; m.y = y; m.path = []; break; }
       }
     }
     if (mastery === 'renversement') {
@@ -1000,7 +1128,7 @@ export class Zone {
     m.dead = true; m.hp = 0; m.path = []; m.target = null; m.etats = {}; m.lure = null;
     m.respawnAt = this.clock + RESPAWN_DELAY;
     // Sans auteur (un saignement dont l'auteur est parti), on prend le joueur le plus proche.
-    killer ??= [...this.players.values()].filter((p) => !p.dead).sort((a, b) => dist(a, m) - dist(b, m))[0] ?? m;
+    killer ??= [...this.players.values()].filter((p) => !p.dead && this.sameMap(p, m)).sort((a, b) => dist(a, m) - dist(b, m))[0] ?? m;
     if (killer.kind === 'player') this.log(killer, `${m.def.name} s’effondre.`, 'good');
     if (killer.kind === 'player') this.autoPause(killer, 'kill', m.def.name);
     // Cendre partagée à parts égales entre ceux qui l'ont combattu et sont encore debout (shared/cendre.js).
@@ -1017,7 +1145,7 @@ export class Zone {
       if (this.rng() < chance) items[item] = (items[item] ?? 0) + 1;
     }
     // Dépouille du monstre, toujours laissée sur place (vide, elle n'est qu'un décor) ; on la fouille par la fenêtre de transfert.
-    this.dropLoot(m.x, m.y, 0, items, `Dépouille : ${m.def.name}`, null, DEATH.corpseLifetime, { monster: m.type });
+    this.dropLoot(m.x, m.y, 0, items, `Dépouille : ${m.def.name}`, null, DEATH.corpseLifetime, { monster: m.type, map: m.map });
   }
 
   monsterAttack(m, p) {
@@ -1087,15 +1215,18 @@ export class Zone {
       this.refreshContainer(l, this.lootEmpty(l));
     }
     // Dépouille du joueur, toujours laissée (comme celle d'un monstre) : vide, ce n'est qu'un décor.
-    this.dropLoot(p.x, p.y, cendre, items, `Dépouille de ${c.name}`, c.name, DEATH.corpseLifetime, { cls: c.cls });
+    this.dropLoot(p.x, p.y, cendre, items, `Dépouille de ${c.name}`, c.name, DEATH.corpseLifetime, { cls: c.cls, map: this.mapOf(p) });
     this.log(p, `Vous êtes mort{e}. ${cendre ? `Vos ${cendres(cendre)} et votre sac gisent` : 'Votre sac gît'} là où vous êtes tombé{e}. Reprenez-les avant de mourir encore, ou ce que garde la cendre sera oublié une seconde fois.`, 'bad');
     if (perdue) this.log(p, `La cendre que vous n’aviez pas reprise a refroidi : ${cendres(perdue)}, oubliées une seconde fois.`, 'bad');
-    this.broadcastChat(null, `☠ ${c.name} a péri (${regionName(p.x, p.y)}).`);
+    this.broadcastChat(null, `☠ ${c.name} a péri (${this.worldOf(p).regionName(p.x, p.y)}).`);
     for (const m of this.monsters.values()) if (m.target === p.id) m.target = null;
     this.after(4, () => {
       if (!this.players.has(p.id)) return;
       p.dead = false;
-      p.x = this.world.respawn.x; p.y = this.world.respawn.y;
+      // On se relève toujours à la Veille, dans le monde ouvert, quelle que soit la carte où l'on est tombé.
+      const ailleurs = this.mapOf(p) !== MAIN_MAP;
+      p.map = MAIN_MAP; p.x = this.world.respawn.x; p.y = this.world.respawn.y;
+      if (ailleurs) p.send({ t: 'map', map: MAIN_MAP, name: this.world.name, area: this.areaOf(p) });
       c.hp = Math.max(1, Math.floor(p.stats.hpMax * DEATH.respawnHpRatio));
       p.prone = 0; p.paralyzed = 0;
       this.log(p, 'Vous rouvrez les yeux sur les dalles froides de l’église de Cendrefort.', 'system');
@@ -1124,7 +1255,7 @@ export class Zone {
   // (PV, ressources, choix en attente dans la fenêtre de niveau : shared/niveaux.js).
   consacrer(p) {
     const c = p.char;
-    if (dist(p, this.world.temple) > 4) return this.log(p, 'La cendre se consacre à l’autel de la Veille, dans l’église de Cendrefort.', 'warn');
+    if (!this.nearTemple(p)) return this.log(p, 'La cendre se consacre à l’autel de la Veille, dans l’église de Cendrefort.', 'warn');
     if (p.inCombatFor > 0) return this.log(p, 'Pas en plein combat.', 'warn');
     const cout = coutNiveau(c.level);
     if (!cout || c.level >= MAX_LEVEL) return this.log(p, 'La flamme ne prend plus rien : vous êtes au plus haut niveau.', 'warn');
@@ -1180,7 +1311,7 @@ export class Zone {
     if (abilityLocked(p.char, id)) return this.log(p, `${ab.name} : il faut être niveau ${ab.minLevel}.`, 'warn');
     if (id === 'arme') {
       const m = this.monsters.get(targetId ?? p.target);
-      if (!m || m.dead) return this.log(p, 'Aucune cible.', 'warn');
+      if (!m || m.dead || this.spaceOf(m) !== this.spaceOf(p)) return this.log(p, 'Aucune cible.', 'warn');
       if (dist(p, m) > p.stats.weapon.range) return this.log(p, 'Trop loin pour frapper.', 'warn');
       if (p.cooldown > 0) return;
       return this.performAttack(p, m, { ...ab, kind: 'weapon' });
@@ -1190,8 +1321,8 @@ export class Zone {
       ab.weapon = shotWeapon(p.char, id);
       if (!ab.weapon) return this.log(p, 'Équipez d’abord une arme à distance de ce genre (emplacement « arme à distance »).', 'warn');
       const m = this.monsters.get(targetId ?? p.target);
-      if (!m || m.dead || areaOf(m) !== areaOf(p)) return this.log(p, 'Aucune cible : touchez d’abord un ennemi.', 'warn');
-      if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Les armes restent au fourreau dans l’enceinte de Cendrefort.', 'warn');
+      if (!m || m.dead || this.spaceOf(m) !== this.spaceOf(p)) return this.log(p, 'Aucune cible : touchez d’abord un ennemi.', 'warn');
+      if (this.worldOf(p).inSafeZone(p.x, p.y)) return this.log(p, 'Les armes restent au fourreau dans l’enceinte de Cendrefort.', 'warn');
       const w = weaponStats(p.char, ab.weapon).weapon;
       if (dist(p, m) > (w.long ?? w.range)) return this.log(p, 'Cible hors de portée.', 'warn');
       p.target = m.id; p.stance = id; p.path = []; p.pendingPickup = null; p.pendingDoor = null;
@@ -1245,7 +1376,7 @@ export class Zone {
     if (p.cooldown > 0) return;
     if (ab.kind === 'heal') {
       const ally = (targetId && this.players.get(targetId)) || p;
-      if (ally.dead) return;
+      if (ally.dead || this.spaceOf(ally) !== this.spaceOf(p)) return;
       if (dist(p, ally) > ab.range) return this.log(p, 'Trop loin : approchez-vous pour toucher votre allié.', 'warn');
       if (!payCost()) return;
       p.cooldown = this.actionCooldown(p);
@@ -1257,8 +1388,8 @@ export class Zone {
     if (ab.kind === 'area') return this.castArea(p, ab, point, payCost);
     // Sorts offensifs.
     const m = this.monsters.get(targetId ?? p.target);
-    if (!m || m.dead) return this.log(p, 'Aucune cible.', 'warn');
-    if (this.world.inSafeZone(p.x, p.y)) return;
+    if (!m || m.dead || this.spaceOf(m) !== this.spaceOf(p)) return this.log(p, 'Aucune cible.', 'warn');
+    if (this.worldOf(p).inSafeZone(p.x, p.y)) return;
     if (dist(p, m) > ab.range + (p.stats.spellRange ?? 0)) return this.log(p, 'Cible hors de portée.', 'warn');
     if (!payCost()) return;
     p.target = m.id;
@@ -1269,12 +1400,12 @@ export class Zone {
   // Monstres dans la zone d'un sort : cône depuis le lanceur vers le point visé, ou cercle centré sur le point visé.
   // Une créature compte si son centre est dans la forme, avec une demi-case de marge (sa taille).
   monstersInArea(p, ab, point) {
-    const area = areaOf(p);
+    const area = this.spaceOf(p);
     const out = [];
     const dx = point.x - p.x, dy = point.y - p.y;
     const aim = Math.atan2(dy, dx);
     for (const m of this.monsters.values()) {
-      if (m.dead || areaOf(m) !== area) continue;
+      if (m.dead || this.spaceOf(m) !== area) continue;
       if (ab.shape === 'circle') {
         if (dist(m, point) <= ab.size + 0.4) out.push(m);
         continue;
@@ -1293,7 +1424,7 @@ export class Zone {
   // de sauvegarde contre le DD du lanceur, moitié des dégâts s'il le réussit (SRD 5.2.1).
   castArea(p, ab, point, payCost) {
     if (!point) return this.log(p, 'Choisissez où lancer le sort.', 'warn');
-    if (this.world.inSafeZone(p.x, p.y)) return this.log(p, 'Pas de sort de guerre dans l’enceinte de Cendrefort.', 'warn');
+    if (this.worldOf(p).inSafeZone(p.x, p.y)) return this.log(p, 'Pas de sort de guerre dans l’enceinte de Cendrefort.', 'warn');
     if (p.cooldown > 0) return;
     if (ab.shape === 'cone') {
       // Le cône part du lanceur : seul compte la direction du point visé.
@@ -1307,8 +1438,8 @@ export class Zone {
     p.path = []; p.dir = null;
     // Effet visuel pour tous ceux qui voient la scène.
     const msg = { t: 'zone', src: p.id, shape: ab.shape, fx: ab.fx, size: ab.size, x: +p.x.toFixed(2), y: +p.y.toFixed(2), tx: +point.x.toFixed(2), ty: +point.y.toFixed(2) };
-    const here = areaOf(p);
-    for (const q of this.players.values()) if (dist(q, p) < 25 && areaOf(q) === here) q.send(msg);
+    const here = this.spaceOf(p);
+    for (const q of this.players.values()) if (dist(q, p) < 25 && this.spaceOf(q) === here) q.send(msg);
     const hit = this.monstersInArea(p, ab, point);
     if (!hit.length) this.log(p, `${ab.name} : personne dans la zone.`, 'info');
     const full = roll(ab.dice[0], ab.dice[1], this.rng);
@@ -1346,7 +1477,7 @@ export class Zone {
     }
     const inv = p.char.inventory;
     if (--inv[item] <= 0) delete inv[item];
-    const near = use.radius ? [...this.monsters.values()].filter((m) => !m.dead && usableAffects(use, m.def, m.type) && dist(m, p) <= use.radius && areaOf(m) === areaOf(p)) : [];
+    const near = use.radius ? [...this.monsters.values()].filter((m) => !m.dead && usableAffects(use, m.def, m.type) && dist(m, p) <= use.radius && this.spaceOf(m) === this.spaceOf(p)) : [];
     if (use.kind === 'sel') {
       // Les morts s’agenouillent pour compter les grains : à terre, ils n’agissent plus et l’on frappe avec l’avantage.
       for (const m of near) { m.prone = Math.max(m.prone, use.seconds); m.path = []; }
@@ -1368,7 +1499,7 @@ export class Zone {
       // Le pain tombe à deux pas devant soi (côté goule s'il y en a une).
       const g = near[0];
       const d = g ? dist(p, g) || 1 : 1;
-      const cell = nearestWalkable(this.pworld, g ? p.x + ((g.x - p.x) / d) * 2 : p.x + 1.5, g ? p.y + ((g.y - p.y) / d) * 2 : p.y, 2);
+      const cell = nearestWalkable(this.pw(p), g ? p.x + ((g.x - p.x) / d) * 2 : p.x + 1.5, g ? p.y + ((g.y - p.y) / d) * 2 : p.y, 2);
       const at = cell ? { x: cell.x + 0.5, y: cell.y + 0.5 } : { x: p.x, y: p.y };
       for (const m of near) { m.lure = { x: at.x, y: at.y, t: use.seconds }; m.target = null; m.path = []; }
       this.log(p, near.length
@@ -1391,8 +1522,7 @@ export class Zone {
   // La Veille, seul lieu de repos (docs/PILIERS.md) : on dort sous la flamme, près de l'autel de l'église. Soins
   // complets, fioles remplies, sorts et capacités rechargés ; les morts de la vallée se relèvent (wakeTheDead).
   longRest(p) {
-    const t = this.world.temple;
-    if (dist(p, t) > 4) return this.log(p, 'On ne dort que sous la flamme de la Veille, près de l’autel de l’église.', 'warn');
+    if (!this.nearTemple(p)) return this.log(p, 'On ne dort que sous la flamme de la Veille, près de l’autel de l’église.', 'warn');
     if (p.inCombatFor > 0) return this.log(p, 'Impossible de se reposer en plein combat.', 'warn');
     p.etats = {};
     p.char.hp = p.stats.hpMax;
@@ -1415,7 +1545,7 @@ export class Zone {
     (sleeper.char.flags ??= {}).a_dormi = true; // Hugues et Aldegonde en parlent ensuite (shared/lore.js)
     let risen = 0;
     for (const m of [...this.monsters.values()]) {
-      if (m.dead) { this.monsters.delete(m.id); this.spawnMonster(m.spawn); risen++; continue; }
+      if (m.dead) { this.monsters.delete(m.id); this.spawnMonster(m.spawn, m.map); risen++; continue; }
       const busy = m.target && this.players.get(m.target)?.inCombatFor > 0; // en ligne : on n'interrompt pas le combat d'un autre
       if (busy) continue;
       m.hp = m.hpMax; m.x = m.home.x; m.y = m.home.y; m.path = []; m.target = null;
@@ -1468,6 +1598,15 @@ export class Zone {
       if (!PAUSE_RIGHTS.includes(r)) return this.log(p, `Droits de pause : ${this.pause.rights}. Usage : /pause-droits <hote|tous>.`, 'system');
       this.pause.rights = r;
       return this.broadcastChat(null, r === 'hote' ? 'Le MJ réserve la pause à l’hôte et aux MJ.' : 'Le MJ ouvre la pause à tous les joueurs.');
+    }
+    // Mise au point : /carte <id> mène le MJ au point d'arrivée d'une carte (la carte d'essai, shared/map.js).
+    // Volontairement absente de l'aide.
+    if (c === 'carte') {
+      const id = sansAccents(args[0] ?? '');
+      if (!MAPS[id]) return this.log(p, `Cartes : ${Object.keys(MAPS).join(', ')}. Usage : /carte <id>.`, 'system');
+      const w = this.loadMap(id).world;
+      this.changeMap(p, id, w.respawn.x, w.respawn.y);
+      return this.log(p, `Vous voici : ${w.name}.`, 'system');
     }
     if (c === 'heure') {
       const h = Number(args[0]);
@@ -1558,6 +1697,7 @@ export class Zone {
     c.cendre -= r.enBourse;
     const lieu = this.world.places.cimetiere;
     const cell = nearestWalkable(this.pworld, lieu.x + 1.5, lieu.y + 1.5, 4);
+    l.map = MAIN_MAP; // même tombée dans une autre carte, elle revient au cimetière du bourg
     for (const q of this.players.values()) if (q.openLoot === l.id) this.sendContainer(q, null);
     l.x = cell ? cell.x + 0.5 : lieu.x; l.y = cell ? cell.y + 0.5 : lieu.y;
     l.chezBertil = true;
@@ -1573,7 +1713,7 @@ export class Zone {
   // ---------------------------------------------------------------- butin
   // Dépouille (d'un joueur : owner ; d'un monstre : opts.monster). Ce qu'elle contient se transfère objet par objet.
   dropLoot(x, y, cendre, items, label, owner, lifetime, opts = {}) {
-    const l = { id: `l${nextId++}`, x, y, cendre, items, label, owner, ownerUntil: this.time + DEATH.ownerOnlySeconds, expiresAt: this.time + lifetime, corpse: opts.corpse ?? true, monster: opts.monster ?? null, cls: opts.cls ?? null };
+    const l = { id: `l${nextId++}`, map: opts.map ?? MAIN_MAP, x, y, cendre, items, label, owner, ownerUntil: this.time + DEATH.ownerOnlySeconds, expiresAt: this.time + lifetime, corpse: opts.corpse ?? true, monster: opts.monster ?? null, cls: opts.cls ?? null };
     this.loot.set(l.id, l);
     return l;
   }
@@ -1593,7 +1733,7 @@ export class Zone {
 
   dropAtFeet(p, items) {
     const names = Object.entries(items).map(([id, n]) => `${n > 1 ? `${n} × ` : ''}${ITEMS[id]?.name ?? id}`);
-    this.dropLoot(p.x + 0.4, p.y + 0.4, 0, { ...items }, 'Posé à terre', p.char.name, DEATH.corpseLifetime, { corpse: false });
+    this.dropLoot(p.x + 0.4, p.y + 0.4, 0, { ...items }, 'Posé à terre', p.char.name, DEATH.corpseLifetime, { corpse: false, map: this.mapOf(p) });
     this.log(p, `Votre sac est plein : ${names.join(', ')} ${names.length > 1 ? 'sont posés' : 'est posé'} à vos pieds.`, 'warn');
   }
 
@@ -1637,7 +1777,7 @@ export class Zone {
   transfer(p, msg, take) {
     const l = this.loot.get(msg.id);
     if (!l || p.openLoot !== l.id) return;
-    if (dist(p, l) > LOOT_REACH) return this.sendContainer(p, null);
+    if (!this.sameMap(l, p) || dist(p, l) > LOOT_REACH) return this.sendContainer(p, null);
     const item = String(msg.item ?? '');
     const c = p.char, moved = [], refus = [];
     if (take) {
@@ -1758,7 +1898,7 @@ export class Zone {
     if (this.npcs.placeFor(n.def, this.hour()) !== this.world.places[shop.place] || (shop.day && this.isNight())) {
       return `${n.def.name} ne commerce pas à cette heure-ci.`;
     }
-    if (dist(n, p) > SHOP_REACH || areaOf(n) !== areaOf(p)) return `Approchez-vous de ${n.def.name}.`;
+    if (dist(n, p) > SHOP_REACH || this.spaceOf(n) !== this.spaceOf(p)) return `Approchez-vous de ${n.def.name}.`;
     if (reputationOf(p.char) <= SHOP_MIN_REP) return `${n.def.name} ne vous vend rien : votre réputation vous précède.`;
     return null;
   }
@@ -1922,11 +2062,11 @@ export class Zone {
   checkEnemySight() {
     for (const p of this.players.values()) {
       if (p.dead) { p.seenEnemies.clear(); continue; }
-      const safe = this.world.inSafeZone(p.x, p.y);
+      const safe = this.worldOf(p).inSafeZone(p.x, p.y);
       let spotted = null;
       for (const m of this.monsters.values()) {
         const seen = p.seenEnemies.has(m.id);
-        if (m.dead) { if (seen) p.seenEnemies.delete(m.id); continue; }
+        if (m.dead || !this.sameMap(m, p)) { if (seen) p.seenEnemies.delete(m.id); continue; }
         const d = dist(p, m);
         if (!seen && (m.target === p.id || (!safe && d <= ENEMY_SIGHT))) { p.seenEnemies.add(m.id); spotted ??= m; }
         else if (seen && d > ENEMY_FORGET && m.target !== p.id) p.seenEnemies.delete(m.id);
@@ -1944,8 +2084,8 @@ export class Zone {
   // extra : { proj } (flèche, carreau, feu : le client dessine le projectile), { aoe } (pas de traînée vers le lanceur).
   fx(src, dst, kind, amount, label, extra = null) {
     const msg = { t: 'fx', kind, src: src.id, dst: dst.id, amount, label, ...extra };
-    const area = areaOf(dst);
-    for (const p of this.players.values()) if (dist(p, dst) < 25 && areaOf(p) === area) p.send(msg);
+    const area = this.spaceOf(dst);
+    for (const p of this.players.values()) if (dist(p, dst) < 25 && this.spaceOf(p) === area) p.send(msg);
     const text = kind === 'miss' ? `${label} : raté.` : kind === 'heal' ? `${label} : +${amount} PV.` : `${label} : ${amount} dégâts.`;
     // fx : ces lignes vont au journal seulement ; sur téléphone, le chiffre flottant au-dessus de la cible suffit (pas de notification).
     if (src.kind === 'player') this.log(src, text, src === dst && kind !== 'heal' ? 'bad' : kind, true); // poison, saignement : on se blesse « soi-même »
@@ -1964,16 +2104,16 @@ export class Zone {
   }
 
   broadcastState() {
-    const players = [...this.players.values()].map((p) => ({ area: areaOf(p),
+    const players = [...this.players.values()].map((p) => ({ area: this.spaceOf(p),
       id: p.id, name: p.char.name, cls: p.char.cls, species: p.char.species, level: p.char.level,
       x: +p.x.toFixed(2), y: +p.y.toFixed(2), hp: p.char.hp, hpMax: p.stats.hpMax, dead: p.dead,
       prone: p.prone > 0, lying: !!p.lying, paralyzed: p.paralyzed > 0, target: p.target, etats: this.etatsOf(p),
     }));
-    const monsters = [...this.monsters.values()].filter((m) => !m.dead).map((m) => ({ area: areaOf(m),
+    const monsters = [...this.monsters.values()].filter((m) => !m.dead).map((m) => ({ area: this.spaceOf(m),
       id: m.id, type: m.type, name: m.def.name, x: +m.x.toFixed(2), y: +m.y.toFixed(2),
       hp: m.hp, hpMax: m.hpMax, prone: m.prone > 0, elite: !!m.def.elite, etats: this.etatsOf(m),
     }));
-    const loot = [...this.loot.values()].map((l) => ({ area: areaOf(l),
+    const loot = [...this.loot.values()].map((l) => ({ area: this.spaceOf(l),
       id: l.id, x: l.x, y: l.y, label: l.label, corpse: l.corpse, owner: l.owner, monster: l.monster, cls: l.cls, empty: this.lootEmpty(l),
       summary: [l.cendre ? cendres(l.cendre) : null, ...Object.entries(l.items).map(([id, n]) => `${n > 1 ? `${n} × ` : ''}${ITEMS[id]?.name ?? id}`)].filter(Boolean).join(', '),
     }));
@@ -1981,24 +2121,32 @@ export class Zone {
     const c = this.calendar();
     const cal = { day: c.day, lune: c.lune, season: c.season, seasonName: c.seasonName, year: c.year, period: c.period, sunrise: c.sunrise, sunset: c.sunset };
     const meteo = { ...this.weather.snapshot(), lightning: this.weather.lightning };
-    // Chaque joueur ne reçoit que ce qui se trouve dans sa zone (dehors, ou l'intérieur où il est).
-    const inArea = (list, area) => list.filter((e) => e.area === area).map(({ area: _a, ...e }) => e);
-    const npcArea = npcs.map((n) => buildingAt(n.x, n.y) ?? OUTSIDE);
+    // Chaque joueur ne reçoit que ce qui se trouve dans son espace : sa carte, puis dehors ou l'intérieur où il est.
+    const inArea = (list, space) => list.filter((e) => e.area === space).map(({ area: _a, ...e }) => e);
+    const npcArea = npcs.map((n) => this.spaceOf(n));
     for (const p of this.players.values()) {
-      const area = areaOf(p);
+      const space = this.spaceOf(p), map = this.mapOf(p), w = this.worldOf(p);
       p.send({
         t: 'state', time: this.time, hour: +this.hour().toFixed(2), cal, meteo, paused: this.pause.state,
-        players: inArea(players, area), monsters: inArea(monsters, area), loot: inArea(loot, area),
-        npcs: npcs.filter((n, i) => npcArea[i] === area),
-        lore: LORE_OBJECTS.map((o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, title: o.title, read: !!p.char.notes?.includes(o.id) })),
-        me: { area, cooldown: p.cooldown, inCombat: p.inCombatFor > 0, region: regionName(p.x, p.y), safe: this.world.inSafeZone(p.x, p.y), nearTemple: dist(p, this.world.temple) <= 4, canPause: this.canControlPause(p) },
+        players: inArea(players, space), monsters: inArea(monsters, space), loot: inArea(loot, space),
+        npcs: npcs.filter((n, i) => npcArea[i] === space),
+        lore: LORE_OBJECTS.filter((o) => (o.map ?? MAIN_MAP) === map)
+          .map((o) => ({ id: o.id, kind: o.kind, x: o.x, y: o.y, title: o.title, read: !!p.char.notes?.includes(o.id) })),
+        me: { map, area: this.areaOf(p), cooldown: p.cooldown, inCombat: p.inCombatFor > 0, region: w.regionName(p.x, p.y), safe: w.inSafeZone(p.x, p.y), nearTemple: this.nearTemple(p), canPause: this.canControlPause(p) },
       });
     }
   }
 
+  // Sous la flamme de la Veille : près de l'autel de l'église, dans le monde ouvert.
+  nearTemple(p) { return this.mapOf(p) === MAIN_MAP && !!this.world.temple && dist(p, this.world.temple) <= 4; }
+
   saveAll() {
     for (const p of this.players.values()) this.persist(p);
-    const respawns = [...this.monsters.values()].filter((m) => m.dead).map((m) => ({ s: this.world.spawns.indexOf(m.spawn), at: m.respawnAt }));
+    // Morts en attente : par identifiant de point d'apparition, avec la carte et sa version (docs/BACKLOG.md, tech-8).
+    // Ceux d'une carte pas encore chargée cette fois-ci sont gardés tels quels.
+    const respawns = [...this.monsters.values()].filter((m) => m.dead && m.spawn.id)
+      .map((m) => ({ id: m.spawn.id, map: m.map, v: this.worldOf(m).version ?? 1, at: m.respawnAt }))
+      .concat(this.pendingRespawns.filter((r) => !this.maps.has(r?.map)));
     this.onSaveWorld({ clock: this.clock, weather: this.weather.save(), respawns, shops: this.shops, rendus: this.rendus });
   }
 }

@@ -25,7 +25,8 @@
 //   { kill: 'loup', count: 3 }       tuer (ou aider à tuer) des monstres de ce type
 //   { has: 'objet' }                 avoir l'objet dans son sac
 //   { flag: 'drapeau' }              drapeau posé
-//   { near: { x, y, r } }            s'approcher d'un lieu (en cases)
+//   { near: { place, r, map? } }     s'approcher d'un lieu nommé (shared/lieux.js), à r cases ; map : sa carte
+//                                    (par défaut le monde ouvert). Jamais de coordonnées recopiées ici.
 // Une étape sans « done » s'achève par un effet (le plus souvent une réponse de dialogue).
 
 import { accorder } from './grammaire.js';
@@ -40,11 +41,11 @@ export const QUESTS = {
     steps: {
       suivre: {
         text: "Je me suis relevé{e} du septième linceul, dans l’église de la Veille. Les six autres étaient vides. Sur la cendre de la nef, six séries de pas partaient du chœur vers le portail ; aucune ne revenait. Mère Aldegonde dit que les six sont partis avant matines, vers le sud-ouest. Vers les ruines du Glas.",
-        done: { near: { x: 44.5, y: 101.5, r: 6 } }, next: 'ruines',
+        done: { near: { place: 'stele_ruines', r: 6 } }, next: 'ruines',
       },
       suivre_trop: {
         text: "Je me suis relevé{e} d’un linceul au bout de la rangée, dans l’église de la Veille. Bertil n’en a cousu que sept ; Aldegonde n’a pas su me dire qui a cousu le mien. « On n’en avait descendu que sept, pourtant. » Sur la cendre de la nef, six séries de pas partaient du chœur vers le portail ; aucune ne revenait. Elles vont vers le sud-ouest. Vers les ruines du Glas.",
-        done: { near: { x: 44.5, y: 101.5, r: 6 } }, next: 'ruines',
+        done: { near: { place: 'stele_ruines', r: 6 } }, next: 'ruines',
       },
       ruines: {
         text: "Les pas des six se perdent dans la cendre, devant les ruines du Glas. Les morts y marchent, et ils n’ont pas l’air de m’attendre. Pas encore. Un frère en robe y rôde, sans visage, et ne s’éloigne jamais du clocher. Il faudra revenir plus fort, ou mourir pour apprendre.",
@@ -168,24 +169,24 @@ export const QUESTS = {
 // les effets « does » s'appliquent au joueur. Usage unique par personnage, sauf « repeat: true ».
 // Aubin mène la nuit la charrette des morts hors les murs (voir docs/narration/pitch-introduction.md) :
 // on ne le voit jamais ici, on l'entend, et il laisse le tablier pour son père.
-const GIBET = { x: 26.5, y: 64.5, r: 3.5 }; // au bord du chemin de l'ouest, hors les murs
+const GIBET = { place: 'gibet', r: 3.5 }; // au bord du chemin de l'ouest, hors les murs
 export const TRIGGERS = [
-  { id: 'ruines_tablier', when: { near: { x: 44.5, y: 101.5, r: 5 } }, cond: (c) => c.questAt('tablier', 'chercher'),
+  { id: 'ruines_tablier', when: { near: { place: 'stele_ruines', r: 5 } }, cond: (c) => c.questAt('tablier', 'chercher'),
     does: [{ log: 'Devant les ruines, des ornières de charrette creusent la cendre. Elles viennent du chemin de l’ouest et s’arrêtent net au pied des murs, comme si la charrette était entrée dans la pierre.' }] },
   { id: 'gibet_jour', when: { near: GIBET }, cond: (c) => c.questAt('tablier', 'chercher') && !c.night,
     does: [{ log: 'Au pied du gibet, des ornières fraîches dans la cendre, et rien d’autre. La charrette ne passe pas le jour.' }] },
   { id: 'gibet_tablier', when: { near: GIBET }, cond: (c) => c.questAt('tablier', 'chercher') && c.night,
     does: [{ log: 'Un essieu grince dans la brume, tout près, puis se tait. Personne. Au pied du gibet, sur la borne, quelqu’un a posé un tablier de cuir, plié comme un linge propre.' }, { give: 'tablier_aubin' }] },
   // « Qui me pleure ? » (QUESTS.qui_me_pleure) : les lieux des pistes.
-  { id: 'pleure_complies', when: { near: { x: 49.5, y: 45.5, r: 4 } }, // dans l'église, à complies
+  { id: 'pleure_complies', when: { near: { place: 'nef', r: 4 } }, // dans l'église, à complies
     cond: (c) => c.questAt('qui_me_pleure', 'acolyte_complies') && c.hour >= 20 && c.hour < 22,
     does: [{ log: "Complies. La flamme de la Veille se couche vers le nord, vers le col, comme sous un souffle. Personne n’a ouvert le portail. Elle se redresse. Vous avez entendu votre nom, ou vous l’avez cru." }, { finish: 'qui_me_pleure' }] },
-  { id: 'pleure_appentis', when: { near: { x: 58.5, y: 47.5, r: 3.5 } }, cond: (c) => c.questAt('qui_me_pleure', 'soldat_appentis'),
+  { id: 'pleure_appentis', when: { near: { place: 'cimetiere', r: 3.5 } }, cond: (c) => c.questAt('qui_me_pleure', 'soldat_appentis'),
     does: [{ log: "Sous l’appentis de Bertil, sept gambisons pliés, raidis par le gel. Le vôtre a gardé la forme de vos épaules. Dans la doublure, une bosse : quelqu’un y a cousu quelque chose, à petits points serrés." }, { give: 'meche_cousue' }] },
   // Mélis ne laisse pas de traces (bible, section 6) : la nuit, seulement une petite main sans cendre sur la margelle.
-  { id: 'margelle', when: { near: { x: 46.6, y: 61.6, r: 2.5 } }, cond: (c) => c.night,
+  { id: 'margelle', when: { near: { place: 'puits', r: 2.5 } }, cond: (c) => c.night,
     does: [{ log: 'Sur la margelle du puits, la cendre a pris partout, sauf à un endroit : la forme d’une petite main, posée à plat, les doigts écartés. Autour du puits, aucune trace de pas.' }] },
-  { id: 'pleure_col', when: { near: { x: 64.5, y: 39.6, r: 3 } }, cond: (c) => c.questAt('qui_me_pleure', 'sage_col') && c.night,
+  { id: 'pleure_col', when: { near: { place: 'porte_nord', r: 3 } }, cond: (c) => c.questAt('qui_me_pleure', 'sage_col') && c.night,
     does: [{ log: "Au-delà de la forêt, sur le col, une lueur. Une seule, immobile, là où il n’y a ni maison ni chemin. Hugues la regarde aussi, sans rien dire, et ne l’écrit pas." }, { finish: 'qui_me_pleure' }] },
 ];
 

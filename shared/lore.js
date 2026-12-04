@@ -9,6 +9,7 @@ import { accorder } from './grammaire.js';
 import { cendres } from './cendre.js';
 import { VALUE } from './commerce.js';
 import { MESSE, OFFRANDE } from './services.js';
+import { at } from './lieux.js';
 
 // --- Le réveil (première scène jouable, docs/narration/pitch-introduction.md) -------
 // Le nouveau personnage se relève du septième linceul ; Aldegonde lui parle la première (sujet « reveil »).
@@ -423,25 +424,26 @@ export const NPC_EXCHANGES = [
 ];
 
 // --- Inscriptions et écrits trouvés dans le monde ---------------------------------
+// Position : un lieu nommé (shared/lieux.js) ; map : la carte où l'écrit se trouve (par défaut le monde ouvert).
 export const LORE_OBJECTS = [
-  { id: 'registre', kind: 'livre', x: 52.5, y: 43.7, title: 'Registre des sépultures', flag: 'lu_registre',
+  { id: 'registre', kind: 'livre', ...at('registre'), title: 'Registre des sépultures', flag: 'lu_registre',
     text: '… Frère Odon, quatre-vingts ans, de vieillesse. — Couché.\nMarthe, lavandière, de la fièvre. — Couchée.\nMélis, fille de (un pâté d’encre couvre le nom), sept ans, de la fièvre. — Couchée.\n\n(La ligne suivante a été grattée au couteau. On devine un seul mot : « Rouverte ».)' },
-  { id: 'rouleau_morts', kind: 'livre', x: 47.5, y: 43.5, title: 'Rouleau des morts, sur le lutrin', flag: 'lu_rouleau',
+  { id: 'rouleau_morts', kind: 'livre', ...at('lutrin'), title: 'Rouleau des morts, sur le lutrin', flag: 'lu_rouleau',
     text: "(Des peaux de parchemin cousues bout à bout. Chaque maison où le porteur s’est arrêté y a écrit son titre, ses morts, et la promesse de prier pour ceux des autres.)\n\nTitre de Saint-Germain : priez pour nos frères Gautier et Robert, de la peste. Nous prions pour les vôtres.\nTitre de Sainte-Marie : priez pour notre sœur Agnès, de la peste. Nous prions pour les vôtres.\nTitre de Saint-Lô : priez pour tous les nôtres. Nous ne savons plus leur nombre.\n\n(Tout en bas, d’une main jeune, sans titre de maison, l’encre encore noire :)\nPriez pour le frère qui est monté au Glas avec les gens du dauphin. Nous, nous disons son nom chaque soir, à complies. Nous ne cesserons pas." },
-  { id: 'stele', kind: 'stele', x: 44.5, y: 101.5, title: 'Stèle à l’entrée des ruines', flag: 'lu_stele',
+  { id: 'stele', kind: 'stele', ...at('stele_ruines'), title: 'Stèle à l’entrée des ruines', flag: 'lu_stele',
     text: 'ICI LA MÈRE-CLOCHE, FONDUE DES CENDRES DE NOS PÈRES.\nSONNÉE À L’ENDROIT, ELLE COUCHE LES MORTS.\nSONNÉE À REBOURS, ELLE LES APPELLE.\nQUE NUL NE LA SONNE À REBOURS.' },
-  { id: 'chasseur', kind: 'note', x: 52.5, y: 24.5, title: 'Carnet de chasseur, détrempé', flag: 'lu_chasseur',
+  { id: 'chasseur', kind: 'note', ...at('carnet_chasseur'), title: 'Carnet de chasseur, détrempé', flag: 'lu_chasseur',
     text: 'Troisième jour. Le cerf que j’ai abattu hier s’est relevé pendant que je le dépeçais. Il est reparti vers le sud-ouest, à moitié vidé.\nLes loups n’ont plus rien à manger qui reste mort. Ils commencent à regarder vers le village.\nJe redescends demain. Si la cendre me laisse.' },
-  { id: 'gobelin', kind: 'note', x: 110.5, y: 66.5, title: 'Peau griffonnée', flag: 'lu_gobelin',
+  { id: 'gobelin', kind: 'note', ...at('peau_gobelin'), title: 'Peau griffonnée', flag: 'lu_gobelin',
     text: '(Des dessins maladroits, au charbon.)\nMorceau qui chante = morts marchent.\nMorceau qui chante PAS = morts dorment.\nPrendre morceaux. Mettre sous nos morts.\nHumains gardent grosse cloche cassée. Humains pas comprendre.' },
   // Éclats d'Ossanne (FRAGMENTS_CLOCHE, shared/rules.js) : lus, ils passent dans le sac (eclat_cloche) ; rapportés à
   // Aldegonde, chacun ajoute une fiole de cendre (docs/narration/bible.md, section 4).
   // La crypte des ruines en cachera d'autres.
-  { id: 'cloche_camp', kind: 'cloche', x: 119.5, y: 68.5, title: 'Éclat d’Ossanne', flag: 'cloche_camp',
+  { id: 'cloche_camp', kind: 'cloche', ...at('eclat_camp'), title: 'Éclat d’Ossanne', flag: 'cloche_camp',
     text: '(Sous un tas de peaux, au fond du camp, un morceau de bronze grand comme la main, poli à force d’être touché. Des doigts griffus y ont tracé le même signe, encore et encore.)\nIl est tiède. La cendre des morts y est restée prise, quand on a fondu la cloche.\nLe bronze ne chante plus. Il se souvient seulement d’avoir couché les morts.' },
-  { id: 'cloche_ruines', kind: 'cloche', x: 31.5, y: 110.5, title: 'Éclat d’Ossanne', flag: 'cloche_ruines',
+  { id: 'cloche_ruines', kind: 'cloche', ...at('eclat_ruines'), title: 'Éclat d’Ossanne', flag: 'cloche_ruines',
     text: '(Enfoncé dans la terre noire, entre deux dalles, un éclat de bronze couvert de cendre. On y lit encore trois lettres d’une inscription : « …ERS ».)\nIl est tiède. Sous le vert-de-gris, quelque chose remue encore.\nÀ l’endroit, à rebours : la cloche n’a jamais su qu’un mot.' },
-  { id: 'tombe_abbe', kind: 'tombe', x: 30.5, y: 114.5, title: 'Tombe de l’abbé', flag: 'lu_tombe',
+  { id: 'tombe_abbe', kind: 'tombe', ...at('tombe_abbe'), title: 'Tombe de l’abbé', flag: 'lu_tombe',
     text: 'DOM HÉLIER, ABBÉ DU GLAS.\nIL A FAIT FONDRE LA CLOCHE.\nPUISSE-T-ELLE LUI PARDONNER.\n\n(La dalle est fendue. Il n’y a rien dessous.)' },
 ];
 

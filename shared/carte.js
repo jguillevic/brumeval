@@ -1,11 +1,10 @@
 // Repères de la carte de zone (touche L, solo) : lieux découverts, écrits lus, PNJ connus à leur poste de jour.
 // Logique pure, testée dans test/brouillard.test.js ; le dessin est dans client/carte.js.
-import { REGIONS } from './map.js';
+import { MAIN_MAP } from './map.js';
+import { LABELS } from './lieux.js';
 import { LORE_OBJECTS, NPCS } from './lore.js';
 import { isSeen } from './brouillard.js';
 
-// Où écrire le nom d'une région quand son centre tombe sur une autre (le bourg entoure la place du marché).
-const ANCHOR = { Cendrefort: { x: 80, y: 44 } };
 
 // Pour chaque région nommée : ses cases (première région qui répond, comme regionName) et le point où écrire son nom.
 const anchorsCache = new WeakMap();
@@ -13,13 +12,13 @@ export function regionAnchors(world) {
   if (anchorsCache.has(world)) return anchorsCache.get(world);
   const acc = new Map();
   for (let y = 0; y < world.H; y++) for (let x = 0; x < world.W; x++) {
-    const r = REGIONS.find((rr) => rr.test(x, y));
+    const r = world.regions.find((rr) => rr.test(x, y));
     if (!r) continue;
     let a = acc.get(r.name);
     if (!a) acc.set(r.name, a = { name: r.name, sx: 0, sy: 0, cells: [] });
     a.sx += x + 0.5; a.sy += y + 0.5; a.cells.push(y * world.W + x);
   }
-  const out = [...acc.values()].map((a) => ({ name: a.name, ...(ANCHOR[a.name] ?? { x: a.sx / a.cells.length, y: a.sy / a.cells.length }), cells: a.cells }));
+  const out = [...acc.values()].map((a) => ({ name: a.name, ...(LABELS[a.name] ?? { x: a.sx / a.cells.length, y: a.sy / a.cells.length }), cells: a.cells }));
   anchorsCache.set(world, out);
   return out;
 }
@@ -53,9 +52,11 @@ export function mapMarkers({ fog, char, world, minCells = 4 }) {
       return { id: b.id, name: b.name, x: ts.reduce((s, t) => s + t.x + 0.5, 0) / ts.length, y: ts.reduce((s, t) => s + t.y + 0.5, 0) / ts.length };
     });
   const flags = char?.flags ?? {};
-  const lore = LORE_OBJECTS.filter((o) => flags[o.flag]).map((o) => ({ id: o.id, title: o.title, x: o.x, y: o.y }));
+  const map = world.id ?? MAIN_MAP;
+  const lore = LORE_OBJECTS.filter((o) => flags[o.flag] && (o.map ?? MAIN_MAP) === map).map((o) => ({ id: o.id, title: o.title, x: o.x, y: o.y }));
   const met = char?.met ?? {};
-  const npcs = Object.entries(NPCS).filter(([k]) => met[k]).map(([key, def]) => {
+  // Les PNJ vivent dans le monde ouvert : on ne les montre pas sur la carte d'une autre.
+  const npcs = Object.entries(NPCS).filter(([k]) => met[k] && map === MAIN_MAP).map(([key, def]) => {
     const p = npcPost(def, world);
     return p && { key, name: def.name, title: def.title, ...p };
   }).filter(Boolean);

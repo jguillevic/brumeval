@@ -6,9 +6,9 @@ import { LORE_ITEMS, fragmentOf } from '../shared/lore.js';
 import { journalOf } from '../shared/quests.js';
 import { accorder } from '../shared/grammaire.js';
 import { ordinal } from '../shared/calendar.js';
-import { buildingAt } from '../shared/map.js';
-import { decodeFog, encodeFog } from '../shared/brouillard.js';
-import { chargerNotes, serialiserNotes } from '../shared/notes-carte.js';
+import { MAIN_MAP } from '../shared/map.js';
+import { decodeFogs, encodeFogs, fogOf } from '../shared/brouillard.js';
+import { chargerNotes, lireNotesCartes, serialiserNotes, serialiserNotesCartes } from '../shared/notes-carte.js';
 
 import { startGame } from './scene.js';
 import { uiIcon } from './icons.js';
@@ -548,14 +548,17 @@ net.handlers.self = (m) => {
 };
 net.handlers.state = (m) => {
   game.state = m;
+  if (m.me?.map && game.scene && m.me.map !== game.scene.mapId) enterMap(m.me.map); // partie reprise sur une autre carte
   game.scene?.applyState(m);
   const period = m.cal?.period ?? 'jour';
   game.cal = m.cal; game.meteo = m.meteo;
   audio.play(themeFor({ inCombat: m.me.inCombat, region: m.me.region, night: period === 'nuit', safe: m.me.safe }));
   // Ambiance spatialisée : le joueur est l'auditeur (position, bâtiment où il se trouve).
   const me = m.players.find((p) => p.id === game.myId);
-  if (me) audio.setListener(me.x, me.y, buildingAt(me.x, me.y), { hour: m.hour, period, npcs: m.npcs, world: game.scene?.world });
-  audio.setWeather(m.meteo, !!game.scene?.space);
+  // Sur une autre carte que le monde ouvert (sous terre) : le bourg n'est plus qu'une rumeur étouffée, et il ne pleut pas.
+  const w = game.scene?.world, ailleurs = !!w && w.id !== MAIN_MAP;
+  if (me && w) audio.setListener(me.x, me.y, ailleurs ? `carte:${w.id}` : w.buildingAt(me.x, me.y), { hour: m.hour, period, npcs: ailleurs ? [] : m.npcs, world: ailleurs ? undefined : w, ground: w });
+  audio.setWeather(m.meteo, !!game.scene?.space || !!w?.underground);
   const h = Math.floor(m.hour ?? 0);
   const periodName = { aube: 'aube', jour: 'jour', soir: 'crépuscule', nuit: 'nuit' }[period];
   const temps = m.meteo && m.meteo.intensity > 0.2 ? `, ${m.meteo.name}` : '';
@@ -620,6 +623,14 @@ const shopUi = createShopUi({ net, game, $, touch: TOUCH });
 net.handlers.shop = (m) => { if (!m.closed && game.loot) closeLoot(true); shopUi.onMessage(m); };
 // Porte franchie : fondu au noir, la nouvelle zone apparaît (le serveur n'envoie plus que ce qui s'y trouve).
 net.handlers.area = () => { panneaux.fermerJeu(); game.scene?.enterArea(); };
+// Autre carte (escalier, retour à la Veille après une mort, commande du MJ) : la scène est reconstruite.
+net.handlers.map = (m) => { panneaux.fermerJeu(); enterMap(m.map); };
+function enterMap(id) {
+  if (!game.scene?.changeMap(id)) return;
+  game.voyage = null;
+  game.scene.setDestination(null);
+  game.onMapChange?.(); // brouillard et notes de cette carte (solo)
+}
 net.handlers.reading = (m) => { if (m.isNew) audio.sfx('fragment'); openReading(m); };
 net.handlers.log = (m) => {
   addLog(m.text, m.kind, !m.fx);
@@ -1396,23 +1407,34 @@ net.handlers.pause = (m) => pauseUi.onPause(m);
 
 // ------------------------------------------------------------------ brouillard de guerre et carte (solo)
 // Ce que le personnage a vu (shared/brouillard.js) : voile dans la scène, carte de zone (L), rangé avec sa partie.
+// Un brouillard et des notes par carte (shared/brouillard.js, shared/notes-carte.js), rangés ensemble.
 function startFog() {
-  const world = game.scene.world;
   const slot = net.local.slot(); // emplacement figé à l'ouverture de la partie (un autre onglet peut changer le courant)
-  game.fog = decodeFog(saves.loadFog(slot), world.W, world.H);
-  game.notes = chargerNotes(saves.loadNotes(slot), world); // notes punaisées sur la carte (rangées à chaque changement)
+  const fogs = decodeFogs(saves.loadFog(slot));
+  const notesRangees = lireNotesCartes(saves.loadNotes(slot));
+  const notesParCarte = new Map();
   let dirty = false;
+  // Brouillard et notes de la carte affichée.
+  const useMap = () => {
+    const world = game.scene.world;
+    game.fog = fogOf(fogs, world.id, world.W, world.H);
+    if (!notesParCarte.has(world.id)) notesParCarte.set(world.id, chargerNotes(notesRangees.get(world.id), world));
+    game.notes = notesParCarte.get(world.id);
+    game.scene.setFog(game.fog, { onReveal: () => { dirty = true; } });
+    game.map?.setWorld(world);
+  };
   game.saveFog = () => {
     if (!dirty || game.fogFrozen) return;
     dirty = false;
-    saves.storeFog(encodeFog(game.fog), slot);
+    saves.storeFog(encodeFogs(fogs), slot);
   };
-  game.scene.setFog(game.fog, { onReveal: () => { dirty = true; } });
+  useMap();
+  game.onMapChange = () => { game.saveFog(); useMap(); };
   setInterval(game.saveFog, 5000);
   addEventListener('pagehide', game.saveFog);
   document.addEventListener('visibilitychange', () => { if (document.hidden) game.saveFog(); });
   game.map = createMapPanel({
-    root: $('#carte'), button: $('#map-toggle'), world,
+    root: $('#carte'), button: $('#map-toggle'), world: game.scene.world,
     getFog: () => game.fog,
     getChar: () => game.self,
     getPos: () => { const me = game.state?.players?.find((p) => p.id === game.myId); return me ? { x: me.x, y: me.y } : null; },
@@ -1427,7 +1449,12 @@ function startFog() {
     log: addLog,
     getVoyage: () => game.voyage,
     getNotes: () => game.notes,
-    setNotes: (notes) => { game.notes = notes; saves.storeNotes(serialiserNotes(notes), slot); },
+    setNotes: (notes) => {
+      game.notes = notes;
+      notesParCarte.set(game.scene.world.id, notes);
+      notesRangees.set(game.scene.world.id, serialiserNotes(notes)); // les autres cartes gardent leurs notes telles quelles
+      saves.storeNotes(serialiserNotesCartes(notesRangees), slot);
+    },
   });
   $('#map-toggle').classList.remove('hidden');
   if (new URLSearchParams(location.search).has('debug')) window.__carte = game.map;
