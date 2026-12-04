@@ -1,7 +1,9 @@
 // Prologue (docs/narration/pitch-introduction.md, « Prologue ») : planches peintes fixes à la manière d'un livre d'heures,
 // or terni, encres brunes, marges historiées. Seule la cendre bouge, en surimpression.
 // Joué une fois, à la création d'un personnage solo, avant le réveil dans le linceul (voir client/main.js).
-// Tout est dessiné ici (SVG et CSS, styles dans style.css, section « Prologue ») : aucune image à télécharger.
+// Vignettes des planches I à VI : de vraies enluminures du domaine public (sources et licences : LICENSE-ASSETS.md,
+// « Enluminures du prologue » ; recadrage et teinte : scripts/enluminures.py). Le reste (marges, drôleries, planche VII,
+// médaillons, registre) est dessiné ici en SVG et CSS (styles dans style.css, section « Prologue »).
 import { audio } from './audio.js';
 import { genreDe } from '../shared/grammaire.js';
 
@@ -19,30 +21,10 @@ function seeded(seed) {
 
 // ------------------------------------------------------------------ définitions communes (motifs, dégradés)
 const DEFS = `<svg class="pro-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
-  <pattern id="pro-diaper" width="26" height="26" patternUnits="userSpaceOnUse">
-    <rect width="26" height="26" fill="#5c1d15"/>
-    <path d="M0 13L13 0L26 13L13 26Z" fill="none" stroke="#b08a44" stroke-width=".8" opacity=".75"/>
-    <circle cx="13" cy="13" r="1.7" fill="#d4ae62"/><circle cx="0" cy="0" r="1.2" fill="#d4ae62"/><circle cx="26" cy="0" r="1.2" fill="#d4ae62"/>
-    <circle cx="0" cy="26" r="1.2" fill="#d4ae62"/><circle cx="26" cy="26" r="1.2" fill="#d4ae62"/>
-  </pattern>
-  <pattern id="pro-diaper-bleu" width="22" height="22" patternUnits="userSpaceOnUse">
-    <rect width="22" height="22" fill="#27324a"/>
-    <path d="M11 4v14M4 11h14" stroke="#a88a4c" stroke-width=".7" opacity=".6"/><circle cx="11" cy="11" r="1.4" fill="#c9a24f"/>
-  </pattern>
   <filter id="pro-ink" x="-5%" y="-5%" width="110%" height="110%">
     <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4" result="n"/>
     <feDisplacementMap in="SourceGraphic" in2="n" scale="2.4"/>
   </filter>
-  <filter id="pro-flou" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
-  <linearGradient id="pro-feu" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#fff2b8"/><stop offset=".45" stop-color="#f2a43c"/><stop offset="1" stop-color="#b03a18"/>
-  </linearGradient>
-  <radialGradient id="pro-halo"><stop offset="0" stop-color="#ffd98a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
-  <linearGradient id="pro-crepuscule" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#34405a"/><stop offset=".6" stop-color="#8d7c66"/><stop offset="1" stop-color="#c7a876"/>
-  </linearGradient>
-  <linearGradient id="pro-pluie" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5260"/><stop offset="1" stop-color="#959488"/></linearGradient>
-  <linearGradient id="pro-gris" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#848c94"/><stop offset="1" stop-color="#cfc6a8"/></linearGradient>
   <linearGradient id="pro-hiver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d7a88"/><stop offset="1" stop-color="#dcd8c8"/></linearGradient>
   <symbol id="pro-lis" viewBox="-10 -12 20 24">
     <path d="M0-11C-3-7-3-3 0 2C3-3 3-7 0-11ZM-1 2C-4-2-9-3-9 1C-9 4-6 5-4 3C-5 6-3 7-1 4ZM1 2C4-2 9-3 9 1C9 4 6 5 4 3C5 6 3 7 1 4ZM-5 4H5V6H-5ZM-1 6L-3 11H3L1 6Z" fill="#d9b45e" stroke="#5e4620" stroke-width=".6"/>
@@ -100,188 +82,18 @@ function marges(drolerie) {
   <svg class="pro-marge-h" viewBox="0 0 900 24" preserveAspectRatio="xMinYMid slice" aria-hidden="true" focusable="false">${vine(900, 24, 7, false)}</svg>`;
 }
 
-// ------------------------------------------------------------------ les vignettes (400 × 300)
+// ------------------------------------------------------------------ les vignettes (4:3)
+// new URL(…, import.meta.url) : Vite émet le fichier (démo web, service worker) ou l'inclut dans la page (build solo).
+const ENLUMINURES = {
+  chroniqueur: new URL('./assets/prologue/chroniqueur.webp', import.meta.url).href,
+  tournai: new URL('./assets/prologue/tournai.webp', import.meta.url).href,
+  bucher: new URL('./assets/prologue/bucher.webp', import.meta.url).href,
+  fondeur: new URL('./assets/prologue/fondeur.webp', import.meta.url).href,
+  sonneur: new URL('./assets/prologue/sonneur.webp', import.meta.url).href,
+  poitiers: new URL('./assets/prologue/poitiers.webp', import.meta.url).href,
+};
+const imgArt = (src, label) => `<img class="pro-art pro-enlum" src="${src}" alt="${esc(label)}" decoding="async">`;
 const svgArt = (body, label) => `<svg class="pro-art" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(label)}"><g filter="url(#pro-ink)">${body}</g></svg>`;
-
-function textLines(x0, x1, y0, y1, step, slope, rnd) {
-  let d = '';
-  for (let y = y0; y <= y1; y += step) {
-    let x = x0;
-    while (x < x1 - 6) {
-      const w = 6 + rnd() * 16, e = Math.min(x + w, x1);
-      d += `M${x.toFixed(1)} ${(y + (x - x0) * slope).toFixed(1)}L${e.toFixed(1)} ${(y + (e - x0) * slope).toFixed(1)}`;
-      x = e + 3;
-    }
-  }
-  return `<path d="${d}" stroke="#4a2f16" stroke-width="1.1" opacity=".8"/>`;
-}
-
-// I. Une main tachée d'encre, une plume, un registre ouvert à la lueur d'une chandelle.
-function artRegistre() {
-  const rnd = seeded(3);
-  return `<rect width="400" height="300" fill="url(#pro-diaper)"/>
-  <path d="M40 160V74Q40 34 76 20Q112 34 112 74V160Z" fill="#1b2335" ${ink()}/>
-  <path d="M76 20V160M40 98H112" stroke="${INK}" stroke-width="3"/>
-  <circle cx="58" cy="54" r="1.6" fill="#e6cf8a"/><circle cx="94" cy="76" r="1.3" fill="#e6cf8a"/><circle cx="62" cy="128" r="1.1" fill="#e6cf8a"/>
-  <circle cx="340" cy="104" r="86" fill="url(#pro-halo)"/>
-  <path d="M10 226L388 196L398 300H2Z" fill="#6b4728" ${ink()}/>
-  <path d="M12 227L387 197" stroke="#a37b4a" stroke-width="3"/>
-  <path d="M74 216Q138 196 200 206L200 264Q138 252 64 270Z" fill="#ecdcb0" ${ink()}/>
-  <path d="M200 206Q262 190 326 198L336 254Q264 246 200 264Z" fill="#e3cf9f" ${ink()}/>
-  <path d="M200 206V264" stroke="${INK}" stroke-width="1.4"/>
-  <rect x="88" y="214" width="9" height="9" fill="#8e2b1f" transform="rotate(-9 92 218)"/>
-  ${textLines(102, 192, 216, 254, 6.5, -0.09, rnd)}${textLines(208, 300, 205, 232, 6.5, -0.05, rnd)}
-  <path d="M208 239L246 236" stroke="#2b1c0e" stroke-width="1.6"/>
-  <ellipse cx="342" cy="192" rx="24" ry="7" fill="#8a6a3a" ${ink(1.6)}/>
-  <rect x="333" y="124" width="18" height="66" rx="2" fill="#efe3c6" ${ink(1.6)}/>
-  <path d="M337 124q2 10 0 16" stroke="#cdbd9a" stroke-width="2" fill="none"/>
-  <path d="M342 86Q353 106 348 117Q342 126 336 117Q331 106 342 86Z" fill="url(#pro-feu)" stroke="#8a3a14" stroke-width="1"/>
-  <path d="M342 118V124" stroke="${INK}" stroke-width="1.4"/>
-  <path d="M112 300L150 252Q170 236 198 240L210 264L176 300Z" fill="#4a3424" ${ink()}/>
-  <path d="M150 252Q170 262 210 264" fill="none" stroke="#6e5238" stroke-width="2"/>
-  <path d="M196 240Q206 226 224 228Q240 230 246 238Q242 247 226 247L210 252Q198 252 196 240Z" fill="#d7b18a" ${ink(1.6)}/>
-  <path d="M214 234Q226 236 236 236M210 243Q222 244 232 242" fill="none" stroke="${INK}" stroke-width="1"/>
-  <ellipse cx="236" cy="236" rx="4" ry="2" fill="#2b1c0e" opacity=".75"/><ellipse cx="226" cy="244" rx="3" ry="1.6" fill="#2b1c0e" opacity=".6"/>
-  <path d="M248 238L240 232" stroke="${INK}" stroke-width="2"/>
-  <path d="M242 234Q204 186 150 92Q192 128 214 162Q232 196 246 230Z" fill="#f1e8d2" ${ink(1.4)}/>
-  <path d="M243 232L156 100" stroke="${INK}" stroke-width="1"/>
-  <path d="M222 200l-14 2M212 184l-14 0M200 166l-14-2M188 148l-13-4M176 130l-12-5" stroke="#8d7c60" stroke-width=".8"/>`;
-}
-
-// II. Une fosse à la lisière d'un bourg. Une charrette. Un drap qui bouge.
-function artFosse() {
-  return `<rect width="400" height="300" fill="url(#pro-crepuscule)"/>
-  <circle cx="306" cy="138" r="24" fill="#ecd197" opacity=".55"/>
-  <path d="M60 64q7-7 14 0q7-7 14 0M104 48q5-5 10 0q5-5 10 0" fill="none" stroke="${INK}" stroke-width="1.8"/>
-  <path d="M0 162H28V142L44 130L60 142V162H76V148L92 136L108 148V162H124V122L131 82L138 122V162H160V144L178 132L196 144V162H220V150L232 140L244 150V162H400V178H0Z" fill="#4a3c30" ${ink(1.5)}/>
-  <path d="M131 82V72M127 76H135" stroke="${INK}" stroke-width="1.5"/>
-  <rect x="44" y="146" width="5" height="6" fill="#e0b660" opacity=".8"/><rect x="182" y="148" width="5" height="6" fill="#e0b660" opacity=".7"/>
-  <path d="M0 170Q120 158 220 170T400 166V300H0Z" fill="#76643f" ${ink()}/>
-  <path d="M20 200l40-4M260 186l60-6M40 262l70-6M300 270l60-4M120 222l30-2" stroke="#5a4a2c" stroke-width="1.2"/>
-  <path d="M136 220Q146 196 174 204Q190 194 204 212Z" fill="#5a4628" ${ink(1.6)}/>
-  <path d="M318 214Q330 194 350 202Q370 200 378 222Z" fill="#5a4628" ${ink(1.6)}/>
-  <path d="M362 204L372 168M366 170l14 4l-6 16l-12-4Z" fill="#8a8478" ${ink(1.4)}/>
-  <path d="M148 216Q232 200 334 216L320 250Q232 266 160 248Z" fill="#1c130b" ${ink()}/>
-  <path d="M30 186H130L124 216H36Z" fill="#7a5532" ${ink()}/>
-  <path d="M34 196H128M34 206H126" stroke="#4f351d" stroke-width="1.2"/>
-  <path d="M130 198L184 210" ${ink(3.5)}/>
-  <circle cx="64" cy="224" r="23" fill="none" ${ink(3.4)}/>
-  <path d="M64 201V247M41 224H87M48 208L80 240M80 208L48 240" stroke="${INK}" stroke-width="1.8"/>
-  <circle cx="64" cy="224" r="4" fill="#4f351d" ${ink(1.2)}/>
-  <path d="M190 220Q206 200 230 206Q234 186 238 168Q240 156 246 152Q250 146 254 150Q258 146 261 152Q265 150 266 158Q266 176 262 198Q284 196 304 210Q300 224 280 226Q240 232 194 228Z" fill="#dcd5c4" ${ink(1.8)}/>
-  <path d="M242 166Q240 190 234 222M258 170Q256 196 262 224M268 202Q280 212 286 224" fill="none" stroke="#6d665a" stroke-width="1.1"/>
-  <path d="M247 156v6M253 153v7M259 155v6" stroke="#8d867a" stroke-width="1"/>
-  <path d="M226 176l-8-4M228 188l-9 0M272 172l8-5M272 184l9-1" stroke="${INK}" stroke-width="1" opacity=".55"/>`;
-}
-
-function pyre(x, y, s) {
-  return `<path d="M${x} ${y - 52 * s}Q${x - 18 * s} ${y - 92 * s} ${x + 6 * s} ${y - 124 * s}Q${x + 24 * s} ${y - 156 * s} ${x + 12 * s} ${y - 200 * s}" stroke="#5f5f5a" stroke-width="${14 * s}" fill="none" opacity=".42" stroke-linecap="round"/>
-  <path d="M${x - 24 * s} ${y - 10 * s}Q${x - 20 * s} ${y - 42 * s} ${x - 7 * s} ${y - 34 * s}Q${x} ${y - 66 * s} ${x + 9 * s} ${y - 36 * s}Q${x + 20 * s} ${y - 46 * s} ${x + 24 * s} ${y - 10 * s}Z" fill="url(#pro-feu)" stroke="#7a2a10" stroke-width="1"/>
-  <path d="M${x - 32 * s} ${y}L${x + 32 * s} ${y - 9 * s}M${x - 32 * s} ${y - 9 * s}L${x + 32 * s} ${y}M${x - 28 * s} ${y - 15 * s}L${x + 28 * s} ${y - 15 * s}" stroke="#3e2614" stroke-width="${5 * s}" stroke-linecap="round"/>`;
-}
-function friar(x, y, s, extra = '') {
-  return `<g transform="translate(${x} ${y}) scale(${s})">
-    <path d="M0-52Q13-50 13-38L19 0H-19L-13-38Q-13-50 0-52Z" fill="#5b4430" ${ink(1.8)}/>
-    <path d="M-7-42Q0-50 7-42Q7-34 0-32Q-7-34-7-42Z" fill="#20160d"/>
-    <path d="M-12-20Q0-14 12-20" fill="none" stroke="#3a2a1c" stroke-width="1.4"/>${extra}</g>`;
-}
-const BASKET = `<path d="M8-30L30-34L28-14L12-12Z" fill="#a07a44" ${ink(1.4)}/><path d="M12-26L29-29M11-20L28-22M16-33L15-13M22-34L21-13" stroke="#6b4e28" stroke-width=".9"/><path d="M9-31Q19-42 30-35Z" fill="#9b968c" ${ink(1)}/>`;
-const SHOVEL = `<path d="M6-30L-34 4" stroke="#5a3f22" stroke-width="3"/><path d="M-34 4L-44 12L-38 18L-28 10Z" fill="#8a8478" ${ink(1.2)}/><path d="M-42 12q4-4 8-2" fill="none" stroke="#c9c4b8" stroke-width="2"/>`;
-
-// III. Avignon sous la pluie. Des bûchers au bord du Rhône. Des frères ramassent la cendre dans des paniers d'osier.
-function artBuchers() {
-  const rnd = seeded(9);
-  let rain = '';
-  for (let i = 0; i < 70; i++) { const x = rnd() * 420, y = rnd() * 300; rain += `M${x.toFixed(0)} ${y.toFixed(0)}l-6 18`; }
-  return `<rect width="400" height="300" fill="url(#pro-pluie)"/>
-  <path d="M196 162Q230 140 280 146Q340 136 392 150V176H196Z" fill="#6f6650" ${ink(1.6)}/>
-  <path d="M222 152V74H230V66H238V74H246V66H254V74H262V92H286V58H292V50H298V58H304V50H310V58H316V92H338V68H344V60H350V68H356V60H362V68H368V152Z" fill="#a69878" ${ink(1.6)}/>
-  <path d="M236 96v14M252 96v14M300 76v16M326 104v14M354 90v14M300 118v16" stroke="#3a2e22" stroke-width="3"/>
-  <path d="M0 166H400V206H0Z" fill="#4c5b66" ${ink(1.4)}/>
-  <path d="M10 184h40M90 194h60M200 186h50M290 196h70M140 178h30" stroke="#8a9aa4" stroke-width="1.2"/>
-  <path d="M0 152H150V172H140Q130 158 120 172H100Q90 158 80 172H60Q50 158 40 172H20Q10 158 0 172Z" fill="#9c8f72" ${ink(1.4)}/>
-  <path d="M150 152L160 160L152 172" fill="none" stroke="${INK}" stroke-width="1.4"/>
-  <path d="M0 204Q200 196 400 206V300H0Z" fill="#5c4d33" ${ink()}/>
-  ${pyre(372, 222, 0.4)}${pyre(318, 228, 0.5)}${pyre(252, 236, 0.62)}${pyre(168, 248, 0.8)}${pyre(66, 264, 1)}
-  ${friar(212, 272, 0.78, BASKET)}${friar(128, 290, 1, SHOVEL)}${friar(340, 252, 0.55, BASKET)}
-  <path d="M96 290l-14 2" stroke="#9b968c" stroke-width="5" stroke-linecap="round"/>
-  <path d="${rain}" stroke="#d6dade" stroke-width="1" opacity=".38"/>`;
-}
-
-// IV. La fonte. Une coulée orange dans un moule de terre. Une main y vide un panier gris.
-function artFonte() {
-  const rnd = seeded(5);
-  let ash = '', sparks = '';
-  for (let i = 0; i < 46; i++) { const t = rnd(); ash += `<circle cx="${(268 + t * 6 + (rnd() - 0.5) * 12).toFixed(1)}" cy="${(132 + t * 54).toFixed(1)}" r="${(0.8 + rnd() * 1.6).toFixed(1)}" fill="#7d786f"/>`; }
-  for (let i = 0; i < 14; i++) sparks += `<circle cx="${(240 + rnd() * 80).toFixed(0)}" cy="${(150 + rnd() * 50).toFixed(0)}" r="${(0.8 + rnd()).toFixed(1)}" fill="#ffd98a"/>`;
-  return `<rect width="400" height="300" fill="#2a1b12"/>
-  <path d="M0 40H400M0 90H400M0 140H400M60 0V40M180 0V40M300 0V40M120 40V90M240 40V90M360 40V90M30 90V140M330 90V140" stroke="#3d2a1c" stroke-width="2"/>
-  <circle cx="82" cy="206" r="70" fill="url(#pro-halo)" opacity=".7"/>
-  <path d="M16 236V142Q16 92 80 92Q144 92 144 142V236Z" fill="#6a3f2a" ${ink()}/>
-  <path d="M16 150H144M16 176H144M16 202H144M40 92V150M80 92V150M120 92V150M50 150V176M110 150V176" stroke="#4a2a1a" stroke-width="1.4"/>
-  <path d="M56 236V192Q80 170 104 192V236Z" fill="url(#pro-feu)" ${ink(1.6)}/>
-  <path d="M166 300L186 236H364L384 300Z" fill="#3b2617" ${ink()}/>
-  <path d="M100 216Q160 218 204 202Q240 188 272 192" stroke="#ffb050" stroke-width="34" fill="none" opacity=".32" filter="url(#pro-flou)"/>
-  <path d="M100 216Q160 218 204 202Q240 188 272 192" stroke="#3a2414" stroke-width="18" fill="none"/>
-  <path d="M100 216Q160 218 204 202Q240 188 272 192" stroke="#f09a3a" stroke-width="11" fill="none"/>
-  <path d="M100 216Q160 218 204 202Q240 188 272 192" stroke="#ffe7a0" stroke-width="3.5" fill="none"/>
-  <path d="M218 292Q222 240 250 222Q260 204 274 200Q288 204 298 222Q326 240 332 292Z" fill="#8c6a44" ${ink()}/>
-  <path d="M232 250Q275 240 318 250M224 274Q275 264 328 274" fill="none" stroke="#3a2a1a" stroke-width="3"/>
-  <path d="M264 202L260 188H288L284 202Z" fill="#5a3f28" ${ink(1.6)}/>
-  <path d="M272 192L274 200" stroke="#ffe7a0" stroke-width="3"/>
-  ${sparks}
-  <path d="M400 26L330 66Q314 82 320 96L344 104L400 70Z" fill="#4a3424" ${ink()}/>
-  <path d="M322 96Q304 98 298 112Q304 124 320 122L338 110Z" fill="#d7b18a" ${ink(1.6)}/>
-  <path d="M258 104L316 90L322 132L274 148Z" fill="#a07a44" ${ink(1.8)}/>
-  <path d="M262 116L318 103M266 128L320 116M269 140L321 128M276 100L282 146M292 96L298 142M306 93L312 138" stroke="#6b4e28" stroke-width="1"/>
-  <path d="M258 104Q262 126 272 146" fill="none" stroke="#9a958b" stroke-width="5" opacity=".8"/>
-  ${ash}`;
-}
-
-// V. Le clocher vu d'en dessous. Une corde, deux mains de femme.
-function artClocher() {
-  // Regard vers le haut : quatre murs qui fuient vers l'ouverture du beffroi, assises en anneaux de plus en plus serrés.
-  const I = { x0: 136, y0: 62, x1: 264, y1: 158 };
-  const at = (k) => ({ x0: I.x0 * k, y0: I.y0 * k, x1: 400 - (400 - I.x1) * k, y1: 300 - (300 - I.y1) * k });
-  let rings = '', joints = '';
-  for (let i = 1; i < 10; i++) {
-    const k = 1 - (1 - i / 10) ** 1.7, r = at(k);
-    rings += `M${r.x0.toFixed(1)} ${r.y0.toFixed(1)}H${r.x1.toFixed(1)}V${r.y1.toFixed(1)}H${r.x0.toFixed(1)}Z`;
-    const r2 = at(1 - (1 - (i + 1) / 10) ** 1.7);
-    for (const t of [0.22, 0.5, 0.78].map((u) => (u + (i % 2) * 0.13) % 1)) {
-      joints += `M${(r.x0 + (r.x1 - r.x0) * t).toFixed(1)} ${r.y0.toFixed(1)}L${(r2.x0 + (r2.x1 - r2.x0) * t).toFixed(1)} ${r2.y0.toFixed(1)}`;
-      joints += `M${(r.x0 + (r.x1 - r.x0) * t).toFixed(1)} ${r.y1.toFixed(1)}L${(r2.x0 + (r2.x1 - r2.x0) * t).toFixed(1)} ${r2.y1.toFixed(1)}`;
-      joints += `M${r.x0.toFixed(1)} ${(r.y0 + (r.y1 - r.y0) * t).toFixed(1)}L${r2.x0.toFixed(1)} ${(r2.y0 + (r2.y1 - r2.y0) * t).toFixed(1)}`;
-      joints += `M${r.x1.toFixed(1)} ${(r.y0 + (r.y1 - r.y0) * t).toFixed(1)}L${r2.x1.toFixed(1)} ${(r2.y0 + (r2.y1 - r2.y0) * t).toFixed(1)}`;
-    }
-  }
-  return `<rect width="400" height="300" fill="#16110d"/>
-  <path d="M0 0H400L${I.x1} ${I.y0}H${I.x0}Z" fill="#5a4a38" ${ink(1.6)}/>
-  <path d="M400 0V300L${I.x1} ${I.y1}V${I.y0}Z" fill="#3e3226" ${ink(1.6)}/>
-  <path d="M0 0V300L${I.x0} ${I.y1}V${I.y0}Z" fill="#4d3f30" ${ink(1.6)}/>
-  <path d="M0 300H400L${I.x1} ${I.y1}H${I.x0}Z" fill="#33291f" ${ink(1.6)}/>
-  <path d="${rings}" fill="none" stroke="#221a12" stroke-width="1.5"/>
-  <path d="${joints}" stroke="#221a12" stroke-width="1"/>
-  <path d="M0 0L${I.x0} ${I.y0}M400 0L${I.x1} ${I.y0}M400 300L${I.x1} ${I.y1}M0 300L${I.x0} ${I.y1}" stroke="${INK}" stroke-width="2"/>
-  <path d="M344 120L366 112V172L344 176Z" fill="#c8c2ae" opacity=".7" ${ink(1.2)}/>
-  <rect x="${I.x0}" y="${I.y0}" width="${I.x1 - I.x0}" height="${I.y1 - I.y0}" fill="#0e0a07" ${ink(1.6)}/>
-  <path d="M${I.x0} 84H${I.x1}M${I.x0} 136H${I.x1}" stroke="#5a3a20" stroke-width="6"/>
-  <circle cx="200" cy="110" r="40" fill="#7a5a2c" ${ink(1.8)}/>
-  <circle cx="200" cy="110" r="31" fill="#120c07"/>
-  <circle cx="200" cy="110" r="35.5" fill="none" stroke="#c9a25a" stroke-width="1.2"/>
-  <path d="M178 84q-6 8-4 16" fill="none" stroke="#e0bf78" stroke-width="2" opacity=".6"/>
-  <circle cx="200" cy="114" r="8" fill="#5a4020" ${ink(1.4)}/>
-  <path d="M200 122Q206 200 197 300" stroke="#b08a54" stroke-width="7" fill="none"/>
-  <path d="M200 122Q206 200 197 300" stroke="#6e5230" stroke-width="7" fill="none" stroke-dasharray="2 5"/>
-  <path d="M52 300L140 226Q158 234 174 246L120 300Z" fill="#5a1d17" ${ink()}/>
-  <path d="M140 226Q158 234 174 246" fill="none" stroke="#c9a14f" stroke-width="2.4"/>
-  <path d="M148 232Q166 212 190 206Q208 202 214 212Q216 222 205 228Q194 236 178 240Z" fill="#e2c29e" ${ink(1.6)}/>
-  <path d="M194 207Q210 209 211 220M188 212Q204 214 205 226M182 218Q196 220 198 232" fill="none" stroke="${INK}" stroke-width=".9"/>
-  <path d="M348 300L262 272Q246 280 230 292L240 300Z" fill="#5a1d17" ${ink()}/>
-  <path d="M262 272Q246 280 230 292" fill="none" stroke="#c9a14f" stroke-width="2.4"/>
-  <path d="M256 280Q236 260 212 256Q194 252 188 262Q186 272 197 277Q208 286 224 290Z" fill="#e2c29e" ${ink(1.6)}/>
-  <path d="M206 256Q190 258 190 268M212 262Q197 264 197 276M220 268Q206 270 206 282" fill="none" stroke="${INK}" stroke-width=".9"/>`;
-}
 
 // Les vignettes brèves des sept coups (médaillons) : un cerf qui se relève, une main hors d'un sillon, des pas dans la neige.
 const MEDAILLONS = [
@@ -300,38 +112,6 @@ const MEDAILLONS = [
     ${[[40, 90], [56, 78], [42, 64], [57, 52], [45, 40], [58, 29], [48, 18], [59, 9]].map(([x, y], i) => `<g transform="translate(${x} ${y}) rotate(${i % 2 ? 8 : -8}) scale(${(1 - i * 0.07).toFixed(2)})" fill="#7d8a98" opacity="${(0.9 - i * 0.07).toFixed(2)}">
       <path d="M0-7Q4-7 4-2Q4 1 2 2Q0 3-2 2Q-4 1-4-2Q-4-7 0-7Z"/><ellipse cy="5.5" rx="2.6" ry="2.3"/></g>`).join('')}` },
 ];
-
-// VI. Des fleurs de lis dans la boue. Un roi à genoux devant un prince vêtu de noir.
-function artPoitiers() {
-  return `<rect width="400" height="300" fill="url(#pro-gris)"/>
-  <path d="M0 140Q80 120 170 134Q260 116 400 132V170H0Z" fill="#7d7a62" ${ink(1.4)}/>
-  <path d="M300 136L316 108L332 136ZM338 134L350 114L362 134Z" fill="#c9bfa4" ${ink(1.2)}/>
-  <path d="M304 128h24M341 128h18" stroke="#8e2b1f" stroke-width="3"/>
-  <path d="M316 108V96L330 100L316 104M350 114V102L362 106L350 110" fill="#8e2b1f" ${ink(1)}/>
-  <path d="M0 162Q200 150 400 166V300H0Z" fill="#5b4a32" ${ink()}/>
-  <ellipse cx="330" cy="200" rx="34" ry="5" fill="#77797a" opacity=".7"/><ellipse cx="80" cy="190" rx="26" ry="4" fill="#77797a" opacity=".6"/>
-  <path d="M8 274Q60 250 120 262Q160 270 196 256L204 288Q150 300 100 296Q50 300 12 296Z" fill="#2f4170" ${ink()}/>
-  <path d="M196 256L232 226" stroke="#6b4e28" stroke-width="4" stroke-linecap="round"/><path d="M232 226l8-8" stroke="#6b4e28" stroke-width="4" stroke-dasharray="3 4"/>
-  <use href="#pro-lis" x="36" y="264" width="18" height="22"/><use href="#pro-lis" x="86" y="262" width="18" height="22"/>
-  <use href="#pro-lis" x="138" y="268" width="16" height="20"/>
-  <path d="M30 286q30-8 60 0M110 284q30-6 64-2" fill="none" stroke="#3e3020" stroke-width="2" opacity=".7"/>
-  <path d="M110 252Q102 208 116 178Q126 160 144 160Q164 164 168 186L172 226Q190 232 198 252Z" fill="#33467a" ${ink()}/>
-  <path d="M110 252Q130 246 150 250Q174 252 198 252" fill="none" stroke="#c9a14f" stroke-width="2.4"/>
-  <use href="#pro-lis" x="122" y="190" width="14" height="17"/><use href="#pro-lis" x="146" y="210" width="14" height="17"/><use href="#pro-lis" x="124" y="224" width="12" height="15"/>
-  <path d="M166 186Q180 190 186 196L180 204Q170 202 164 198Z" fill="#33467a" ${ink(1.6)}/>
-  <path d="M184 194Q192 192 194 198Q192 204 184 204Z" fill="#dcb892" ${ink(1.4)}/>
-  <circle cx="148" cy="148" r="13" fill="#dcb892" ${ink(1.6)}/>
-  <path d="M156 152Q160 162 152 166Q146 162 148 156Z" fill="#6b4a2a"/>
-  <path d="M135 140L137 126L142 134L148 124L154 134L159 126L161 140Z" fill="#d4ae62" ${ink(1.4)}/>
-  <path d="M238 272L236 228H252L254 272ZM258 272L258 228H272L276 272Z" fill="#1c1a1d" ${ink(1.6)}/>
-  <path d="M232 230Q226 196 234 162Q244 150 256 150Q272 152 276 166L284 230Z" fill="#1c1a1d" ${ink(1.8)}/>
-  <path d="M250 182q-6-10 2-16q-2 8 4 14M258 184q-4-12 4-18q-2 10 2 16M266 182q-2-10 6-14q-4 8-2 14" fill="#e8e2d2" stroke="#8d877a" stroke-width=".6"/>
-  <path d="M250 186H270" stroke="#d4ae62" stroke-width="1.4"/>
-  <circle cx="254" cy="136" r="13" fill="#d8b38c" ${ink(1.6)}/>
-  <path d="M240 136Q240 118 254 118Q268 118 268 134L266 126Q254 122 242 128Z" fill="#2a2628" ${ink(1.4)}/>
-  <path d="M278 196L284 272" stroke="#b9b9b0" stroke-width="4"/><path d="M270 198H288" stroke="#b9b9b0" stroke-width="4"/><circle cx="278" cy="192" r="4" fill="#d4ae62" ${ink(1.2)}/>
-  <path d="M280 200Q276 194 270 196" fill="#d8b38c" ${ink(1.2)}/>`;
-}
 
 function walker(x, y, h, col, extra = '') {
   const s = h / 40;
@@ -378,19 +158,19 @@ function steps(char) {
   return [
     { kind: 'noir', sr: 'Noir. Un coup de cloche, très loin. Il ne finit pas de résonner.', sound: 'far', ms: 3400, ash: 0.1 },
     { kind: 'carton', lines: ['Paris, couvent des Carmes de la place Maubert.', 'Hiver de l’an de grâce 1356.'], ms: 4400 },
-    { kind: 'planche', n: 'I', art: artRegistre, drolerie: 'danse', alt: 'Une main tachée d’encre tient une plume au-dessus d’un registre ouvert, à la lueur d’une chandelle.',
+    { kind: 'planche', n: 'I', img: 'chroniqueur', drolerie: 'danse', alt: 'Enluminure du XIVe siècle : sous des arcades gothiques, un vieil abbé aveugle dicte sa chronique ; à l’autre bout de la pièce, un moine copiste écrit.',
       text: 'En l’an mil trois cent quarante-huit, la mortalité vint par la mer jusqu’à Marseille, puis en Avignon, puis à Paris. J’ai écrit qu’on sortait de l’Hôtel-Dieu plus de cinq cents corps par jour. Je l’ai écrit parce que c’était vrai. Je n’ai pas écrit la suite.' },
-    { kind: 'planche', n: 'II', art: artFosse, drolerie: 'corbeau', alt: 'Une fosse à la lisière d’un bourg, au crépuscule. Une charrette. Au bord de la fosse, un drap qui bouge.',
+    { kind: 'planche', n: 'II', img: 'tournai', drolerie: 'corbeau', alt: 'Enluminure du XIVe siècle : les habitants de Tournai portent des cercueils en foule et les mettent en terre, en 1349.',
       text: 'Au septième soir, ceux qu’on avait couchés se levèrent.', ms: 6000 },
-    { kind: 'planche', n: 'III', art: artBuchers, drolerie: 'crane', alt: 'Avignon sous la pluie. Des bûchers alignés au bord du Rhône ; des frères ramassent la cendre à la pelle dans des paniers d’osier.',
+    { kind: 'planche', n: 'III', img: 'bucher', drolerie: 'crane', alt: 'Enluminure du XIVe siècle : au bord d’une rivière, un homme attise un bûcher où brûlent deux corps, devant une foule silencieuse.',
       text: 'Le pape Clément ordonna qu’on brûle les corps, contre l’usage et contre la loi. De leur cendre, on fondit sept cloches. On les baptisa comme on baptise les enfants, avec un parrain, une marraine et un nom. On les appela les Mères.' },
-    { kind: 'planche', n: 'IV', art: artFonte, drolerie: 'cloche', alt: 'La fonte : une coulée orange descend dans un moule de terre ; une main y vide un panier de cendre grise.',
+    { kind: 'planche', n: 'IV', img: 'fondeur', drolerie: 'cloche', alt: 'Enluminure du début du XVIe siècle : chez un fondeur, de grosses cloches de bronze ; un ouvrier remue la fonte près du feu.',
       text: 'Quand elles sonnèrent, les morts se recouchèrent. Personne ne demanda ce qu’il y avait dans le bronze. Tout le monde le savait.' },
     { kind: 'carton', lines: ['Abbaye du Glas.', 'Septième nuit d’une fièvre. 1349.'], ms: 4200 },
-    { kind: 'glas', n: 'V', art: artClocher, drolerie: 'cloche', alt: 'Le clocher vu d’en dessous : la bouche de la cloche, une corde, deux mains de femme qui la tirent.',
+    { kind: 'glas', n: 'V', img: 'sonneur', drolerie: 'cloche', alt: 'Enluminure du XVe siècle : un sonneur, la tête levée, tire la corde de la cloche d’une petite église.',
       text: 'La plus vieille s’appelait Ossanne. Depuis cette nuit-là, sur cette vallée, il tombe quelque chose qui n’est pas de la neige.' },
     { kind: 'carton', lines: ['Poitiers.', '19 septembre 1356.'], ms: 4000 },
-    { kind: 'planche', n: 'VI', art: artPoitiers, drolerie: 'lis', alt: 'Des fleurs de lis dans la boue. Un roi couronné, à genoux, devant un prince vêtu de noir.',
+    { kind: 'planche', n: 'VI', img: 'poitiers', drolerie: 'lis', alt: 'Enluminure du XVe siècle : à Poitiers, le roi Jean, couronné, vêtu de fleurs de lis, est pris au milieu des lances anglaises ; des morts gisent à ses pieds.',
       text: 'Cette année, le roi Jean a été pris. Outre-mer aussi, les morts marchent, et l’on ne sait fondre une Mère qu’en Avignon. Les Anglais ne demandent pas seulement de l’or. Ils demandent nos cloches.' },
     { kind: 'planche', n: 'VII', art: artCol, drolerie: 'sceau', alt: 'Une charrette au pied d’un col enneigé. Sept hommes en marche. Au premier plan, une lettre fermée de cire rouge.',
       text: 'Le dauphin a envoyé sept hommes au col de Brumeval pour descendre le bronze du Glas avant eux. On ne m’a pas dit ce qu’ils sont devenus. J’écris ceci pour que quelqu’un, plus tard, le sache.',
@@ -456,7 +236,7 @@ function lettrine(text) {
 function pageHtml(s, inner) {
   return `<article class="pro-page" aria-label="Planche ${s.n}">
     ${marges(s.drolerie)}
-    <figure class="pro-mini">${svgArt(s.art(), s.alt)}</figure>
+    <figure class="pro-mini">${s.img ? imgArt(ENLUMINURES[s.img], s.alt) : svgArt(s.art(), s.alt)}</figure>
     <div class="pro-col">
       <div class="pro-folio">Planche ${s.n}</div>
       <div class="pro-orateur">${NARRATEUR}</div>
@@ -533,6 +313,7 @@ function renderComptine(s) {
 export function playPrologue(char, { start = 0, auto = true } = {}) {
   return new Promise((resolve) => {
     const list = steps(char);
+    for (const src of Object.values(ENLUMINURES)) new Image().src = src; // les vignettes arrivent avant leur planche
     const root = el(`<section id="prologue" class="pro" role="dialog" aria-modal="true" aria-label="Prologue" tabindex="-1">
       ${DEFS}
       <div class="pro-stage" aria-live="polite"></div>
