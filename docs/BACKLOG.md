@@ -71,7 +71,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 **Narration**
 - [ ] narration-mystere-evente (S) Le mystère central se lit en deux répliques dès la première journée.
 - [ ] narration-six-impasse (S) « Les pas des six » ne se termine jamais.
-- [ ] narration-bible-absente (M) Pas de bible : l'en-tête SPOILER de `lore.js` est périmé. **→ `docs/narration/bible.md`.**
+- [x] narration-bible-absente (M) Pas de bible : l'en-tête SPOILER de `lore.js` est périmé. **→ `docs/narration/bible.md`.**
 - [ ] narration-aubin-ankou (S) Aubin redevient le mécanisme de réapparition, que le verdict avait coupé.
 - [ ] narration-contradictions-monde (S) Contradictions entre PNJ, villageois et notes (à trancher dans la bible).
 - [ ] narration-calendrier-registre (S) Deux calendriers pour la même page de registre.
@@ -111,9 +111,9 @@ Chaque lot touche ses propres fichiers et peut tourner dans sa propre session.
 | 6a. La cendre, monnaie unique | Fusion de l'or et de l'XP, montée de niveau à la Veille, cendre laissée sur la dépouille, Communion perdue à la mort, migration des sauvegardes (commence par tech-5), partage en ligne ; design-5 | Ensuite (cap décidé, voir `docs/PILIERS.md`) |
 | 6b. Soins, repos et difficulté | Fioles de cendre (3, + fragments de cloche), fin du repos court, la Veille seul lieu de repos (soins, fioles, sorts, Second Souffle, réapparition), Fougue rechargée hors combat, auberge sans repos, potions retirées des boutiques ; design-1 (zone d'apprentissage, camps échelonnés), design-3, design-6, design-7, design-9 | En parallèle de 6a, en coordonnant `server/zone.js` |
 | 6c. Usages de la cendre | design-2 : consommables thématiques, rareté chez les marchands, messes et offrandes, services du bourg | Après 6a |
-| 7a. Bible narrative | narration-bible-absente, puis arbitrage des contradictions (contradictions-monde, calendrier-registre, regent-1356, aubin-ankou) | Ensuite : ébauche par Claude, arbitrages par toi |
+| 7a. Bible narrative | narration-bible-absente, puis arbitrage des contradictions (contradictions-monde, calendrier-registre, regent-1356, aubin-ankou) | **Fait** : `docs/narration/bible.md` |
 | 7b. Accords au féminin | narration-accords-genre | Dès maintenant (aucune décision requise) |
-| 7c. Récit de la tranche | Les Rendus en trop (un-des-sept-en-ligne), mystère révélé dans la crypte (mystere-evente), pas des six | Après 7a |
+| 7c. Récit de la tranche | Section 10 de la bible : Rendus en trop (un-des-sept-en-ligne), mystère (mystere-evente), pas des six, Aubin, faits de monde, calendrier, « le dauphin », finitions | Après 7a |
 | 8. Socle du donjon | monde-3, monde-4, puis tech-3 (tech-5 part avec 6a) | Avant la crypte de la tranche verticale |
 
 Caps décidés en séance de vision : voir `docs/PILIERS.md`.

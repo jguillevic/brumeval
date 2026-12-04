@@ -55,6 +55,6 @@ Niveaux 1 à 3, en solo comme en ligne, sur PC comme sur téléphone.
 - **Zone d'apprentissage** pour la première quête de combat ; les camps sont échelonnés par niveau.
 
 ### Narration
-- **Les Rendus en trop.** Les sept premiers réveillés sont les sept du régent. Au-delà, d'autres linceuls apparaissent et la vallée s'inquiète : « On n'en avait descendu que sept, pourtant. » Le nombre de joueurs devient un élément du mystère.
+- **Les Rendus en trop.** Les sept premiers réveillés sont les sept du dauphin. Au-delà, d'autres linceuls apparaissent et la vallée s'inquiète : « On n'en avait descendu que sept, pourtant. » Le nombre de joueurs devient un élément du mystère.
 - **Le mystère se révèle en fin de tranche.** Les indices sont dispersés dans le bourg et le camp, et la crypte révèle qu'Aldegonde a sonné à rebours pour Mélis. Avant la crypte, aucun PNJ ne livre la vérité.
 - **Bible narrative** (`docs/narration/bible.md`) : je rédige une première version à partir du pitch, du verdict et du jeu ; tu tranches les contradictions relevées par la revue, présentées en choix courts.
