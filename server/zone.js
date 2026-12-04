@@ -1069,8 +1069,8 @@ export class Zone {
     }
     // Dépouille du joueur, toujours laissée (comme celle d'un monstre) : vide, ce n'est qu'un décor.
     this.dropLoot(p.x, p.y, cendre, items, `Dépouille de ${c.name}`, c.name, DEATH.corpseLifetime, { cls: c.cls });
-    this.log(p, `Vous êtes mort{e}. ${cendre ? `Vos ${cendres(cendre)} et votre sac gisent` : 'Votre sac gît'} à l'endroit de votre chute : allez les reprendre avant de mourir encore.`, 'bad');
-    if (perdue) this.log(p, `La cendre que vous n'aviez pas reprise s'est dispersée : ${cendres(perdue)} perdues pour de bon.`, 'bad');
+    this.log(p, `Vous êtes mort{e}. ${cendre ? `Vos ${cendres(cendre)} et votre sac gisent` : 'Votre sac gît'} là où vous êtes tombé{e}. Reprenez-les avant de mourir encore, ou ce que garde la cendre sera oublié une seconde fois.`, 'bad');
+    if (perdue) this.log(p, `La cendre que vous n’aviez pas reprise a refroidi : ${cendres(perdue)}, oubliées une seconde fois.`, 'bad');
     this.broadcastChat(null, `☠ ${c.name} a péri (${regionName(p.x, p.y)}).`);
     for (const m of this.monsters.values()) if (m.target === p.id) m.target = null;
     this.after(4, () => {
@@ -1081,7 +1081,7 @@ export class Zone {
       p.prone = 0; p.paralyzed = 0;
       this.log(p, 'Vous rouvrez les yeux sur les dalles froides de l\'église de Cendrefort.', 'system');
       // Revenir coûte : on remonte par la flamme, et l'on en garde le goût (shared/communion.js).
-      this.log(p, 'Vous avez de la cendre plein la bouche. Personne ne vous a pleuré assez fort, cette fois.', 'story');
+      this.log(p, 'Vous avez de la cendre grise plein la bouche. Quelqu’un, quelque part, vous pleure encore.', 'story');
       this.addCommunion(p, COMMUNION.mort);
       this.sendSelf(p);
       this.persist(p);
@@ -1097,7 +1097,7 @@ export class Zone {
     const avant = c.cendre;
     c.cendre += amount;
     this.log(p, `+${cendres(amount)}`, 'xp');
-    if (cout && avant < cout && c.cendre >= cout) this.log(p, `Vous portez assez de cendre pour le niveau ${c.level + 1} : consacrez-la sous la flamme de la Veille.`, 'level');
+    if (cout && avant < cout && c.cendre >= cout) this.log(p, `La cendre que vous portez est tiède : assez pour vous souvenir (niveau ${c.level + 1}). Consacrez-la sous la flamme de la Veille.`, 'level');
     this.sendSelf(p);
   }
 
@@ -1105,7 +1105,7 @@ export class Zone {
   // (PV, ressources, choix en attente dans la fenêtre de niveau : shared/niveaux.js).
   consacrer(p) {
     const c = p.char;
-    if (dist(p, this.world.temple) > 4) return this.log(p, 'La cendre se consacre à l\'autel de la Veille, dans l\'église de Cendrefort.', 'warn');
+    if (dist(p, this.world.temple) > 4) return this.log(p, 'La cendre se consacre à l’autel de la Veille, dans l’église de Cendrefort.', 'warn');
     if (p.inCombatFor > 0) return this.log(p, 'Pas en plein combat.', 'warn');
     const cout = coutNiveau(c.level);
     if (!cout || c.level >= MAX_LEVEL) return this.log(p, 'La flamme ne prend plus rien : vous êtes au plus haut niveau.', 'warn');
@@ -1115,7 +1115,8 @@ export class Zone {
     p.stats = deriveStats(c);
     c.hp = p.stats.hpMax;
     c.resources = { ...maxResources(c), relentless: c.resources.relentless, inspiration: c.resources.inspiration };
-    this.log(p, `Vous versez ${cendres(cout)} dans la flamme. Elle se couche, puis se redresse plus haute.`, 'story');
+    // Monter de niveau, c'est se souvenir (docs/narration/bible.md, section 4) : la première fois, la phrase de la bible.
+    this.log(p, `Vous brûlez ${cendres(cout)} sous la Veille. La flamme se couche, puis se redresse. ${c.level === 2 ? 'Le nom revient en premier. Le reste revient après.' : 'Quelque chose vous revient.'}`, 'story');
     this.log(p, `Niveau ${c.level} atteint ! PV max : ${p.stats.hpMax}. Touchez l’étoile du portrait pour vos choix.`, 'level');
     this.broadcastChat(null, `${c.name} atteint le niveau ${c.level}.`);
     this.persist(p);

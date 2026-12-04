@@ -870,7 +870,7 @@ function renderBag() {
   $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b>${bourseHtml(c)}<button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button>${boutonFermerHtml()}</div>
     <div class="bag-corps"><div class="bag-mq">${mannequinHtml(c, game.stats, { sel: sel?.slot, porter: pile ? id : null })}</div>
     <div class="bag-sac">${grilleHtml(c, { sel: sel?.besace || sel?.slot ? null : sel?.i })}${jaugeHtml(c)}${besaceHtml(c, sel?.besace)}${detail}</div></div>
-    <p class="warn-death">À votre mort, votre cendre et le contenu du sac tombent dans votre dépouille : mourez avant de les reprendre, et la cendre est perdue. La besace et l'équipement porté restent sur vous.</p>`;
+    <p class="warn-death">À votre mort, votre cendre et le contenu du sac tombent dans votre dépouille : mourez avant de les reprendre, et ce que garde la cendre est oublié une seconde fois. La besace et l’équipement porté restent sur vous.</p>`;
   appliquerRefus();
   rendreFocus($('#bag'), focus);
   // Téléphone : le volet du détail couvre le bas du sac ; on réserve sa hauteur (--volet) pour pouvoir tout faire
@@ -1024,7 +1024,7 @@ function renderConsacrer(c, cout) {
   if (b.textContent !== texte) b.textContent = texte;
   b.disabled = !cout || c.cendre < cout;
   b.title = !cout ? 'Vous êtes au plus haut niveau.'
-    : c.cendre >= cout ? `Verser ${cendres(cout)} dans la flamme pour atteindre le niveau ${c.level + 1}.`
+    : c.cendre >= cout ? `Brûler ${cendres(cout)} sous la Veille pour vous souvenir (niveau ${c.level + 1}).`
       : `Il vous faut ${cendres(cout)} pour le niveau ${c.level + 1} : il vous en manque ${c.cendre >= 0 ? cout - c.cendre : cout}.`;
 }
 

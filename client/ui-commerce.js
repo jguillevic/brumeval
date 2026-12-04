@@ -17,7 +17,7 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&
 const nameOf = (id) => ITEMS[id]?.name ?? id;
 
 // Bourse de cendre, en tête du sac, de la fouille et du commerce.
-export const bourseHtml = (c) => `<span class="bourse" title="Votre cendre : la monnaie des marchands, et le prix des niveaux à la Veille. Elle ne pèse rien.">${iconeObjet('cendre')}<span>${c.cendre}</span><small>${c.cendre > 1 ? 'cendres' : 'cendre'}</small></span>`;
+export const bourseHtml = (c) => `<span class="bourse" title="La cendre qui se souvient : le bourg la prend en paiement, et brûlée sous la Veille, elle vous rend ce que la mort vous a pris. Elle ne pèse rien.">${iconeObjet('cendre')}<span>${c.cendre}</span><small>${c.cendre > 1 ? 'cendres' : 'cendre'}</small></span>`;
 
 export function createShopUi({ net, game, $, touch = false }) {
   const box = () => $('#shop');
