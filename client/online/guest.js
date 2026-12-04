@@ -3,15 +3,20 @@
 // il est présenté à l'hôte à l'arrivée, puis réenregistré à chaque changement reçu de l'hôte.
 import { buildCharacter, validateCreation } from '../../shared/rules.js';
 import { MAX_CHAR_BYTES, PROTOCOL, StateDecoder, keepLocal, setAside, tooBig } from '../../shared/online.js';
-import { loadSave, storeChar } from '../local-net.js';
-import { saves } from '../saves.js';
+import { loadSave } from '../local-net.js';
+import { askPersistence, saves } from '../saves.js';
+import { LOCKED_MESSAGE, lockSlot } from '../verrou.js';
 
 const PING_EVERY = 2000;
 const SILENCE = 12000;
 
 export function createGuestNet(dispatch, conn, { onEnd = () => {} } = {}) {
   const decoder = new StateDecoder();
-  let pending = null, pendingNew = false, joined = false, ended = false, heard = Date.now();
+  let pending = null, pendingNew = false, joined = false, ended = false, opening = false, heard = Date.now();
+  // Emplacement du personnage de l'invité : figé à l'arrivée dans la partie, passé à chaque écriture
+  // (un autre onglet peut changer l'emplacement « courant » entre-temps).
+  let slot = null;
+  const storeChar = (char) => saves.storeChar(char, slot);
   // Ce que l'hôte n'a pas repris (objet inconnu de sa version…) : rajouté à chaque enregistrement, jamais perdu.
   let aside = null;
   const store = (char) => storeChar(keepLocal(char, aside));
@@ -34,7 +39,10 @@ export function createGuestNet(dispatch, conn, { onEnd = () => {} } = {}) {
       case 'sd': { const s = decoder.decode(m); if (s) dispatch(s); return; }
       case 'self': if (pending && !aside) aside = setAside(pending, m.char); store(m.char); break;
       case 'save': store(m.char); return;
-      case 'welcome': joined = true; if (pending) { if (pendingNew) saves.create(); storeChar(pending); } break;
+      case 'welcome':
+        joined = true;
+        if (pending) { if (pendingNew) { slot = saves.create(); lockSlot(slot); } storeChar(pending); askPersistence(); }
+        break;
       case 'hello': return;
       case 'refused': case 'kicked': case 'bye': return end(m.error);
     }
@@ -51,9 +59,11 @@ export function createGuestNet(dispatch, conn, { onEnd = () => {} } = {}) {
 
   return {
     online: true,
-    send(msg) {
+    slot: () => slot,
+    async send(msg) {
       if (ended) return;
       if (joined) return out(msg);
+      if (opening) return;
       let char;
       if (msg.t === 'create') {
         const v = validateCreation(msg.character ?? {});
@@ -61,8 +71,16 @@ export function createGuestNet(dispatch, conn, { onEnd = () => {} } = {}) {
         char = { ...buildCharacter({ ...msg.character, name: v.name }), prologue: true }; // il se réveillera dans le linceul
         pendingNew = true; // nouvel emplacement à l'arrivée dans la partie : les autres personnages ne sont pas écrasés
       } else if (msg.t === 'login') {
-        char = loadSave();
+        const id = saves.currentId(); // le personnage choisi à l'accueil
+        char = id ? loadSave(id) : null;
         if (!char) return fail('Aucun personnage enregistré dans ce navigateur : créez-en un.');
+        // Un seul onglet par personnage : sinon les deux parties s'écraseraient l'une l'autre.
+        opening = true;
+        const mine = await lockSlot(id).finally(() => { opening = false; });
+        if (!mine) return fail(LOCKED_MESSAGE);
+        if (ended) return;
+        slot = id;
+        pendingNew = false;
       } else return;
       const size = JSON.stringify(char).length;
       if (size > MAX_CHAR_BYTES) return fail(tooBig(size));

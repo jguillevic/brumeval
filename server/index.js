@@ -1,7 +1,7 @@
 // Serveur Brumeval : HTTP (fichiers du client construit) + WebSocket (jeu).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +11,7 @@ import { buildCharacter, validateCreation, maxResources } from '../shared/rules.
 import { openDb } from './db.js';
 import { Zone } from './zone.js';
 import { FloodGuard } from '../shared/online.js';
+import { writeAtomic } from './ecriture.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const PORT = Number(process.env.PORT ?? 2567);
@@ -29,7 +30,7 @@ const zone = new Zone('monde', world, {
   isGM: (p) => (process.env.MJ ?? '').split(',').map((n) => n.trim().toLowerCase()).filter(Boolean).includes(p.char.name.toLowerCase()),
   // Pause tactique : PAUSE_DROITS=hote la réserve à l'hôte et aux MJ (par défaut : tous les joueurs).
   pauseRights: process.env.PAUSE_DROITS ?? 'tous',
-  onSaveWorld: (w) => { try { writeFileSync(WORLD_FILE, JSON.stringify(w)); } catch { /* ignoré */ } },
+  onSaveWorld: (w) => writeAtomic(WORLD_FILE, JSON.stringify(w)), // fichier temporaire puis renommé : jamais tronqué
 });
 const online = new Set(); // noms connectés (un seul client par personnage)
 
@@ -79,7 +80,14 @@ wss.on('connection', (ws) => {
   const send = (msg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg)); };
   const fail = (error) => send({ t: 'error', error });
 
+  // Barrière d'erreur : un message qui fait lever une exception est perdu, pas le serveur.
   ws.on('message', (raw) => {
+    try { onMessage(raw); } catch (e) {
+      console.error('Message refusé après une erreur :', e);
+      fail('Erreur interne du serveur : la commande est perdue, la partie continue.');
+    }
+  });
+  const onMessage = (raw) => {
     if (--msgBudget < 0) return;
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
@@ -113,7 +121,7 @@ wss.on('connection', (ws) => {
     const warn = flood.check(msg);
     if (warn) return send({ t: 'log', text: warn, kind: 'warn' });
     zone.handle(player, msg);
-  });
+  };
 
   ws.on('close', () => {
     clearInterval(refill);
@@ -131,8 +139,18 @@ setInterval(() => {
 }, TICK * 1000);
 setInterval(() => zone.saveAll(), 30_000);
 
-const shutdown = () => { zone.saveAll(); db.close(); process.exit(0); };
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+let stopping = false;
+const shutdown = (code = 0) => {
+  if (stopping) return;
+  stopping = true;
+  try { zone.saveAll(); } catch (e) { console.error('Sauvegarde finale impossible :', e); }
+  try { db.close(); } catch { /* déjà fermée */ }
+  process.exit(code);
+};
+process.on('SIGINT', () => shutdown(0));
+process.on('SIGTERM', () => shutdown(0));
+// Erreur que rien n'a rattrapée : tout sauvegarder, puis sortir proprement (le superviseur relance le serveur).
+process.on('uncaughtException', (e) => { console.error('Erreur fatale :', e); shutdown(1); });
+process.on('unhandledRejection', (e) => { console.error('Promesse rejetée sans traitement :', e); shutdown(1); });
 
 http.listen(PORT, () => console.log(`Brumeval écoute sur http://localhost:${PORT} (WebSocket /ws)`));
