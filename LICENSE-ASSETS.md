@@ -3,6 +3,25 @@
 Le code de Brumeval et les petites textures générées par le code (silhouettes de repli, coffre, lueurs) ne sont pas concernés ici, ni les sons synthétisés par le code.
 Ce fichier liste les **images et sons tiers** inclus dans le jeu (sons : voir la dernière partie).
 
+## Créations originales de Brumeval
+
+Ces ressources n'ont **aucune source tierce** : elles sont modélisées, dessinées ou synthétisées par des scripts du dépôt
+et suivent la même licence que le code de Brumeval (elles ne sont pas des œuvres dérivées de Flare ou de Wesnoth :
+la clause CC-BY-SA et la GPL ne s'y appliquent pas).
+
+| Ressource | Fichiers | Script |
+|---|---|---|
+| Bâtiments du bourg (extérieurs, ombres, intérieurs : maisons, auberge, forge, église, granges, écuries, boulangeries, échoppes…) | `client/assets/prerendu/batiments/<id>/` | `tools/blender/maisons.py`, `maisons_lib.py`, `bourg.py`, `eglise.py` |
+| Objets isolés du bourg (puits, tombes, brasero, étals, fontaine, pilori, gibet, charrette, remparts et tours…) | `client/assets/prerendu/batiments/_props/` | `tools/blender/accessoires.py`, `bourg_decor.py`, `rempart.py` (textures Poly Haven CC0, voir plus bas) |
+| Icônes des objets du sac | `client/assets/icones/objets.webp`, `objets.json` (sources : `tools/blender/icones/*.png`) | `tools/blender/icones.py` |
+| Icônes de la barre d'action | `client/assets/icones/actions.webp`, `actions.json` (sources : `tools/blender/icones_actions/`) | `tools/blender/icones_actions.py` |
+| Flamme animée | `client/assets/prerendu/feu.png`, `feu.json` | `tools/blender/feu.py` |
+| Loup | `client/assets/prerendu/loup.png` | `tools/blender/loup.py` (voir « Loup prérendu ») |
+| Scripts Blender eux-mêmes (`tools/blender/`) | `tools/blender/*.py` | — (code de Brumeval) |
+
+Les vêtements et accessoires modélisés pour Brumeval qui habillent les modèles 3D de Flare (voir « Personnages prérendus ») sont aussi des créations originales ;
+les planches qui en résultent restent cependant sous CC-BY-SA 3.0, parce qu'elles contiennent le corps, l'armature et les animations de Flare.
+
 ## Personnages prérendus
 
 Source : projet **Flare** — https://github.com/flareteam/flare-game (commit `c641d2ac2801617f6be3e327454de39250d489b9`).
@@ -79,7 +98,9 @@ id, fichier, espèce, genre, classes conseillées, PNJ attribué, auteur, licenc
 cadrages réglés à la main dans `tools/portraits/cadrages.json`.
 
 - **Source** : **Battle for Wesnoth** — https://github.com/wesnoth/wesnoth, dossier `data/core/images/portraits/`
-  (`humans/`, `elves/`, `dwarves/`, `orcs/`, `undead/`, `goblins/`) ; le fichier d'origine de chaque portrait est donné par `source` dans `index.json`.
+  (`humans/`, `elves/`, `dwarves/`, `orcs/`, `undead/`, `goblins/`), **commit `48d648ab92fa9f85cbd29c109b41475d7a58e01d`**
+  (dernier commit ayant touché ce dossier avant la génération, le 30 novembre 2026) ; le fichier d'origine de chaque portrait
+  est donné par `source` dans `index.json` (URL à ce commit).
 - **Auteurs** : les artistes de Battle for Wesnoth ; ils sont crédités dans le projet Wesnoth (`data/core/about.cfg`, page « Credits » du jeu
   et https://www.wesnoth.org).
 - **Licence** : **GNU GPL version 2 ou ultérieure** (GPL-2.0-or-later), texte complet dans `data/COPYING.txt` / `COPYING` du dépôt Wesnoth

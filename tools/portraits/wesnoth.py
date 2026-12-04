@@ -7,8 +7,8 @@ et écrit client/assets/portraits/<id>.webp (320×400), <id>.s.webp (96×96, vis
     python3 tools/portraits/wesnoth.py [--wesnoth <clone>] [--controle <planche.png>] [id ...]
 
 Clone partiel (seulement les portraits et la licence) :
-    git clone --filter=blob:none --no-checkout --depth 1 https://github.com/wesnoth/wesnoth <clone>
-    git -C <clone> checkout HEAD -- data/core/images/portraits COPYING
+    git clone --filter=blob:none --no-checkout https://github.com/wesnoth/wesnoth <clone>
+    git -C <clone> checkout 48d648ab92fa9f85cbd29c109b41475d7a58e01d -- data/core/images/portraits COPYING
 --controle : planche des images sources avec le cadre du buste (rouge) et du visage (vert), pour régler cadrages.json.
 Dépendances : Pillow et numpy.
 """
@@ -26,7 +26,9 @@ W, H = 320, 400
 SMALL = 96
 AUTHOR = 'Battle for Wesnoth (auteurs crédités dans le projet : data/core/about.cfg, https://www.wesnoth.org)'
 LICENSE = 'GPL-2.0-or-later'
-SOURCE = 'https://github.com/wesnoth/wesnoth/tree/master/data/core/images/portraits'
+# Commit épinglé : dernier commit de Wesnoth ayant touché data/core/images/portraits avant la génération (30 novembre 2026).
+WESNOTH_COMMIT = '48d648ab92fa9f85cbd29c109b41475d7a58e01d'
+SOURCE = f'https://github.com/wesnoth/wesnoth/tree/{WESNOTH_COMMIT}/data/core/images/portraits'
 
 
 def auto_frame(a):
@@ -131,7 +133,7 @@ def main():
             tiles.append(t.resize((240, int(240 * t.height / t.width))))
     doc = {
         'about': "Portraits du jeu (seule liste lue par le code). Générés par tools/portraits/wesnoth.py depuis Battle for Wesnoth "
-                 "(GPL v2 ou ultérieure). Images de taille quelconque : le code recadre le buste (4:5, object-fit) et le médaillon "
+                 "(GPL v2 ou ultérieure), commit " + WESNOTH_COMMIT + ". Images de taille quelconque : le code recadre le buste (4:5, object-fit) et le médaillon "
                  "(carré autour de focus). Champs : id, file, small (facultatif), name, species/gender/classes (portraits proposés "
                  "aux joueurs : ceux sans npc), npc (clé de shared/lore.js, villageois:<type>, monstre:<id>), focus {x, y, size} "
                  "en fractions de l'image, author, license, source.",

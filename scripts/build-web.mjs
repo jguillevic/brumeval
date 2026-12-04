@@ -5,7 +5,7 @@
 import { build } from 'vite';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, statSync, copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const out = 'dist-web';
@@ -43,6 +43,9 @@ const sw = readFileSync('scripts/sw-template.js', 'utf8')
   .replace("'__VERSION__'", JSON.stringify(version))
   .replace('__ASSETS__', JSON.stringify(list));
 writeFileSync(join(out, 'sw.js'), sw);
+
+// Attributions exigées par les licences des ressources tierces, livrées avec le jeu (écran « Crédits » : client/credits.js).
+for (const f of ['LICENSE-ASSETS.md', 'LICENSE-SRD.md']) copyFileSync(f, join(out, f));
 
 const files = readdirSync(assets);
 const total = files.reduce((t, f) => t + statSync(join(assets, f)).size, 0);

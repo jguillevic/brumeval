@@ -1,6 +1,6 @@
 // Construit la démo solo en un seul fichier HTML autonome (pour un envoi direct ou un usage hors ligne).
 import { build } from 'vite';
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const out = 'dist-solo';
@@ -19,4 +19,6 @@ for (const f of readdirSync(assets)) {
 }
 html = html.replace('<title>Brumeval</title>', '<title>Brumeval démo solo</title>');
 writeFileSync(join(out, 'brumeval-solo.html'), html);
+// Attributions exigées par les licences des ressources tierces, livrées à côté du fichier (écran « Crédits » dans le jeu).
+for (const f of ['LICENSE-ASSETS.md', 'LICENSE-SRD.md']) copyFileSync(f, join(out, f));
 console.log(`${out}/brumeval-solo.html (${(html.length / 1024).toFixed(0)} Ko)`);
