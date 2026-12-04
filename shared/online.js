@@ -152,8 +152,8 @@ export function validateImport(input) {
   // Base saine reconstruite par les règles, puis progression importée champ par champ (jamais ...raw).
   const char = buildCharacter({ ...creation, name: v.name });
   // Ancienne sauvegarde : or et expérience vérifiés tels quels, puis convertis en cendre par la migration.
-  if (raw.xp !== undefined && (!isInt(raw.xp) || raw.xp < 0)) errors.push('Expérience impossible.');
-  if (raw.gold !== undefined && (!isInt(raw.gold) || raw.gold < 0)) errors.push('Or impossible.');
+  if (raw.xp !== undefined && (!isInt(raw.xp) || raw.xp < 0)) errors.push('Ancienne fiche illisible.');
+  if (raw.gold !== undefined && (!isInt(raw.gold) || raw.gold < 0)) errors.push('Ancienne fiche illisible.');
   if (errors.length) return { ok: false, errors };
   // La migration joue sur une copie : l'équipement et les ressources sont revalidés plus bas, tels que présentés.
   const migre = structuredClone(raw);
@@ -193,7 +193,7 @@ export function validateImport(input) {
   char.v = CHAR_VERSION;
   char.level = level;
   char.cendre = Math.min(cendre, MAX_CENDRE);
-  transmettreNotes(migre, char); // « l'or et l'expérience ne sont plus… », dit au joueur à son arrivée
+  transmettreNotes(migre, char); // « les pièces ne passent plus le col… », dit au joueur à son arrivée
   char.inventory = inventory;
   if (equipment) char.equipment = equipment;
   else delete char.equipment;

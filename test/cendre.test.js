@@ -113,7 +113,7 @@ test('migrations : la Zone migre un ancien personnage à son arrivée et le dit 
   const p = zone.addPlayer({ ...vieux, level: 2, xp: 500, gold: 10 }, (m) => msgs.push(m));
   assert.equal(p.char.level, 2);
   assert.equal(p.char.cendre, 200 + 100);
-  assert.ok(logs(msgs).some((t) => /L’or et l’expérience ne sont plus/.test(t)));
+  assert.ok(logs(msgs).some((t) => /Les pièces ne passent plus le col/.test(t)));
   // Le même personnage, revenu : plus rien à convertir ni à dire.
   const msgs2 = [];
   zone.removePlayer(p);
@@ -139,7 +139,7 @@ test('gain : assez de cendre pour un niveau, le jeu le dit, sans monter tout seu
   const { zone, msgs, c, p } = setup();
   zone.gainCendre(p, coutNiveau(1));
   assert.equal(c.level, 1);
-  assert.ok(logs(msgs).some((t) => /assez de cendre pour le niveau 2/.test(t)));
+  assert.ok(logs(msgs).some((t) => /assez pour vous souvenir \(niveau 2\)/.test(t)));
 });
 
 // ------------------------------------------------------------------ dépense à la Veille
@@ -222,7 +222,7 @@ test('mort : mourir avant de reprendre sa cendre la perd pour de bon', () => {
   assert.equal(premiere.cendre, 0, 'la première dépouille n’a plus de cendre');
   const seconde = [...zone.loot.values()].filter((x) => x.owner === 'Aldric' && x.corpse).at(-1);
   assert.equal(seconde.cendre, 30);
-  assert.ok(logs(msgs).some((t) => /500 cendres perdues pour de bon/.test(t)));
+  assert.ok(logs(msgs).some((t) => /500 cendres, oubliées une seconde fois/.test(t)));
   tick(zone, 4.5);
   assert.equal(c.communion, 2 * COMMUNION.mort);
 });
