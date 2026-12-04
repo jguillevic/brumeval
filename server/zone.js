@@ -22,6 +22,8 @@ import { OUTSIDE, buildingAt } from '../shared/map.js';
 import { AUTO_PAUSES, ENEMY_FORGET, ENEMY_SIGHT, GamePause, PAUSE_RIGHTS, WOUNDED_RATIO, sanitizeAutoPause } from './pause.js';
 
 const PLAYER_SPEED = 4;          // cases par seconde
+const CHASE_NODES = 4000;        // plafond de nœuds de l'A* d'une poursuite (≈ 1,5 ms) ; au-delà, la cible est jugée inaccessible
+const CHASE_FAILS = 2;           // échecs de poursuite consécutifs avant d'abandonner la cible
 const PLAYER_RADIUS = 0.3;       // demi-largeur du joueur pour les collisions du déplacement au clavier (en cases)
 const SHORT_REST_AFTER = 30;     // secondes hors combat avant un repos court automatique
 const COMBAT_TIMEOUT = 6;        // secondes sans coup donné/reçu pour sortir du combat
@@ -218,7 +220,7 @@ export class Zone {
         const m = this.monsters.get(msg.id);
         if (!m || m.dead) return;
         if (this.world.inSafeZone(p.x, p.y) && !m.ambush) return this.log(p, 'Les armes restent au fourreau dans l\'enceinte de Cendrefort.', 'warn');
-        p.target = m.id; p.pendingPickup = null; p.pendingDoor = null; p.path = []; p.dir = null;
+        p.target = m.id; p.pendingPickup = null; p.pendingDoor = null; p.path = []; p.dir = null; p.repathIn = 0; p.chaseFails = 0;
         p.stance = null; // un clic sur un ennemi reprend l'attaque de la classe (fin du tir à l'arc)
         break;
       }
@@ -512,11 +514,17 @@ export class Zone {
         p.path = [];
         if (p.cooldown === 0 && p.prone === 0) this.performAttack(p, m, ab);
       } else {
+        // Le délai de recalcul vaut aussi quand le chemin est vide ; après un échec (cible inaccessible),
+        // on attend plus longtemps et, au bout de CHASE_FAILS échecs, on abandonne la cible.
         p.repathIn -= dt;
-        if (p.repathIn <= 0 || !p.path.length) {
-          p.repathIn = 0.4;
+        if (p.repathIn <= 0) {
           const dest = nearestWalkable(this.pworld, m.x, m.y, 2);
-          p.path = dest ? (findPath(this.pworld, p.x, p.y, dest.x, dest.y) ?? []) : [];
+          const path = dest ? findPath(this.pworld, p.x, p.y, dest.x, dest.y, CHASE_NODES) : null;
+          if (path) { p.path = path; p.repathIn = 0.4; p.chaseFails = 0; }
+          else {
+            p.path = []; p.repathIn = 1;
+            if (++p.chaseFails >= CHASE_FAILS) { p.target = null; p.chaseFails = 0; this.log(p, 'Vous ne parvenez pas à l’atteindre.', 'warn'); return; }
+          }
         }
         this.moveAlong(p, PLAYER_SPEED * slow * (p.stats.speedMul ?? 1), dt);
       }

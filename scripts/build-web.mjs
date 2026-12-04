@@ -7,12 +7,13 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, readdirSync, statSync, copyFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { brotliCompressSync } from 'node:zlib';
 
 const out = 'dist-web';
 await build({
   mode: 'solo', base: './',
   define: { __BRUMEVAL_SW__: 'true' }, // la page enregistre le service worker (cette version seulement)
-  build: { outDir: `../${out}`, emptyOutDir: true, modulePreload: { polyfill: false }, // liens modulepreload gardés : le chunk Phaser part en même temps que le code du jeu, assetsInlineLimit: 0, cssCodeSplit: false,
+  build: { outDir: `../${out}`, emptyOutDir: true, modulePreload: { polyfill: false }, assetsInlineLimit: 0, cssCodeSplit: false, // liens modulepreload gardés : le chunk Phaser part en même temps que le code du jeu
     // Phaser à part ; PeerJS et client/online/* sortent en chunks chargés à la demande (jeu en ligne).
     rollupOptions: { output: { manualChunks: { phaser: ['phaser'] } } } },
   logLevel: 'warn',
@@ -50,3 +51,28 @@ for (const f of ['LICENSE-ASSETS.md', 'LICENSE-SRD.md']) copyFileSync(f, join(ou
 const files = readdirSync(assets);
 const total = files.reduce((t, f) => t + statSync(join(assets, f)).size, 0);
 console.log(`${out}: ${files.length} fichiers, ${(total / 1048576).toFixed(1)} Mo (dont ${renamed.length} images passées en WebP)`);
+
+// Budgets de taille (brotli, en Ko) : le build échoue au-delà, pour que la CI voie grossir le jeu avant les joueurs.
+// Mesure de référence du 4 décembre 2026 : index 159, phaser 269, CSS 20, plus gros chunk à la demande 25, dist-web 11,4 Mo.
+// Pour relever un budget, le faire ici, dans le même commit que ce qui le justifie.
+const KO = 1024;
+const budgets = { index: 180 * KO, phaser: 275 * KO, css: 25 * KO, aLaDemande: 40 * KO, demarrage: 480 * KO, dossier: 12 * 1048576 };
+const br = (f) => brotliCompressSync(readFileSync(f)).length;
+const mesures = []; // [libellé, taille, budget]
+let demarrage = br(join(out, 'index.html'));
+for (const f of files.filter((n) => /\.(js|css)$/.test(n))) {
+  const taille = br(join(assets, f));
+  const kind = /^index-.*\.js$/.test(f) ? 'index' : /^phaser-.*\.js$/.test(f) ? 'phaser' : f.endsWith('.css') ? 'css' : 'aLaDemande';
+  if (kind !== 'aLaDemande') demarrage += taille;
+  mesures.push([f, taille, budgets[kind]]);
+}
+mesures.push(['démarrage (page + index + phaser + CSS)', demarrage, budgets.demarrage]);
+const dossier = (d) => readdirSync(d, { withFileTypes: true }).reduce((t, e) => t + (e.isDirectory() ? dossier(join(d, e.name)) : statSync(join(d, e.name)).size), 0);
+mesures.push([`${out} (octets bruts)`, dossier(out), budgets.dossier]);
+const depasses = mesures.filter(([, t, b]) => t > b);
+const fmt = (t) => (t >= 1048576 ? `${(t / 1048576).toFixed(1)} Mo` : `${(t / KO).toFixed(1)} Ko`);
+for (const [n, t, b] of mesures) console.log(`  ${t > b ? '✗' : '✓'} ${n}: ${fmt(t)} / ${fmt(b)}`);
+if (depasses.length) {
+  console.error(`Budget de taille dépassé (${depasses.map(([n]) => n).join(', ')}). Alléger, ou relever le budget dans scripts/build-web.mjs en le justifiant.`);
+  process.exit(1);
+}

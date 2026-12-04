@@ -2,6 +2,7 @@
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
@@ -33,15 +34,33 @@ const online = new Set(); // noms connectés (un seul client par personnage)
 
 // --- HTTP : sert le client construit (npm run build) -------------------------
 const DIST = join(ROOT, 'dist');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json',
+  '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
+// Compression : le texte seulement (le reste est déjà compressé), brotli de préférence, gardée en mémoire (les fichiers de dist ne changent pas).
+const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.svg', '.json']);
+const compressed = new Map(); // « fichier|encodage » → corps compressé
 const http = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     let file = normalize(join(DIST, decodeURIComponent(url.pathname)));
     if (!file.startsWith(DIST)) { res.writeHead(403).end(); return; }
     if ((await stat(file).catch(() => null))?.isDirectory()) file = join(file, 'index.html');
-    const body = await readFile(file);
-    res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream' }).end(body);
+    let body = await readFile(file);
+    const ext = extname(file);
+    const headers = { 'Content-Type': MIME[ext] ?? 'application/octet-stream' };
+    // Les fichiers de assets/ portent une empreinte dans leur nom : cache longue durée. La page et le reste : à revalider.
+    headers['Cache-Control'] = /[\\/]assets[\\/]/.test(file) ? 'public, max-age=31536000, immutable' : 'no-cache';
+    if (COMPRESSIBLE.has(ext)) {
+      headers.Vary = 'Accept-Encoding';
+      const accept = String(req.headers['accept-encoding'] ?? '');
+      const enc = /\bbr\b/.test(accept) ? 'br' : /\bgzip\b/.test(accept) ? 'gzip' : null;
+      if (enc) {
+        const key = `${file}|${enc}`;
+        if (!compressed.has(key)) compressed.set(key, enc === 'br' ? brotliCompressSync(body) : gzipSync(body));
+        body = compressed.get(key); headers['Content-Encoding'] = enc;
+      }
+    }
+    res.writeHead(200, headers).end(body);
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
       .end('Client non construit. En développement, ouvrez http://localhost:5173 (npm run dev). En production : npm run build.');
