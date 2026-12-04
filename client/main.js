@@ -1020,7 +1020,7 @@ $('#consacrer-btn').addEventListener('click', () => net.send({ t: 'consacrer' })
 // « Consacrer la cendre » (autel de la Veille) : le prix du niveau suivant, et ce qu'on en a.
 function renderConsacrer(c, cout) {
   const b = $('#consacrer-btn');
-  const texte = cout ? `Consacrer la cendre · ${c.cendre} / ${cout}` : 'Consacrer la cendre';
+  const texte = cout ? `Consacrer la cendre (${cout})` : 'Consacrer la cendre';
   if (b.textContent !== texte) b.textContent = texte;
   b.disabled = !cout || c.cendre < cout;
   b.title = !cout ? 'Vous êtes au plus haut niveau.'

@@ -41,7 +41,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 
 **Technique**
 - [ ] tech-4 (M) Jets de sauvegarde hors SRD : données absentes des monstres, constantes en dur, maîtrise de classe ignorée.
-- [ ] tech-5 (M) Migrations du personnage dispersées et sans numéro de version → `shared/migrations.js`.
+- [x] tech-5 (M) Migrations du personnage dispersées et sans numéro de version → `shared/migrations.js`.
 - [x] tech-6 (S) Index de sauvegarde illisible → tous les personnages disparaissent de la liste. Reconstruire depuis les clés.
 - [ ] tech-7 (S) Mort et réveil, paralysie, Ténacité, Renversement, Fougue sans tests → `test/combat.test.js` avec dés imposés.
 
@@ -63,7 +63,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 
 **Game design**
 - [ ] design-4 (L) Contenu plafonné au FP 1, tout réapparaît au repos long : viser les niveaux 1 à 4, boss de fin d'acte.
-- [ ] design-5 (S) La mort « lourde » coûte peu. **Cap décidé** : la mort laisse la cendre sur la dépouille et coûte de la Communion (lot 6a).
+- [x] design-5 (S) La mort « lourde » coûte peu. **Cap décidé** : la mort laisse la cendre sur la dépouille et coûte de la Communion (lot 6a).
 - [ ] design-6 (S) Le clerc est nettement plus faible au niveau 1 à 3 (Flamme sacrée en attaque automatique).
 - [ ] design-7 (S) Fracassement (sort du 2e niveau) utilisable au niveau 1.
 - [ ] design-9 (S) Une nuit à l'auberge peut tuer un personnage de niveau 1.

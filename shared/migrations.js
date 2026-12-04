@@ -43,7 +43,7 @@ export const MIGRATIONS = [
       c.level = level;
       c.cendre = entier(c.cendre) + gagnee;
       delete c.xp; delete c.gold;
-      if (gagnee) return [`L’or et l’expérience ne sont plus : ce qu’il vous en restait est devenu ${cendres(gagnee)}. Consacrez-la à la Veille pour monter de niveau.`];
+      if (gagnee) return [`L’or et l’expérience ne sont plus : ce qu’il vous en restait est devenu ${cendres(gagnee)}. Consacrez-les à la Veille pour monter de niveau.`];
     },
   },
 ];
