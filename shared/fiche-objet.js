@@ -141,8 +141,8 @@ export function ficheObjet(id, char = null, slot = null) {
     const u = USABLES[id];
     const cible = { squelette: 'les squelettes', goule: 'les goules' }[u.affects] ?? u.affects;
     effet = u.kind === 'sonnerie'
-      ? `${it.usable} : fige ${cible} à ${cases(u.radius)} pendant ${u.seconds} s. Se fend à l'usage.`
-      : `${it.usable} : attire ${cible} à ${cases(u.radius)} pendant ${u.seconds} s. Consommé à l'usage.`;
+      ? `${it.usable} : fige ${cible} à ${cases(u.radius)} pendant ${u.seconds} s. Se fend à l’usage.`
+      : `${it.usable} : attire ${cible} à ${cases(u.radius)} pendant ${u.seconds} s. Consommé à l’usage.`;
     sous = 'Objet utilisable';
   } else if (it?.readable || lore) {
     effet = 'Se lit depuis le sac (bouton « Lire »).';

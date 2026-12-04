@@ -23,8 +23,8 @@ export const TALENTS = {
 };
 
 export const SUBCLASSES = {
-  champion: { cls: 'guerrier', name: 'Champion', feature: 'Critique amélioré', desc: 'Vos attaques d\'arme sont des coups critiques sur 19 ou 20.' },
-  evocateur: { cls: 'magicien', name: 'Évocateur', feature: 'Évocation renforcée', desc: 'Vos sorts de dégâts (Trait de feu, Projectile magique) ajoutent votre modificateur d\'Intelligence aux dégâts.' },
+  champion: { cls: 'guerrier', name: 'Champion', feature: 'Critique amélioré', desc: 'Vos attaques d’arme sont des coups critiques sur 19 ou 20.' },
+  evocateur: { cls: 'magicien', name: 'Évocateur', feature: 'Évocation renforcée', desc: 'Vos sorts de dégâts (Trait de feu, Projectile magique) ajoutent votre modificateur d’Intelligence aux dégâts.' },
   vie: { cls: 'clerc', name: 'Domaine de la Vie', feature: 'Disciple de la Vie', desc: 'Vos sorts de soins rendent 3 PV de plus (2 + niveau du sort).' },
 };
 
@@ -61,7 +61,7 @@ export function featAbility(char, featId) {
 // Vérifie un choix pour le niveau en attente. Renvoie { ok, error, clean } : clean ne garde que les champs utiles.
 export function validateLevelChoice(char, level, choice) {
   const no = (error) => ({ ok: false, error });
-  if (!Number.isInteger(level) || level !== pendingLevel(char)) return no('Ce niveau n\'attend aucun choix.');
+  if (!Number.isInteger(level) || level !== pendingLevel(char)) return no('Ce niveau n’attend aucun choix.');
   const c = choice && typeof choice === 'object' && !Array.isArray(choice) ? choice : {};
   const kind = choiceKind(level);
   if (kind === null) return { ok: true, clean: {} };

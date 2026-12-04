@@ -146,15 +146,17 @@ test('PNJ : emploi du temps, dialogue, indices', () => {
   assert.equal(melis.hidden, false, 'la petite est au puits en journée');
   p.x = melis.x + 1; p.y = melis.y;
   zone.tick(0.1);
-  assert.ok(c.flags.vu_melis, 'la croiser débloque le sujet');
+  assert.ok(c.flags.vu_petite, 'la croiser débloque « La petite du puits »');
+  assert.ok(!c.flags.vu_melis, 'son nom, seulement quand elle le donne');
   zone.handle(p, { t: 'talk', id: 'n_bertil' });
   for (let i = 0; i < 120 && !msgs.some((m) => m.t === 'dialogue'); i++) zone.tick(0.1);
   const d = msgs.find((m) => m.t === 'dialogue');
-  assert.ok(d && d.topics.some((t) => t.id === 'melis'), 'Bertil peut parler de Mélis');
+  assert.ok(d && d.topics.some((t) => t.id === 'petite'), 'Bertil peut parler de la petite du puits');
+  assert.ok(!d.topics.some((t) => t.id === 'melis'), 'mais pas encore de Mélis');
   // Le registre est dans l'église : on y entre par la porte (clic), on n'y entre plus en marchant.
   zone.handle(p, { t: 'door', id: 'eglise' });
   for (let i = 0; i < 200 && w2.buildingAt(p.x, p.y) !== 'eglise'; i++) zone.tick(0.1);
-  assert.equal(w2.buildingAt(p.x, p.y), 'eglise', "entré dans l'église par la porte");
+  assert.equal(w2.buildingAt(p.x, p.y), 'eglise', "entré dans l’église par la porte");
   zone.handle(p, { t: 'read', id: 'registre' });
   for (let i = 0; i < 80 && !c.notes?.includes('registre'); i++) zone.tick(0.1);
   assert.ok(c.notes.includes('registre'));
@@ -178,7 +180,7 @@ test('calendrier et météo', async () => {
   const w = new Weather(() => 0.99);
   const vus = new Set();
   for (let i = 0; i < 2000; i++) { w.tick(600, 'hiver'); vus.add(w.type); }
-  assert.ok(!vus.has('orage'), 'pas d\'orage en hiver');
+  assert.ok(!vus.has('orage'), 'pas d’orage en hiver');
   assert.ok(!vus.has('neige'), 'neige désactivée');
   assert.ok(w.intensity >= 0 && w.intensity <= 1);
 });
@@ -220,7 +222,7 @@ test('zone : déplacement au clavier, glissement contre un mur et arrêt net', (
   const y0 = p.y;
   for (let i = 0; i < 5; i++) zone.tick(0.1);
   assert.ok(p.x <= spot.x + 0.7 + 1e-9, 'le mur arrête la composante x');
-  assert.ok(p.x > spot.x + 0.6, 'on avance jusqu\'au contact du mur');
+  assert.ok(p.x > spot.x + 0.6, 'on avance jusqu’au contact du mur');
   assert.ok(y0 - p.y > 1.2, 'on glisse le long du mur');
   // Relâchement : arrêt net.
   zone.handle(p, { t: 'dir', x: 0, y: 0 });

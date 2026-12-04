@@ -8,7 +8,7 @@ import { boutonFermer } from './ui-fermer.js';
 const AUTO = [
   ['enemy', 'Ennemi en vue', 'Une créature hostile apparaît ou vous prend pour cible.'],
   ['wounded', 'Gravement blessé', 'Vos points de vie passent sous le quart de leur maximum.'],
-  ['kill', 'Cible tuée', 'La créature que vous combattiez s\'effondre.'],
+  ['kill', 'Cible tuée', 'La créature que vous combattiez s’effondre.'],
   ['ability', 'Fin de capacité', 'Un sort ou une capacité vient de se résoudre (Second souffle, fin de Fougue, Soins…).'],
   ['bag', 'Ouverture du sac', 'Le jeu se fige tant que le sac est ouvert, et reprend à sa fermeture (solo seulement).', true],
 ];
@@ -88,7 +88,7 @@ export function createPauseUi({ send, scene, log, touch, onOpenPanel = () => {} 
   }
 
   function toggle() {
-    if (!canPause && !paused) return log('Seuls l\'hôte et les MJ peuvent mettre la partie en pause.', 'warn');
+    if (!canPause && !paused) return log('Seuls le Sonneur et les MJ peuvent mettre la partie en pause.', 'warn');
     send({ t: 'pause', on: !paused });
   }
 

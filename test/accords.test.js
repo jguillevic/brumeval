@@ -29,7 +29,7 @@ test('accorder : {e}, {masc|fém}, formes à apostrophe et majuscules', () => {
   assert.equal(accorder('Ah, notre {héros|héroïne} !', elle), 'Ah, notre héroïne !');
   assert.equal(accorder('Ah, notre {héros|héroïne} !', lui), 'Ah, notre héros !');
   assert.equal(accorder('{Le voilà|La voilà} !', elle), 'La voilà !');
-  assert.equal(accorder("Salut, {l'ami|l'amie}.", elle), "Salut, l'amie.");
+  assert.equal(accorder("Salut, {l’ami|l’amie}.", elle), "Salut, l’amie.");
   assert.equal(accorder('{Rendu|Rendue}, {il|elle} revient.', 'f'), 'Rendue, elle revient.');
   assert.equal(accorder('Je suis {revenu|revenue} et {mort{e}|x}', 'm').includes('{'), true); // pas d'imbrication : laissé tel quel
 });

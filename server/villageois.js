@@ -235,12 +235,15 @@ export class Villageois {
     let text;
     const beggar = v.def.type === 'mendiant';
     if (!topicId) text = this.line(v, { rumor: 0, rep: reputationOf(p.char) }); // nom et métier sont déjà dans l'en-tête du dialogue
-    else if (topicId === 'nouvelles') text = this.zone.rng() < 0.5 ? pick(RUMEURS) : pick(SUJETS.nouvelles);
+    else if (topicId === 'nouvelles') { // le col est fermé l'hiver : les nouvelles du dehors attendent une autre saison
+      const col = this.zone.calendar().season === 'hiver' ? SUJETS.col.hiver : SUJETS.col.autre;
+      text = this.zone.rng() < 0.5 ? pick(RUMEURS) : pick([...SUJETS.nouvelles, ...col]);
+    }
     else if (topicId === 'glas') text = pick(SUJETS.glas);
     else if (topicId === 'aumone' && beggar) text = this.alms(p, pick);
     else return;
     const topics = [{ id: 'nouvelles', label: 'Les nouvelles' }, { id: 'glas', label: 'Le Glas' }];
-    if (beggar) topics.push({ id: 'aumone', label: `Faire l'aumône (${cendres(ALMS_COST)})` });
+    if (beggar) topics.push({ id: 'aumone', label: `Faire l’aumône (${cendres(ALMS_COST)})` });
     p.send({ t: 'dialogue', id: v.id, name: v.def.name, title: v.def.title, text: accorder(text, p.char), topics });
   }
 

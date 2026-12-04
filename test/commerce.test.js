@@ -122,7 +122,7 @@ test('prix selon la réputation : un héros paie moins, un homme mal vu paie plu
   assert.ok(buyPrice('sel', 4) > buyPrice('sel', 10));
   assert.ok(sellPrice('os_grave', 20) > sellPrice('os_grave', 4));
   for (const rep of [1, 5, 10, 15, 20]) for (const id of ['sel', 'dent_loup', 'chandelle', 'clochette']) {
-    assert.ok(sellPrice(id, rep) < buyPrice(id, rep), `${id} à ${rep} : on ne s'enrichit pas en achetant pour revendre`);
+    assert.ok(sellPrice(id, rep) < buyPrice(id, rep), `${id} à ${rep} : on ne s’enrichit pas en achetant pour revendre`);
   }
   const { zone, msgs, p } = setup();
   p.char.reputation = 18;

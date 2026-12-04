@@ -79,6 +79,7 @@ const KNOWN_FLAGS = new Set(), QUEST_OF_ITEM = {}, KNOWN_ONCE = new Set(), KNOWN
   for (const v of Object.values(o)) walk(v, seen);
 })([NPCS, NPC_EXCHANGES, LORE_OBJECTS, LORE_ITEMS, TRIGGERS, QUESTS]);
 for (const f of ECLATS_RENDUS) KNOWN_FLAGS.add(f); // posés par l'effet « eclat » (server/quests.js)
+for (const f of ['rendu_compte', 'rendu_en_trop']) KNOWN_FLAGS.add(f); // posés au réveil (server/zone.js, startPrologue)
 // Étapes « avoir l'objet » : l'objet appartient à la quête de l'étape.
 for (const [qid, q] of Object.entries(QUESTS)) {
   for (const st of Object.values(q.steps)) {
@@ -96,7 +97,7 @@ export function contentFingerprint() {
   ].join('|'));
 }
 export const PROTOCOL = `${PROTOCOL_VERSION}.${contentFingerprint()}`;
-export const VERSION_MISMATCH = 'Votre version du jeu diffère de celle de l\'hôte (objets, quêtes ou lieux différents). '
+export const VERSION_MISMATCH = 'Votre version du jeu diffère de celle du Sonneur (objets, quêtes ou lieux différents). '
   + 'Rechargez la page tous les deux pour avoir la même version, puis réessayez.';
 
 // ------------------------------------------------------------------ import de personnage

@@ -30,7 +30,7 @@ export const levelForXp = (xp) => {
 
 // --- Espèces -----------------------------------------------------------------
 export const SPECIES = {
-  humain: { name: 'Humain', trait: 'Ingénieux : une inspiration héroïque par repos long (relance automatique d\'une attaque ratée).' },
+  humain: { name: 'Humain', trait: 'Ingénieux : une inspiration héroïque par repos long (relance automatique d’une attaque ratée).' },
   elfe: { name: 'Elfe', trait: 'Sens aiguisés : les créatures hostiles vous repèrent de moins loin (−2 cases).' },
   nain: { name: 'Nain', trait: 'Robustesse naine : +1 point de vie par niveau. Résistance au poison.' },
   orc: { name: 'Orc', trait: 'Endurance implacable : une fois par repos long, vous tombez à 1 PV au lieu de mourir.' },
@@ -45,10 +45,10 @@ export const BACKGROUNDS = {
 };
 
 export const FEATS = {
-  initie_clerc: { name: 'Initié à la magie (clerc)', desc: 'Lance Soins une fois par repos long sans dépenser d\'emplacement.' },
-  initie_magicien: { name: 'Initié à la magie (magicien)', desc: 'Lance Projectile magique une fois par repos long sans dépenser d\'emplacement.' },
+  initie_clerc: { name: 'Initié à la magie (clerc)', desc: 'Lance Soins une fois par repos long sans dépenser d’emplacement.' },
+  initie_magicien: { name: 'Initié à la magie (magicien)', desc: 'Lance Projectile magique une fois par repos long sans dépenser d’emplacement.' },
   vigilant: { name: 'Vigilant', desc: 'Adaptation temps réel : vos actions se rechargent 10 % plus vite.' },
-  attaquant_sauvage: { name: 'Attaquant sauvage', desc: 'Lancez deux fois les dégâts de vos attaques d\'arme et gardez le meilleur.' },
+  attaquant_sauvage: { name: 'Attaquant sauvage', desc: 'Lancez deux fois les dégâts de vos attaques d’arme et gardez le meilleur.' },
   // Dons généraux, pris au niveau 4 (8, 12…) à la place d'une amélioration de caractéristique (shared/niveaux.js).
   robuste: { name: 'Robuste', general: true, desc: '+2 points de vie maximum par niveau.' },
   maitre_armes: { name: 'Maître d’armes', general: true, classes: ['guerrier', 'clerc'], ability: 'for', desc: '+1 en Force (max 20) et +1 aux dégâts de vos attaques d’arme.' },
@@ -73,11 +73,11 @@ export const WEAPONS = {
   // À mains nues (SRD 5.2.1) : 1 + modificateur de Force, contondant ; tout le monde sait cogner.
   mains_nues: { name: 'Mains nues', cat: 'simple', dice: [1, 1], dmgType: 'contondant', range: 1.6, unarmed: true },
   epee_longue: { name: 'Épée longue', cat: 'guerre', dice: [1, 8], versatile: [1, 10], dmgType: 'tranchant', mastery: 'sape', range: 1.6, props: ['polyvalente'] },
-  masse: { name: "Masse d'armes", cat: 'simple', dice: [1, 6], dmgType: 'contondant', mastery: 'sape', range: 1.6 },
+  masse: { name: "Masse d’armes", cat: 'simple', dice: [1, 6], dmgType: 'contondant', mastery: 'sape', range: 1.6 },
   baton: { name: 'Bâton', cat: 'simple', dice: [1, 6], versatile: [1, 8], dmgType: 'contondant', mastery: 'renversement', range: 1.6, props: ['polyvalente'] },
   dague: { name: 'Dague', cat: 'simple', dice: [1, 4], dmgType: 'perforant', mastery: 'entaille', range: 1.6, props: ['finesse', 'legere'] },
   rapiere: { name: 'Rapière', cat: 'guerre', dice: [1, 8], dmgType: 'perforant', mastery: 'vexation', range: 1.6, props: ['finesse'] },
-  hache: { name: "Hache d'armes", cat: 'guerre', dice: [1, 8], versatile: [1, 10], dmgType: 'tranchant', mastery: 'renversement', range: 1.6, props: ['polyvalente'] },
+  hache: { name: "Hache d’armes", cat: 'guerre', dice: [1, 8], versatile: [1, 10], dmgType: 'tranchant', mastery: 'renversement', range: 1.6, props: ['polyvalente'] },
   marteau: { name: 'Marteau de guerre', cat: 'guerre', dice: [1, 8], versatile: [1, 10], dmgType: 'contondant', mastery: 'repoussement', range: 1.6, props: ['polyvalente'] },
   arc_court: { name: 'Arc court', cat: 'simple', dice: [1, 6], dmgType: 'perforant', mastery: 'vexation', range: 10, long: 16,
     props: ['munitions', 'deux_mains'], ranged: true, famille: 'arc', proj: 'fleche' },
@@ -175,8 +175,8 @@ export const ACTION_COOLDOWN = 2.0; // secondes, équivalent temps réel d'un ro
 export const CONE_HALF_ANGLE = Math.atan(0.5); // cône du SRD : aussi large au bout que long
 export const ABILITY_DEFS = {
   arme: { name: 'Attaque', kind: 'weapon' },
-  tir_arc: { name: "Tir à l'arc", kind: 'weapon', weapon: 'arc_court', famille: 'arc' },
-  tir_arbalete: { name: "Tir à l'arbalète", kind: 'weapon', weapon: 'arbalete_legere', famille: 'arbalete' },
+  tir_arc: { name: "Tir à l’arc", kind: 'weapon', weapon: 'arc_court', famille: 'arc' },
+  tir_arbalete: { name: "Tir à l’arbalète", kind: 'weapon', weapon: 'arbalete_legere', famille: 'arbalete' },
   mains_brulantes: { name: 'Mains brûlantes', kind: 'area', shape: 'cone', size: 3, save: 'dex', dice: [3, 6], dmgType: 'feu', cost: 'slot', fx: 'feu' },
   // minLevel : niveau de personnage requis (SRD 5.2.1 : sorts du 2e niveau au niveau 3 de magicien).
   fracassement: { name: 'Fracassement', kind: 'area', shape: 'circle', size: 2, range: 12, save: 'con', dice: [3, 8], dmgType: 'tonnerre',
@@ -206,16 +206,16 @@ export const ECLATS_RENDUS = ['ossanne_1', 'ossanne_2'];
 export const fiolesMax = (char) => FIOLES_DEPART + ECLATS_RENDUS.filter((f) => char?.flags?.[f]).length;
 
 export const ITEMS = {
-  potion_soins: { name: 'Potion de soins', desc: 'Rend 2d4+2 PV. Les prêtres de la Veille la coupent de cendre : « pour que le corps se souvienne d\'être vivant ».' },
-  dent_loup: { name: 'Croc de loup', desc: 'Usé jusqu\'à la racine. Ces loups ont rongé des os qui se débattaient.' },
-  os_grave: { name: 'Os gravé', desc: 'Sept encoches, puis le même signe répété jusqu\'au bout de l\'os. Les frères du Glas comptaient ainsi les coups de cloche.' },
-  eclat_cloche: { rarete: 'peu_commun', name: 'Éclat de bronze', desc: 'Un morceau de cloche, froid au toucher. Approché de l\'oreille, il ne fait aucun bruit, ce qui est étrange pour du bronze.' },
+  potion_soins: { name: 'Potion de soins', desc: 'Rend 2d4+2 PV. Les prêtres de la Veille la coupent de cendre : « pour que le corps se souvienne d’être vivant ».' },
+  dent_loup: { name: 'Croc de loup', desc: 'Usé jusqu’à la racine. Ces loups ont rongé des os qui se débattaient.' },
+  os_grave: { name: 'Os gravé', desc: 'Sept encoches, puis le même signe répété jusqu’au bout de l’os. Les frères du Glas comptaient ainsi les coups de cloche.' },
+  eclat_cloche: { rarete: 'peu_commun', name: 'Éclat de bronze', desc: 'Un morceau de cloche, froid au toucher. Approché de l’oreille, il ne fait aucun bruit, ce qui est étrange pour du bronze.' },
   tablier_aubin: { rarete: 'peu_commun', name: 'Tablier de forgeron', quest: true, desc: 'Un tablier de cuir brun, trop grand, brûlé à la poche gauche. Il sent encore la forge, et autre chose, de plus froid.' },
-  lettre_regent: { rarete: 'rare', name: 'Lettre scellée du régent', quest: true, readable: true, desc: "Une lettre pliée en quatre, au cachet de cire rouge brisé. On l'a trouvée sur vous, sous la neige du col." },
-  demi_denier: { rarete: 'peu_commun', name: 'Moitié de denier', quest: true, readable: true, desc: "La moitié d'un denier d'argent, coupée au ciseau. Vous la teniez dans la main quand on vous a couché." },
-  lettre_miroir: { rarete: 'peu_commun', name: "Lettre écrite à l'envers", quest: true, readable: true, desc: "Une lettre passée par le col, adressée « au maître qui lit à l'envers ». Les lettres sont retournées, comme dans un miroir." },
-  meche_cousue: { rarete: 'peu_commun', name: 'Mèche cousue', quest: true, readable: true, desc: "Une mèche de cheveux nouée d'un fil rouge, arrachée à la doublure de votre gambison." },
-  carnet_anselme: { rarete: 'peu_commun', name: 'Carnet de Frère Anselme', desc: 'Un carnet aux pages collées par la cendre. La dernière phrase s\'arrête au milieu.', readable: true },
+  lettre_regent: { rarete: 'rare', name: 'Lettre scellée du dauphin', quest: true, readable: true, desc: "Une lettre pliée en quatre, au cachet de cire rouge brisé. On l’a trouvée sur vous, sous la neige du col." },
+  demi_denier: { rarete: 'peu_commun', name: 'Moitié de denier', quest: true, readable: true, desc: "La moitié d’un denier d’argent, coupée au ciseau. Vous la teniez dans la main quand on vous a couché." },
+  lettre_miroir: { rarete: 'peu_commun', name: "Lettre écrite à l’envers", quest: true, readable: true, desc: "Une lettre passée par le col, adressée « au maître qui lit à l’envers ». Les lettres sont retournées, comme dans un miroir." },
+  meche_cousue: { rarete: 'peu_commun', name: 'Mèche cousue', quest: true, readable: true, desc: "Une mèche de cheveux nouée d’un fil rouge, arrachée à la doublure de votre gambison." },
+  carnet_anselme: { rarete: 'peu_commun', name: 'Carnet de Frère Anselme', desc: 'Un carnet aux pages collées par la cendre. La dernière phrase s’arrête au milieu.', readable: true },
   // Équipement (shared/equipement.js) : weapon → WEAPONS, armor → ARMORS, slot → emplacement d'un accessoire.
   // rarete : commun (par défaut), peu_commun, rare, tres_rare, legendaire (shared/raretes.js).
   // bonus (pour le butin à raretés à venir) : { ca, attaque, degats, for, dex, … } ajoutés tant que l'objet est porté.
@@ -223,11 +223,11 @@ export const ITEMS = {
   arbalete_legere: { name: 'Arbalète légère', weapon: 'arbalete_legere', desc: 'Une arbalète de guet, au cric usé. Tenue à deux mains (ni arme ni bouclier avec elle), elle donne l’action « Tir à l’arbalète » (1d8 perforant, Dextérité, ralentit la cible).' },
   arc_long: { name: 'Arc long', weapon: 'arc_long', desc: 'Un arc anglais, plus haut qu’un homme, pris sur un archer de la chevauchée. Arme de guerre : il faut l’avoir appris pour bien s’en servir.' },
   epee_longue: { name: 'Épée longue', weapon: 'epee_longue', desc: 'Une lame de Bordeaux, réaffûtée tant de fois qu’elle a perdu un doigt de large. À deux mains, elle frappe plus fort.' },
-  masse: { name: "Masse d'armes", weapon: 'masse', desc: 'Les clercs de la Veille la préfèrent à la lame : elle fait moins couler le sang, et brise mieux les os qui se relèvent.' },
+  masse: { name: "Masse d’armes", weapon: 'masse', desc: 'Les clercs de la Veille la préfèrent à la lame : elle fait moins couler le sang, et brise mieux les os qui se relèvent.' },
   baton: { name: 'Bâton', weapon: 'baton', desc: 'Du frêne ferré aux deux bouts. Il soutient la marche autant que le combat.' },
   dague: { name: 'Dague', weapon: 'dague', desc: 'Légère et fine : elle se tient en main secondaire, avec une autre arme légère.' },
   rapiere: { name: 'Rapière', weapon: 'rapiere', desc: 'Une lame mince venue d’Italie, plus faite pour la cour que pour la boue. Finesse : la Dextérité suffit.' },
-  hache: { name: "Hache d'armes", weapon: 'hache', desc: 'Le fer d’une hache de bûcheron, emmanché long par Garin. Elle renverse ce qu’elle ne fend pas.' },
+  hache: { name: "Hache d’armes", weapon: 'hache', desc: 'Le fer d’une hache de bûcheron, emmanché long par Garin. Elle renverse ce qu’elle ne fend pas.' },
   marteau: { name: 'Marteau de guerre', weapon: 'marteau', desc: 'Un marteau à bec, pour les plates des chevaliers et les crânes des morts. Chaque coup repousse.' },
   robe: { name: 'Robe', armor: 'robe', desc: 'Une robe de laine épaisse, aux manches tachées d’encre. Elle ne protège de rien, mais on y range des grimoires.' },
   armure_cuir: { name: 'Armure de cuir', armor: 'armure_cuir', desc: 'Un pourpoint de cuir bouilli. Armure légère : CA 11 + Dextérité.' },
@@ -243,9 +243,9 @@ export const ITEMS = {
   ceinture: { name: 'Ceinture de cuir', slot: 'ceinture', desc: 'Une ceinture à boucle de laiton, percée de trous à toutes les tailles de la faim.' },
   bottes: { name: 'Bottes de marche', slot: 'bottes', desc: 'Des bottes ferrées, ressemelées deux fois. La boue du gué ne passe pas.' },
   // Marchandises (shared/commerce.js) : de Fennec le colporteur et de Garin le forgeron.
-  chandelle: { name: 'Chandelle de suif', desc: "Elle fume plus qu'elle n'éclaire. À Cendrefort, on en garde toujours une allumée à la fenêtre, pour que les morts voient qu'il y a quelqu'un." },
-  sel: { name: 'Sachet de sel', desc: "Fennec le vend au poids de l'or, ou presque. Jeté sur un seuil, dit-on, il arrête les morts : ils s'agenouillent pour compter les grains." },
-  pierre_aiguiser: { name: 'Pierre à aiguiser', desc: "Un grès du gué, taillé par Garin. Il en garde une à part, usée en creux, qu'il ne vend pas." },
+  chandelle: { name: 'Chandelle de suif', desc: "Elle fume plus qu’elle n’éclaire. À Cendrefort, on en garde toujours une allumée à la fenêtre, pour que les morts voient qu’il y a quelqu’un." },
+  sel: { name: 'Sachet de sel', desc: "Fennec le vend au poids de l’or, ou presque. Jeté sur un seuil, dit-on, il arrête les morts : ils s’agenouillent pour compter les grains." },
+  pierre_aiguiser: { name: 'Pierre à aiguiser', desc: "Un grès du gué, taillé par Garin. Il en garde une à part, usée en creux, qu’il ne vend pas." },
   clochette: { rarete: 'peu_commun', name: 'Clochette de fer', usable: 'Sonner',
     desc: "Garin les forge par sept. Accrochée à une porte, elle ne sonne jamais quand le vent souffle ; seulement quand quelque chose passe. Les squelettes qui l’entendent s’arrêtent, comme pour compter ; elle se fend au premier coup." },
   // Objets utilisables contre le bestiaire (voir USABLES et Zone.useItem).
@@ -318,7 +318,7 @@ export function validateCreation(input) {
     const b = input.bonus ?? {};
     if (b.mode === 'trois') { /* +1 / +1 / +1 */ }
     else if (!(bg.abilities.includes(b.plus2) && bg.abilities.includes(b.plus1) && b.plus2 !== b.plus1)) {
-      errors.push('Bonus d\'historique : choisissez +2 et +1 parmi les caractéristiques de l\'historique.');
+      errors.push('Bonus d’historique : choisissez +2 et +1 parmi les caractéristiques de l’historique.');
     }
   }
   return { ok: errors.length === 0, errors, name };

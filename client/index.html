@@ -10,7 +10,7 @@
 <body data-mode="%MODE%">
   <div id="game"></div>
 
-  <!-- Écran d'accueil : connexion / création -->
+  <!-- Écran d’accueil : connexion / création -->
   <section id="lobby" class="panel-screen">
     <button type="button" id="title-sound" class="title-sound"><i data-ico="son"></i><span class="lbl"></span></button>
     <div class="lobby-card">
@@ -25,10 +25,10 @@
         <h3>Comment voulez-vous jouer ?</h3>
         <div class="modes">
           <button type="button" id="mode-solo" class="btn-primaire btn-bloc mode-main"><span>Jouer seul</span><small>Hors ligne, la partie est enregistrée dans ce navigateur.</small></button>
-          <button type="button" id="mode-host" class="mode"><b>Héberger une partie en ligne</b><small>Votre navigateur fait tourner le monde ; jusqu'à 15 compagnons vous rejoignent avec un code.</small></button>
+          <button type="button" id="mode-host" class="mode"><b>Héberger une veillée en ligne</b><small>Vous serez le Sonneur : votre navigateur fait tourner le monde, et jusqu’à 15 compagnons viennent à la veillée avec un code.</small></button>
           <div class="mode join">
-            <b>Rejoindre une partie</b><small>Saisissez le code donné par l'hôte.</small>
-            <form id="join-form"><input id="join-code" name="code" placeholder="ACD-EFH" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code de la partie" /><button type="submit" class="btn">Rejoindre</button></form>
+            <b>Venir à la veillée</b><small>Saisissez le code donné par le Sonneur.</small>
+            <form id="join-form"><input id="join-code" name="code" placeholder="ACD-EFH" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code de la veillée" /><button type="submit" class="btn">Venir</button></form>
           </div>
         </div>
         <p id="welcome-status" class="status"></p>
@@ -76,13 +76,13 @@
   </section>
 
   <!-- Interface en jeu -->
-  <!-- Écran de chargement : entre l'accueil et le jeu, tant que le bourg n'est pas prêt -->
+  <!-- Écran de chargement : entre l’accueil et le jeu, tant que le bourg n’est pas prêt -->
   <section id="loading" class="panel-screen hidden" aria-live="polite" aria-busy="true">
     <div class="loading-card">
       <div class="title-crest" aria-hidden="true"></div>
       <div class="loading-title">Cendrefort</div>
       <div class="orn-sep" aria-hidden="true"></div>
-      <p id="loading-text" class="loading-text">Le brouillard s'écarte devant vous…</p>
+      <p id="loading-text" class="loading-text">Le brouillard s’écarte devant vous…</p>
       <div class="loading-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loading-fill"></div></div>
       <p id="loading-quote" class="loading-quote"></p>
     </div>
@@ -122,7 +122,7 @@
       <div class="menu-sep" aria-hidden="true"></div>
       <button id="sound-toggle" type="button" title="Son (M)"><i data-ico="son"></i><span class="lbl">Son</span><kbd>M</kbd></button>
       <button id="barks-toggle" type="button" title="Répliques du personnage"><i data-ico="chat"></i><span class="lbl">Répliques</span></button>
-      <button id="title-btn" type="button" title="Retour à l'écran titre"><i data-ico="titre"></i><span class="lbl">Écran titre</span></button>
+      <button id="title-btn" type="button" title="Retour à l’écran titre"><i data-ico="titre"></i><span class="lbl">Écran titre</span></button>
     </nav>
     <div id="party" class="frame hidden"></div>
     <div id="sheet" class="hidden"></div>

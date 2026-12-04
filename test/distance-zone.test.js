@@ -196,5 +196,5 @@ test('sorts de zone : pas sans assez d’emplacements', () => {
   assert.match(logs(msgs).at(-1), /deux emplacements|2 emplacements/);
   p.char.resources.slots = 0;
   zone.useAbility(p, 'mains_brulantes', null, { x: m.x, y: m.y });
-  assert.match(logs(msgs).at(-1), /Plus d'emplacement/);
+  assert.match(logs(msgs).at(-1), /Plus d’emplacement/);
 });

@@ -54,7 +54,7 @@ test('la scène : questions dans l’ordre qu’on veut, le huitième drap, la f
   for (let i = 0; i < 20; i++) zone.tick(0.1);
   say(zone, p, 'reveil.mort');
   let d = last(msgs, 'dialogue');
-  assert.match(d.text, /ce n'est plus une condition/);
+  assert.match(d.text, /ce n’est plus une condition/);
   assert.ok(!d.replies.some((r) => r.id.endsWith('.mort')), 'une question posée ne revient pas');
   say(zone, p, 'reveil.mort.autres');
   say(zone, p, 'reveil.mort.autres.silence');
@@ -104,7 +104,7 @@ test('la lettre montrée à Garin ; Hugues et Bertil reconnaissent le Rendu', ()
   assert.match(last(msgs, 'dialogue').text, /Vingt-neuf/);
   near('bertil');
   zone.npcs.talk(p, 'n_bertil');
-  assert.match(last(msgs, 'dialogue').text, /je t'ai couché/);
+  assert.match(last(msgs, 'dialogue').text, /je t’ai couché/);
 });
 
 test('ancien personnage ou personnage importé déjà réveillé : pas de scène', () => {

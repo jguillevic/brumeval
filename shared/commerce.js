@@ -13,8 +13,8 @@ export const reputationOf = (char) => Math.max(REP_MIN, Math.min(REP_MAX, Number
 const REP_LABELS = [
   [3, 'Méprisé', 'On crache sur votre ombre. Les marchands ferment leur volet.'],
   [6, 'Mal vu', 'On baisse la voix quand vous passez.'],
-  [11, 'Toléré', 'Un Rendu parmi d\'autres. On vous sert, sans plus.'],
-  [15, 'Respecté', 'On vous salue sur la place. Les prix s\'adoucissent.'],
+  [11, 'Toléré', 'Un Rendu parmi d’autres. On vous sert, sans plus.'],
+  [15, 'Respecté', 'On vous salue sur la place. Les prix s’adoucissent.'],
   [18, 'Estimé', 'Hugues vous compte sans hésiter. On vous garde la meilleure chandelle.'],
   [REP_MAX, 'Héros de Cendrefort', 'On dit votre nom au Dernier Glas, et pas pour le maudire.'],
 ];
@@ -89,7 +89,7 @@ export function sellPrice(item, rep) {
 // refuses : ce qu'il ne rachète pas.
 export const SHOPS = {
   fennec: {
-    npc: 'fennec', place: 'echoppe', name: 'L\'échoppe de Fennec', day: true,
+    npc: 'fennec', place: 'echoppe', name: 'L’échoppe de Fennec', day: true,
     stock: { chandelle: 6, sel: 4, arc_court: 1, armure_cuir: 1, cape: 1, bottes: 1 },
     refuses: ['eclat_cloche'],
     refuseText: 'Ça ? Gardez-le. Je ne touche pas au bronze de là-haut.',
@@ -120,7 +120,7 @@ export function sellRefusal(shopKey, item) {
   const shop = SHOPS[shopKey];
   if (!ITEMS[item]) return 'Objet inconnu.';
   if (ITEMS[item].quest) return `${ITEMS[item].name} : vous préférez le garder.`;
-  if (!VALUE[item]) return `${ITEMS[item].name} : personne n'en donnerait rien.`;
+  if (!VALUE[item]) return `${ITEMS[item].name} : personne n’en donnerait rien.`;
   if (shop.refuses?.includes(item)) return shop.refuseText;
   return null;
 }

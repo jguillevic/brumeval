@@ -48,12 +48,12 @@ export function createGuestNet(dispatch, conn, { onEnd = () => {} } = {}) {
     }
     dispatch(m);
   });
-  conn.on('close', () => end('L\'hôte a quitté la partie.'));
+  conn.on('close', () => end('Le Sonneur a quitté la veillée.'));
 
   const ping = setInterval(() => {
     if (ended) return;
     out({ t: 'ping' });
-    if (joined && Date.now() - heard > SILENCE) end('La liaison avec l\'hôte est perdue.');
+    if (joined && Date.now() - heard > SILENCE) end('La liaison avec le Sonneur est perdue.');
   }, PING_EVERY);
   addEventListener('pagehide', () => { if (!ended) out({ t: 'leave' }); });
 

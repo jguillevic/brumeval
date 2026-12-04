@@ -23,23 +23,23 @@ Les règles sont adaptées au temps réel.</p>
 <p>Projet <a href="${FLARE}" target="_blank" rel="noopener">Flare</a> (Clint Bellanger et les contributeurs de Flare, dépôt <code>flareteam/flare-game</code>,
 commit <code>c641d2a</code>), graphismes sous <a href="${CC_SA}" target="_blank" rel="noopener">CC-BY-SA 3.0</a>.
 Auteurs détaillés : <a href="${FLARE}/wiki/Credits" target="_blank" rel="noopener">page de crédits de Flare</a>
-(dont Blender Foundation, Hythlodaeus, Lamoot, Lattice, p0ss, TiZiana, Yughues, Public Domain Textures ; concept de l'épée du squelette : Misha, CC-BY 3.0).</p>
+(dont Blender Foundation, Hythlodaeus, Lamoot, Lattice, p0ss, TiZiana, Yughues, Public Domain Textures ; concept de l’épée du squelette : Misha, CC-BY 3.0).</p>
 <p><b>Modifications</b> : les personnages prérendus (guerrier, magicien, clerc, gobelin, squelette, zombie, goule, PNJ et habitants) sont des œuvres dérivées :
 calques superposés, poses extraites et réarrangées en planches, réduits, éclaircis, recolorés ; certains sont rendus avec Blender à partir des modèles 3D de Flare,
 habillés pour Brumeval. Les tuiles du décor (sols, arbres, murs, mobilier) sont extraites des planches de Flare, réduites, recadrées, assombries et désaturées.
-Ces images modifiées sont redistribuées sous la même licence, <b>CC-BY-SA 3.0</b> (partage à l'identique).</p>
+Ces images modifiées sont redistribuées sous la même licence, <b>CC-BY-SA 3.0</b> (partage à l’identique).</p>
 
 <h3>Musiques et bruitages — Flare et OpenGameArt</h3>
 <p>Extraits mixés en mono, normalisés, bouclés et compressés en MP3 (modifications). Sous <a href="${CC_SA}" target="_blank" rel="noopener">CC-BY-SA 3.0</a> :
 <b>remaxim</b> (Town Theme, Safe Room Theme, Dungeon Theme, Battle Theme, Heal). Sous <a href="${CC_BY}" target="_blank" rel="noopener">CC-BY 3.0</a> :
-<b>Brandon Morris (Augmentality)</b> (Creepy Forest, niveau gagné, pas), <b>artisticdude</b> (pièces d'or). Domaine public ou CC0 :
+<b>Brandon Morris (Augmentality)</b> (Creepy Forest, niveau gagné, pas), <b>artisticdude</b> (pièces d’or). Domaine public ou CC0 :
 Luke.RUSTLTD (vent), Ezwa (feu), Bidone (corbeaux), Stephan (treuil), Iwan « qubodup » Gabovitch (porte).</p>
 
 <h3>Portraits — Battle for Wesnoth</h3>
 <p>Portraits des artistes de <a href="https://www.wesnoth.org" target="_blank" rel="noopener">Battle for Wesnoth</a>
 (<a href="https://github.com/wesnoth/wesnoth" target="_blank" rel="noopener">dépôt</a>, commit <code>48d648a</code>, auteurs crédités dans <code>data/core/about.cfg</code>),
 sous licence <a href="https://www.gnu.org/licenses/old-licenses/gpl-2.0.html" target="_blank" rel="noopener">GNU GPL version 2 ou ultérieure</a>.
-<b>Modifications</b> : recadrage, fond, désaturation, teinte chaude, vignette, conversion WebP. Ces images restent sous GPL ; l'outil de
+<b>Modifications</b> : recadrage, fond, désaturation, teinte chaude, vignette, conversion WebP. Ces images restent sous GPL ; l’outil de
 transformation (<code>tools/portraits/</code>) est dans le <a href="${DEPOT}" target="_blank" rel="noopener">dépôt de Brumeval</a>, les originaux dans celui de Wesnoth.</p>
 
 <h3>Textures de maçonnerie — Poly Haven</h3>
@@ -50,7 +50,7 @@ transformation (<code>tools/portraits/</code>) est dans le <a href="${DEPOT}" ta
 <a href="https://openfontlicense.org" target="_blank" rel="noopener">SIL Open Font License 1.1</a>, via <a href="https://fontsource.org" target="_blank" rel="noopener">Fontsource</a>.</p>
 
 <h3>Créations de Brumeval</h3>
-<p>Bâtiments, intérieurs, objets, icônes, flammes, loup (modélisés et rendus avec Blender par les scripts de <code>tools/blender/</code>), musique de l'écran titre
+<p>Bâtiments, intérieurs, objets, icônes, flammes, loup (modélisés et rendus avec Blender par les scripts de <code>tools/blender/</code>), musique de l’écran titre
 et sons synthétisés par le code : œuvres originales du projet Brumeval.</p>
 `;
 
