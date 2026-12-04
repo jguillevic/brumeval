@@ -63,6 +63,8 @@ export const ICONS = {
   mains_nues: svg('<path d="M9 28V16l-2-5 2-1 3 4V6h2v8V5h2v9V6h2v9l1-6h2l-1 10-3 9z" fill="#d8b89a" stroke="#6a4a2e" stroke-width="1"/>'),
 };
 ICONS.potion = ICONS.potion_soins;
+// Fiole de cendre (shared/rules.js, FIOLES_DEPART) : verre fumé, bouchon de cire, cendre grise.
+ICONS.fiole = svg('<rect x="13" y="3" width="6" height="4" rx="1" fill="#7a2a1a"/><path d="M13 7h6v6l4 6a7 7 0 0 1-6 9h-2a7 7 0 0 1-6-9l4-6z" fill="#2a2622" stroke="#cfc7b6" stroke-width="1.2"/><path d="M9.6 19h12.8a6 6 0 0 1-5 8h-2.8a6 6 0 0 1-5-8z" fill="#8a847a"/><circle cx="13" cy="22" r="0.9" fill="#d8d2c6"/><circle cx="17" cy="24" r="0.7" fill="#d8d2c6"/><circle cx="19" cy="21" r="0.6" fill="#d8d2c6"/>');
 
 // Silhouettes pâles des emplacements vides du mannequin (client/ui-sac.js).
 export const SLOT_ICONS = {

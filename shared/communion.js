@@ -2,15 +2,16 @@
 // Elles soignent, mais chaque gorgée fait monter une jauge cachée. Ses effets arrivent dans cet ordre :
 // la faim, puis un malus de Charisme, puis des PNJ qui ne vous reconnaissent plus, puis la goule.
 // On redescend en jeûnant : un peu chaque jour de jeu sans cendre avalée.
-// La foi aussi corrompt : chaque repos gratuit sous la flamme de la Veille (l'église) fait monter la jauge, comme une fiole.
-// La chambre payée de l'auberge, elle, ne coûte que de la cendre.
+// La foi aussi corrompt : chaque repos sous la flamme de la Veille (l'église, seul lieu de repos) fait monter la jauge.
+// Les fioles de cendre (shared/rules.js, FIOLES_DEPART) : chaque gorgée coûte un peu de Communion.
 // La mort aussi : chaque retour à la Veille rapproche de ce que deviennent les morts mal pleurés (docs/PILIERS.md).
 
 export const COMMUNION_MAX = 100;
 export const COMMUNION = {
   potion_soins: 6,   // potion de soins de la Veille
   fiole: 10,         // la fiole d'Aldegonde, au réveil
-  veille: 4,         // dormir sous la flamme de la Veille, sans payer : on y respire sa cendre, on y prie sans le vouloir
+  gorgee: 3,         // une gorgée de fiole de cendre, en expédition (trois fioles : à peine moins qu'une nuit à la Veille de plus)
+  veille: 4,         // dormir sous la flamme de la Veille : on y respire sa cendre, on y prie sans le vouloir
   hostie: 9,         // hostie de cendre (soigne aussi)
   mort: 10,          // revenir à la Veille après la mort : dix morts sans jeûner mènent à la goule
 };

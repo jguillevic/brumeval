@@ -1,6 +1,6 @@
 import {
   ABILITIES, ABILITY_LABELS, ABILITY_DEFS, BACKGROUNDS, CLASSES, CONDITIONS, FEATS, ITEMS, MASTERIES, POINT_BUY_BUDGET, PORTRAITS,
-  SPECIES, WEAPONS, acFor, defaultPortrait, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, tirEnMain, validateCreation,
+  SPECIES, WEAPONS, abilityLocked, acFor, defaultPortrait, finalScores, fmtMod, hpMaxFor, mod, pointBuyCost, tirEnMain, validateCreation,
 } from '../shared/rules.js';
 import { LORE_ITEMS, fragmentOf } from '../shared/lore.js';
 import { journalOf } from '../shared/quests.js';
@@ -686,6 +686,7 @@ function renderHud() {
   const parts = [`Cendre <b>${c.cendre}</b>${cout ? ` / ${cout}` : ''}`];
   if (mr.slots) parts.push(`Sorts <b>${r.slots}/${mr.slots}</b>`);
   if (mr.secondWind) parts.push(`Second souffle <b>${r.secondWind}/${mr.secondWind}</b>`);
+  parts.push(`Fioles <b>${r.fioles ?? 0}/${mr.fioles}</b>`);
   if (mr.inspiration) parts.push(`Inspiration <b>${r.inspiration}</b>`);
   if (mr.relentless) parts.push(`Endurance <b>${r.relentless}</b>`);
   $('#h-res').innerHTML = parts.join(' · ');
@@ -716,9 +717,11 @@ function renderHotbar() {
     else if (def.cost === 'slot') count = c.resources.slots + (c.resources.freeSpell ?? 0);
     else if (def.cost) count = c.resources[def.cost];
     const timed = !def.instant;
+    const locked = abilityLocked(c, id); // Fracassement avant le niveau 3
     const b = el('div', {
-      className: `slot${auto ? ' auto' : ''}${timed ? ' timed' : ''}${count !== '' && !count ? ' spent' : ''}`,
-      title: auto ? `${def.name} (automatique : touchez un ennemi)` : `${def.name} (touche ${key} ; clic droit pour changer)`,
+      className: `slot${auto ? ' auto' : ''}${timed ? ' timed' : ''}${locked || (count !== '' && !count) ? ' spent' : ''}`,
+      title: auto ? `${def.name} (automatique : touchez un ennemi)`
+        : `${def.name}${locked ? ` (niveau ${def.minLevel})` : ''} (touche ${key} ; clic droit pour changer)`,
     });
     b.innerHTML = `<span class="face">${iconeAction(id, game.stats)}</span><span class="cd"></span><span class="key">${auto ? 'auto' : key}</span>`
       + `<span class="name">${def.name}</span>${count !== '' ? `<span class="count">${count ?? 0}</span>` : ''}`;
@@ -859,7 +862,7 @@ function renderBag() {
   const buttons = !id ? '' : [
     sel.slot ? `<button type="button" class="use" data-unequip="${sel.slot}">Retirer</button>` : '',
     pile && equipable(id) && !refusEchange(c, emplacementPour(c, id), id) ? '<button type="button" class="use" data-equip>Équiper</button>' : '',
-    id === 'potion_soins' ? '<button type="button" class="use" data-use="9">Boire</button>' : '',
+    id === 'potion_soins' ? '<button type="button" class="use" data-use="potion">Boire</button>' : '',
     ITEMS[id]?.usable ? `<button type="button" class="use" data-use-item="${id}">${ITEMS[id].usable}</button>` : '',
     LORE_ITEMS[id] ? `<button type="button" class="use" data-read="${id}">Lire</button>` : '',
     pile && g.w !== g.h ? '<button type="button" class="use" data-turn>Tourner</button>' : '',
@@ -973,7 +976,7 @@ $('#bag').addEventListener('contextmenu', (e) => {
     const id = pile.dataset.id;
     game.bagSel = null;
     if (equipable(id)) { annoncerEquipement('equiper', id); return net.send({ t: 'equip', item: id, i: Number(pile.dataset.pile) }); }
-    if (id === 'potion_soins') return useKey('9');
+    if (id === 'potion_soins') return useKey('potion');
     if (ITEMS[id]?.usable) return net.send({ t: 'useItem', item: id });
     if (LORE_ITEMS[id]) return net.send({ t: 'readItem', item: id });
     return;
@@ -1053,9 +1056,11 @@ function quick(saving) {
 function useKey(key) {
   const c = game.self;
   if (!c) return;
-  const id = key === '9' ? 'potion' : game.bar?.[Number(key) - 1];
+  // 9 : une gorgée de fiole de cendre ; « potion » : la potion de soins bue depuis le sac.
+  const id = key === '9' ? 'fiole' : key === 'potion' ? 'potion' : game.bar?.[Number(key) - 1];
   if (!id) return;
   const def = ABILITY_DEFS[id];
+  if (abilityLocked(c, id)) { addLog(`${def.name} : il faut être niveau ${def.minLevel}.`, 'warn'); return; }
   // Sort de zone : on vise au sol (aperçu du cercle ou du cône sous la souris), Échap ou clic droit pour annuler.
   if (def.kind === 'area') {
     if (game.scene?.aim?.id === id) { game.scene.cancelAim(); return; }
@@ -1066,7 +1071,7 @@ function useKey(key) {
   // Ennemi visé : celui sous la souris d'abord (tir à l'arc sans s'approcher), sinon la cible choisie.
   const target = def.ally ? (game.allyTarget ?? null) : (game.scene?.hoveredMonster() ?? game.scene?.targetId ?? null);
   net.send({ t: 'ability', key: id, target });
-  if (id !== 'potion' && !def.ally && !def.instant) say('attack');
+  if (!def.ally && !def.instant) say('attack');
 }
 
 // ------------------------------------------------------------------ clavier / chat

@@ -75,11 +75,11 @@ export const QUESTS = {
     giver: 'hugues',
     steps: {
       chasser: {
-        text: 'Hugues le Veilleur dit que les loups descendent de la forêt, au nord, et rôdent de plus en plus près de l\'enceinte. Il m\'a demandé d\'en abattre trois.',
-        done: { kill: 'loup', count: 3 }, next: 'rapport',
+        text: 'Hugues le Veilleur dit que les loups descendent de la forêt, au nord, et rôdent de plus en plus près de l\'enceinte. Deux d\'entre eux chassent seuls à la lisière, au bout de la route de la porte nord, passé le faubourg du Relais : il m\'a demandé de les abattre. Plus haut dans la forêt, ils vont en meute.',
+        done: { kill: 'loup', count: 2 }, next: 'rapport',
       },
       rapport: {
-        text: 'Trois loups de moins. Prévenir Hugues, qui fait sa ronde dans le bourg le jour et garde la porte nord la nuit.',
+        text: 'Deux loups de moins. Prévenir Hugues, qui fait sa ronde dans le bourg le jour et garde la porte nord la nuit.',
       },
     },
     end: 'Hugues m\'a compté{e} « deux fois » dans son registre des vivants. Venant de lui, c\'est presque un remerciement.',

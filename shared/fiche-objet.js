@@ -135,7 +135,7 @@ export function ficheObjet(id, char = null, slot = null) {
   // Ce qu'il fait quand on s'en sert.
   if (id === 'potion_soins') {
     const p = ABILITY_DEFS.potion;
-    effet = `Rend ${des(p.dice)}+${p.bonus} PV (touche 9). Coupée de cendre : la Communion monte un peu (+${COMMUNION.potion_soins}).`;
+    effet = `Rend ${des(p.dice)}+${p.bonus} PV (clic droit pour la boire). Coupée de cendre : la Communion monte un peu (+${COMMUNION.potion_soins}).`;
     sous = 'Potion';
   } else if (USABLES[id]) {
     const u = USABLES[id];

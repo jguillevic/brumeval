@@ -155,8 +155,9 @@ export const CLASSES = {
     kit: { torse: 'chemise_mailles', secondaire: 'bouclier', main: 'masse' },
     sac: { arbalete_legere: 1 },
     training: { armures: ['legere', 'intermediaire', 'bouclier'], armes: ['simple'] },
-    weapon: 'masse', auto: 'arme',
-    abilities: { 1: 'flamme_sacree', 2: 'soins' },
+    // Flamme sacrée en attaque automatique (comme Trait de feu pour le magicien) : la masse reste dans la barre.
+    weapon: 'masse', auto: 'flamme_sacree',
+    abilities: { 1: 'soins', 2: 'arme' },
     slots: (lvl) => FULL_CASTER_SLOTS[lvl - 1],
     desc: 'Prêtre combattant : soigne ses alliés et brûle les morts-vivants.',
   },
@@ -177,8 +178,9 @@ export const ABILITY_DEFS = {
   tir_arc: { name: "Tir à l'arc", kind: 'weapon', weapon: 'arc_court', famille: 'arc' },
   tir_arbalete: { name: "Tir à l'arbalète", kind: 'weapon', weapon: 'arbalete_legere', famille: 'arbalete' },
   mains_brulantes: { name: 'Mains brûlantes', kind: 'area', shape: 'cone', size: 3, save: 'dex', dice: [3, 6], dmgType: 'feu', cost: 'slot', fx: 'feu' },
+  // minLevel : niveau de personnage requis (SRD 5.2.1 : sorts du 2e niveau au niveau 3 de magicien).
   fracassement: { name: 'Fracassement', kind: 'area', shape: 'circle', size: 2, range: 12, save: 'con', dice: [3, 8], dmgType: 'tonnerre',
-    cost: 'slot', slotCost: 2, fx: 'tonnerre', desc: 'Sort du 2e niveau : coûte deux emplacements de la réserve.' },
+    cost: 'slot', slotCost: 2, minLevel: 3, fx: 'tonnerre', desc: 'Sort du 2e niveau (niveau 3 de personnage) : coûte deux emplacements de la réserve.' },
   trait_de_feu: { name: 'Trait de feu', kind: 'spell_attack', dice: [1, 10], dmgType: 'feu', range: 10, cantrip: true },
   flamme_sacree: { name: 'Flamme sacrée', kind: 'spell_save', save: 'dex', dice: [1, 8], dmgType: 'radiant', range: 10, cantrip: true },
   projectile_magique: { name: 'Projectile magique', kind: 'auto_hit', darts: 3, dice: [1, 4], bonus: 1, dmgType: 'force', range: 10, cost: 'slot', freeFeat: 'initie_magicien' },
@@ -186,7 +188,18 @@ export const ABILITY_DEFS = {
   second_souffle: { name: 'Second souffle', kind: 'self_heal', dice: [1, 10], cost: 'secondWind', instant: true },
   fougue: { name: 'Fougue', kind: 'surge', cost: 'actionSurge', instant: true },
   potion: { name: 'Potion de soins', kind: 'potion', dice: [2, 4], bonus: 2, instant: true },
+  fiole: { name: 'Fiole de cendre', kind: 'fiole', dice: [2, 4], bonus: 2, cost: 'fioles', instant: true },
 };
+
+// Une action est-elle accessible à ce niveau ? (Fracassement : niveau 3.)
+export const abilityLocked = (char, id) => (ABILITY_DEFS[id]?.minLevel ?? 1) > (char?.level ?? 1);
+
+// Fioles de cendre (docs/PILIERS.md, « Soins, repos et usure ») : la seule réserve de soin en expédition. Elles ne
+// s'achètent pas et se remplissent à la Veille (repos long). Chaque fragment de la cloche fêlée trouvé en explorant
+// (écrit du monde de shared/lore.js, drapeau posé à la découverte) en ajoute une.
+export const FIOLES_DEPART = 3;
+export const FRAGMENTS_CLOCHE = ['cloche_camp', 'cloche_ruines'];
+export const fiolesMax = (char) => FIOLES_DEPART + FRAGMENTS_CLOCHE.filter((f) => char?.flags?.[f]).length;
 
 export const ITEMS = {
   potion_soins: { name: 'Potion de soins', desc: 'Rend 2d4+2 PV. Les prêtres de la Veille la coupent de cendre : « pour que le corps se souvienne d\'être vivant ».' },
@@ -263,9 +276,6 @@ export function resistsCondition(def, id) {
   if (id === 'peur') return !!def.fearless;
   return false;
 }
-
-// Repos long : chance d'être surpris la nuit selon le lieu. Sous la flamme de la Veille, jamais.
-export const REST_AMBUSH = { eglise: 0, auberge: 0.12 };
 
 // --- Portraits (choisis à la création) ---------------------------------------
 // Seule source : client/assets/portraits/index.json (id, fichier, espèces, genre, classes conseillées, PNJ attribué,
@@ -461,6 +471,7 @@ export function maxResources(char) {
     freeSpell: (BACKGROUNDS[char.background].feat.startsWith('initie')) ? 1 : 0,
     inspiration: char.species === 'humain' ? 1 : 0,
     relentless: char.species === 'orc' ? 1 : 0,
+    fioles: fiolesMax(char),
   };
 }
 
@@ -476,7 +487,7 @@ export function buildCharacter(input) {
     scores: finalScores(input),
     level: 1,
     cendre: 100,         // la cendre, monnaie unique (shared/cendre.js) : 10 po d'autrefois
-    inventory: { potion_soins: 2, ...CLASSES[input.cls].sac }, // l'arme à distance de départ attend dans le sac
+    inventory: { ...CLASSES[input.cls].sac }, // l'arme à distance de départ attend dans le sac (les soins : les fioles)
     equipment: kitOf(input.cls),
     pos: null,
   };

@@ -127,6 +127,7 @@ test('arbalète légère : carreau, ralentit la cible', () => {
 
 test('Fracassement : un cercle au sol touche plusieurs monstres, pas ceux d’à côté', () => {
   const { zone, msgs, p, m, extra } = setup(magicien);
+  p.char.level = 3; // sort du 2e niveau : niveau 3 de personnage (SRD 5.2.1)
   m.x = p.x + 5; m.y = p.y;
   const a = extra(5.8, 1), b = extra(4.2, -1.2), loin = extra(5, 4);
   const slots = p.char.resources.slots;
@@ -145,6 +146,7 @@ test('Fracassement : un cercle au sol touche plusieurs monstres, pas ceux d’à
 test('sorts de zone : jet de sauvegarde réussi = moitié des dégâts', () => {
   for (let seed = 1; seed < 20; seed++) {
     const { zone, msgs, p, m, extra } = setup(magicien, seed);
+    p.char.level = 3;
     m.x = p.x + 5; m.y = p.y;
     const b = extra(5, 0.5);
     m.def = { ...m.def, saves: { con: -30 } };  // rate toujours
@@ -176,8 +178,18 @@ test('Mains brûlantes : cône devant le magicien, pas derrière', () => {
   assert.match(logs(msgs).find((t) => t.startsWith('Mains brûlantes')), /JS \d+ contre DD 13/);
 });
 
+test('Fracassement : réservé au niveau 3, refusé avant sans rien dépenser', () => {
+  const { zone, msgs, p, m } = setup(magicien);
+  const slots = p.char.resources.slots;
+  zone.useAbility(p, 'fracassement', null, { x: m.x, y: m.y });
+  assert.equal(m.hp, 100);
+  assert.equal(p.char.resources.slots, slots);
+  assert.match(logs(msgs).at(-1), /niveau 3/);
+});
+
 test('sorts de zone : pas sans assez d’emplacements', () => {
   const { zone, msgs, p, m } = setup(magicien);
+  p.char.level = 3;
   p.char.resources.slots = 1; p.char.resources.freeSpell = 0;
   zone.useAbility(p, 'fracassement', null, { x: m.x, y: m.y });
   assert.equal(m.hp, 100);

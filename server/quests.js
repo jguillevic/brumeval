@@ -186,9 +186,6 @@ export class QuestSystem {
         return;
       } else if (e.communion) { // gorgée coupée de cendre : nombre, ou clé de shared/communion.js (COMMUNION)
         this.zone.addCommunion(p, typeof e.communion === 'number' ? e.communion : (COMMUNION[e.communion] ?? 0));
-      } else if (e.rest) { // repos long ailleurs qu'à l'église ; cost : prix payé seulement si l'on dort vraiment
-        if (e.cost && c.cendre < e.cost) this.zone.log(p, `Il vous faut ${cendres(e.cost)}.`, 'warn');
-        else if (this.zone.longRest(p, e.rest) && e.cost) { c.cendre -= e.cost; this.zone.log(p, `−${cendres(e.cost)}`, 'loot'); }
       }
       else if (e.note) { // fragment ajouté sans ouvrir de fenêtre (on est au milieu d'un dialogue)
         c.notes ??= [];

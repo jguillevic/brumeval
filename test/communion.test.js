@@ -32,12 +32,12 @@ test('une potion soigne et fait monter la jauge ; ses stades s’annoncent par l
   assert.match(stories(msgs).at(-1), /faim/);
 });
 
-test('la faim : le repos court récupère moitié moins', () => {
-  const a = setup(), b = setup();
-  a.p.char.hp = 1; b.p.char.hp = 1;
-  b.p.char.communion = 30;
-  a.zone.shortRest(a.p); b.zone.shortRest(b.p);
-  assert.ok(b.p.char.hp < a.p.char.hp);
+test('une gorgée de fiole de cendre fait monter la jauge, moins qu’une potion', () => {
+  const { zone, p } = setup();
+  p.char.hp = 1;
+  zone.useAbility(p, '9');
+  assert.equal(p.char.communion, COMMUNION.gorgee);
+  assert.ok(COMMUNION.gorgee > 0 && COMMUNION.gorgee < COMMUNION.potion_soins);
 });
 
 test('l’oubli : passé un seuil, les PNJ ne vous reconnaissent plus, sauf Aldegonde et Bertil', () => {
@@ -84,13 +84,10 @@ test('import en ligne : la jauge reste dans ses bornes', () => {
   assert.equal(validateImport({ ...buildCharacter(input), communion: 'x' }).char.communion, 0);
 });
 
-test('la foi corrompt : dormir sous la flamme fait monter la jauge, la chambre payée non', () => {
+test('la foi corrompt : dormir sous la flamme fait monter la jauge', () => {
   const { zone, msgs, p } = setup();
   p.x = world.temple.x; p.y = world.temple.y + 1; p.inCombatFor = 0;
-  zone.clock = Math.floor(zone.clock / DAY) * DAY + 12 * 3600; // de jour : pas d'embuscade
-  assert.ok(zone.longRest(p, 'eglise'));
+  assert.ok(zone.longRest(p));
   assert.equal(p.char.communion, COMMUNION.veille);
   assert.match(stories(msgs).join('\n'), /prié en dormant/);
-  assert.ok(zone.longRest(p, 'auberge'));
-  assert.equal(p.char.communion, COMMUNION.veille, 'la paillasse ne coûte que de l’or');
 });

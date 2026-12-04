@@ -30,9 +30,9 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 - [ ] **tech-3** (L) `main.js` (1 422 lignes, sans test, touché par un tiers des commits), `scene.js` et `zone.js` (1 787 lignes) sont monolithiques. Découpe progressive : `shared/combat.js` pur, table de commandes pour `handle`, handlers réseau par domaine.
 - [x] **reseau-1** (S) L'invité perd les objets inconnus de l'hôte (versions différentes) : sa sauvegarde est écrasée par la version filtrée. Version de protocole dérivée du contenu, refus si elle diffère.
 - [x] **qa-1** (S) Le double-clic du sac et du commerce ne fait jamais rien à la souris : le redessin détruit la cible entre les deux clics. Gérer `e.detail === 2` dans `click`.
-- [ ] **design-1** (M) Les camps de départ sont mortels au niveau 1 : la quête des loups est gagnée 20 à 33 % du temps par un guerrier, 0 à 1 % par un clerc (simulation, 4 000 combats par cas). Zone d'apprentissage, meutes réduites.
+- [x] **design-1** (M) Les camps de départ sont mortels au niveau 1 : la quête des loups est gagnée 20 à 33 % du temps par un guerrier, 0 à 1 % par un clerc (simulation, 4 000 combats par cas). Zone d'apprentissage, meutes réduites.
 - [ ] **design-2** (M) Rien d'utile à acheter : la boucle « gagner puis dépenser » est vide. Donner un effet au sel, à la chandelle, à la pierre à aiguiser ; objets à rareté chez les marchands.
-- [ ] **design-3** (S) Le repos court automatique (+50 % des PV après 30 s) supprime l'usure entre les combats. Dés de vie du SRD, ou repos courts limités. **Cap décidé** : plus de repos court, fioles de cendre et repos à la Veille (lot 6b).
+- [x] **design-3** (S) Le repos court automatique (+50 % des PV après 30 s) supprime l'usure entre les combats. Dés de vie du SRD, ou repos courts limités. **Cap décidé** : plus de repos court, fioles de cendre et repos à la Veille (lot 6b).
 - [x] **narration-accords-genre** (M) Personnage féminin : le journal et les PNJ restent au masculin. Fonction partagée `accorder(texte, char)` pour `{e}`, `{il|elle}`…
 - [ ] **narration-un-des-sept-en-ligne** (L) L'histoire « l'un des sept » ne tient pas à plusieurs joueurs. Réveil différent à partir du 8e Rendu, vocabulaire du multijoueur.
 - [ ] **monde-3** (L) Aucune infrastructure multi-cartes : un donjon casserait sauvegardes et rendu. Registre `MAPS`, `char.pos.map`, une Zone par carte, id stables des points d'apparition. **Prérequis du donjon.**
@@ -64,9 +64,9 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 **Game design**
 - [ ] design-4 (L) Contenu plafonné au FP 1, tout réapparaît au repos long : viser les niveaux 1 à 4, boss de fin d'acte.
 - [x] design-5 (S) La mort « lourde » coûte peu. **Cap décidé** : la mort laisse la cendre sur la dépouille et coûte de la Communion (lot 6a).
-- [ ] design-6 (S) Le clerc est nettement plus faible au niveau 1 à 3 (Flamme sacrée en attaque automatique).
-- [ ] design-7 (S) Fracassement (sort du 2e niveau) utilisable au niveau 1.
-- [ ] design-9 (S) Une nuit à l'auberge peut tuer un personnage de niveau 1.
+- [x] design-6 (S) Le clerc est nettement plus faible au niveau 1 à 3 (Flamme sacrée en attaque automatique).
+- [x] design-7 (S) Fracassement (sort du 2e niveau) utilisable au niveau 1.
+- [x] design-9 (S) Une nuit à l'auberge peut tuer un personnage de niveau 1.
 
 **Narration**
 - [ ] narration-mystere-evente (S) Le mystère central se lit en deux répliques dès la première journée.
