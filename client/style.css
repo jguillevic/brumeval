@@ -257,8 +257,8 @@ h3 small { color: var(--ink-soft); font-weight: normal; font-family: var(--f-tex
 .score { display: flex; align-items: center; gap: 8px; padding: 2px 0; border-bottom: 1px dotted rgba(91, 67, 41, 0.35); }
 .score span.lbl { flex: 1; font-family: var(--f-title); font-weight: 600; font-size: 14px; color: var(--ink); }
 .score button { width: 42px; min-height: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; }
-.score .val { width: 86px; text-align: center; font-size: 16px; color: var(--ink); }
-.score .val small { color: var(--ink-red); }
+.score .val { flex: none; min-width: 86px; white-space: nowrap; text-align: center; font-size: 16px; color: var(--ink); } /* « 15 (+1) +2 » sur une ligne */
+.score .val small { color: var(--ink-red); font-size: 12px; }
 .summary {
   margin-top: 14px; padding: 12px 14px; font-size: 15px; line-height: 1.5; color: var(--ink-soft);
   border: 1px solid rgba(91, 67, 41, 0.55); outline: 1px solid rgba(91, 67, 41, 0.3); outline-offset: 3px;
@@ -478,6 +478,13 @@ body.touch #reveal-btn.on { background: radial-gradient(circle at 50% 35%, #6a5a
 .k-loot { color: #e2cf8a; } .k-warn { color: #e6a85a; } .k-system { color: #b5bccb; font-style: italic; }
 .k-npc { color: #dccaa2; font-style: italic; font-family: var(--f-hand); }
 #chat { position: absolute; left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: 380px; padding: 8px; border-radius: 3px; }
+/* PC étroit (portable 1024 × 768…) : la barre d'actions centrée passerait sous le chat et le journal. Ils montent
+   au-dessus d'elle (--hud-bottom, mesurée par layoutHud dans client/main.js) et laissent le milieu au bouton de repos. */
+@media (max-width: 1299px) {
+  body:not(.touch) #chat, body:not(.touch) #log { bottom: calc(var(--hud-bottom, 134px) + env(safe-area-inset-bottom, 0px)); }
+  body:not(.touch) #chat { width: min(380px, calc(50vw - 120px)); }
+  body:not(.touch) #log { width: min(360px, calc(50vw - 120px)); max-height: 30vh; }
+}
 #chat-lines { max-height: 22vh; overflow-y: auto; font-size: 14px; line-height: 1.35; padding: 2px 6px 6px; scrollbar-width: thin; scrollbar-color: var(--brass-dk) transparent; }
 #chat-lines:empty { display: none; }
 #chat-lines .sys { color: var(--muted); font-style: italic; }
@@ -1212,6 +1219,9 @@ body.touch #chat.open ~ #pause-btn, body.touch #chat.open ~ #pause-badge { displ
    Partie en ligne : accueil (solo / héberger / rejoindre) et panneau « Partie »
    ========================================================================== */
 .modes { display: grid; gap: 10px; }
+/* Démo solo : le formulaire serveur (Connexion, Mot de passe) ne s'affiche pas avant que l'accueil solo soit prêt
+   (body[data-mode] vient de index.html, .lobby-pret de client/main.js). */
+body[data-mode="solo"]:not(.lobby-pret) #lobby .book:not(#welcome) { display: none; }
 .mode-main { margin-top: 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .mode-main small { font-family: var(--f-text); font-weight: 400; font-size: 0.92rem; letter-spacing: 0; color: #e8cfa0; font-style: italic; }
 .mode {

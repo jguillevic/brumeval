@@ -29,7 +29,7 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 - [ ] **tech-2** (M) Aucune barrière d'erreur : une exception dans `Zone.tick` fige le jeu sans message, et fait tomber le serveur Node. try/catch par sous-système, bandeau d'erreur et sauvegarde côté client, sortie propre et écriture atomique côté Node.
 - [ ] **tech-3** (L) `main.js` (1 422 lignes, sans test, touché par un tiers des commits), `scene.js` et `zone.js` (1 787 lignes) sont monolithiques. Découpe progressive : `shared/combat.js` pur, table de commandes pour `handle`, handlers réseau par domaine.
 - [x] **reseau-1** (S) L'invité perd les objets inconnus de l'hôte (versions différentes) : sa sauvegarde est écrasée par la version filtrée. Version de protocole dérivée du contenu, refus si elle diffère.
-- [ ] **qa-1** (S) Le double-clic du sac et du commerce ne fait jamais rien à la souris : le redessin détruit la cible entre les deux clics. Gérer `e.detail === 2` dans `click`.
+- [x] **qa-1** (S) Le double-clic du sac et du commerce ne fait jamais rien à la souris : le redessin détruit la cible entre les deux clics. Gérer `e.detail === 2` dans `click`.
 - [ ] **design-1** (M) Les camps de départ sont mortels au niveau 1 : la quête des loups est gagnée 20 à 33 % du temps par un guerrier, 0 à 1 % par un clerc (simulation, 4 000 combats par cas). Zone d'apprentissage, meutes réduites.
 - [ ] **design-2** (M) Rien d'utile à acheter : la boucle « gagner puis dépenser » est vide. Donner un effet au sel, à la chandelle, à la pierre à aiguiser ; objets à rareté chez les marchands.
 - [ ] **design-3** (S) Le repos court automatique (+50 % des PV après 30 s) supprime l'usure entre les combats. Dés de vie du SRD, ou repos courts limités.
@@ -54,11 +54,11 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 - [ ] reseau-7 (M) Pas de reconnexion automatique ; hôte en arrière-plan probablement ralenti.
 
 **QA et UX**
-- [ ] qa-2 (S) À 1024 × 768, la barre d'actions passe sous le chat et le journal.
-- [ ] qa-3 (S) Création : le focus clavier se perd, l'état sélectionné n'est pas annoncé (`aria-pressed`).
-- [ ] qa-4 (S) Tab et Entrée pris par le jeu : pas de navigation clavier dans les panneaux.
+- [x] qa-2 (S) À 1024 × 768, la barre d'actions passe sous le chat et le journal.
+- [x] qa-3 (S) Création : le focus clavier se perd, l'état sélectionné n'est pas annoncé (`aria-pressed`).
+- [x] qa-4 (S) Tab et Entrée pris par le jeu : pas de navigation clavier dans les panneaux.
 - [ ] qa-5 (S) Échecs d'écriture de la sauvegarde silencieux ; demander `navigator.storage.persist()`.
-- [ ] qa-6 (S) Éclairs plein écran et tremblement de caméra ignorent `prefers-reduced-motion`.
+- [x] qa-6 (S) Éclairs plein écran et tremblement de caméra ignorent `prefers-reduced-motion`.
 - [ ] qa-8 (M) Étiquettes qui se chevauchent, scène presque noire en plein jour, porte invisible de l'intérieur.
 
 **Game design**
@@ -89,13 +89,13 @@ Les identifiants (`tech-1`…) renvoient au rapport complet de la revue.
 - [x] perf-1 (S) Poursuite d'une cible inaccessible : A* de 15 000 nœuds à chaque tick (×28 sur le coût du tick).
 - [ ] perf-2 (L) Zone solo sur le fil principal, sans budget de tick (Web Worker à terme).
 - [x] perf-3 (S) Aucun budget de taille surveillé (code +40 %, CSS +69 %) → contrôle en CI.
-- [ ] perf-4 (S) Commentaire CSS cassé : avertissement à chaque build, règle `.modes` perdue.
+- [x] perf-4 (S) Commentaire CSS cassé : avertissement à chaque build, règle `.modes` perdue.
 - [x] perf-5 (S) `npm run build` + Node : un seul JS de 2,2 Mo, sans compression ni cache.
 - [ ] perf-6 (S) Serveur Node sans encodeur différentiel (100 fois le débit WebRTC).
 
 ## D : finitions
 
-tech-8 (spawns sans version de carte) · reseau-8 (préfixe des fichiers statiques, MJ par nom) · ~~reseau-9 (limites de taille incohérentes)~~ fait · qa-7 (formulaire serveur affiché un instant en solo) · qa-9 (coquilles d'interface) · design-8 (écarts au SRD du bestiaire) · narration-finitions (apostrophes, tutoiement) · monde-9 (deux familles d'arbres) · perf-7 (petits coûts par image) · perf-8 (démo un seul fichier de 16 Mo).
+tech-8 (spawns sans version de carte) · reseau-8 (préfixe des fichiers statiques, MJ par nom) · ~~reseau-9 (limites de taille incohérentes)~~ fait · ~~qa-7 (formulaire serveur affiché un instant en solo)~~ fait · ~~qa-9 (coquilles d'interface)~~ fait · design-8 (écarts au SRD du bestiaire) · narration-finitions (apostrophes, tutoiement) · monde-9 (deux familles d'arbres) · perf-7 (petits coûts par image) · perf-8 (démo un seul fichier de 16 Mo).
 
 ## Lots proposés
 

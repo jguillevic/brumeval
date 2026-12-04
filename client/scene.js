@@ -1453,7 +1453,7 @@ class WorldScene extends Phaser.Scene {
       const w = m.size * TW * Math.SQRT2 * z, h = m.size * TH * Math.SQRT2 * z;
       const ring = this.overDark(this.add.ellipse(c.x, c.y, w * 0.3, h * 0.3).setStrokeStyle(4, 0xffffff, 0.9));
       this.tweens.add({ targets: ring, scaleX: 3.4, scaleY: 3.4, alpha: 0, duration: 500, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
-      this.cameras.main.shake(180, 0.004);
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.cameras.main.shake(180, 0.004); // pas avec « réduire les animations »
     }
   }
 

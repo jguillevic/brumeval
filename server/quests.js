@@ -86,7 +86,8 @@ export class QuestSystem {
     if (!s) return; // pas de piste pour ce personnage (historique inconnu)
     c.quests ??= {};
     c.quests[id] = { s, st: 'actif', n: 0, j: [s] };
-    this.zone.log(p, `Nouvelle quête : ${def.title}.`, 'quest');
+    // Pas de point après un titre qui finit déjà par une ponctuation (« Qui me pleure ? »).
+    this.zone.log(p, `Nouvelle quête : ${def.title}${/[.!?…]$/.test(def.title) ? '' : '.'}`, 'quest');
     this.notify(p, id, 'start');
     this.check(p); // l'étape est peut-être déjà remplie (objet déjà en poche…)
   }

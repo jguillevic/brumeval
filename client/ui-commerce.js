@@ -9,11 +9,13 @@ import { iconeObjet } from './icones-objets.js';
 import { boutonFermerHtml } from './ui-fermer.js';
 import { gabaritTexte, grilleHtml, jaugeHtml } from './ui-sac.js';
 import { disposition, refusAjout } from '../shared/inventaire.js';
+import { doubleClicSouris, ordreDoubleClicCommerce } from './ui-double-clic.js';
+import { cleFocus, rendreFocus } from './ui-focus.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const nameOf = (id) => ITEMS[id]?.name ?? id;
 
-export function createShopUi({ net, game, $ }) {
+export function createShopUi({ net, game, $, touch = false }) {
   const box = () => $('#shop');
   const isOpen = () => !!game.shop && !box().classList.contains('hidden');
 
@@ -28,7 +30,7 @@ export function createShopUi({ net, game, $ }) {
     const empty = (k) => Array.from({ length: k }, () => '<div class="cell empty"></div>');
     const fill = (cells, min) => [...cells, ...empty(Math.max(0, min - cells.length))].join('');
     const theirs = Object.entries(s.stock).map(([id, { n, price }]) => cell('buy', id, n, price, price > c.gold));
-    let detail = '<div class="detail hint">Touchez un objet : son prix, puis acheter ou vendre.</div>';
+    let detail = `<div class="detail hint">${touch ? 'Touchez un objet : son prix, puis acheter ou vendre.' : 'Cliquez sur un objet : son prix, puis acheter ou vendre. Double-clic : achat ou vente immédiate.'}</div>`;
     const cur = game.shopSel;
     if (cur) {
       const it = ITEMS[cur.id];
@@ -42,12 +44,14 @@ export function createShopUi({ net, game, $ }) {
         detail = `<div class="detail"${attrRarete(cur.id)}>${iconeObjet(cur.id)}<div><b>${esc(it?.name ?? cur.id)}${offer?.price ? ` — ${offer.price} po` : ''}</b><small class="gab">${gabaritTexte(cur.id)}</small><small>${esc(offer?.no ?? it?.desc ?? '')}</small></div><button type="button" class="use do-sell"${offer?.price ? '' : ' disabled'}>Vendre</button></div>`;
       }
     }
+    const focus = cleFocus(box()); // le focus clavier revient au même contrôle après le redessin (ui-focus.js)
     box().innerHTML = `<div class="bag-head"><b>Commerce</b><span class="gold" title="Vos pièces d'or">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span>${boutonFermerHtml()}</div>
       <div class="xfer">
         <section data-drop="shop"><h5>${esc(s.name)}</h5><div class="grid">${fill(theirs, 10)}</div></section>
         <section><h5>Votre sac</h5>${grilleHtml(c, { sel: game.shopSel?.side === 'sell' ? game.shopSel.i : null, price: (id) => s.sell?.[id]?.price ?? null, no: (id) => !s.sell?.[id]?.price })}${jaugeHtml(c)}</section>
       </div>${detail}
       <p class="xfer-hint">Réputation du bourg : <b>${esc(s.repLabel)}</b> (${s.rep} / 20). Les prix en tiennent compte.</p>`;
+    rendreFocus(box(), focus);
   }
 
   function close(tellServer) {
@@ -71,6 +75,10 @@ export function createShopUi({ net, game, $ }) {
     if (e.target.closest('.fermer')) return close(true);
     if (e.target.closest('.do-buy') && game.shopSel) return net.send({ t: 'buy', shop: s.id, item: game.shopSel.id });
     if (e.target.closest('.do-sell') && game.shopSel) return net.send({ t: 'sell', shop: s.id, item: game.shopSel.id, i: game.shopSel.i });
+    // Double-clic (souris) : achat ou vente immédiate, comme dans Baldur's Gate. Le premier clic a choisi l'objet ;
+    // le second (redessiné entre-temps, d'où e.detail plutôt que dblclick, voir ui-double-clic.js) l'échange.
+    const dbl = doubleClicSouris(e) && ordreDoubleClicCommerce(e.target, s.id);
+    if (dbl) return net.send(dbl);
     const b = e.target.closest('[data-buy], [data-pile]');
     if (!b) return;
     const side = b.dataset.buy ? 'buy' : 'sell', id = b.dataset.buy ?? b.dataset.id;
@@ -78,13 +86,5 @@ export function createShopUi({ net, game, $ }) {
     game.shopSel = game.shopSel?.side === side && game.shopSel.id === id && game.shopSel.i === i ? null : { side, id, i };
     render();
   });
-  // Double-clic : achat ou vente immédiate, comme dans Baldur's Gate.
-  box().addEventListener('dblclick', (e) => {
-    const s = game.shop, b = e.target.closest('[data-buy], [data-pile]');
-    if (!s || !b) return;
-    if (b.dataset.buy) net.send({ t: 'buy', shop: s.id, item: b.dataset.buy });
-    else net.send({ t: 'sell', shop: s.id, item: b.dataset.id, i: Number(b.dataset.pile) });
-  });
-
   return { render, close, onMessage, isOpen: () => !!game.shop };
 }

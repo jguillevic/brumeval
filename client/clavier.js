@@ -22,6 +22,18 @@ export function isTyping(el = document.activeElement) {
   return !['button', 'checkbox', 'radio', 'range', 'submit', 'reset', 'color', 'file', 'image'].includes(el.type);
 }
 
+// Panneaux de l'interface en jeu : un contrôle qui y a le focus reçoit Tab et Entrée comme sur une page web.
+const PANNEAUX = '#party, #sheet, #bag, #loot, #shop, #notes, #dialogue, #reading, #carte, #toggles, #death, #levelup, #pause-opts, [role="dialog"]';
+const CONTROLE = 'button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+
+// Tab et Entrée vont-ils à l'interface plutôt qu'au jeu (révéler, ouvrir le chat) ? Oui quand le focus est sur un
+// contrôle atteint au clavier (:focus-visible), ou sur un contrôle d'un panneau ouvert (on vient d'y cliquer « Ranger »).
+// Un bouton de la barre d'actions cliqué à la souris garde le focus sans le montrer : Entrée y ouvre toujours le chat.
+export function toucheInterface(el = document.activeElement) {
+  if (!el?.matches?.(CONTROLE)) return false; // <body>, le canvas du jeu : Tab révèle, Entrée ouvre le chat
+  return el.matches(':focus-visible') || !!el.closest(PANNEAUX);
+}
+
 // Direction de grille (non normalisée, composantes entières) pour un ensemble de directions écran.
 export function gridDir(held) {
   const sx = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0);
