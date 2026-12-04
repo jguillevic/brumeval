@@ -109,7 +109,7 @@ Chaque lot touche ses propres fichiers et peut tourner dans sa propre session.
 | 4. Réseau | reseau-1, reseau-2, reseau-4, reseau-5, reseau-9 | Tout de suite |
 | 5. Perf et build | perf-1, perf-3, perf-5 | Tout de suite |
 | 6a. La cendre, monnaie unique | Fusion de l'or et de l'XP, montée de niveau à la Veille, cendre laissée sur la dépouille, Communion perdue à la mort, migration des sauvegardes (commence par tech-5), partage en ligne ; design-5 | Ensuite (cap décidé, voir `docs/PILIERS.md`) |
-| 6b. Soins, repos et difficulté | Fioles de cendre en nombre fixe, fin du repos court, repos à la Veille (soins, fioles, capacités, réapparition des monstres) ; design-1 (zone d'apprentissage, camps échelonnés), design-3, design-6, design-7, design-9 | En parallèle de 6a, en coordonnant `server/zone.js` ; trancher d'abord les questions ouvertes de `PILIERS.md` |
+| 6b. Soins, repos et difficulté | Fioles de cendre (3, + fragments de cloche), fin du repos court, la Veille seul lieu de repos (soins, fioles, sorts, Second Souffle, réapparition), Fougue rechargée hors combat, auberge sans repos, potions retirées des boutiques ; design-1 (zone d'apprentissage, camps échelonnés), design-3, design-6, design-7, design-9 | En parallèle de 6a, en coordonnant `server/zone.js` |
 | 6c. Usages de la cendre | design-2 : consommables thématiques, rareté chez les marchands, messes et offrandes, services du bourg | Après 6a |
 | 7a. Bible narrative | narration-bible-absente, puis arbitrage des contradictions (contradictions-monde, calendrier-registre, regent-1356, aubin-ankou) | Ensuite : ébauche par Claude, arbitrages par toi |
 | 7b. Accords au féminin | narration-accords-genre | Dès maintenant (aucune décision requise) |

@@ -46,16 +46,13 @@ Niveaux 1 à 3, en solo comme en ligne, sur PC comme sur téléphone.
 - **Services du bourg** : réparation chez Garin, rachat de sa dépouille par le fossoyeur, et d'autres à définir. Les soins ne s'achètent pas : on se soigne avec les fioles et au repos.
 
 ### Soins, repos et usure
-- **Fioles de cendre** : un **nombre fixe** par personnage, qu'on ne peut **pas acheter**. Chaque gorgée soigne et coûte un peu de Communion. C'est la seule réserve de soin en expédition, en remplacement des potions de soins vendues.
+- **Fioles de cendre** : **3 au départ**, qu'on ne peut **pas acheter**. Chaque **fragment de la cloche fêlée** trouvé en explorant (caché dans le camp, la crypte…) en ajoute une. Chaque gorgée soigne et coûte un peu de Communion. C'est la seule réserve de soin en expédition : les potions de soins ne sont plus vendues.
 - **Plus de repos court.** Plus de +50 % de PV automatiques après un combat, et pas de dés de vie.
-- **Le repos à la Veille** remplit les fioles, soigne entièrement, recharge les capacités (Second Souffle, sorts…) et **fait réapparaître les monstres**. Se reposer est donc un choix : on récupère, mais le chemin redevient dangereux.
+- **La Veille est le seul lieu de repos.** Y dormir remplit les fioles, soigne entièrement, recharge les emplacements de sort et Second Souffle, et **fait réapparaître les monstres**. Se reposer est donc un choix : on récupère, mais le chemin redevient dangereux.
+- **L'auberge n'est plus un lieu de repos.** Elle devient un lieu social : rumeurs, quêtes, joueurs en ligne.
+- **Guerrier** : Fougue (une action en plus) se recharge après un moment hors combat, sans rendre de PV. Second Souffle soigne, donc il ne se recharge qu'à la Veille.
+- **Clerc** : sorts de soin inchangés. C'est un soin divin, pas de la cendre : il ne coûte pas de Communion, et ses emplacements se rechargent à la Veille. Le clerc reste le soigneur du groupe.
 - **Zone d'apprentissage** pour la première quête de combat ; les camps sont échelonnés par niveau.
-
-### Questions encore ouvertes
-- Combien de fioles ? Leur nombre augmente-t-il avec le niveau, ou par une quête ou une trouvaille plutôt qu'un achat ?
-- Les capacités qui se rechargeaient au repos court (Second Souffle, Fougue…) ne se rechargent plus qu'à la Veille : faut-il en compenser certaines ?
-- L'auberge : est-ce aussi un lieu de repos (avec réapparition des monstres), ou seulement la Veille ?
-- Les sorts de soin du clerc : gardés tels quels, ou payés eux aussi en Communion ?
 
 ### Narration
 - **Les Rendus en trop.** Les sept premiers réveillés sont les sept du régent. Au-delà, d'autres linceuls apparaissent et la vallée s'inquiète : « On n'en avait descendu que sept, pourtant. » Le nombre de joueurs devient un élément du mystère.
