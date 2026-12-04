@@ -204,10 +204,17 @@ export class WeatherFx {
   }
 
   strike() {
-    this.flashLight = 1;
-    this.flash.setAlpha(0.55);
-    this.scene.tweens.add({ targets: this.flash, alpha: 0, duration: 380, ease: 'Cubic.easeOut' });
-    this.scene.time.delayedCall(160, () => this.flash.setAlpha(0.35));
+    // « Réduire les animations » (système) : pas de flash blanc ni de second éclat, un éclaircissement doux et lent.
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.flashLight = 0.35;
+      this.flash.setAlpha(0.15);
+      this.scene.tweens.add({ targets: this.flash, alpha: 0, duration: 900, ease: 'Sine.easeOut' });
+    } else {
+      this.flashLight = 1;
+      this.flash.setAlpha(0.55);
+      this.scene.tweens.add({ targets: this.flash, alpha: 0, duration: 380, ease: 'Cubic.easeOut' });
+      this.scene.time.delayedCall(160, () => this.flash.setAlpha(0.35));
+    }
     this.scene.time.delayedCall(300 + Math.random() * 1200, () => this.scene.cb?.onThunder?.());
   }
 }

@@ -24,7 +24,7 @@ import { disposition, encombrement, gabarit, livres } from '../shared/inventaire
 import { createLevelUi } from './ui-niveau.js';
 import { audio, themeFor } from './audio.js';
 import { installTitleMusic, installUiSounds } from './ui-sons.js';
-import { installJoystick, installKeyboardMove } from './clavier.js';
+import { installJoystick, installKeyboardMove, toucheInterface } from './clavier.js';
 import { createPauseUi } from './pause-ui.js';
 import { installCredits } from './credits.js';
 import { startPreload, preloadState } from './preload.js';
@@ -39,6 +39,8 @@ import { catalogKeys, urlOf, warm } from './textures.js';
 import { createMapPanel } from './carte.js';
 import { boutonFermer, boutonFermerHtml } from './ui-fermer.js';
 import { createPanneaux } from './panneaux.js';
+import { doubleClicSouris, ordreDoubleClicSac } from './ui-double-clic.js';
+import { cleFocus, garderFocus, rendreFocus } from './ui-focus.js';
 
 const $ = (s) => document.querySelector(s);
 // Typographie française : espaces insécables avant « ; : ! ? » et à l'intérieur des guillemets.
@@ -123,14 +125,17 @@ const RECOMMENDED = {
 
 function choiceButtons(container, entries, key, onPick) {
   container.replaceChildren(...entries.map(([id, title, desc]) => {
-    const b = el('button', { type: 'button', className: `choice${creation[key] === id ? ' selected' : ''}` },
+    const b = el('button', { type: 'button', className: `choice${creation[key] === id ? ' selected' : ''}`, ariaPressed: String(creation[key] === id) },
       el('b', { textContent: title }), el('small', { textContent: desc }));
+    b.dataset.focus = `${key}-${id}`;
     b.addEventListener('click', () => { creation[key] = id; onPick?.(id); renderCreation(); });
     return b;
   }));
 }
 
-function renderCreation() {
+// Chaque choix redessine la création : le focus clavier revient sur le même contrôle (data-focus), pas sur <body>.
+function renderCreation() { garderFocus($('#create-form'), dessinerCreation); }
+function dessinerCreation() {
   choiceButtons($('#class-choices'), Object.entries(CLASSES).map(([id, c]) => [id, c.name, `${c.desc} (dé de vie d${c.hitDie})`]), 'cls', (id) => {
     const r = RECOMMENDED[id];
     creation.scores = { ...r.scores }; creation.background = r.background; creation.bonus = { ...r.bonus };
@@ -147,12 +152,14 @@ function renderCreation() {
   // Bonus d'historique (+2/+1 ou +1/+1/+1).
   const bg = BACKGROUNDS[creation.background];
   const sel = (field) => {
-    const s = el('select');
+    const s = el('select', { ariaLabel: field === 'plus2' ? 'Bonus de +2' : 'Bonus de +1' });
+    s.dataset.focus = `bonus-${field}`;
     for (const a of bg.abilities) s.append(el('option', { value: a, textContent: ABILITY_LABELS[a], selected: creation.bonus[field] === a }));
     s.addEventListener('change', () => { creation.bonus[field] = s.value; renderCreation(); });
     return s;
   };
-  const mode = el('select');
+  const mode = el('select', { ariaLabel: 'Répartition du bonus d’historique' });
+  mode.dataset.focus = 'bonus-mode';
   mode.append(el('option', { value: 'deux', textContent: '+2 / +1', selected: creation.bonus.mode !== 'trois' }),
     el('option', { value: 'trois', textContent: '+1 / +1 / +1', selected: creation.bonus.mode === 'trois' }));
   mode.addEventListener('change', () => { creation.bonus.mode = mode.value; renderCreation(); });
@@ -165,8 +172,9 @@ function renderCreation() {
   const valid = validateCreation({ ...creation, name: 'Test' }).ok;
   const fin = valid ? finalScores(creation) : creation.scores;
   $('#scores').replaceChildren(...ABILITIES.map((a) => {
-    const minus = el('button', { type: 'button', textContent: '−' });
-    const plus = el('button', { type: 'button', textContent: '+' });
+    const minus = el('button', { type: 'button', textContent: '−', ariaLabel: `Diminuer ${ABILITY_LABELS[a]}` });
+    const plus = el('button', { type: 'button', textContent: '+', ariaLabel: `Augmenter ${ABILITY_LABELS[a]}` });
+    minus.dataset.focus = `moins-${a}`; plus.dataset.focus = `plus-${a}`;
     minus.onclick = () => { if (creation.scores[a] > 8) { creation.scores[a]--; renderCreation(); } };
     plus.onclick = () => {
       if (creation.scores[a] >= 15) return;
@@ -193,7 +201,7 @@ function renderCreation() {
 // Choix du portrait : grand aperçu avec flèches (téléphone) + vignettes, l'espèce choisie d'abord.
 function pickPortrait(id) {
   creation.portrait = id; portraitPicked = true;
-  renderPortraitPicker();
+  garderFocus($('#create-form'), renderPortraitPicker);
 }
 function renderPortraitPicker() {
   const box = $('#portrait-picker');
@@ -203,6 +211,7 @@ function renderPortraitPicker() {
   const cur = PORTRAITS[ids[i]];
   const arrow = (dir, label) => {
     const b = el('button', { type: 'button', className: `pp-arrow ${dir < 0 ? 'prev' : 'next'}`, ariaLabel: label, textContent: dir < 0 ? '‹' : '›' });
+    b.dataset.focus = `portrait-${dir}`;
     b.addEventListener('click', () => pickPortrait(ids[(i + dir + ids.length) % ids.length]));
     return b;
   };
@@ -218,6 +227,7 @@ function renderPortraitPicker() {
     const t = el('button', { type: 'button', className: `pp-thumb${id === ids[i] ? ' selected' : ''}${fits(p) ? '' : ' other'}`,
       title: `${p.name}${p.species?.length ? ` (${p.species.map((x) => SPECIES[x]?.name.toLowerCase() ?? x).join(', ')})` : ''}`,
       role: 'option', ariaSelected: String(id === ids[i]) }, thumb);
+    t.dataset.focus = `portrait-${id}`;
     t.addEventListener('click', () => pickPortrait(id));
     thumbs.append(t);
   });
@@ -339,7 +349,8 @@ async function loadWorld() {
   warmRest();
 }
 
-if (SOLO) setupSoloLobby();
+// Le formulaire serveur (Connexion, Mot de passe) reste masqué tant que l'accueil solo n'est pas prêt (index.html, style.css).
+if (SOLO) setupSoloLobby().finally(() => document.body.classList.add('lobby-pret'));
 // Accueil sans serveur (solo, hôte, invité) : une partie par personnage (client/saves.js).
 // « Continuer » liste les personnages de ce navigateur ; « Nouveau personnage » en ajoute un sans écraser les autres.
 async function setupSoloLobby() {
@@ -395,7 +406,8 @@ async function setupSoloLobby() {
       const pick = () => { saves.select(x.id); render(); };
       card.addEventListener('click', pick);
       card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
-      card.addEventListener('dblclick', () => { saves.select(x.id); submit.click(); });
+      // Double-clic : continuer cette partie (le premier clic redessine la liste, d'où e.detail : ui-double-clic.js).
+      card.addEventListener('click', (e) => { if (doubleClicSouris(e)) { saves.select(x.id); submit.click(); } });
       return card;
     }));
     submit.textContent = mode === 'guest' ? `Présenter ${sel.name} (niv. ${sel.level}) à l'hôte` : `Reprendre avec ${sel.name} (niv. ${sel.level})`;
@@ -599,7 +611,7 @@ net.handlers.container = (m) => {
   renderLoot();
 };
 // Fenêtre de commerce (Fennec, Garin) : client/ui-commerce.js.
-const shopUi = createShopUi({ net, game, $ });
+const shopUi = createShopUi({ net, game, $, touch: TOUCH });
 net.handlers.shop = (m) => { if (!m.closed && game.loot) closeLoot(true); shopUi.onMessage(m); };
 // Porte franchie : fondu au noir, la nouvelle zone apparaît (le serveur n'envoie plus que ce qui s'y trouve).
 net.handlers.area = () => { panneaux.fermerJeu(); game.scene?.enterArea(); };
@@ -846,11 +858,13 @@ function renderBag() {
   ].join('');
   const detail = id ? itemDetail(id, buttons, sel.slot ?? null)
     : `<div class="detail hint">${TOUCH ? 'Touchez un objet pour le choisir, puis une case vide pour l’y poser, ou un emplacement du mannequin pour l’équiper.' : 'Clic droit sur un objet : l’équiper, le boire ou le lire (sur le mannequin : le ranger). Double-clic : équiper ou retirer. Glissez un objet pour le déplacer (clic droit ou R pendant le glissement : le tourner).'}</div>`;
+  const focus = cleFocus($('#bag')); // rendu au même contrôle après le redessin (clavier : Tab, Entrée), ui-focus.js
   $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b><span class="gold" title="Pièces d'or (50 pièces pèsent une livre)">${iconeObjet('or')}<span>${c.gold}</span><small>po</small></span><button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button>${boutonFermerHtml()}</div>
     <div class="bag-corps"><div class="bag-mq">${mannequinHtml(c, game.stats, { sel: sel?.slot, porter: pile ? id : null })}</div>
     <div class="bag-sac">${grilleHtml(c, { sel: sel?.besace || sel?.slot ? null : sel?.i })}${jaugeHtml(c)}${besaceHtml(c, sel?.besace)}${detail}</div></div>
     <p class="warn-death">À votre mort, l'or et le contenu du sac tombent dans votre dépouille. La besace et l'équipement porté restent sur vous.</p>`;
   appliquerRefus();
+  rendreFocus($('#bag'), focus);
   // Téléphone : le volet du détail couvre le bas du sac ; on réserve sa hauteur (--volet) pour pouvoir tout faire
   // défiler au-dessus, et l'objet choisi reste visible au-dessus du volet.
   const bag = $('#bag');
@@ -883,6 +897,9 @@ bagDrag = installBagDrag({
   },
 });
 $('#bag').addEventListener('click', (e) => {
+  // Double-clic (souris) : équiper un objet du sac à sa place naturelle, ou ranger un objet porté (ui-double-clic.js).
+  const dbl = doubleClicSouris(e) && ordreDoubleClicSac(e.target, equipable);
+  if (dbl) { annoncerEquipement(dbl.geste, dbl.id); net.send(dbl.ordre); game.bagSel = null; return renderBag(); }
   if (e.target.closest('[data-desel]')) { game.bagSel = null; return renderBag(); }
   if (e.target.closest('.fermer')) return toggleBag();
   if (e.target.closest('[data-sort]')) return net.send({ t: 'bagSort' });
@@ -938,19 +955,6 @@ $('#bag').addEventListener('click', (e) => {
     renderBag();
   }
 });
-// Double-clic : équiper un objet du sac (à sa place naturelle), ou ranger un objet porté.
-$('#bag').addEventListener('dblclick', (e) => {
-  const pile = e.target.closest('[data-pile]');
-  if (pile && equipable(pile.dataset.id)) {
-    annoncerEquipement('equiper', pile.dataset.id);
-    net.send({ t: 'equip', item: pile.dataset.id, i: Number(pile.dataset.pile) });
-    game.bagSel = null;
-    return;
-  }
-  const slot = e.target.closest('[data-slot][data-id]');
-  if (slot) { annoncerEquipement('oter', slot.dataset.id); net.send({ t: 'unequip', slot: slot.dataset.slot }); game.bagSel = null; }
-});
-
 // Clic droit (PC) : l'action principale de l'objet, comme dans Diablo — équiper, boire ou utiliser, lire (besace),
 // ranger un objet porté. Pendant un glisser, le clic droit tourne l'objet (ui-sac.js) ; jamais de menu du navigateur ici.
 $('#bag').addEventListener('contextmenu', (e) => {
@@ -1059,6 +1063,8 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'F5' || e.key === 'F9') { e.preventDefault(); quick(e.key === 'F5'); return; }
+  // Un bouton d'un panneau, ou atteint au clavier, garde Entrée (l'activer) et Tab (passer au suivant) : clavier.js.
+  if ((e.key === 'Enter' || e.key === 'Tab') && toucheInterface()) return;
   if (e.key === 'Enter') { chatInput.focus(); e.preventDefault(); return; }
   if (e.key === 'Tab') { e.preventDefault(); game.scene?.setRevealAll(true); return; } // tant qu'elle est maintenue
   if (dialogueKey(e)) return;

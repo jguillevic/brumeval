@@ -42,7 +42,7 @@ test('à la fin du réveil, la quête s’ouvre sur la piste de l’historique',
     }
     assert.ok(p.char.flags.reveil_fini, bg);
     assert.deepEqual(quest(p), { s: first[bg], st: 'actif', n: 0, j: [first[bg]] }, bg);
-    assert.ok(msgs.some((m) => m.t === 'log' && m.text === 'Nouvelle quête : Qui me pleure ?.'), bg);
+    assert.ok(msgs.some((m) => m.t === 'log' && m.text === 'Nouvelle quête : Qui me pleure ?'), bg);
     assert.equal(ending(p).entries.length, 1);
   }
 });
