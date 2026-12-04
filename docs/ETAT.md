@@ -4,6 +4,8 @@ RPG navigateur isométrique, fantasy sombre, règles D&D SRD 5.2.1, univers orig
 
 **Conseil : ouvrir une nouvelle session pour chaque grand chantier** (halle, intérieurs, quêtes...). Le contexte reste léger et les fusions plus simples.
 
+**Piliers, tranche verticale et caps de jeu : `docs/PILIERS.md` (décembre 2026). Backlog trié : `docs/BACKLOG.md`.**
+
 ## Direction (novembre 2026)
 **Jeu solo, et jeu en ligne jusqu'à 16 joueurs avec l'hôte dans le navigateur** (comme une partie multijoueur de BG1) :
 - « Jouer seul » reste le défaut et marche hors ligne ;
