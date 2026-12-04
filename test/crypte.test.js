@@ -66,6 +66,7 @@ test('accès fermé : sans ?crypte, ni le mausolée des ruines ni /crypte ne mè
   zone.handle(p, { t: 'door', id: 'crypte_descente' });
   run(zone, 2);
   assert.equal(p.map ?? MAIN_MAP, MAIN_MAP);
+  assert.ok(logs(send).some((t) => /scellée/.test(t)), 'la porte répond au clic : scellée');
   zone.handle(p, { t: 'chat', text: '/crypte' });
   assert.equal(p.map ?? MAIN_MAP, MAIN_MAP);
   assert.equal(p.char.level, 1, 'le personnage n’est pas touché');

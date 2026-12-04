@@ -461,7 +461,9 @@ function buildCendrefort(seed = 1337) {
     // ne l'ouvre pas (Zone.acces : la crypte du Glas, en carte grise, derrière ?crypte ; docs/niveaux/crypte.md).
     // La porte du mausolée des abbés (look 'porte' : pas de dalle au sol, on clique la porte du bâtiment). Une position
     // sauvegardée sur une case devenue mur retombe au réveil (Zone, position praticable) : pas de changement de version.
+    // ferme : la réponse au clic tant que le passage est fermé au public (la porte reste survolable, curseur « porte »).
     passages: [{ id: 'crypte_descente', name: 'Descendre dans le mausolée', gate: 'crypte', look: 'porte', x: 42, y: 106, entry: { x: 43, y: 106 },
+      ferme: '[Texte provisoire] La porte du mausolée est scellée. Une odeur de cire froide passe sous les battants.',
       to: { map: 'crypte', place: 'arrivee' } }],
   });
 }

@@ -306,11 +306,14 @@ class WorldScene extends Phaser.Scene {
     // look 'porte' : la porte d'un bâtiment (le mausolée du Glas) ; pas de dalle, on clique la porte dessinée sur le mur.
     // Un passage fermé au public (ps.gate) reste caché tant que le serveur n'en a pas ouvert l'accès (setAcces).
     this.passages = (this.world.passages ?? []).map((ps) => {
-      const porte = ps.look === 'porte';
-      const c = porte ? iso(ps.entry.x, ps.entry.y + 0.5) : iso(ps.x + 0.5, ps.y + 0.5);
-      const img = this.add.image(c.x, c.y - (porte ? 20 : 0), 'passage').setDepth((ps.x + ps.y) * 10 + 1).setAlpha(porte ? 0 : 1)
+      // Porte d'un bâtiment : visée, contour et curseur « porte » comme une porte de bâtiment ouvert (doorQuad), même
+      // quand le passage est fermé au public : le serveur répond alors que la porte est scellée (ps.ferme).
+      const b = ps.look === 'porte' ? this.world.buildings.find((x) => x.door?.x === ps.x && x.door?.y === ps.y) : null;
+      const porte = ps.look === 'porte' ? { id: b?.id ?? ps.id, door: { x: ps.x, y: ps.y }, entry: ps.entry } : null;
+      const c = iso(ps.x + 0.5, ps.y + 0.5);
+      const img = this.add.image(c.x, c.y, 'passage').setDepth((ps.x + ps.y) * 10 + 1).setAlpha(porte ? 0 : 1)
         .setVisible(!ps.gate || !!this.acces?.has(ps.gate));
-      return { def: ps, img, mark: null };
+      return { def: ps, img, mark: null, porte };
     });
     // Grilles (world.gates) : barreaux dessinés sur leurs cases, fermés ou levés selon notre personnage (setAcces).
     this.gateViews = (this.world.gates ?? []).map((g) => ({ def: g, gfx: this.add.graphics(), open: null }));
@@ -1404,8 +1407,9 @@ class WorldScene extends Phaser.Scene {
       if (d + 4 < bestD) { best = [`grille:${gv.def.id}`, { kind: 'door', door: gv.def }]; bestD = d + 4; }
     }
     if (!this.space) for (const ps of this.passages ?? []) {
-      if (!ps.img.visible) continue;
-      const d = Math.hypot(wx - ps.img.x, wy - ps.img.y);
+      if (ps.porte ? !this.doorVisible(ps.porte) : !ps.img.visible) continue;
+      const c = ps.porte ? this.doorCenter(ps.porte) : ps.img;
+      const d = Math.hypot(wx - c.x, wy - c.y);
       if (d + 4 < bestD) { best = [`passage:${ps.def.id}`, { kind: 'door', door: ps.def }]; bestD = d + 4; }
     }
     return best;
@@ -1645,14 +1649,14 @@ class WorldScene extends Phaser.Scene {
     }
     for (const ps of this.passages ?? []) {
       const want = !this.space && (this.revealAll || this.hoverId === `passage:${ps.def.id}`);
-      if (want && !ps.mark) {
-        const at = ps.def.look === 'porte' ? ps.def.entry : ps.def; // devant une porte : la case où l'on se tient
-        const c = iso(at.x, at.y), pts = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([dx, dy]) => iso(at.x + dx, at.y + dy));
-        ps.mark = this.add.graphics().setDepth((at.x + at.y) * 10 + 2);
+      if (want && !ps.mark && ps.porte) ps.mark = this.drawDoorMark(ps.porte, 'porte'); // l'ouverture cernée, comme l'église
+      else if (want && !ps.mark) {
+        const c = iso(ps.def.x, ps.def.y), pts = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([dx, dy]) => iso(ps.def.x + dx, ps.def.y + dy));
+        ps.mark = this.add.graphics().setDepth((ps.def.x + ps.def.y) * 10 + 2);
         ps.mark.lineStyle(4, HIGHLIGHT.door, 0.25).strokePoints(pts, true).lineStyle(1.5, HIGHLIGHT.door, 0.95).strokePoints(pts, true);
         ps.mark.c = c;
       }
-      ps.mark?.setVisible(want);
+      ps.mark?.setVisible(want && (!ps.porte || this.doorVisible(ps.porte)));
     }
   }
 
