@@ -112,10 +112,11 @@ test('« Les pas des six » : les ruines, le Frère sans visage, puis le carnet,
 
 // --- 1. L'ordre de révélation ---------------------------------------------------------------------
 // Contexte d'un personnage qui a tout vu du bourg et du camp, sauf la crypte (et donc sans le carnet d'Anselme).
+const APRES_CRYPTE = ['vu_caisse', 'eu_gambison', 'chapitre_ii']; // posés dans la crypte du Glas, ou au retour
 const AVANT_CRYPTE = (flags = {}) => ({
   night: false, period: 'jour', hour: 12, season: 'hiver', weather: 'clair', hpLow: false, deaths: 1, level: 3, cls: 'clerc',
   background: 'acolyte', prologue: false, communion: 4, reputation: 20, known: true,
-  has: () => true, flag: (f) => (f in flags ? flags[f] : f !== 'lu_carnet' && f !== 'rendu_en_trop'),
+  has: () => true, flag: (f) => (f in flags ? flags[f] : !['lu_carnet', 'rendu_en_trop', ...APRES_CRYPTE].includes(f)),
   quest: () => 'actif', active: () => true, questAt: () => true, done: () => true,
 });
 function textesVisibles(ctx) {
@@ -266,4 +267,62 @@ test('finitions : apostrophes courbes, carton final vouvoyé et attribué, pas d
   const lore = readFileSync(new URL('../shared/lore.js', import.meta.url), 'utf8');
   assert.doesNotMatch(lore, /SPOILER/);
   assert.match(lore, /docs\/narration\/bible\.md/);
+});
+
+// --- La crypte du Glas (lot 9, étape 3) : l'entrée lisible, la révélation, le retour et le chapitre II ----------------
+test('« Les pas des six » mène au mausolée des abbés, derrière la stèle, et deux PNJ en parlent après le carnet', () => {
+  const fin = QUESTS.les_six.end;
+  assert.match(fin, /stèle/);
+  assert.match(fin, /mausolée/);
+  assert.match(fin, /cimetière des abbés/);
+  assert.doesNotMatch(fin, /Sous les dalles de l’abbaye/);
+  const indices = AVANT_CRYPTE({ lu_carnet: true });
+  const sujet = (who, id, ctx) => NPCS[who].topics.find((t) => t.id === id && (!t.cond || t.cond(ctx)));
+  assert.match(sujet('bertil', 'mausolee', indices).text, /Derrière la stèle/);
+  assert.match(sujet('hugues', 'traces', indices).text, /cimetière des abbés/);
+  assert.ok(!sujet('bertil', 'mausolee', AVANT_CRYPTE()), 'pas d’indice avant le carnet');
+  assert.ok(!sujet('hugues', 'traces', AVANT_CRYPTE({ lu_carnet: true, vu_caisse: true })), 'ni après la crypte');
+  // Le tabou : au bourg, on ne dit pas le mot.
+  for (const t of [sujet('bertil', 'mausolee', indices), sujet('hugues', 'traces', indices)]) assert.doesNotMatch(`${t.text} ${t.after}`, /Glas/);
+});
+
+test('Hugues : « Six gambisons. Il en manque un : celui du sergent. »', () => {
+  const pleure = NPCS.hugues.topics.find((t) => t.id === 'pleure');
+  assert.match(pleure.text, /Six gambisons\. Il en manque un : celui du sergent\./);
+  assert.doesNotMatch(pleure.text, /Sept gambisons/);
+  assert.match(pleure.after, /le seul raccommodé/);
+  assert.match(TRIGGERS.find((t) => t.id === 'pleure_appentis').does[0].log, /six gambisons/);
+});
+
+test('après la crypte : les PNJ admettent à demi-mot, Aldegonde ne nie plus et ouvre le chapitre II', () => {
+  const apres = AVANT_CRYPTE({ vu_caisse: true, eu_gambison: true, chapitre_ii: false });
+  const ids = (who, ctx) => NPCS[who].topics.filter((t) => !t.cond || t.cond(ctx)).map((t) => t.id);
+  for (const [who, id] of [['bertil', 'caisse'], ['garin', 'crypte'], ['ysabeau', 'coiffe'], ['hugues', 'gambison'], ['aldegonde', 'retour']]) {
+    assert.ok(ids(who, apres).includes(id), `${who}.${id} après la crypte`);
+    assert.ok(!ids(who, AVANT_CRYPTE()).includes(id), `${who}.${id} pas avant`);
+  }
+  const melis = NPCS.aldegonde.topics.filter((t) => t.id === 'melis' && t.cond(apres));
+  assert.equal(melis.length, 1);
+  assert.doesNotMatch(melis[0].text, /Je ne connais pas/, 'elle ne nie plus');
+  // Les trois secrets restent cachés (bible, section 1) : ni le père, ni la chute.
+  for (const { text } of textesVisibles(apres)) assert.doesNotMatch(text, /Hélier.{0,40}(père|fille)|tombée du clocher/, text);
+
+  const zone = new Zone('t', world, { onSave: () => {}, rng: rng(3) });
+  const { p, msgs } = reveiller(zone, 'Retour');
+  say(zone, p, 'reveil.silence'); say(zone, p, 'reveil.silence.fiole'); say(zone, p, 'reveil.silence.fiole.refuser');
+  const c = p.char;
+  const parler = (topic) => zone.npcs.talk(p, 'n_aldegonde', topic, true); // de retour à la Veille
+  zone.quests.apply(p, [{ flag: 'vu_caisse' }]);
+  parler('caisse');
+  assert.match(last(msgs, 'dialogue').text, /Vous êtes remontée avant le bout/);
+  assert.ok(!c.flags.chapitre_ii, 'les six d’abord');
+  zone.quests.apply(p, [{ flag: 'eu_gambison' }]);
+  parler('retour');
+  parler('retour.caisse');
+  assert.match(last(msgs, 'dialogue').text, /Vous avez vu la caisse\. Alors vous savez ce qu’une mère peut faire avec une corde\./);
+  assert.deepEqual(last(msgs, 'chapter'), { t: 'chapter', n: 'II', title: 'Rouverte' });
+  assert.equal(c.chapter, 'II');
+  assert.ok(c.flags.chapitre_ii);
+  parler();
+  assert.ok(!last(msgs, 'dialogue').topics.some((t) => t.id === 'retour'), 'une seule fois');
 });

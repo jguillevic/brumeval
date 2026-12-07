@@ -131,7 +131,7 @@ export function gabaritTexte(id) {
 // sources : [data-pile] (une pile du sac), [data-take] (un objet de la dépouille), [data-buy] (le stock du marchand),
 // [data-slot] (un objet porté, sur le mannequin).
 // cibles : .sac-grille (ranger, prendre, acheter, retirer), [data-drop=loot] (déposer), [data-drop=shop] (vendre),
-// [data-slot] (équiper). Ce qu'on porte ne se vend ni ne se dépose : il faut d'abord le ranger dans le sac.
+// [data-slot] (équiper), la scène hors des fenêtres (poser au sol : un tas aux pieds du joueur). Ce qu'on porte ne se vend ni ne se dépose : il faut d'abord le ranger dans le sac.
 const APPUI_LONG = 250; // ms : au doigt, tenir un objet aussi longtemps le soulève
 const BOUGE_DOIGT = 10; // px : un doigt qui bouge plus avant l'appui long fait défiler, il ne soulève rien
 
@@ -215,6 +215,10 @@ export function installBagDrag({ net, game, onSelectCell, onEnd }) {
       m.className = `sac-cible ${ok ? 'ok' : 'ko'}`;
       m.style.gridArea = `${Math.max(0, cy) + 1}/${Math.max(0, cx) + 1}/span ${h}/span ${w}`;
       grid.append(m);
+    } else if (d.from === 'sac' && under?.closest('#game') && under.tagName === 'CANVAS') {
+      // Lâché sur la scène, hors de toute fenêtre : posé au sol, aux pieds du personnage.
+      d.target = { kind: 'sol' };
+      showHint('Poser au sol', true, x, y);
     } else if (zone && zone.dataset.drop !== 'sac' && ((d.from === 'sac' && ['loot', 'shop'].includes(zone.dataset.drop)))) {
       d.target = { kind: zone.dataset.drop };
       zone.classList.add('drop-on');
@@ -270,7 +274,8 @@ export function installBagDrag({ net, game, onSelectCell, onEnd }) {
       net.send({ t: 'equip', item: was.id, slot: t.slot, i: was.i });
     } else if (was.from === 'slot' && t.kind === 'sac') {
       if (t.ok) { annoncerEquipement('oter', was.id); net.send({ t: 'unequip', slot: was.slot, at }); }
-    } else if (was.from === 'sac' && t.kind === 'loot' && game.loot) net.send({ t: 'put', id: game.loot.id, item: was.id, i: was.i });
+    } else if (was.from === 'sac' && t.kind === 'sol') net.send({ t: 'drop', item: was.id, i: was.i });
+    else if (was.from === 'sac' && t.kind === 'loot' && game.loot) net.send({ t: 'put', id: game.loot.id, item: was.id, i: was.i });
     else if (was.from === 'sac' && t.kind === 'shop' && game.shop) net.send({ t: 'sell', shop: game.shop.id, item: was.id, i: was.i });
     else if (was.from === 'loot' && t.kind === 'sac' && game.loot) net.send({ t: 'take', id: game.loot.id, item: was.id, at });
     else if (was.from === 'shop' && t.kind === 'sac' && game.shop) net.send({ t: 'buy', shop: game.shop.id, item: was.id, at });

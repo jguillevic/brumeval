@@ -463,7 +463,7 @@ function buildCendrefort(seed = 1337) {
     // sauvegardée sur une case devenue mur retombe au réveil (Zone, position praticable) : pas de changement de version.
     // ferme : la réponse au clic tant que le passage est fermé au public (la porte reste survolable, curseur « porte »).
     passages: [{ id: 'crypte_descente', name: 'Descendre dans le mausolée', gate: 'crypte', look: 'porte', x: 42, y: 106, entry: { x: 43, y: 106 },
-      ferme: '[Texte provisoire] La porte du mausolée est scellée. Une odeur de cire froide passe sous les battants.',
+      ferme: 'La porte du mausolée est scellée. Dans la cendre du seuil, six séries de pas entrent ; aucune ne ressort. Une odeur de cire froide passe sous les battants.',
       to: { map: 'crypte', place: 'arrivee' } }],
   });
 }

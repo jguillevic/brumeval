@@ -24,6 +24,16 @@ const REVEIL_FIN = [
   { flag: 'reveil_fini' }, { note: 'registre_reveil' }, { note: 'lettre_regent' }, { give: 'lettre_regent', unless: 'rendu_en_trop' },
   { start: 'les_six' }, { start: 'lettre' }, { start: 'qui_me_pleure' }, { chapter: ['I', 'Sonnée à rebours'] },
 ];
+// Après la crypte du Glas (docs/niveaux/crypte.md) : la petite caisse vue (vu_caisse), les six recouchés (eu_gambison,
+// posé à la chute du sergent). Les PNJ peuvent alors admettre à demi-mot (bible, section 2), jamais avant.
+const caisse = (c) => c.flag('vu_caisse');
+const sixCouches = (c) => c.flag('eu_gambison');
+// La fin du chapitre I chez Aldegonde (réplique tranchée, crypte.md section 1), puis l'écran du chapitre II.
+const RETOUR_FIN = {
+  text: 'Vous avez vu la caisse. Alors vous savez ce qu’une mère peut faire avec une corde.',
+  after: '(Elle ne nie pas. Elle ne dit rien d’autre. Ses lèvres reprennent leur compte, depuis le début.)',
+  does: [{ flag: 'chapitre_ii' }, { chapter: ['II', 'Rouverte'] }],
+};
 const MOTS_DE_LA_FIN = 'Je ne sais pas qui vous pleure. Mais quelqu’un vous pleure. … Dormez sous la flamme, quand vous en aurez besoin. Je veille. Je n’ai plus besoin de dormir, moi. … Et si vous voyez une petite fille près du puits… ne lui dites pas que vous m’avez vue.';
 const REVEIL_FIOLE = {
   id: 'fiole', label: '(Prendre la fiole.)',
@@ -137,7 +147,24 @@ export const NPCS = {
       { id: 'flamme', label: 'La flamme', text: 'Elle brûle depuis sept hivers. Si elle s’éteint, plus rien ne retiendra ce qui remonte. Je ne dors pas. Je n’en ai plus besoin.' },
       { id: 'glas', label: 'Le Glas', text: 'Une cloche, rien de plus. Les frères la sonnaient pour coucher les morts. Elle s’est tue. Les cloches se taisent.' },
       { id: 'petite', label: 'La petite du puits', cond: (c) => c.flag('vu_petite') && !c.flag('vu_melis'), text: 'Je vous ai demandé de ne pas lui parler de moi. Le reste ne vous regarde pas.', after: '(Ses lèvres s’arrêtent de bouger. Un instant seulement.)' },
-      { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Je ne connais pas d’enfant de ce nom.', after: '(Elle détourne les yeux vers l’autel, et ses lèvres continuent de bouger.)' },
+      { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis') && !caisse(c), text: 'Je ne connais pas d’enfant de ce nom.', after: '(Elle détourne les yeux vers l’autel, et ses lèvres continuent de bouger.)' },
+      // Après la crypte (docs/niveaux/crypte.md, section 1) : elle ne nie plus, mais ne raconte pas.
+      { id: 'melis', label: 'Mélis', cond: caisse,
+        text: '(Elle ne détourne pas les yeux, cette fois.) … Ne me demandez pas de vous la raconter. Je ne saurais plus par où commencer. Je recommence toujours au début.',
+        after: '(Ses lèvres bougent. Un, deux… Elle s’arrête avant la fin.)' },
+      { id: 'caisse', label: 'La petite caisse', cond: (c) => caisse(c) && !sixCouches(c),
+        text: '(Ses lèvres s’arrêtent.) Vous êtes remonté{e} avant le bout. … Redescendez. Ils vous attendent, en bas. Ils comptent mal, sans vous.' },
+      // Le retour à la Veille, une fois la caisse vue et les six recouchés : la fin du chapitre I, l'écran du chapitre II.
+      { id: 'retour', label: 'Je suis remonté{e} de la crypte.', cond: (c) => caisse(c) && sixCouches(c) && !c.flag('chapitre_ii'),
+        text: '(Elle ne se retourne pas tout de suite.) Six fois, depuis que vous êtes descendu{e}, la flamme s’est couchée. Je les ai comptées. … Ils dorment, maintenant. Personne ne les pleurait, ceux-là. Personne n’est venu les chercher.',
+        after: '(Elle se retourne. Ses yeux trop clairs vont de votre visage à vos mains, comme si vous rapportiez quelque chose.)',
+        replies: [
+          { id: 'caisse', label: 'En bas, il y avait une petite caisse.', ...RETOUR_FIN },
+          { id: 'taire', label: '(Se taire.)', ...RETOUR_FIN, text: `Vous avez raison. Ici, on a assez parlé. … ${RETOUR_FIN.text}` },
+        ] },
+      { id: 'corde', label: 'La corde', cond: (c) => c.flag('chapitre_ii'),
+        text: 'Je ne vous raconterai pas. Vous l’avez lu, vous l’avez vu. Le reste est à moi.',
+        after: '(Elle regarde vers le sud-ouest, vers l’abbaye. Ses lèvres comptent, et la flamme vacille à chaque nombre.)' },
       { id: 'os', label: 'L’os gravé', cond: (c) => c.has('os_grave'), text: 'Jetez cela dans la flamme. Non… Gardez-le. Ceux qui l’ont gravé savaient compter jusqu’à sept.' },
       { id: 'rebours', label: 'Le rite à rebours', cond: (c) => c.flag('lu_carnet'), text: 'Vous avez lu ce qu’Anselme n’aurait jamais dû écrire. Dites-moi, vous qui revenez : une mère aurait-elle dû choisir le silence ?', after: '(Elle se tourne vers la flamme et ne vous répond plus.)' },
     ],
@@ -196,6 +223,9 @@ export const NPCS = {
         does: [{ finish: 'qui_me_pleure' }] },
       { id: 'petite', label: 'La petite du puits', cond: (c) => c.flag('vu_petite') && !c.flag('vu_melis'), text: 'Quelle petite ? Il n’y a plus d’enfant à Cendrefort depuis la fièvre. Vous avez trop respiré de cendre.' },
       { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Mélis ? Connais pas. (Le marteau frappe.) Il n’y a plus d’enfant à Cendrefort, je vous l’ai dit. Plus depuis la fièvre.' },
+      { id: 'crypte', label: 'Ce qu’il y a sous l’abbaye', cond: caisse,
+        text: '(Le marteau s’arrête en l’air.) Une caisse d’enfant. Rouverte. … (Il le repose, doucement, ce qu’il ne fait jamais.) Si j’avais su où pendait la corde, moi, pour Aubin…',
+        after: '(Il ne finit pas. Le marteau reprend. Sept coups.)' },
       { id: 'fragment', label: 'L’éclat de bronze', cond: (c) => c.has('eclat_cloche'), text: 'Montrez ça. … C’est du bronze du Glas, aucun doute. Il ne vibre plus. Les gobelins en ont plein leurs huttes, à ce qu’on dit. Allez savoir pourquoi.' },
     ],
     barks: [
@@ -219,6 +249,9 @@ export const NPCS = {
       { id: 'rumeurs', label: 'Les rumeurs', rumor: true },
       { id: 'petite', label: 'La petite du puits', cond: (c) => c.flag('vu_petite') && !c.flag('vu_melis'), text: 'Une petite ? Ici ? (Elle rit, puis s’arrête.) Il n’y a plus d’enfant à Cendrefort, {mon brave|ma brave}. Plus depuis la fièvre. … Il y en avait une, je crois. Avant. Je ne sais plus à qui.' },
       { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Mélis ? (Elle essuie le même gobelet, longtemps.) Ce nom-là… non. La Mère n’a pas d’enfant. Plus maintenant. Où avez-vous entendu ce nom ? … Vous me faites froid dans le dos.' },
+      { id: 'coiffe', label: 'Une coiffe de sœur', cond: caisse,
+        text: '(Elle pose le gobelet qu’elle essuyait.) Une coiffe… Mon père disait que la Mère, avant, on l’appelait sœur, comme les autres. Et puis un hiver, on a dit « la Mère », et plus personne n’a posé de questions.',
+        after: '(Elle reprend le gobelet.) Je sers à boire, {mon brave|ma brave}. Pas ça.' },
       // L'auberge n'est plus un lieu de repos (docs/PILIERS.md) : un lieu social, rumeurs, quêtes et compagnie.
       { id: 'chambre', label: 'Une chambre pour la nuit',
         text: 'Aux vivants, oui : la paillasse du fond. Pas à vous. (Elle baisse la voix.) On ne dort pas, vous autres. On se recouche. Et ça, je ne le fais pas sous mon toit.',
@@ -271,9 +304,16 @@ export const NPCS = {
         text: '(Il ouvre son registre et trace deux traits.) Deux fois. Comme promis. Et voilà pour la peine, ce n’est pas grand-chose.',
         does: [{ finish: 'loups' }] },
       { id: 'pleure', label: 'Nos affaires, à nous les sept', cond: (c) => c.background === 'soldat' && c.questAt('qui_me_pleure', 'soldat_hugues'),
-        text: "Vos affaires ? On n’enterre pas le fer. Ni le cuir : ça coûte. Ce qui restait des sept est sous l’appentis de Bertil, contre le mur du cimetière. Sept gambisons. J’ai compté.",
-        after: '(Il regarde vos épaules, comme on prend une mesure.) Le vôtre était le seul raccommodé.',
+        text: "Vos affaires ? On n’enterre pas le fer. Ni le cuir : ça coûte. Ce qui restait des sept est sous l’appentis de Bertil, contre le mur du cimetière. Six gambisons. Il en manque un : celui du sergent.",
+        after: '(Il regarde vos épaules, comme on prend une mesure.) Le vôtre est le seul raccommodé.',
         does: [{ step: ['qui_me_pleure', 'soldat_appentis'] }] },
+      // Indice vers l'entrée de la crypte (le mausolée des abbés, derrière la stèle des ruines), une fois le carnet lu.
+      { id: 'traces', label: 'Les traces vers les ruines', cond: (c) => c.flag('lu_carnet') && !caisse(c),
+        text: 'Chaque matin, je les suis du regard depuis le rempart, aussi loin que porte la brume. Elles passent la stèle et tournent derrière, vers les palissades du cimetière des abbés. Elles vont jusqu’à la maison de pierre, au milieu. Elles n’en ressortent pas.',
+        after: '(Il tourne une page de son registre.) Je n’ai pas de colonne pour « entré dans une tombe ».' },
+      { id: 'gambison', label: 'Le gambison du sergent', cond: sixCouches,
+        text: 'Le sergent. Il était revenu chercher son gambison sous l’appentis, la nuit, avant de descendre. Je l’ai vu passer la porte. On n’arrête pas un homme qui va chercher son manteau.',
+        after: '(Il ouvre son registre à la marge des sept et raye six traits. Sa plume reste longtemps au-dessus du septième.)' },
       { id: 'cendres', label: 'Les cendres', text: 'Elles tombent du sud-ouest. De l’abbaye. Plus épaisses la nuit, comme si on secouait un vieux drap là-haut.' },
       { id: 'petite', label: 'La petite du puits', cond: (c) => c.flag('vu_petite') && !c.flag('vu_melis'), text: 'Pas d’enfant dans mon compte. Aucun. Si vous voyez une petite près du puits… ne la suivez pas.' },
       { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Mélis. (Il cherche dans son registre, longtemps, du bout du doigt.) Pas dans mon compte. Ni dans une colonne, ni dans l’autre.' },
@@ -368,6 +408,13 @@ export const NPCS = {
       { id: 'abbaye', label: 'L’abbaye', text: 'Fossoyeur des frères, j’étais. Quarante ans. Je couchais, la cloche bordait. Maintenant je couche, et ils se lèvent. On ne peut plus faire son travail proprement.' },
       { id: 'petite', label: 'La petite du puits', cond: (c) => c.flag('vu_petite') && !c.flag('vu_melis'), text: 'La petite du puits ? (Il crache.) Je sais son nom, moi. Je l’ai écrit. Les autres l’ont oublié. Demande-lui, toi : à moi, elle répond plus.' },
       { id: 'melis', label: 'Mélis', cond: (c) => c.flag('vu_melis'), text: 'Je l’ai couchée moi-même. Petite caisse. Elle pesait rien. … Elle pèse toujours rien, pas vrai ? Elle laisse pas de traces dans la cendre.' },
+      // Indice vers l'entrée de la crypte : Bertil a été fossoyeur des frères, il connaît leur cimetière.
+      { id: 'mausolee', label: 'Le cimetière des abbés', cond: (c) => c.flag('lu_carnet') && !caisse(c),
+        text: 'Derrière la stèle, ouais, entre les palissades. Les frères se couchaient là, entre eux. Au milieu, y a la maison des abbés, en pierre, avec une porte à battants de fer. Dessous, ça descend. Quand la terre était pleine, on mettait les os en bas.',
+        after: '(Il crache.) Les six y sont entrés, au matin. J’ai vu leurs pas. J’ai pas suivi : j’ai plus l’âge de descendre.' },
+      { id: 'caisse', label: 'La petite caisse', cond: caisse,
+        text: 'T’es descendu{e} jusque-là, toi. … Je l’avais clouée, moi. Sept clous, proprement, et j’ai dit les mots. (Il regarde ses mains.) Les clous, ça se tord pas tout seul vers le dehors.',
+        after: '(Un temps.) Une sœur, ça a pas d’enfant. Tout le monde le savait, au couvent, et personne le disait. Moi, je l’ai écrit. On m’a pas écouté. On m’écoute jamais.' },
       { id: 'anselme', label: 'Frère Anselme', cond: (c) => c.flag('lu_carnet'), text: 'Le dernier sonneur. Il est monté au clocher derrière elle, cette nuit-là. Il est jamais redescendu. Enfin, pas sur ses jambes à lui.' },
     ],
     barks: [
@@ -445,14 +492,15 @@ export const LORE_OBJECTS = [
     text: '(Enfoncé dans la terre noire, entre deux dalles, un éclat de bronze couvert de cendre. On y lit encore trois lettres d’une inscription : « …ERS ».)\nIl est tiède. Sous le vert-de-gris, quelque chose remue encore.\nÀ l’endroit, à rebours : la cloche n’a jamais su qu’un mot.' },
   { id: 'tombe_abbe', kind: 'tombe', ...at('tombe_abbe'), title: 'Tombe de l’abbé', flag: 'lu_tombe',
     text: 'DOM HÉLIER, ABBÉ DU GLAS.\nIL A FAIT FONDRE LA CLOCHE.\nPUISSE-T-ELLE LUI PARDONNER.\n\n(La dalle est fendue. Il n’y a rien dessous.)' },
-  // --- La crypte du Glas (docs/niveaux/crypte.md), carte grise : TEXTES PROVISOIRES, à réécrire après le playtest
-  // (section 6). La révélation : la petite caisse (drapeau vu_caisse). give : objet remis à la première lecture.
+  // --- La crypte du Glas (docs/niveaux/crypte.md, section 6). La révélation : la petite caisse (drapeau vu_caisse),
+  // qui ouvre les sujets « après la crypte » des PNJ (bible, section 2). Le texte décrit, il ne relie rien.
+  // give : objet remis à la première lecture.
   { id: 'petite_caisse', kind: 'caisse', map: 'crypte', ...at('caisse', 'crypte'), title: 'Une petite caisse', flag: 'vu_caisse',
-    text: '[Texte provisoire] Une petite caisse, clouée, à l’écart des os des frères. Les clous sont tordus vers l’extérieur : le couvercle a été soulevé de l’intérieur.\nDedans, pas d’os. Une coiffe de sœur, pliée.\nGravé au couvercle : « MÉLIS ». En dessous, d’une autre main : « rouverte par sa mère ».' },
+    text: '(Dans un renfoncement, à l’écart des os des frères, une caisse de bois blanc. Petite. On la soulèverait d’une main.)\nSept clous la fermaient. Ils sont tordus vers l’extérieur : le couvercle a été soulevé de l’intérieur.\nDedans, pas d’os. Pas de cendre. Une coiffe de sœur, pliée en quatre, propre, comme on plie un linge qu’on va rendre.\nGravé au couvercle, d’une main appliquée : « MÉLIS ».\nEn dessous, d’une autre main, plus serrée, à la pointe du couteau : « rouverte par sa mère ».' },
   { id: 'cloche_crypte', kind: 'cloche', map: 'crypte', ...at('eclat_chapelle', 'crypte'), title: 'Éclat d’Ossanne', flag: 'cloche_crypte',
-    text: '[Texte provisoire] Au fond de la chapelle basse, derrière la cloison, un éclat de bronze dans l’eau. Il est tiède.' },
+    text: '(Au fond de la chapelle basse, derrière la cloison, quelque chose luit sous l’eau noire. Vous y plongez le bras jusqu’à l’épaule.)\nUn éclat de bronze, lourd, courbe comme un morceau de ventre. L’eau autour est glacée. Lui est tiède.\nQuelqu’un l’a caché là, sous l’eau, comme on cache une chose qu’on ne peut ni garder ni jeter.' },
   { id: 'gisant_masse', kind: 'tombe', map: 'crypte', ...at('gisant_masse', 'crypte'), title: 'Gisant d’un frère', flag: 'eu_masse_frere', give: 'masse_frere',
-    text: '[Texte provisoire] Un gisant de pierre, les mains croisées sur une masse de fer. La masse, elle, n’est pas de pierre. Vous la prenez.' },
+    text: '(Un frère de pierre, couché, les mains croisées sur le manche d’une masse. Son visage a été poli par des générations de doigts.)\nLa masse, elle, n’est pas de pierre : une tête de fer, un manche de frêne que personne n’a laissé pourrir. On la lui avait mise entre les mains pour qu’il se défende, s’il se relevait. Il ne s’est pas relevé.\nVous dénouez ses doigts de pierre. Ils cèdent sans bruit.' },
 ];
 
 // Objets porteurs d'histoire (description = indice). Les objets « lisibles » ouvrent un texte.
