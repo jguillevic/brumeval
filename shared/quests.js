@@ -56,7 +56,7 @@ export const QUESTS = {
         done: { flag: 'lu_carnet' },
       },
     },
-    end: "Le carnet de Frère Anselme raconte une femme montée au clocher, la septième nuit, qui a pris la corde à rebours. Il s’arrête au milieu d’un mot : « Je vais redescendre et ». Sous les dalles de l’abbaye, il y a une crypte. Les pas des six y descendent. Aucun ne remonte.",
+    end: "Le carnet de Frère Anselme raconte une femme montée au clocher, la septième nuit, qui a pris la corde à rebours. Il s’arrête au milieu d’un mot : « Je vais redescendre et ». Redescendre où ? Derrière la stèle des ruines, des palissades ferment le cimetière des abbés. Au milieu, un mausolée de pierre garde l’escalier d’une crypte. Les pas des six y descendent. Aucun ne remonte.",
   },
   lettre: {
     title: 'La lettre du dauphin',
@@ -182,7 +182,10 @@ export const TRIGGERS = [
     cond: (c) => c.questAt('qui_me_pleure', 'acolyte_complies') && c.hour >= 20 && c.hour < 22,
     does: [{ log: "Complies. La flamme de la Veille se couche vers le nord, vers le col, comme sous un souffle. Personne n’a ouvert le portail. Elle se redresse. Vous avez entendu votre nom, ou vous l’avez cru." }, { finish: 'qui_me_pleure' }] },
   { id: 'pleure_appentis', when: { near: { place: 'cimetiere', r: 3.5 } }, cond: (c) => c.questAt('qui_me_pleure', 'soldat_appentis'),
-    does: [{ log: "Sous l’appentis de Bertil, sept gambisons pliés, raidis par le gel. Le vôtre a gardé la forme de vos épaules. Dans la doublure, une bosse : quelqu’un y a cousu quelque chose, à petits points serrés." }, { give: 'meche_cousue' }] },
+    does: [{ log: "Sous l’appentis de Bertil, six gambisons pliés, raidis par le gel, et au bout de la pile la place d’un septième, où le gel n’a pas pris. Le vôtre, le seul raccommodé, a gardé la forme de vos épaules. Dans la doublure, une bosse : quelqu’un y a cousu quelque chose, à petits points serrés." }, { give: 'meche_cousue' }] },
+  // La crypte du Glas (docs/niveaux/crypte.md, section 6) : l'escalier sous les dalles du mausolée, et les pas des six.
+  { id: 'crypte_narthex', when: { near: { place: 'arrivee', map: 'crypte', r: 3 } },
+    does: [{ log: "L’escalier descend sous les dalles du mausolée, plus bas qu’on ne l’aurait cru. En bas, la cendre couvre le sol, et six séries de pas la traversent, régulières, au pas de marche. Aucune ne revient vers l’escalier. La lumière se couche autour de vous, comme sous un souffle." }] },
   // Mélis ne laisse pas de traces (bible, section 6) : la nuit, seulement une petite main sans cendre sur la margelle.
   { id: 'margelle', when: { near: { place: 'puits', r: 2.5 } }, cond: (c) => c.night,
     does: [{ log: 'Sur la margelle du puits, la cendre a pris partout, sauf à un endroit : la forme d’une petite main, posée à plat, les doigts écartés. Autour du puits, aucune trace de pas.' }] },

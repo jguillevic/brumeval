@@ -275,15 +275,15 @@ for (const b of PIECES_RARES) {
 }
 export const baseObjet = (id) => (Object.hasOwn(ITEMS, id) && ITEMS[id].base) || id;
 
-// Récompenses uniques de la crypte du Glas (docs/niveaux/crypte.md, section 5), peu communes. Textes provisoires.
+// Récompenses uniques de la crypte du Glas (docs/niveaux/crypte.md, section 5), peu communes.
 // genre : 'm' ou 'f', quand il diffère de celui du modèle (shared/grammaire.js).
 ITEMS.masse_frere = {
   ...ITEMS.masse, base: 'masse', name: 'Masse de frère', bonus: { attaque: 1 }, rarete: 'peu_commun',
-  desc: '[Texte provisoire] Une masse de frère, prise sur un gisant du caveau des abbés. Contondante, bonne contre les morts. +1 à l’attaque.',
+  desc: 'Une masse de frère, dénouée des mains d’un gisant du caveau des abbés. On la leur donnait pour qu’ils se défendent, s’ils se relevaient. Contondante : les morts la craignent. +1 à l’attaque.',
 };
 ITEMS.gambison_sergent = {
   ...ITEMS.armure_cuir, base: 'armure_cuir', name: 'Gambison du sergent', genre: 'm', bonus: { ca: 1 }, rarete: 'peu_commun',
-  desc: '[Texte provisoire] Le gambison du sergent des six, revenu le chercher sous l’appentis avant de descendre. Armure légère : CA 11 + Dextérité, +1.',
+  desc: 'Le gambison du sergent des six. Il était revenu le chercher sous l’appentis de Bertil, la nuit, avant de descendre. Le cuir sent encore la neige du col. Armure légère : CA 11 + Dextérité, +1.',
 };
 
 
