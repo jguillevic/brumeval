@@ -794,7 +794,7 @@ export class Zone {
     const detour = !path?.length || dist(p, outer) < dist(p, inner) || path.length > dist(p, inner) * 1.5 + 12;
     if (!near && detour) {
       p.pendingDoor = null; p.path = [];
-      return this.log(p, '[Texte provisoire] La grille est fermée. Le loquet est de l’autre côté.', 'warn');
+      return this.log(p, 'La grille ne cède pas. Le loquet est de l’autre côté, hors de portée du bras.', 'warn');
     }
     p.pendingDoor = g.id; p.path = path ?? [];
     if (near) this.openGate(p, g);
@@ -805,7 +805,7 @@ export class Zone {
     p.pendingDoor = null; p.path = [];
     if (p.char.flags?.[g.flag]) return;
     (p.char.flags ??= {})[g.flag] = true;
-    this.log(p, '[Texte provisoire] Vous tirez le loquet. La grille grince, et s’ouvre : le chemin du retour sera court.', 'story');
+    this.log(p, 'Vous tirez le loquet. La grille grince et s’ouvre. Derrière, le couloir remonte droit vers l’escalier : le chemin du retour sera court.', 'story');
     this.sendSelf(p);
     this.persist(p);
   }
@@ -958,7 +958,7 @@ export class Zone {
     m.calm = 0;
     if (!m.engaged) {
       Object.assign(m, { engaged: true, wave: 0, rallies: 0, rallyIn: b.rallyEvery });
-      this.announce(m, '[Texte provisoire] Le sergent lève la tête et compte ses hommes : « Six. … Sept ? »');
+      this.announce(m, 'Au fond de la salle, un homme en gambison lève la tête. Ses lèvres comptent les linceuls, un à un, puis s’arrêtent sur vous : « Six. … Sept ? »');
     }
     const squad = this.squadOf(m);
     while (m.wave < b.waves.length && m.hp <= m.hpMax * b.waves[m.wave][0] + 1e-9) {
@@ -969,7 +969,7 @@ export class Zone {
         o.target = target.id;
       }
       const reste = squad.filter((o) => o.dormant).length;
-      if (sleepers.length) this.announce(m, `[Texte provisoire] ${sleepers.length > 1 ? 'Des linceuls se soulèvent' : 'Un linceul se soulève'}${reste ? '' : ' : le dernier'}.`);
+      if (sleepers.length) this.announce(m, `${sleepers.length > 1 ? 'Des linceuls se soulèvent, comme des poitrines' : 'Un linceul se soulève, comme une poitrine'}${reste ? '' : ' : il n’en reste plus un seul couché'}.`);
     }
     m.rallyIn -= dt;
     if (m.rallies < b.rally && m.rallyIn <= 0 && m.cooldown === 0) {
@@ -978,7 +978,7 @@ export class Zone {
         m.rallies++; m.rallyIn = b.rallyEvery; m.cooldown = ACTION_COOLDOWN;
         Object.assign(fallen, { dead: false, hp: Math.ceil(fallen.hpMax / 2), respawnAt: 0, cooldown: 1, path: [], etats: {}, fortitudeUsed: false, sansCendre: true });
         fallen.target = target.id;
-        this.announce(m, '[Texte provisoire] Rassemblement ! Le sergent frappe le sol du pommeau : un des siens se relève.');
+        this.announce(m, '« Rassemblement ! » Le sergent frappe la dalle du pommeau. Un des siens se relève, sans hâte, et reprend sa place dans le rang.');
       }
     }
   }
@@ -1002,7 +1002,7 @@ export class Zone {
   // butin unique (boss.unique : [objet, drapeau], une fois par personnage).
   bossDown(killer, m, near) {
     m.engaged = false;
-    this.announce(m, '[Texte provisoire] « Six… » Le compte s’arrête. Au bout de la rangée, le septième linceul est vide.');
+    this.announce(m, '« Six… » Le sergent vous regarde, et ne finit pas son compte. Ses hommes se recouchent avec lui, chacun dans son drap. Au bout de la rangée, le septième linceul est vide. Il est à votre taille.');
     for (const o of this.squadOf(m)) if (!o.dead) this.killMonster(killer, o);
     const [item, flag] = m.def.boss.unique ?? [];
     if (!item) return;

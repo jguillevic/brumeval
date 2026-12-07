@@ -1,6 +1,6 @@
 // La crypte du Glas en carte grise (docs/niveaux/crypte.md, section 8, étapes 1 et 2) : accès fermé au public,
 // passage depuis les ruines, la grille et son raccourci (par personnage, sauvegardé, en ligne), le sergent des six et
-// ses Levés, la mort et la reprise de la cendre sous terre, les récompenses et la révélation (textes provisoires).
+// ses Levés, la mort et la reprise de la cendre sous terre, les récompenses et la révélation (textes définitifs, étape 3).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS, buildCharacter } from '../shared/rules.js';
@@ -282,18 +282,23 @@ test('mourir au pied des linceuls : retour à la Veille, la cendre reste en bas,
   assert.equal(corps.cendre, 0);
 });
 
-test('révélation et récompenses : la petite caisse, l’éclat de la chapelle, la masse du gisant (textes provisoires)', () => {
+test('révélation et récompenses : la petite caisse, l’éclat de la chapelle, la masse du gisant', () => {
   const zone = zoneCrypte();
   const { p, send } = enCrypte(zone);
   const lire = (id) => { const o = LORE_OBJECTS.find((x) => x.id === id); placer(p, { x: o.x, y: o.y }); zone.handle(p, { t: 'read', id }); zone.tick(0.1); };
   for (const id of ['petite_caisse', 'cloche_crypte', 'gisant_masse']) {
     const o = LORE_OBJECTS.find((x) => x.id === id);
     assert.equal(o.map, 'crypte');
-    assert.ok(o.text.startsWith('[Texte provisoire]'), `${id} : marqué provisoire`);
+    assert.doesNotMatch(o.text, /provisoire/i, `${id} : texte définitif`);
   }
   lire('petite_caisse');
   assert.equal(p.char.flags.vu_caisse, true);
-  assert.ok(send.msgs.some((m) => m.t === 'reading' && m.text.includes('MÉLIS')));
+  const caisse = send.msgs.find((m) => m.t === 'reading' && m.text.includes('MÉLIS'));
+  assert.ok(caisse);
+  assert.match(caisse.text, /rouverte par sa mère/);
+  assert.match(caisse.text, /soulevé de l’intérieur/);
+  assert.match(caisse.text, /coiffe de sœur/);
+  assert.doesNotMatch(caisse.text, /Aldegonde|rebours/, 'le texte décrit, il ne relie rien');
   lire('cloche_crypte');
   assert.equal(p.char.inventory.eclat_cloche, 1, 'à rapporter à Aldegonde');
   lire('gisant_masse');
@@ -308,4 +313,12 @@ test('révélation et récompenses : la petite caisse, l’éclat de la chapelle
   zone.tick(0.1);
   assert.ok(!lastState(send).lore.some((o) => o.id === 'petite_caisse'));
   assert.ok(validateImport(JSON.parse(JSON.stringify(p.char))).char.flags.vu_caisse, 'drapeau connu de l’import');
+});
+
+test('plus aucun texte provisoire : la crypte, ses objets, son sergent, sa grille, la porte du mausolée', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['shared/lore.js', 'shared/rules.js', 'shared/map.js', 'shared/quests.js', 'server/zone.js']) {
+    assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /Texte provisoire/i, f);
+  }
+  assert.doesNotMatch(ITEMS.masse_frere.desc + ITEMS.gambison_sergent.desc, /provisoire/i);
 });
