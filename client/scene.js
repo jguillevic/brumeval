@@ -34,8 +34,13 @@ import { buildingKeys, buildingRender, opacityMask, forgetMask, exteriorStrips, 
 
 // Couleur du contour des éléments interactifs, par type de vue.
 const HIGHLIGHT = { monster: 0xe0503c, npc: 0xf0dca0, loot: 0xffd060, lore: 0xa8d4ff, player: 0x8fbce8, door: 0xf0c060 };
-// Ouverture des portes dans les rendus (voir doorQuad) ; l'église a un grand portail.
-const DOOR_SHAPE = { defaut: { w0: 0.08, w1: 0.92, h: 66, lift: 0 }, eglise: { w0: 0.05, w1: 1.5, h: 98, lift: 6 } };
+// Ouverture des portes dans les rendus (voir doorQuad) ; l'église a un grand portail, le mausolée une porte en ogive
+// posée sur son socle (tools/blender/mausolee.py : baie de 0,8 case, 0,24 de socle, sommet de l'arc à 1,9 unité).
+const DOOR_SHAPE = {
+  defaut: { w0: 0.08, w1: 0.92, h: 66, lift: 0 },
+  eglise: { w0: 0.05, w1: 1.5, h: 98, lift: 6 },
+  mausolee_glas: { w0: 0.1, w1: 0.9, h: 66, lift: 9 },
+};
 const TW = 64, TH = 32;
 // Obscurité : recalculée au plus toutes les DARK_PERIOD ms dehors ; texture plus grande que l'écran de DARK_MARGIN px
 // de chaque côté, décalée du défilement de la caméra entre deux calculs (voir drawDarkness).
