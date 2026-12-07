@@ -7,7 +7,8 @@ Comme Baldur's Gate ou Diablo : des modèles 3D, une caméra isométrique fixe, 
 - `calibration.py` : vérifie que la projection Blender tombe au pixel près sur celle du jeu.
 - Lancer un script : `~/blender-venv/bin/python tools/blender/<script>.py`
 - `eglise.py` : l'Église de la Veille (nef + clocher-porche à flèche), vues extérieure et intérieure ; `rapide` pour un essai à basse qualité.
-- `mausolee.py [--rapide]` : le mausolée des abbés (`mausolee_glas`, entrée de la crypte du Glas), gothique sobre, extérieur + ombre (fermé, sans intérieur) ; ≈ 40 s. Passer ensuite `scripts/batiments-alleger.py`.
+- `mausolee.py [--rapide]` : le mausolée des abbés (`mausolee_glas`, entrée de la crypte du Glas), chapelle funéraire gothique aux matériaux de l'église (importés d'`eglise.py`), portail à l'est éclairé par la veilleuse, extérieur + ombre (fermé, sans intérieur) ; ≈ 40 s. Passer ensuite `python3 -I scripts/batiments-alleger.py client/assets/prerendu/batiments mausolee_glas`.
+- `crypte.py [clé ...] [--samples N]` : décor de la crypte du Glas dans `_props` (`crypte_mur`, `crypte_ossuaire`, `crypte_os`, `crypte_pilier`, `crypte_tombeau`, `crypte_linceul` et variantes) ; ≈ 30 s. Puis `python3 scripts/atlas-props.py`. Choix par case : `cryptKey` de `client/prerendu-decor.js`.
 
 ## Format attendu par le jeu (mode prérendu)
 

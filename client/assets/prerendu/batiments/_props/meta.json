@@ -634,5 +634,60 @@
  "croix": {
   "ox": 36.0,
   "oy": 72.0
+ },
+ "crypte_mur": {
+  "ox": 36.0,
+  "oy": 75.0,
+  "poids": 4
+ },
+ "crypte_mur.1": {
+  "ox": 36.0,
+  "oy": 75.0,
+  "poids": 2
+ },
+ "crypte_mur.2": {
+  "ox": 36.0,
+  "oy": 75.0
+ },
+ "crypte_mur.3": {
+  "ox": 36.0,
+  "oy": 70.0
+ },
+ "crypte_ossuaire": {
+  "ox": 38.0,
+  "oy": 75.0,
+  "poids": 2
+ },
+ "crypte_ossuaire.1": {
+  "ox": 39.0,
+  "oy": 75.0
+ },
+ "crypte_os": {
+  "ox": 28.0,
+  "oy": 25.0
+ },
+ "crypte_os.1": {
+  "ox": 29.0,
+  "oy": 25.0
+ },
+ "crypte_pilier": {
+  "ox": 26.0,
+  "oy": 70.0
+ },
+ "crypte_tombeau": {
+  "ox": 28.0,
+  "oy": 41.0
+ },
+ "crypte_tombeau.1": {
+  "ox": 28.0,
+  "oy": 41.0
+ },
+ "crypte_linceul": {
+  "ox": 25.0,
+  "oy": 33.0
+ },
+ "crypte_linceul.1": {
+  "ox": 25.0,
+  "oy": 33.0
  }
 }
