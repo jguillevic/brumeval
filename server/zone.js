@@ -36,7 +36,8 @@ const PLAYER_RADIUS = 0.3;       // demi-largeur du joueur pour les collisions d
 const SHORT_REST_AFTER = 30;     // secondes hors combat avant de reprendre son souffle (Fougue rechargée, aucun PV rendu)
 const COMBAT_TIMEOUT = 6;        // secondes sans coup donné/reçu pour sortir du combat
 const GAME_SPEED = 60;           // 1 seconde réelle = 1 minute de jeu (une journée = 24 min)
-const LOOT_REACH = 2.5;           // distance (cases) jusqu'à laquelle la fenêtre de transfert reste ouverte
+const LOOT_REACH = 2.5;
+const TAS_REACH = 1.2;             // un dépôt à moins de cette distance (cases) d'un tas existant s'y ajoute           // distance (cases) jusqu'à laquelle la fenêtre de transfert reste ouverte
 const RESPAWN_DELAY = 7 * DAY;   // un monstre tué revient au bout d'une semaine de jeu (horloge du jeu, ~2 h 48 réelles)
 const FLEE_RATIO = 0.25;         // sous ce quart de ses PV, une créature vivante prend la fuite (une fois)
 const FLEE_SECONDS = 5;
@@ -406,6 +407,7 @@ export class Zone {
       }
       case 'take': this.transfer(p, msg, true); break;
       case 'put': this.transfer(p, msg, false); break;
+      case 'drop': this.dropOnGround(p, msg); break;
       case 'closeLoot': p.openLoot = null; break;
       case 'buy': this.trade(p, msg, true); break;
       case 'sell': this.trade(p, msg, false); break;
@@ -1702,6 +1704,8 @@ export class Zone {
       m.prone = 0; m.sapped = false; m.fortitudeUsed = false;
       m.etats = {}; m.fled = false; m.lure = null; m.dreaded.clear();
     }
+    // Les tas posés au sol ne passent pas la nuit : la cendre les recouvre (dropOnGround).
+    for (const l of [...this.loot.values()]) if (l.tas) { this.refreshContainer(l, true); this.loot.delete(l.id); }
     this.log(sleeper, risen
       ? 'Pendant votre sommeil, la cendre est tombée plus épaisse. Au réveil, on entend marcher hors les murs : ce que vous aviez couché s’est relevé.'
       : 'Pendant votre sommeil, la cendre est tombée plus épaisse. Hors les murs, quelque chose a changé de place.', 'story');
@@ -1894,8 +1898,34 @@ export class Zone {
   // ---------------------------------------------------------------- butin
   // Dépouille (d'un joueur : owner ; d'un monstre : opts.monster). Ce qu'elle contient se transfère objet par objet.
   dropLoot(x, y, cendre, items, label, owner, lifetime, opts = {}) {
-    const l = { id: `l${nextId++}`, map: opts.map ?? MAIN_MAP, x, y, cendre, items, label, owner, ownerUntil: this.time + DEATH.ownerOnlySeconds, expiresAt: this.time + lifetime, corpse: opts.corpse ?? true, monster: opts.monster ?? null, cls: opts.cls ?? null };
+    const l = { id: `l${nextId++}`, map: opts.map ?? MAIN_MAP, x, y, cendre, items, label, owner, ownerUntil: this.time + DEATH.ownerOnlySeconds, expiresAt: this.time + lifetime, corpse: opts.corpse ?? true, monster: opts.monster ?? null, cls: opts.cls ?? null, tas: !!opts.tas };
     this.loot.set(l.id, l);
+    return l;
+  }
+
+  // Déposer au sol, depuis le sac : { t: 'drop', item, i? } (i : la pile glissée, sinon tout ce qu'on a de cet objet).
+  // Le tas est un butin comme un autre (on l'ouvre et on y prend, en ligne aussi), sans propriétaire ni délai :
+  // il disparaît une fois vide, ou à la prochaine Veille (wakeTheDead). Déposer au même endroit remplit le même tas.
+  dropOnGround(p, msg) {
+    const c = p.char, item = String(msg.item ?? '');
+    if (p.dead) return;
+    if (p.voyage) return this.log(p, 'On ne pose rien en chemin : arrêtez-vous d’abord.', 'warn');
+    const n = c.inventory?.[item] ?? 0;
+    if (n <= 0 || !ITEMS[item]) return; // pas dans le sac (un objet porté n'y est pas : il faut d'abord le ranger)
+    if (ITEMS[item].quest || enBesace(item)) return this.log(p, `${ITEMS[item].name} : vous préférez le garder.`, 'warn');
+    const i = Number.isInteger(msg.i) ? msg.i : -1;
+    const pile = c.bag?.items?.[i]?.id === item ? c.bag.items[i].n : n;
+    const map = this.mapOf(p), space = this.spaceOf(p);
+    let l = [...this.loot.values()].find((t) => t.tas && this.spaceOf(t) === space && dist(t, p) <= TAS_REACH);
+    const k = retirer(c, item, pile, i);
+    if (!k) return;
+    l ??= this.dropLoot(p.x, p.y, 0, {}, 'Tas au sol', null, Infinity, { corpse: false, tas: true, map });
+    l.items[item] = (l.items[item] ?? 0) + k;
+    this.log(p, `Vous posez au sol : ${k > 1 ? `${k} × ` : ''}${ITEMS[item].name}.`, 'loot');
+    this.sendSelf(p);
+    this.refreshOpenWindows(p);
+    this.refreshContainer(l);
+    this.persist(p);
     return l;
   }
 
@@ -2295,7 +2325,7 @@ export class Zone {
       hp: m.hp, hpMax: m.hpMax, prone: m.prone > 0, elite: !!m.def.elite, etats: this.etatsOf(m),
     }));
     const loot = [...this.loot.values()].map((l) => ({ area: this.spaceOf(l),
-      id: l.id, x: l.x, y: l.y, label: l.label, corpse: l.corpse, owner: l.owner, monster: l.monster, cls: l.cls, empty: this.lootEmpty(l),
+      id: l.id, x: l.x, y: l.y, label: l.label, corpse: l.corpse, owner: l.owner, monster: l.monster, cls: l.cls, tas: l.tas, empty: this.lootEmpty(l),
       summary: [l.cendre ? cendres(l.cendre) : null, ...Object.entries(l.items).map(([id, n]) => `${n > 1 ? `${n} × ` : ''}${ITEMS[id]?.name ?? id}`)].filter(Boolean).join(', '),
     }));
     const npcs = this.npcs.snapshot();
