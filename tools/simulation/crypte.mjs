@@ -3,7 +3,8 @@
 // vrais monstres, le vrai sergent (deux frappes, Levés par vagues, Rassemblement), la pause en moins. C'est un joueur
 // prudent mais simple : il suit le chemin des salles, attaque le monstre le plus proche qui le menace, boit une fiole
 // sous 50 % de ses PV (Second souffle d'abord pour le guerrier, Soins pour le clerc), lance Projectile magique sur le
-// boss et Mains brûlantes / Fracassement sur les groupes (magicien). Ni sel, ni clochette, ni repli : une borne basse.
+// boss et Mains brûlantes / Fracassement sur les groupes (magicien), invoque l'Arme spirituelle contre le sergent ou un
+// groupe (clerc). Ni sel, ni clochette, ni repli : une borne basse.
 //
 // Personnage : niveau 3 de chaque classe (/crypte : choix par défaut, PV, fioles et sorts pleins), 3 fioles.
 // Cas :
@@ -11,6 +12,9 @@
 //  - crypte : toute la crypte depuis l'escalier, chapelle comprise, sans remonter : où l'on meurt, ce qui reste.
 //  - retour : la crypte jusqu'à la grille (ouverte), repos à la Veille, retour par le raccourci jusqu'au boss.
 // Usage : node tools/simulation/crypte.mjs [N parties par cas, 40] [boss|crypte|retour|all]
+// TRACE=1 : le journal de chaque partie ; DETAIL=1 : une seconde table par cas (durée du combat du boss, dégâts au
+// boss par round de 6 s, dégâts aux Levés et subis pendant ce combat, Soins lancés, emplacements dépensés par sort) ;
+// CLASSES=clerc,magicien : seulement ces classes.
 const ROOT = new URL('../../', import.meta.url).href;
 const { buildCharacter } = await import(ROOT + 'shared/rules.js');
 const { buildWorld } = await import(ROOT + 'shared/map.js');
@@ -67,7 +71,24 @@ function partie(cls, cas) {
   // pleins, les morts se relèvent), puis on redescend par le raccourci jusqu'au boss.
   const route = (cas === 'boss' ? BOSS_ROUTE : cas === 'retour' ? ROUTE.slice(0, ROUTE.indexOf('grille') + 1).concat('veille', RACCOURCI) : ROUTE).slice();
   const boss = [...zone.monsters.values()].find((m) => m.type === 'sergent');
-  let last = { x: p.x, y: p.y, t: 0 }, bossStart = null, fiolesRetour = null, fiolesAller = 0, fiolesAvant = fiolesDepart;
+  // DETAIL=1 : dégâts au boss, aux Levés et subis pendant le combat du boss ; emplacements dépensés par sort ; Soins.
+  const det = { bossDmg: 0, autresDmg: 0, subisBoss: 0, soins: 0, sorts: {} };
+  const dm = zone.damageMonster.bind(zone);
+  zone.damageMonster = (src, m, dmg, ...rest) => {
+    const avant = Math.max(0, m.hp), r = dm(src, m, dmg, ...rest), fait = avant - Math.max(0, m.hp);
+    if (src === p) { if (m === boss) det.bossDmg += fait; else if (bossStart !== null) det.autresDmg += fait; }
+    return r;
+  };
+  const dp = zone.damagePlayer.bind(zone);
+  zone.damagePlayer = (q, dmg, ...rest) => { if (q === p && bossStart !== null) det.subisBoss += dmg; return dp(q, dmg, ...rest); };
+  const hd = zone.handle.bind(zone);
+  const reserve = (q) => q.char.resources.slots + q.char.resources.freeSpell;
+  zone.handle = (q, msg) => {
+    const av = reserve(q), r = hd(q, msg), dep = av - reserve(q);
+    if (msg.t === 'ability' && dep > 0) { det.sorts[msg.key] = (det.sorts[msg.key] ?? 0) + dep; if (msg.key === 'soins') det.soins++; }
+    return r;
+  };
+  let last = { x: p.x, y: p.y, t: 0 }, bossStart = null, bossT0 = null, fiolesRetour = null, fiolesAller = 0, fiolesAvant = fiolesDepart;
   const out = { cls, win: false, mort: null, fioles: 0, fiolesBoss: 0, pvAuBoss: null, temps: 0, rallies: 0 };
   while (t < 1200) {
     zone.tick(0.1); t += 0.1;
@@ -75,7 +96,7 @@ function partie(cls, cas) {
     if (boss.dead) { out.win = true; break; }
     const c = p.char, r = c.resources, hpMax = p.stats.hpMax;
     if (fiolesRetour === null) fiolesAvant = r.fioles;
-    if (bossStart === null && boss.engaged) { bossStart = r.fioles; out.pvAuBoss = c.hp / hpMax; }
+    if (bossStart === null && boss.engaged) { bossStart = r.fioles; bossT0 = t; out.pvAuBoss = c.hp / hpMax; }
     // Soins.
     if (c.hp < hpMax * 0.5) {
       if (cls === 'guerrier' && r.secondWind > 0) zone.handle(p, { t: 'ability', key: 'second_souffle' });
@@ -97,6 +118,10 @@ function partie(cls, cas) {
       // Guerrier : Fougue sur le boss. Clerc : la masse contre les morts sensibles au contondant (le sergent, les
       // squelettes), Flamme sacrée sinon.
       if (cls === 'guerrier' && near === boss && dist(boss, p) < 1.6 && r.actionSurge > 0) zone.handle(p, { t: 'ability', key: 'fougue' });
+      // Clerc : l'arme spirituelle (deux emplacements) dès que le sergent est là, ou contre un groupe s'il reste de
+      // quoi soigner ; elle frappe le dernier ennemi visé.
+      if (cls === 'clerc' && !p.armeSpirituelle && p.cooldown === 0 && dist(near, p) < 10
+        && ((foes.includes(boss) && r.slots >= 2) || (foes.length >= 2 && r.slots >= 4))) zone.handle(p, { t: 'ability', key: 'arme_spirituelle' });
       const masse = cls === 'clerc' && near.def.vulnerable?.includes('contondant');
       if (masse && dist(near, p) < 1.6 && p.cooldown === 0) zone.handle(p, { t: 'ability', key: 'arme', target: near.id });
       // Lanceurs de sorts (Trait de feu, Flamme sacrée : 10 cases) : on recule devant un ennemi au contact, en
@@ -164,6 +189,8 @@ function partie(cls, cas) {
   out.pvFin = p.dead ? 0 : p.char.hp / p.stats.hpMax;
   out.temps = t;
   out.rallies = boss.rallies ?? 0;
+  out.det = det;
+  out.tBoss = bossT0 === null ? 0 : t - bossT0;
   return out;
 }
 
@@ -174,6 +201,7 @@ function rapport(cas) {
   console.log(`\n## ${titre} : ${N} parties par classe`);
   console.log('| classe | victoire | fioles bues (boss) | fioles bues (total) | PV en arrivant au boss | PV à la fin (victoires) | durée moyenne | morts : où |');
   console.log('|---|---|---|---|---|---|---|---|');
+  const detail = [];
   for (const cls of (process.env.CLASSES ?? Object.keys(builds).join(',')).split(',')) {
     const rs = Array.from({ length: N }, () => partie(cls, cas));
     const w = rs.filter((r) => r.win);
@@ -181,7 +209,15 @@ function rapport(cas) {
     for (const r of rs) if (r.mort) morts[r.mort] = (morts[r.mort] ?? 0) + 1;
     const moy = (f, l = rs) => (l.length ? l.reduce((s, r) => s + f(r), 0) / l.length : 0);
     const auBoss = rs.filter((r) => r.pvAuBoss !== null);
+    const sorts = {};
+    for (const r of rs) for (const [k, v] of Object.entries(r.det.sorts)) sorts[k] = (sorts[k] ?? 0) + v / N;
+    detail.push(`| ${cls} | ${moy((r) => r.tBoss, auBoss).toFixed(1)} s | ${moy((r) => (r.det.bossDmg / Math.max(1, r.tBoss)) * 6, auBoss).toFixed(1)} | ${moy((r) => r.det.autresDmg, auBoss).toFixed(1)} | ${moy((r) => r.det.subisBoss, auBoss).toFixed(1)} | ${moy((r) => r.det.soins).toFixed(1)} | ${Object.entries(sorts).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ') || '—'} |`);
     console.log(`| ${cls} | ${pct(w.length / N)} | ${moy((r) => r.fiolesBoss, w).toFixed(2)} | ${moy((r) => r.fioles).toFixed(2)} | ${auBoss.length ? pct(moy((r) => r.pvAuBoss, auBoss)) : '—'} | ${w.length ? pct(moy((r) => r.pvFin, w)) : '—'} | ${Math.round(moy((r) => r.temps))} s | ${Object.entries(morts).map(([k, v]) => `${k} ${v}`).join(', ') || '—'} |`);
+  }
+  if (process.env.DETAIL) {
+    console.log('\n| classe | durée du boss | dégâts au boss par round (6 s) | dégâts aux Levés | dégâts subis au boss | Soins lancés | emplacements dépensés |');
+    console.log('|---|---|---|---|---|---|---|');
+    for (const l of detail) console.log(l);
   }
 }
 const t0 = Date.now();

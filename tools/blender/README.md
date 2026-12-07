@@ -72,6 +72,10 @@ Chargé automatiquement par `client/prerendu-batiments.js` (aucun code à ajoute
   Atlas `client/assets/icones/actions.webp` + `actions.json`, lu par `client/icones-actions.js` ; rendus maîtres et
   planche (sur un bouton de la barre, taille réelle et ×2) dans `tools/blender/icones_actions/`. L'attaque n'a pas
   d'icône à elle : le client montre l'arme tenue (atlas des objets, tournée de 45°), ou le poing à mains nues.
+- `icones_actions_retouches.py` (Pillow seul, sans `bpy`) : icônes faites par retouche d'un rendu maître quand Blender
+  n'est pas sous la main (Arme spirituelle : la masse du sac, repeinte en lumière dorée avec un halo), puis l'atlas
+  reconstruit comme `atlas()`. Lancer `icones_actions.py` sans argument referait l'atlas sans perdre ces icônes (les
+  rendus maîtres sont dans le dossier), mais à refaire en vraie scène au prochain passage dans Blender.
 - Base de scène : objet modelé debout, face vers -Y, centré ; caméra orthographique de face un peu de trois-quarts
   (`az`, `el` renvoyés par la fonction de l'objet), cadrée au plus serré ; image logée sans déformation dans le
   gabarit `GABARITS` de `shared/inventaire.js` (w × h cases, `PX` = 64 px par case, soit ×2 de la case CSS du sac).

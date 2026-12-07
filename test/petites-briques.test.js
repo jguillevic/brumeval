@@ -144,9 +144,12 @@ test('barre de raccourcis : actions proposées par classe, valeurs par défaut',
   // Le clerc attaque à la Flamme sacrée (automatique) ; la masse reste dans la barre. L'arbalète légère part dans le
   // sac ; prise en main, elle ajoute « Tir à l'arbalète ».
   const c = buildCharacter(clerc);
-  assert.deepEqual(loadBar(c), ['soins', 'arme', 'fiole', null]);
+  // Arme spirituelle (sort du 2e niveau) : dans la barre, mais l'arbalète équipée passe d'abord tant qu'elle est verrouillée.
+  assert.deepEqual(loadBar(c), ['soins', 'arme', 'fiole', 'arme_spirituelle']);
   c.equipment = { torse: c.equipment.torse, distance: { id: 'arbalete_legere' } };
   assert.deepEqual(loadBar(c), ['soins', 'arme', 'fiole', 'tir_arbalete']);
+  assert.deepEqual(loadBar({ ...c, level: 3 }), ['soins', 'arme', 'fiole', 'arme_spirituelle']);
+  assert.deepEqual(barChoices('clerc'), ['soins', 'arme', 'arme_spirituelle', 'fiole', 'potion']);
 });
 
 test('répliques : pas à chaque ordre, et jamais deux de suite trop vite', () => {

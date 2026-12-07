@@ -1,6 +1,6 @@
 // Petites briques d'interface en jeu : infobulle au survol, écran de chapitre, barre de raccourcis configurable,
 // répliques du personnage aux ordres (façon Baldur's Gate).
-import { ABILITY_DEFS, CLASSES, shotActions } from '../shared/rules.js';
+import { ABILITY_DEFS, CLASSES, abilityLocked, shotActions } from '../shared/rules.js';
 import { MONSTERS } from '../shared/monsters.js';
 
 const store = {
@@ -73,7 +73,10 @@ export function loadBar(char) {
     return bar;
   }
   const c = CLASSES[char.cls];
-  return [c.abilities[1] ?? null, c.abilities[2] ?? null, 'fiole', c.abilities[3] ?? itemActions(char)[0] ?? null]
+  // Quatrième case : la troisième capacité de la classe, sauf si elle attend encore son niveau (Arme spirituelle du
+  // clerc) et qu'une arme à distance est équipée : le tir d'abord.
+  const a3 = c.abilities[3] && !(abilityLocked(char, c.abilities[3]) && itemActions(char).length) ? c.abilities[3] : null;
+  return [c.abilities[1] ?? null, c.abilities[2] ?? null, 'fiole', a3 ?? itemActions(char)[0] ?? null]
     .map((id) => (id && choices.includes(id) ? id : null));
 }
 export function saveBar(char, bar) { store.set(barKey(char), bar); }
