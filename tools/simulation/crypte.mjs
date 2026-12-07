@@ -4,7 +4,9 @@
 // prudent mais simple : il suit le chemin des salles, attaque le monstre le plus proche qui le menace, boit une fiole
 // sous 50 % de ses PV (Second souffle d'abord pour le guerrier, Soins pour le clerc), lance Projectile magique sur le
 // boss et Mains brûlantes / Fracassement sur les groupes (magicien), invoque l'Arme spirituelle contre le sergent ou un
-// groupe (clerc). Ni sel, ni clochette, ni repli : une borne basse.
+// groupe (clerc). Contre un mort plus lent que lui (Levés, squelettes, la goule), chacun recule en tirant : sorts
+// mineurs des lanceurs, arc court du sac pour le guerrier (l'épée et le bouclier reviennent en main au contact du
+// sergent, aussi rapide que lui, ou acculé). Ni sel, ni clochette, ni repli : une borne basse.
 //
 // Personnage : niveau 3 de chaque classe (/crypte : choix par défaut, PV, fioles et sorts pleins), 3 fioles.
 // Cas :
@@ -29,6 +31,10 @@ for (const [type, o] of Object.entries(JSON.parse(process.env.REGLAGE || '{}')))
 }
 
 const N = Number(process.argv[2] ?? 40);
+// AVANT=1 : le bot d'avant le lot 9 bis (guerrier toujours à l'épée, clerc à la masse contre les squelettes aussi),
+// pour comparer. GUERRIER_MASSE=1 : le guerrier prend la masse de frère contre le sergent (voir docs/ETAT.md).
+const AVANT = process.env.AVANT === '1';
+const VITESSE_JOUEUR = 4; // PLAYER_SPEED de server/zone.js : plus lent que soi, on peut reculer en tirant
 const CAS = process.argv[3] ?? 'all';
 const builds = {
   guerrier: { name: 'Bot', species: 'humain', cls: 'guerrier', background: 'soldat', scores: { for: 15, dex: 13, con: 14, int: 8, sag: 10, cha: 12 }, bonus: { mode: 'deux', plus2: 'for', plus1: 'con' } },
@@ -62,6 +68,7 @@ function partie(cls, cas) {
   let t = 0;
   const p = zone.addPlayer({ ...buildCharacter(builds[cls]) }, (m) => { if (process.env.TRACE && m.t === 'log') console.log(t.toFixed(1), m.text); });
   zone.handle(p, { t: 'chat', text: '/crypte' });
+  p.zone = zone;
   const fiolesDepart = p.char.resources.fioles;
   // Après le raccourci, on a déjà la masse de frère du caveau (le clerc la porte).
   if (cas === 'boss') { const a = C('antichambre'); p.x = a.x; p.y = a.y; zone.giveItem(p, 'masse_frere', 1); }
@@ -72,7 +79,7 @@ function partie(cls, cas) {
   const route = (cas === 'boss' ? BOSS_ROUTE : cas === 'retour' ? ROUTE.slice(0, ROUTE.indexOf('grille') + 1).concat('veille', RACCOURCI) : ROUTE).slice();
   const boss = [...zone.monsters.values()].find((m) => m.type === 'sergent');
   // DETAIL=1 : dégâts au boss, aux Levés et subis pendant le combat du boss ; emplacements dépensés par sort ; Soins.
-  const det = { bossDmg: 0, autresDmg: 0, subisBoss: 0, soins: 0, sorts: {} };
+  const det = { bossDmg: 0, autresDmg: 0, subisBoss: 0, soins: 0, sorts: {}, subisSalle: {} };
   const dm = zone.damageMonster.bind(zone);
   zone.damageMonster = (src, m, dmg, ...rest) => {
     const avant = Math.max(0, m.hp), r = dm(src, m, dmg, ...rest), fait = avant - Math.max(0, m.hp);
@@ -80,7 +87,14 @@ function partie(cls, cas) {
     return r;
   };
   const dp = zone.damagePlayer.bind(zone);
-  zone.damagePlayer = (q, dmg, ...rest) => { if (q === p && bossStart !== null) det.subisBoss += dmg; return dp(q, dmg, ...rest); };
+  zone.damagePlayer = (q, dmg, ...rest) => {
+    if (q === p) {
+      if (bossStart !== null) det.subisBoss += dmg;
+      const salle = zone.worldOf(p).regionName(p.x, p.y) ?? '?';
+      det.subisSalle[salle] = (det.subisSalle[salle] ?? 0) + dmg;
+    }
+    return dp(q, dmg, ...rest);
+  };
   const hd = zone.handle.bind(zone);
   const reserve = (q) => q.char.resources.slots + q.char.resources.freeSpell;
   zone.handle = (q, msg) => {
@@ -115,21 +129,25 @@ function partie(cls, cas) {
         else if (groupe.length >= 2 && r.slots > 0 && dist(near, p) < 2.5) zone.handle(p, { t: 'ability', key: 'mains_brulantes', x: near.x, y: near.y });
         else if (near === boss && (r.slots > 0 || r.freeSpell > 0) && dist(boss, p) < 10) zone.handle(p, { t: 'ability', key: 'projectile_magique', target: boss.id });
       }
-      // Guerrier : Fougue sur le boss. Clerc : la masse contre les morts sensibles au contondant (le sergent, les
-      // squelettes), Flamme sacrée sinon.
+      // Guerrier : Fougue sur le boss. Clerc : la masse contre les morts sensibles au contondant aussi rapides que lui
+      // (le sergent) ; contre les plus lents (les squelettes), il recule en lançant Flamme sacrée, comme le magicien.
       if (cls === 'guerrier' && near === boss && dist(boss, p) < 1.6 && r.actionSurge > 0) zone.handle(p, { t: 'ability', key: 'fougue' });
       // Clerc : l'arme spirituelle (deux emplacements) dès que le sergent est là, ou contre un groupe s'il reste de
       // quoi soigner ; elle frappe le dernier ennemi visé.
       if (cls === 'clerc' && !p.armeSpirituelle && p.cooldown === 0 && dist(near, p) < 10
         && ((foes.includes(boss) && r.slots >= 2) || (foes.length >= 2 && r.slots >= 4))) zone.handle(p, { t: 'ability', key: 'arme_spirituelle' });
-      const masse = cls === 'clerc' && near.def.vulnerable?.includes('contondant');
+      const masse = cls === 'clerc' && near.def.vulnerable?.includes('contondant') && (AVANT || near.def.speed >= VITESSE_JOUEUR);
       if (masse && dist(near, p) < 1.6 && p.cooldown === 0) zone.handle(p, { t: 'ability', key: 'arme', target: near.id });
       // Lanceurs de sorts (Trait de feu, Flamme sacrée : 10 cases) : on recule devant un ennemi au contact, en
       // tirant (l'attaque automatique part en marchant si la cible est à portée) ; coincé, on se bat sur place.
       // Le magicien garde ses emplacements pour le boss : tant qu'il en a, pas d'attaque automatique sur lui (elle
       // partirait avant le sort), il lance Projectile magique à chaque fois qu'il le peut.
       const sorts = cls === 'magicien' && (r.slots > 0 || r.freeSpell > 0) && near === boss;
-      const kite = cls !== 'guerrier' && !masse && dist(near, p) < 2.4;
+      // Guerrier : l'arc court du sac contre les morts plus lents que lui (Levés, squelettes, la goule), en reculant
+      // comme les lanceurs ; l'épée et le bouclier (la masse de frère contre qui craint le contondant) pour le sergent,
+      // aussi rapide que lui, et quand il est acculé.
+      const lent = cls === 'guerrier' && !AVANT && near !== boss && near.def.speed < VITESSE_JOUEUR;
+      const kite = (cls !== 'guerrier' || lent) && !masse && dist(near, p) < 2.4;
       // Fuite : parmi huit directions, celle qui éloigne le plus des ennemis sans buter contre un mur.
       let fuite = null;
       if (kite) {
@@ -144,6 +162,15 @@ function partie(cls, cas) {
       }
       if (fuite) zone.handle(p, { t: 'dir', ...fuite });
       else if (p.dir) zone.handle(p, { t: 'dir', x: 0, y: 0 });
+      if (cls === 'guerrier') {
+        if (lent && (fuite || dist(near, p) >= 2.4)) {
+          armes(p, 'arc', near);
+          if (p.stance !== 'tir_arc') zone.handle(p, { t: 'ability', key: 'tir_arc', target: near.id });
+          else p.target = near.id;
+          continue;
+        }
+        armes(p, 'melee', near);
+      }
       // À la masse : pas de cible (l'attaque automatique serait Flamme sacrée), on se tient au contact.
       if (masse) { if (dist(near, p) >= 1.4 && !p.path.length) zone.handle(p, { t: 'move', x: near.x, y: near.y }); }
       else if (sorts) { p.target = null; if (!fuite && dist(near, p) > 9 && !p.path.length) zone.handle(p, { t: 'move', x: near.x, y: near.y }); }
@@ -194,6 +221,17 @@ function partie(cls, cas) {
   return out;
 }
 
+// Jeux d'armes du guerrier : l'arc court (à deux mains : l'épée et le bouclier vont au sac), ou l'arme de corps à
+// corps et le bouclier ; la masse de frère, s'il l'a, contre qui craint le contondant.
+function armes(p, jeu, near) {
+  const e = p.char.equipment, inv = p.char.inventory, equip = (item, slot) => p.zone.handle(p, { t: 'equip', item, slot });
+  if (jeu === 'arc') { if (e.distance?.id !== 'arc_court' && inv.arc_court) equip('arc_court', 'distance'); return; }
+  const masse = !!process.env.GUERRIER_MASSE && near.def.vulnerable?.includes('contondant') && (inv.masse_frere || e.main?.id === 'masse_frere');
+  const lame = masse ? 'masse_frere' : 'epee_longue';
+  if (e.main?.id !== lame && inv[lame]) equip(lame, 'main');
+  if (e.secondaire?.id !== 'bouclier' && inv.bouclier) equip('bouclier', 'secondaire');
+}
+
 const pct = (x) => `${Math.round(100 * x)} %`;
 function rapport(cas) {
   const titre = { boss: 'Le sergent des six, frais (après le raccourci)', crypte: 'Toute la crypte depuis l’escalier, sans remonter',
@@ -201,7 +239,7 @@ function rapport(cas) {
   console.log(`\n## ${titre} : ${N} parties par classe`);
   console.log('| classe | victoire | fioles bues (boss) | fioles bues (total) | PV en arrivant au boss | PV à la fin (victoires) | durée moyenne | morts : où |');
   console.log('|---|---|---|---|---|---|---|---|');
-  const detail = [];
+  const detail = [], salles = [];
   for (const cls of (process.env.CLASSES ?? Object.keys(builds).join(',')).split(',')) {
     const rs = Array.from({ length: N }, () => partie(cls, cas));
     const w = rs.filter((r) => r.win);
@@ -211,6 +249,9 @@ function rapport(cas) {
     const auBoss = rs.filter((r) => r.pvAuBoss !== null);
     const sorts = {};
     for (const r of rs) for (const [k, v] of Object.entries(r.det.sorts)) sorts[k] = (sorts[k] ?? 0) + v / N;
+    const parSalle = {};
+    for (const r of rs) for (const [k, v] of Object.entries(r.det.subisSalle)) parSalle[k] = (parSalle[k] ?? 0) + v / N;
+    salles.push(`| ${cls} | ${Object.entries(parSalle).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', ') || '—'} |`);
     detail.push(`| ${cls} | ${moy((r) => r.tBoss, auBoss).toFixed(1)} s | ${moy((r) => (r.det.bossDmg / Math.max(1, r.tBoss)) * 6, auBoss).toFixed(1)} | ${moy((r) => r.det.autresDmg, auBoss).toFixed(1)} | ${moy((r) => r.det.subisBoss, auBoss).toFixed(1)} | ${moy((r) => r.det.soins).toFixed(1)} | ${Object.entries(sorts).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ') || '—'} |`);
     console.log(`| ${cls} | ${pct(w.length / N)} | ${moy((r) => r.fiolesBoss, w).toFixed(2)} | ${moy((r) => r.fioles).toFixed(2)} | ${auBoss.length ? pct(moy((r) => r.pvAuBoss, auBoss)) : '—'} | ${w.length ? pct(moy((r) => r.pvFin, w)) : '—'} | ${Math.round(moy((r) => r.temps))} s | ${Object.entries(morts).map(([k, v]) => `${k} ${v}`).join(', ') || '—'} |`);
   }
@@ -218,6 +259,9 @@ function rapport(cas) {
     console.log('\n| classe | durée du boss | dégâts au boss par round (6 s) | dégâts aux Levés | dégâts subis au boss | Soins lancés | emplacements dépensés |');
     console.log('|---|---|---|---|---|---|---|');
     for (const l of detail) console.log(l);
+    console.log('\n| classe | dégâts subis par salle (moyenne par partie) |');
+    console.log('|---|---|');
+    for (const l of salles) console.log(l);
   }
 }
 const t0 = Date.now();
