@@ -921,4 +921,5 @@ def main():
     print(json.dumps(meta))
 
 
-main()
+if __name__ == '__main__':  # importable (matériaux repris par mausolee.py)
+    main()

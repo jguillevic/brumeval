@@ -47,13 +47,38 @@ function rempartKey(x, y) {
   return `rempart_${ns + oe || 'n0'}_${phase}`;
 }
 
+// Crypte du Glas (carte `crypte`, shared/map.js buildCrypte) : objet rendu pour un mur ou une tombe.
+// Un mur entouré de sol sur trois ou quatre côtés est un élément isolé : pile d'os dans l'ossuaire, pilier ailleurs
+// (chapelle basse) ; les murs de l'ossuaire ont leurs niches de crânes ; les tombes de la salle des six sont des
+// linceuls, celles du caveau des tombeaux à gisant.
+const OSSUAIRE = (x, y) => x <= 14 && y >= 15 && y <= 29;
+function cryptKey(w, t, x, y) {
+  if (t === T.GRAVE) return y >= 52 ? 'crypte_linceul' : 'crypte_tombeau';
+  if (t !== T.WALL) return null;
+  const open = (xx, yy) => xx >= 0 && yy >= 0 && xx < w.W && yy < w.H && w.tileAt(xx, yy) !== T.WALL;
+  const n = open(x - 1, y) + open(x + 1, y) + open(x, y - 1) + open(x, y + 1);
+  if (n >= 3 && OSSUAIRE(x, y)) return 'crypte_os';
+  if (n === 4) return 'crypte_pilier';
+  return OSSUAIRE(x, y) ? 'crypte_ossuaire' : 'crypte_mur';
+}
+
 export class PrerenduDecor {
   constructor(scene) {
     this.scene = scene;
-    this.world = scene.world;
-    // Cases des bâtiments en pierre : dallage au lieu du plancher.
-    this.stoneFloor = new Set();
-    for (const b of this.world.buildings) if (b.stone) for (const k of b.tiles.keys()) this.stoneFloor.add(k);
+    this.floorOf = null;
+  }
+
+  // Carte courante : celle de la scène (elle change à la descente dans la crypte, voir scene.changeMap).
+  get world() { return this.scene.world; }
+
+  // Cases des bâtiments en pierre de la carte courante : dallage au lieu du plancher.
+  get stoneFloor() {
+    if (this.floorOf !== this.world) {
+      this.floorOf = this.world;
+      this._stone = new Set();
+      for (const b of this.world.buildings ?? []) if (b.stone) for (const k of b.tiles.keys()) this._stone.add(k);
+    }
+    return this._stone;
   }
 
   // Sol : [texture, cadre] ou null.
@@ -79,6 +104,11 @@ export class PrerenduDecor {
     const depth = (x + y + 1) * 10;
     const base = iso(x + 1, y + 1);
     const w = this.world;
+    // Crypte du Glas : décor rendu dans Blender (tools/blender/crypte.py), voir cryptKey.
+    if (w.id === 'crypte') {
+      const k = cryptKey(w, t, x, y);
+      if (k && propImage(this.scene, k, x, y, depth)) return true;
+    }
     // Objet rendu dans Blender (assets/prerendu/batiments/_props) prioritaire sur l'atlas Flare.
     const propKey = { [T.TREE]: 'tree', [T.GRAVE]: 'grave', [T.WELL]: 'puits' }[t] ?? (t === T.WALL && w.inSafeZone(x, y) ? rempartKey(x, y) : null);
     if (propKey && propImage(this.scene, propKey, x, y, depth)) return true;
