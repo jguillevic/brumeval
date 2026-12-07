@@ -225,6 +225,16 @@ class WorldScene extends Phaser.Scene {
     g.fillStyle(0xe8e0c8).fillCircle(10, 14, 6);
     g.fillStyle(0x1a1a1a).fillCircle(8, 13, 1.6).fillCircle(12, 13, 1.6);
     g.generateTexture('corpse', 40, 32);
+    // Tas posé au sol (dépôt depuis le sac) : un baluchon de toile et un bout de bois, sans éclat, à peine plus
+    // grand qu'une case ; seuls le contour et le curseur au survol le signalent.
+    g.clear();
+    g.fillStyle(0x000000, 0.3).fillEllipse(14, 19, 26, 8);
+    g.fillStyle(0x5a4a36).fillRect(3, 14, 18, 3);
+    g.fillStyle(0x7a6a52).fillEllipse(15, 14, 18, 11);
+    g.fillStyle(0x8e7c60).fillEllipse(13, 12, 11, 6);
+    g.fillStyle(0x4a3c2c).fillTriangle(15, 8, 12, 4, 18, 5);
+    g.lineStyle(1, 0x3a2e22, 1).lineBetween(10, 10, 20, 11);
+    g.generateTexture('tas', 28, 22);
     // Halos en dégradé radial, déjà colorés (la teinte n'existe pas en mode Canvas).
     for (const [key, rgb] of [['glow_or', '255,200,80'], ['glow_mort', '220,60,50']]) {
       const tex = this.textures.createCanvas(key, 64, 64);
@@ -1022,8 +1032,9 @@ class WorldScene extends Phaser.Scene {
       } else if (corpseSheet) {
         const m = prerenduMeta(corpseSheet);
         sprite = this.add.image(0, 0, `pr_${corpseSheet}`, 6 * 16 + 1).setOrigin(m.ox, m.oy).setAngle(80).setTint(0x8a7c70);
-      } else sprite = this.add.image(0, 0, data.corpse ? 'corpse' : 'loot').setOrigin(0.5, 0.8);
-      const shadow = pr || corpseSheet ? null : this.add.ellipse(0, 0, 26, 10, 0x000000, 0.35); // les sprites Flare ont déjà leur ombre
+      } else if (kind === 'loot' && data.tas) sprite = this.add.image(0, 0, 'tas').setOrigin(0.5, 0.85);
+      else sprite = this.add.image(0, 0, data.corpse ? 'corpse' : 'loot').setOrigin(0.5, 0.8);
+      const shadow = pr || corpseSheet || data.tas ? null : this.add.ellipse(0, 0, 26, 10, 0x000000, 0.35); // les sprites Flare ont déjà leur ombre
       if (kind === 'loot' && corpseSheet) {
         // Flaque sombre sous le corps ; halo discret seulement s'il reste quelque chose à prendre.
         const pool = this.add.ellipse(4, -2, 46, 18, 0x3a0806, 0.55);
@@ -1031,7 +1042,7 @@ class WorldScene extends Phaser.Scene {
         this.tweens.add({ targets: glow, alpha: { from: 0.25, to: 0.6 }, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
         c.add([pool, glow]);
         c.glow = glow;
-      } else if (kind === 'loot') {
+      } else if (kind === 'loot' && !data.tas) {
         // Halo pulsant (doré : butin, rouge : dépouille) pour repérer le butin de loin.
         const glow = this.add.image(0, -2, data.corpse ? 'glow_mort' : 'glow_or').setScale(1.3, 0.65).setAlpha(0.7);
         this.tweens.add({ targets: glow, alpha: { from: 0.45, to: 1 }, scaleX: { from: 1.1, to: 1.6 }, scaleY: { from: 0.55, to: 0.8 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -1062,12 +1073,13 @@ class WorldScene extends Phaser.Scene {
         this.plate(v, [label, bar, etat]);
       } else {
         const text = data.corpse ? data.label : (data.summary || data.label);
-        const label = this.add.text(0, -40, text, {
+        // Le tas reste discret : pas d'étiquette (l'infobulle au survol dit ce qu'il contient).
+        const label = data.tas ? null : this.add.text(0, -40, text, {
           fontFamily: FONT_NOM, fontSize: '13px', color: data.corpse ? '#ff9a8a' : '#ffe08a',
           backgroundColor: 'rgba(10,10,12,0.75)', padding: { x: 5, y: 2 },
         }).setOrigin(0.5);
-        c.add(label);
-        v = { container: c, sprite, label, glow: c.glow, kind, x: data.x, y: data.y, h: 30, sheet: corpseSheet };
+        if (label) c.add(label);
+        v = { container: c, sprite, label, glow: c.glow, kind, x: data.x, y: data.y, h: data.tas ? 18 : 30, sheet: corpseSheet };
       }
       this.views.set(id, v);
       const p = iso(data.x, data.y);
@@ -1637,7 +1649,8 @@ class WorldScene extends Phaser.Scene {
       const want = id !== this.myId && !v.data?.dead && !(v.kind === 'loot' && v.data?.empty) && v.container.visible && (this.revealAll || this.hoverId === id);
       if (!!v.lit !== want) this.setHighlight(v, want);
     }
-    if (this.hoverId && !this.views.has(this.hoverId) && !/^(porte|passage):/.test(String(this.hoverId))) { this.hoverId = null; this.game.canvas.style.cursor = ''; delete this.game.canvas.dataset.cur; }
+    // Ce qu'on survolait a disparu (tas vidé, monstre tombé) : curseur et infobulle s'effacent avec lui.
+    if (this.hoverId && !this.views.has(this.hoverId) && !/^(porte|passage):/.test(String(this.hoverId))) { this.hoverId = null; this.game.canvas.style.cursor = ''; delete this.game.canvas.dataset.cur; this.cb.onHover?.(null); }
     for (const b of this.world.doors ?? []) {
       const want = this.doorVisible(b) && (this.revealAll || this.hoverId === `porte:${b.id}`);
       const g = this.doorMarks?.get(b.id);
