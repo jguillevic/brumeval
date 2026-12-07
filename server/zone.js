@@ -8,9 +8,9 @@
 import { findPath, nearestWalkable } from './pathfinding.js';
 import { MONSTERS } from '../shared/monsters.js';
 import {
-  ABILITY_DEFS, ACTION_COOLDOWN, BACKGROUNDS, CHANDELLE, CLASSES, CONDITIONS, CONDITION_ORDER, CONE_HALF_ANGLE, DEATH, FRAGMENTS_CLOCHE, ITEMS, SPECIES, USABLES,
+  ABILITY_DEFS, ACTION_COOLDOWN, BACKGROUNDS, CHANDELLE, CLASSES, CONDITIONS, CONDITION_ORDER, CONE_HALF_ANGLE, DEATH, FRAGMENTS_CLOCHE, INCANTATION, ITEMS, SPECIES, USABLES,
   MAX_LEVEL, abilityLocked, cantripDice, d20, deriveStats, hpMaxFor, mainWeaponId, maxResources, mod, rangedWeaponId, resistsCondition, roll, shotWeapon, tirEnMain,
-  usableAffects, weaponStats,
+  spellMod, usableAffects, weaponStats,
 } from '../shared/rules.js';
 import { EMPLACEMENTS, emplacementPour, equiper, genre, oter, phraseEquipement, reprendre } from '../shared/equipement.js';
 import { accorder, leNom } from '../shared/grammaire.js';
@@ -231,7 +231,7 @@ export class Zone {
       id: `p${nextId++}`, kind: 'player', char, send, map: pos.map,
       x: pos.x, y: pos.y, path: [], dir: null, target: null, pendingPickup: null, pendingTalk: null, pendingRead: null, pendingDoor: null, openLoot: null, openShop: null,
       cooldown: 0, inCombatFor: 0, outOfCombat: SHORT_REST_AFTER, repathIn: 0,
-      prone: 0, paralyzed: 0, sapped: false, surge: 0, dead: false, etats: {},
+      prone: 0, paralyzed: 0, incante: 0, sapped: false, surge: 0, dead: false, etats: {},
     };
     p.stats = deriveStats(char);
     char.hp = Math.min(char.hp, p.stats.hpMax);
@@ -672,6 +672,10 @@ export class Zone {
     this.tickEtats(p, dt);
     if (p.dead) return;
     if (p.paralyzed > 0 || p.etats.etourdi) return;
+    this.tickArmeSpirituelle(p);
+    if (p.dead) return;
+    // Incantation (INCANTATION) : le temps de lancer un sort à emplacement, on reste sur place, sans attaque automatique.
+    if (p.incante > 0) { p.incante = Math.max(0, p.incante - dt); return; }
 
     // Encombrement (shared/inventaire.js) : le poids du sac et de l'équipement ralentit, quel que soit le déplacement.
     const abri = this.worldOf(p).underground || this.areaOf(p) !== OUTSIDE; // sous terre ou sous un toit : pas de météo
@@ -1153,6 +1157,7 @@ export class Zone {
 
   performAttack(p, m, ab) {
     this.enterCombat(p);
+    p.lastFoe = m.id; // l'arme spirituelle frappe le dernier ennemi visé
     p.cooldown = this.actionCooldown(p);
     const lvl = p.char.level;
     // Vexation (maîtrise de l'arc court) : la prochaine attaque de ce joueur contre cette cible a l'avantage.
@@ -1179,25 +1184,60 @@ export class Zone {
       const label = (res) => `${ab.name} (${rollText(res, p.stats.spellAttack, m.def.ac)}${dis ? ', au contact' : ''})`;
       const extra = ab.dmgType === 'feu' ? { proj: 'feu' } : null;
       const res = this.attackRoll(p.stats.spellAttack, m.def.ac, { adv, dis, inspiration: p });
-      if (!res.hit) return this.fx(p, m, 'miss', 0, label(res), extra);
-      const dmg = roll(cantripDice(lvl) * ab.dice[0] * (res.crit ? 2 : 1), ab.dice[1], this.rng) + this.evocation(p);
+      const dice = (ab.cantrip ? cantripDice(lvl) : 1) * ab.dice[0];
+      if (!res.hit) {
+        // Sort mineur puissant (Évocateur) : un sort mineur raté inflige quand même la moitié de ses dégâts.
+        if (!this.sortMineurPuissant(p, ab)) return this.fx(p, m, 'miss', 0, label(res), extra);
+        return this.damageMonster(p, m, Math.floor(roll(dice, ab.dice[1], this.rng) / 2), ab.dmgType, false, `${label(res)} (sort mineur puissant : moitié)`, extra);
+      }
+      const dmg = roll(dice * (res.crit ? 2 : 1), ab.dice[1], this.rng);
       this.damageMonster(p, m, dmg, ab.dmgType, res.crit, label(res), extra);
     } else if (ab.kind === 'spell_save') {
       const save = d20(this.rng) + mod(m.def.saves?.[ab.save] ?? 10);
-      if (save >= p.stats.spellDC) return this.fx(p, m, 'miss', 0, `${ab.name} : la cible esquive (JS ${save} contre DD ${p.stats.spellDC})`);
-      const dmg = roll(cantripDice(lvl) * ab.dice[0], ab.dice[1], this.rng);
+      const dice = (ab.cantrip ? cantripDice(lvl) : 1) * ab.dice[0];
+      if (save >= p.stats.spellDC) {
+        if (!this.sortMineurPuissant(p, ab)) return this.fx(p, m, 'miss', 0, `${ab.name} : la cible esquive (JS ${save} contre DD ${p.stats.spellDC})`);
+        return this.damageMonster(p, m, Math.floor(roll(dice, ab.dice[1], this.rng) / 2), ab.dmgType, false, `${ab.name} (JS ${save} contre DD ${p.stats.spellDC} : réussi, sort mineur puissant : moitié)`);
+      }
+      const dmg = roll(dice, ab.dice[1], this.rng);
       this.damageMonster(p, m, dmg, ab.dmgType, false, `${ab.name} (JS ${save} contre DD ${p.stats.spellDC} : raté)`);
     } else if (ab.kind === 'auto_hit') {
       let total = 0;
       for (let i = 0; i < ab.darts; i++) total += roll(ab.dice[0], ab.dice[1], this.rng) + ab.bonus;
-      total += this.evocation(p);
       this.damageMonster(p, m, total, ab.dmgType, false, ab.name);
     }
   }
 
-  // Évocateur (sous-classe du magicien, niveau 3) : + modificateur d'Intelligence aux dégâts de ses sorts.
-  evocation(p) {
-    return p.stats.subclass === 'evocateur' ? Math.max(0, mod(p.char.scores.int)) : 0;
+  // Évocateur (sous-classe du magicien, niveau 3, SRD 5.2.1) : Sort mineur puissant, un sort mineur de dégâts raté (ou
+  // dont la cible réussit son jet de sauvegarde) inflige quand même la moitié de ses dégâts. Évocation renforcée
+  // (+ Int aux dégâts) est une capacité du niveau 10 : le jeu s'arrête au niveau 5.
+  sortMineurPuissant(p, ab) {
+    return !!ab.cantrip && p.stats.subclass === 'evocateur';
+  }
+
+  // Arme spirituelle (clerc, ABILITY_DEFS.arme_spirituelle) : tant qu'elle dure, un coup toutes les ACTION_COOLDOWN
+  // secondes, indépendant des actions du clerc, sur sa cible, le dernier ennemi qu'il a frappé, sinon le plus proche
+  // qui le vise, à portée du sort.
+  tickArmeSpirituelle(p) {
+    const a = p.armeSpirituelle;
+    if (!a) return;
+    if (this.time >= a.until) { p.armeSpirituelle = null; return this.log(p, 'Votre arme spirituelle s’efface.', 'system'); }
+    if (this.time < a.next || this.worldOf(p).inSafeZone(p.x, p.y)) return;
+    const ab = ABILITY_DEFS.arme_spirituelle;
+    const ok = (m) => m && !m.dead && this.spaceOf(m) === this.spaceOf(p) && dist(p, m) <= ab.range;
+    let m = [p.target, p.lastFoe].map((id) => id && this.monsters.get(id)).find(ok);
+    if (!m) {
+      const visent = [...this.monsters.values()].filter((x) => x.target === p.id && ok(x));
+      m = visent.sort((x, y) => dist(p, x) - dist(p, y))[0];
+    }
+    if (!m) return;
+    a.next = this.time + ACTION_COOLDOWN;
+    this.enterCombat(p);
+    const res = this.attackRoll(p.stats.spellAttack, m.def.ac, { adv: m.prone > 0 || !!m.etats.etourdi });
+    const label = `${ab.name} (${rollText(res, p.stats.spellAttack, m.def.ac)})`;
+    if (!res.hit) return this.fx(p, m, 'miss', 0, label);
+    const dmg = roll(ab.dice[0] * (res.crit ? 2 : 1), ab.dice[1], this.rng) + spellMod(p.char);
+    this.damageMonster(p, m, Math.max(1, dmg), ab.dmgType, res.crit, label);
   }
 
   applyMastery(p, m, mastery) {
@@ -1342,7 +1382,7 @@ export class Zone {
   // précédente, pas encore reprise, est perdue. Retour à la Veille, qui coûte de la Communion.
   killPlayer(p) {
     const c = p.char;
-    p.dead = true; c.hp = 0; p.path = []; p.target = null; p.dir = null; p.etats = {};
+    p.dead = true; c.hp = 0; p.path = []; p.target = null; p.dir = null; p.etats = {}; p.armeSpirituelle = null;
     c.deaths = (c.deaths ?? 0) + 1;
     // Les objets de quête (ITEMS[id].quest) et la besace restent sur le défunt : on ne perd pas l'histoire en mourant.
     const keep = (id) => !!ITEMS[id]?.quest || enBesace(id);
@@ -1482,9 +1522,9 @@ export class Zone {
     // Coût.
     const payCost = () => {
       if (ab.cost === 'slot') {
-        if (ab.freeFeat && BACKGROUNDS[p.char.background].feat === ab.freeFeat && r.freeSpell > 0) { r.freeSpell--; return true; }
+        if (ab.freeFeat && BACKGROUNDS[p.char.background].feat === ab.freeFeat && r.freeSpell > 0) { r.freeSpell--; p.incante = INCANTATION; return true; }
         const n = ab.slotCost ?? 1;
-        if (r.slots >= n) { r.slots -= n; return true; }
+        if (r.slots >= n) { r.slots -= n; p.incante = INCANTATION; return true; }
         if (n > 1 && r.slots > 0) { this.log(p, `${ab.name} demande ${n} emplacements de sort.`, 'warn'); return false; }
         this.log(p, 'Plus d’emplacement de sort. Dormez sous la flamme de la Veille.', 'warn'); return false;
       }
@@ -1532,6 +1572,14 @@ export class Zone {
       // Domaine de la Vie (sous-classe du clerc, niveau 3) : Disciple de la Vie, 2 + niveau du sort de plus.
       const life = p.stats.subclass === 'vie' ? 3 : 0;
       this.heal(p, ally, roll(ab.dice[0], ab.dice[1], this.rng) + mod(p.char.scores.sag) + life, life ? `${ab.name} (Disciple de la Vie)` : ab.name);
+      return this.autoPause(p, 'ability', ab.name);
+    }
+    if (ab.kind === 'spirit') {
+      if (this.worldOf(p).inSafeZone(p.x, p.y)) return this.log(p, 'Les armes restent au fourreau dans l’enceinte de Cendrefort.', 'warn');
+      if (!payCost()) return;
+      p.cooldown = this.actionCooldown(p);
+      p.armeSpirituelle = { until: this.time + ab.duree, next: this.time }; // elle peut frapper aussitôt
+      this.log(p, 'Une arme spectrale se dresse à vos côtés.', 'good');
       return this.autoPause(p, 'ability', ab.name);
     }
     if (ab.kind === 'area') return this.castArea(p, ab, point, payCost);
