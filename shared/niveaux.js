@@ -24,7 +24,8 @@ export const TALENTS = {
 
 export const SUBCLASSES = {
   champion: { cls: 'guerrier', name: 'Champion', feature: 'Critique amélioré', desc: 'Vos attaques d’arme sont des coups critiques sur 19 ou 20.' },
-  evocateur: { cls: 'magicien', name: 'Évocateur', feature: 'Évocation renforcée', desc: 'Vos sorts de dégâts (Trait de feu, Projectile magique) ajoutent votre modificateur d’Intelligence aux dégâts.' },
+  // SRD 5.2.1 : au niveau 3, l'Évocateur a Sort mineur puissant ; Évocation renforcée (+ Int aux dégâts) vient au niveau 10.
+  evocateur: { cls: 'magicien', name: 'Évocateur', feature: 'Sort mineur puissant', desc: 'Vos sorts mineurs de dégâts (Trait de feu) infligent la moitié de leurs dégâts même quand ils ratent.' },
   vie: { cls: 'clerc', name: 'Domaine de la Vie', feature: 'Disciple de la Vie', desc: 'Vos sorts de soins rendent 3 PV de plus (2 + niveau du sort).' },
 };
 

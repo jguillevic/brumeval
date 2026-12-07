@@ -157,7 +157,7 @@ export const CLASSES = {
     training: { armures: ['legere', 'intermediaire', 'bouclier'], armes: ['simple'] },
     // Flamme sacrée en attaque automatique (comme Trait de feu pour le magicien) : la masse reste dans la barre.
     weapon: 'masse', auto: 'flamme_sacree',
-    abilities: { 1: 'soins', 2: 'arme' },
+    abilities: { 1: 'soins', 2: 'arme', 3: 'arme_spirituelle' },
     slots: (lvl) => FULL_CASTER_SLOTS[lvl - 1],
     desc: 'Prêtre combattant : soigne ses alliés et brûle les morts-vivants.',
   },
@@ -172,6 +172,11 @@ export const CLASSES = {
 // area : sort de zone ciblé au sol ; shape cone (size = longueur, depuis le lanceur, vers le point visé)
 // ou circle (size = rayon, centré sur le point visé, à range cases au plus). Jet de sauvegarde, moitié si réussi.
 export const ACTION_COOLDOWN = 2.0; // secondes, équivalent temps réel d'un round de 6 s
+// Incantation : lancer un sort à emplacement prend l'action du tour (SRD 5.2.1, temps d'incantation « 1 action ») ;
+// en temps réel, le lanceur reste sur place un instant, sans marcher ni attaquer. Sans elle, un lanceur qui recule en
+// lançant n'était jamais rattrapé par un ennemi aussi rapide que lui (le sergent des six : magicien 100 % au bot, sans
+// un coup reçu). Les sorts mineurs, comme les tirs, partent encore en marchant.
+export const INCANTATION = 0.5; // secondes
 export const CONE_HALF_ANGLE = Math.atan(0.5); // cône du SRD : aussi large au bout que long
 export const ABILITY_DEFS = {
   arme: { name: 'Attaque', kind: 'weapon' },
@@ -184,6 +189,12 @@ export const ABILITY_DEFS = {
   trait_de_feu: { name: 'Trait de feu', kind: 'spell_attack', dice: [1, 10], dmgType: 'feu', range: 10, cantrip: true },
   flamme_sacree: { name: 'Flamme sacrée', kind: 'spell_save', save: 'dex', dice: [1, 8], dmgType: 'radiant', range: 10, cantrip: true },
   projectile_magique: { name: 'Projectile magique', kind: 'auto_hit', darts: 3, dice: [1, 4], bonus: 1, dmgType: 'force', range: 10, cost: 'slot', freeFeat: 'initie_magicien' },
+  // Arme spirituelle (SRD 5.2.1, sort de clerc du 2e niveau) : une arme spectrale flotte près du lanceur une minute et
+  // frappe à chaque round (action bonus) une créature à portée : attaque de sort au corps à corps, 1d8 + Sagesse, force.
+  // En temps réel : un coup toutes les ACTION_COOLDOWN secondes, en plus des actions du clerc (Soins compris), sur sa
+  // cible ou le dernier ennemi qu'il a frappé, sinon le plus proche qui le vise. Pas de concentration (le jeu n'en a pas).
+  arme_spirituelle: { name: 'Arme spirituelle', kind: 'spirit', dice: [1, 8], dmgType: 'force', range: 12, duree: 60,
+    cost: 'slot', slotCost: 2, minLevel: 3, desc: 'Sort du 2e niveau (niveau 3 de personnage) : coûte deux emplacements de la réserve. Une arme spectrale frappe à vos côtés pendant une minute (1d8 + Sagesse, force).' },
   soins: { name: 'Soins', kind: 'heal', dice: [2, 8], range: 1.8, cost: 'slot', freeFeat: 'initie_clerc', ally: true },
   second_souffle: { name: 'Second souffle', kind: 'self_heal', dice: [1, 10], cost: 'secondWind', instant: true },
   fougue: { name: 'Fougue', kind: 'surge', cost: 'actionSurge', instant: true },

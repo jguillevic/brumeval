@@ -2,7 +2,7 @@
 // choix en attente, validation côté serveur, refus des choix illégaux, effet réel des sous-classes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { XP_TABLE, buildCharacter, mod } from '../shared/rules.js';
+import { ABILITY_DEFS, XP_TABLE, buildCharacter, mod } from '../shared/rules.js';
 import { levelSummary, pendingCount, pendingLevel } from '../shared/niveaux.js';
 import { coutNiveau } from '../shared/cendre.js';
 import { buildWorld } from '../shared/map.js';
@@ -135,7 +135,7 @@ test('Champion : coup critique sur 19', () => {
   }
 });
 
-test('Évocateur : + modificateur d’Intelligence aux dégâts de ses sorts', () => {
+test('Évocateur : Sort mineur puissant (SRD 5.2.1, niveau 3), pas de bonus d’Intelligence aux dégâts', () => {
   const hits = [];
   for (const sub of [null, 'evocateur']) {
     const { zone, p } = setup('magicien', XP_TABLE[2]);
@@ -144,11 +144,15 @@ test('Évocateur : + modificateur d’Intelligence aux dégâts de ses sorts', (
     const m = dummy(zone, p);
     zone.rng = () => 0; // chaque fléchette : 1 + 1
     zone.performAttack(p, m, { name: 'Projectile magique', kind: 'auto_hit', darts: 3, dice: [1, 4], bonus: 1, dmgType: 'force' });
-    hits.push(9999 - m.hp);
+    const projectile = 9999 - m.hp;
+    // Trait de feu contre CA 99 : raté (d20 = 11) ; l'Évocateur inflige quand même la moitié du dé (d10 = 6 → 3).
+    zone.rng = () => 0.5;
+    p.char.resources.inspiration = 0;
+    zone.performAttack(p, m, { ...ABILITY_DEFS.trait_de_feu, id: 'trait_de_feu' });
+    hits.push({ projectile, trait: 9999 - m.hp - projectile });
   }
-  const { c } = setup('magicien');
-  assert.equal(hits[0], 6);
-  assert.equal(hits[1], 6 + mod(c.scores.int));
+  assert.deepEqual(hits[0], { projectile: 6, trait: 0 });
+  assert.deepEqual(hits[1], { projectile: 6, trait: 3 }, 'Évocation renforcée (+ Int) est une capacité du niveau 10');
 });
 
 test('Domaine de la Vie : Soins rend 3 PV de plus', () => {
