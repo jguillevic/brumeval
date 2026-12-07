@@ -40,11 +40,14 @@ const DOOR_SHAPE = {
   defaut: { w0: 0.08, w1: 0.92, h: 66, lift: 0 },
   eglise: { w0: 0.05, w1: 1.5, h: 98, lift: 6 },
   mausolee_glas: { w0: 0.1, w1: 0.9, h: 66, lift: 9 },
+  crypte_sortie: { w0: 0.15, w1: 0.85, h: 44, lift: 0 }, // baie de l'escalier (tools/blender/crypte.py, escalier)
 };
 const TW = 64, TH = 32;
 // Obscurité : recalculée au plus toutes les DARK_PERIOD ms dehors ; texture plus grande que l'écran de DARK_MARGIN px
 // de chaque côté, décalée du défilement de la caméra entre deux calculs (voir drawDarkness).
 const DARK_PERIOD = 33, DARK_MARGIN = 24;
+// Sous terre : obscurité de fond et rayon (pixels) de la lumière que porte le personnage.
+const UNDERGROUND_DARK = 0.95, UNDERGROUND_TORCH = 210;
 const AREA_DEPTH = 200010; // aperçu et effet des sorts de zone : au-dessus de l’obscurité (200000), comme un repère de visée
 const FAR = 26; // au-delà (en cases), une entité n'a pas de vue : elle est hors de l'écran
 const FAR_PREFETCH = 42; // jusque-là (en cases), la planche d'une entité lointaine est déjà téléchargée et décodée
@@ -241,7 +244,7 @@ class WorldScene extends Phaser.Scene {
     g.lineStyle(1, 0x3a2e22, 1).lineBetween(10, 10, 20, 11);
     g.generateTexture('tas', 28, 22);
     // Halos en dégradé radial, déjà colorés (la teinte n'existe pas en mode Canvas).
-    for (const [key, rgb] of [['glow_or', '255,200,80'], ['glow_mort', '220,60,50']]) {
+    for (const [key, rgb] of [['glow_or', '255,200,80'], ['glow_mort', '220,60,50'], ['glow_froid', '170,195,235']]) {
       const tex = this.textures.createCanvas(key, 64, 64);
       const ctx = tex.getContext();
       const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -311,6 +314,8 @@ class WorldScene extends Phaser.Scene {
       const extra = [];
       if (bras) { extra.push(this.add.image(p.x, p.y, bras.key, bras.frame).setDisplayOrigin(bras.ox, bras.oy).setDepth((tx + ty) * 10 + 11)); z += 0.72 * 39.19; }
       if (opts.lumiere) f = this.add.zone(p.x, p.y, 1, 1); // simple source de lumière (la lanterne est dans le rendu)
+      // Jour froid d'un soupirail (crypte) : une flaque bleutée au sol, sous les personnages.
+      if (opts.froid) extra.push(this.add.image(p.x, p.y + 4, 'glow_froid').setScale(r / 40, r / 80).setAlpha(0.32).setDepth(-900));
       else f = makeFeu(this, p.x, p.y - z, scale).setDepth((tx + ty) * 10 + 12);
       const objs = [f, ...extra];
       if (label) objs.push(this.add.text(p.x, p.y - 44 - z, label, { fontFamily: FONT_LIEU, fontSize: '11px', fontStyle: '600', color: '#d6b46a', stroke: '#0a0806', strokeThickness: 3 }).setOrigin(0.5).setDepth(99999).setAlpha(0.75));
@@ -323,15 +328,16 @@ class WorldScene extends Phaser.Scene {
     this.passages = (this.world.passages ?? []).map((ps) => {
       // Porte d'un bâtiment : visée, contour et curseur « porte » comme une porte de bâtiment ouvert (doorQuad), même
       // quand le passage est fermé au public : le serveur répond alors que la porte est scellée (ps.ferme).
+      // look 'baie' : une baie dans un mur rendu (l'escalier de la crypte), visée de la même façon (DOOR_SHAPE[ps.id]).
       const b = ps.look === 'porte' ? this.world.buildings.find((x) => x.door?.x === ps.x && x.door?.y === ps.y) : null;
-      const porte = ps.look === 'porte' ? { id: b?.id ?? ps.id, door: { x: ps.x, y: ps.y }, entry: ps.entry } : null;
+      const porte = ps.look === 'porte' || ps.look === 'baie' ? { id: b?.id ?? ps.id, door: { x: ps.x, y: ps.y }, entry: ps.entry } : null;
       const c = iso(ps.x + 0.5, ps.y + 0.5);
       const img = this.add.image(c.x, c.y, 'passage').setDepth((ps.x + ps.y) * 10 + 1).setAlpha(porte ? 0 : 1)
         .setVisible(!ps.gate || !!this.acces?.has(ps.gate));
       return { def: ps, img, mark: null, porte };
     });
     // Grilles (world.gates) : barreaux dessinés sur leurs cases, fermés ou levés selon notre personnage (setAcces).
-    this.gateViews = (this.world.gates ?? []).map((g) => ({ def: g, gfx: this.add.graphics(), open: null }));
+    this.gateViews = (this.world.gates ?? []).map((g) => ({ def: g, gfx: this.add.graphics(), img: null, mark: null, open: null }));
     this.drawGates();
     this.refreshSpace(null, true);
   }
@@ -349,7 +355,7 @@ class WorldScene extends Phaser.Scene {
     for (const bl of this.buildings.values()) { this.dropBuilding(bl); this.dropInside(bl); }
     for (const f of this.fires) for (const o of f.objs) o.destroy();
     for (const ps of this.passages ?? []) { ps.img.destroy(); ps.mark?.destroy(); }
-    for (const gv of this.gateViews ?? []) gv.gfx.destroy();
+    for (const gv of this.gateViews ?? []) { gv.gfx.destroy(); gv.img?.destroy(); gv.mark?.destroy(); }
     for (const g of this.doorMarks?.values() ?? []) g.destroy();
     this.doorMarks = null;
     for (const [vid, v] of [...this.views]) this.dropView(vid, v);
@@ -383,6 +389,14 @@ class WorldScene extends Phaser.Scene {
       const a = vertical ? { x: xs[0] + 0.5, y: Math.min(...ys) } : { x: Math.min(...xs), y: ys[0] + 0.5 };
       const b = vertical ? { x: xs[0] + 0.5, y: Math.max(...ys) + 1 } : { x: Math.max(...xs) + 1, y: ys[0] + 0.5 };
       const g = gv.gfx.clear().setDepth((b.x + b.y) * 10 + 5);
+      // Grille rendue (crypte_grille, crypte_grille_levee : deux cases le long d'une colonne, ancrée sur la première).
+      const pt = vertical && cs.length === 2 && propTexture(this, open ? 'crypte_grille_levee' : 'crypte_grille');
+      gv.img?.destroy(); gv.img = null;
+      if (pt) {
+        const c = iso(xs[0] + 0.5, Math.min(...ys) + 0.5);
+        gv.img = this.add.image(c.x, c.y, pt.key, pt.frame).setDisplayOrigin(pt.ox, pt.oy).setDepth((b.x + b.y) * 10 + 5);
+        continue;
+      }
       const lift = open ? 34 : 0, h = 46;
       const n = cs.length * 5;
       for (let i = 0; i <= n; i++) {
@@ -468,8 +482,10 @@ class WorldScene extends Phaser.Scene {
       const groundType = GROUND.has(t) ? t : (t === T.GRAVE ? T.DEAD : t === T.TREE ? T.GRASS : (t === T.BWALL || t === T.DOOR || t === T.FURN) ? T.BFLOOR
         : t === T.WALL && !this.world.inSafeZone(x, y) ? this.decor.wallGround(x) : T.FLOOR);
       const p = iso(x, y);
-      const [gk, gf] = this.decor.groundFrame(groundType, x, y);
-      rt.batchDrawFrame(gk, gf, p.x - TW / 2 - ox, p.y - oy);
+      const [gk, gf, fx, fy] = this.decor.groundFrame(groundType, x, y);
+      // Cadre avec point au sol (sols rendus de la crypte) : posé au centre de la case.
+      if (fx !== undefined) rt.batchDrawFrame(gk, gf, p.x - fx - ox, p.y + TH / 2 - fy - oy);
+      else rt.batchDrawFrame(gk, gf, p.x - TW / 2 - ox, p.y - oy);
     }
     const tint = this.weatherFx?.groundTint;
     if (tint) {
@@ -909,8 +925,10 @@ class WorldScene extends Phaser.Scene {
     const ox = m * k, oy = m * k; // coin de l'écran dans la texture
     const season = SEASONS.find((x) => x.id === this.cal?.season) ?? SEASONS[2];
     const wdark = { couvert: 0.05, brume: 0.05, pluie: 0.1, orage: 0.18, neige: 0.04, cendres: 0.12 }[this.meteo?.type] ?? 0;
-    // Sous terre (la crypte) : presque le noir complet ; seules la torche du personnage et quelques cierges éclairent.
-    const dark = this.space ? 0.35 : this.world.underground ? 0.97 : Math.min(0.95, skyDarkness(this.hour, season) + wdark * (this.meteo?.intensity ?? 0));
+    // Sous terre (la crypte) : presque le noir complet ; la torche du personnage, les cierges, les soupiraux et les
+    // torches de la carte (shared/map.js, CRYPTE_DRESSING) dessinent les salles. Hors de leur portée, on devine à
+    // peine les masses (5 %) : la lumière reste une ressource.
+    const dark = this.space ? 0.35 : this.world.underground ? UNDERGROUND_DARK : Math.min(0.95, skyDarkness(this.hour, season) + wdark * (this.meteo?.intensity ?? 0));
     const lit = this.world.underground ? 0 : this.darkAt.lit; // l'éclair illumine un instant toute la scène (pas sous terre)
     rt.clear();
     if (this.space) {
@@ -951,7 +969,7 @@ class WorldScene extends Phaser.Scene {
     };
     const flick = (seed) => 1 + Math.sin(time / 130 + seed) * 0.03 + Math.sin(time / 57 + seed * 3) * 0.02;
     const me = this.views.get(this.myId);
-    if (me) light(me.container.x, me.container.y - 20, (this.world.underground ? 170 : dark > 0.7 ? 190 : 330) * flick(1), 1);
+    if (me) light(me.container.x, me.container.y - 20, (this.world.underground ? UNDERGROUND_TORCH : dark > 0.7 ? 190 : 330) * flick(1), 1);
     for (const f of this.fires) if (f.space === this.space) light(f.x, f.y, f.r * flick(f.x), 0.95);
     for (const g of this.glows) light(g.x, g.y, 34 * flick(g.x), 0.55);
     if (this.lampsOn) for (const l of this.lamps) light(l.x, l.y + 20, 125 * flick(l.x), 0.9);
@@ -1097,7 +1115,12 @@ class WorldScene extends Phaser.Scene {
       v.torch?.setVisible(!!data.torch);
       return;
     }
-    if (kind === 'lore') { v.glow?.setVisible(!data.read); return; }
+    if (kind === 'lore') {
+      v.glow?.setVisible(!data.read);
+      const lu = data.read && propTexture(this, `lore_${data.id}_lu`);
+      if (lu && v.sprite.frame?.name !== lu.frame) v.sprite.setTexture(lu.key, lu.frame).setDisplayOrigin(lu.ox, lu.oy);
+      return;
+    }
     if (kind === 'loot') {
       v.label?.setVisible(!data.empty);
       v.glow?.setVisible(!data.empty);
@@ -1161,7 +1184,9 @@ class WorldScene extends Phaser.Scene {
       v = { container: c, sprite, label, torch, kind, x: data.x, y: data.y, h, pr, dir: 6, anim: 'idle', moveT: 0 };
       this.plate(v, [label]);
     } else {
-      const pt = propTexture(this, `lore_${data.kind}`);
+      // Objet rendu propre à cet écrit (crypte : la petite caisse, le gisant à la masse, l'éclat sous l'eau ; « _lu »
+      // une fois lu, s'il existe), sinon celui de son genre.
+      const pt = (data.read && propTexture(this, `lore_${data.id}_lu`)) || propTexture(this, `lore_${data.id}`) || propTexture(this, `lore_${data.kind}`);
       const sprite = pt ? this.add.image(0, 0, pt.key, pt.frame).setDisplayOrigin(pt.ox, pt.oy) : this.add.image(0, 0, `lore_${data.kind}`).setOrigin(0.5, 0.85);
       // Écrit déjà dessiné dans le rendu d'un bâtiment (ex. le registre sur son lutrin) : on ne garde que la lueur.
       const baked = !!this.renderedLore?.has(data.id);
@@ -1655,7 +1680,7 @@ class WorldScene extends Phaser.Scene {
       if (!!v.lit !== want) this.setHighlight(v, want);
     }
     // Ce qu'on survolait a disparu (tas vidé, monstre tombé) : curseur et infobulle s'effacent avec lui.
-    if (this.hoverId && !this.views.has(this.hoverId) && !/^(porte|passage):/.test(String(this.hoverId))) { this.hoverId = null; this.game.canvas.style.cursor = ''; delete this.game.canvas.dataset.cur; this.cb.onHover?.(null); }
+    if (this.hoverId && !this.views.has(this.hoverId) && !/^(porte|passage|grille):/.test(String(this.hoverId))) { this.hoverId = null; this.game.canvas.style.cursor = ''; delete this.game.canvas.dataset.cur; this.cb.onHover?.(null); }
     for (const b of this.world.doors ?? []) {
       const want = this.doorVisible(b) && (this.revealAll || this.hoverId === `porte:${b.id}`);
       const g = this.doorMarks?.get(b.id);
@@ -1664,6 +1689,21 @@ class WorldScene extends Phaser.Scene {
       const key = `${this.space === b.id ? 1 : 0}`;
       if (!g || g.key !== key) { g?.destroy(); this.doorMarks.set(b.id, this.drawDoorMark(b, key)); }
       else g.setVisible(true);
+    }
+    // Grilles : le plan des barreaux cerné de lumière, comme une porte.
+    for (const gv of this.gateViews ?? []) {
+      const want = !this.space && (this.revealAll || this.hoverId === `grille:${gv.def.id}`);
+      if (want && !gv.mark) {
+        const cs = gv.def.cells, xs = cs.map(([x]) => x), ys = cs.map(([, y]) => y);
+        const vertical = new Set(xs).size === 1;
+        const a = iso(vertical ? xs[0] + 0.5 : Math.min(...xs), vertical ? Math.min(...ys) : ys[0] + 0.5);
+        const b = iso(vertical ? xs[0] + 0.5 : Math.max(...xs) + 1, vertical ? Math.max(...ys) + 1 : ys[0] + 0.5);
+        const h = 48, q = [{ x: a.x, y: a.y }, { x: b.x, y: b.y }, { x: b.x, y: b.y - h }, { x: a.x, y: a.y - h }];
+        gv.mark = this.add.graphics().setDepth(gv.gfx.depth + 1);
+        gv.mark.fillStyle(HIGHLIGHT.door, 0.12).fillPoints(q, true).lineStyle(4, HIGHLIGHT.door, 0.25).strokePoints(q, true)
+          .lineStyle(1.5, HIGHLIGHT.door, 0.95).strokePoints(q, true);
+      }
+      gv.mark?.setVisible(want);
     }
     for (const ps of this.passages ?? []) {
       const want = !this.space && (this.revealAll || this.hoverId === `passage:${ps.def.id}`);

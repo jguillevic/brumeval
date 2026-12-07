@@ -490,6 +490,52 @@ function buildEssai() {
   });
 }
 
+// Habillage de la crypte (tools/blender/crypte.py, client/prerendu-decor.js) : objet rendu imposé sur une case (sinon le
+// client choisit selon la salle) et la lumière qui lui répond. Rien ici ne change la grille : un mur reste un mur, une
+// tombe une tombe, un objet posé au sol (cierges) se traverse. Les niches, soupiraux et torches sont dans les murs nord
+// et ouest des salles (seules faces vues par la caméra) ; leur lumière est posée devant la face, dans la salle.
+// light : { x, y, r (rayon en pixels), s (taille de la flamme), lumiere: true (pas de flamme du jeu : elle est rendue),
+// froid: true (jour pâle d'un soupirail : flaque bleutée au sol), z (hauteur de la flamme, pixels) }.
+// Elles dessinent chaque salle et mènent vers la suite : cierges aux sorties, jour froid sur la petite caisse,
+// torche à la grille, herse de cierges chez les six.
+const niche = (x, y, face = 's', r = 130) => ({ x, y, key: 'crypte_niche',
+  light: { x: face === 's' ? x + 0.5 : x + 1.15, y: face === 's' ? y + 1.15 : y + 0.5, r, lumiere: true } });
+const soupirail = (x, y, face = 's', r = 130) => ({ x, y, key: 'crypte_soupirail',
+  light: { x: face === 's' ? x + 0.5 : x + 1.3, y: face === 's' ? y + 1.3 : y + 0.5, r, lumiere: true, froid: true } });
+const cierges = (x, y, r = 100) => ({ x, y, key: 'crypte_cierges', light: { x: x + 0.5, y: y + 0.5, r, lumiere: true } });
+export const CRYPTE_DRESSING = [
+  // 1. Narthex : l'escalier, deux niches qui l'encadrent, une niche à la sortie vers l'ossuaire (le chemin des six).
+  { x: 23, y: 2, key: 'crypte_escalier' },
+  niche(20, 2), niche(26, 2), niche(17, 6, 'e', 120),
+  soupirail(34, 8, 's', 120),                                // le couloir de la chapelle : un jour froid au bout
+  // 2. Ossuaire : crâne et cierges dans les niches nord, jour froid sur la petite caisse, cierges à la sortie sud.
+  { x: 5, y: 15, key: 'crypte_ossuaire_niche', light: { x: 5.5, y: 16.2, r: 125, lumiere: true } },
+  { x: 13, y: 15, key: 'crypte_ossuaire_niche', light: { x: 13.5, y: 16.2, r: 125, lumiere: true } },
+  { x: 2, y: 20, key: 'crypte_ossuaire_niche', light: { x: 3.2, y: 20.5, r: 110, lumiere: true } },
+  soupirail(1, 24, 's', 110),
+  cierges(6, 28),
+  // Le boyau : un soupirail à mi-chemin, une niche au coude.
+  soupirail(3, 36, 'e', 110), niche(10, 43, 's', 120),
+  // 3. Chapelle basse : deux soupiraux au nord sur l'eau noire, une niche à l'ouest ; l'éclat luit seul au fond.
+  soupirail(36, 15, 's', 145), soupirail(43, 15, 's', 125), niche(33, 21, 'e', 105),
+  // 4. Caveau : niches au nord (l'une au-dessus du gisant à la masse), le tombeau vide d'Hélier, cierges à la sortie.
+  niche(16, 32, 's', 130), niche(22, 32, 's', 125), niche(13, 38, 'e', 110),
+  { x: 29, y: 41, key: 'crypte_tombeau_helier', light: { x: 29.4, y: 41.2, r: 100, lumiere: true } },
+  cierges(23, 42, 95),
+  // Le raccourci : un soupirail, et la torche de l'autre côté de la grille.
+  soupirail(30, 24, 'e', 110), soupirail(30, 38, 'e', 105),
+  // 5. Antichambre : une torche à côté de la grille (le repos), une niche à l'ouest.
+  { x: 27, y: 46, key: 'crypte_torche', light: { x: 27.75, y: 47.06, r: 160, s: 0.45, z: 40 } },
+  niche(17, 49, 'e', 110),
+  // 6. Les six linceuls : la herse de cierges, deux grands cierges aux angles, niches au nord, le septième sous un cierge.
+  { x: 30, y: 59, key: 'crypte_herse', light: { x: 30.5, y: 59.5, r: 175, lumiere: true } },
+  { x: 26, y: 64, key: 'crypte_linceul_sergent' },
+  { x: 30, y: 64, key: 'crypte_linceul_vide', light: { x: 30.2, y: 64.4, r: 95, lumiere: true } },
+  { x: 15, y: 55, key: 'crypte_cierge_pascal', light: { x: 15.5, y: 55.5, r: 125, s: 0.32, z: 46 } },
+  { x: 32, y: 55, key: 'crypte_cierge_pascal', light: { x: 32.5, y: 55.5, r: 125, s: 0.32, z: 46 } },
+  niche(19, 54, 's', 120), niche(27, 54, 's', 120), niche(14, 61, 'e', 110),
+];
+
 // --- La crypte du Glas (carte grise) -----------------------------------------------------------
 // docs/niveaux/crypte.md, section 2 : six salles sous l'abbaye, murs et sols génériques (l'habillage viendra après le
 // playtest). Du haut vers le bas : 1. le narthex (escalier qui remonte aux ruines), 2. l'ossuaire à l'ouest (la petite
@@ -548,10 +594,9 @@ function buildCrypte() {
     ],
     // La grille : on l'ouvre depuis l'antichambre (inner), on la voit fermée depuis le raccourci (outer).
     gates: [{ id: 'grille', name: 'La grille', flag: 'grille_crypte', cells: [[28, 48], [28, 49]], inner: { x: 27, y: 48 }, outer: { x: 29, y: 48 } }],
-    fires: [
-      { x: 20.5, y: 3.5, r: 70, s: 0.35 },                                 // un cierge au pied de l'escalier
-      { x: 15.5, y: 55.5, r: 90, s: 0.4 }, { x: 32.5, y: 55.5, r: 90, s: 0.4 }, // deux cierges aux linceuls
-    ],
+    // Habillage (purement visuel, aucune case ne change) et lumières qui en découlent : voir CRYPTE_DRESSING.
+    dressing: CRYPTE_DRESSING.map(({ light, ...d }) => d),
+    fires: CRYPTE_DRESSING.filter((d) => d.light).map((d) => ({ ...d.light, from: d.key })),
     regions: [
       { name: 'Le narthex', test: (x, y) => y < 12 && x >= 17 && x <= 30 },
       { name: 'L’ossuaire des frères', test: (x, y) => x < 15 && y >= 16 && y <= 28 },
@@ -561,7 +606,8 @@ function buildCrypte() {
       { name: 'La salle des six linceuls', test: (x, y) => y >= 52 },
       { name: 'Le passage de la grille', test: (x, y) => x >= 28 && x <= 33 && y >= 12 && y <= 50 },
     ],
-    passages: [{ id: 'crypte_sortie', name: 'Remonter aux ruines du Glas', x: 23, y: 2, entry: { x: 23, y: 3 },
+    // look 'baie' : on vise la baie de l'escalier rendu dans le mur (crypte_escalier), cernée au survol comme une porte.
+    passages: [{ id: 'crypte_sortie', name: 'Remonter aux ruines du Glas', look: 'baie', x: 23, y: 2, entry: { x: 23, y: 3 },
       to: { map: MAIN_MAP, place: 'crypte_mausolee' } }],
   });
 }
@@ -645,6 +691,7 @@ function makeWorld(o) {
   return {
     id: o.id, name: o.name, W, H, tiles, spawns: o.spawns ?? [], safeZone, places: { ...(o.places ?? {}) },
     patrols: o.patrols ?? [], work: o.work ?? {}, sounds: o.sounds ?? {}, fires: o.fires ?? [], decor: o.decor ?? [],
+    dressing: o.dressing ?? [], // habillage purement visuel (crypte) : { x, y, key }
     propGround: o.propGround ?? new Map(), buildings: o.buildings ?? [], doors: o.doors ?? [], passages, regions,
     underground: !!o.underground, // sous terre : ni météo, ni ciel
     respawn: o.respawn, temple: o.temple ?? null,

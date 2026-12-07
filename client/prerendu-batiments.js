@@ -227,6 +227,16 @@ export function decorImage(scene, d) {
   return scene.add.image(c.x, c.y, PROPS_KEY, k).setDisplayOrigin(PROPS[k].ox, PROPS[k].oy);
 }
 
+// Cadre d'un objet rendu (variante tirée par case), pour le peindre dans une texture (sols de la crypte) :
+// { key, frame, ox, oy } ou null. Ne dépend pas du chargement : l'atlas des objets est une texture de base.
+export function propFrame(key, x, y) {
+  const list = VARIANTS[key];
+  if (!list) return null;
+  const k = list[Math.floor(hash(Math.floor(x), Math.floor(y), 17) * list.length)];
+  return { key: PROPS_KEY, frame: k, ox: PROPS[k].ox, oy: PROPS[k].oy };
+}
+export const hasProp = (key) => !!PROPS[key];
+
 // Pour les vues mobiles (écrits) : texture, cadre et origine d'un objet rendu, ou null.
 export function propTexture(scene, key) {
   const list = VARIANTS[key];

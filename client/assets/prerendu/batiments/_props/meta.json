@@ -636,58 +636,285 @@
   "oy": 72.0
  },
  "crypte_mur": {
-  "ox": 36.0,
-  "oy": 75.0,
+  "ox": 38.0,
+  "oy": 76.0,
   "poids": 4
  },
  "crypte_mur.1": {
-  "ox": 36.0,
-  "oy": 75.0,
+  "ox": 38.0,
+  "oy": 76.0,
   "poids": 2
  },
  "crypte_mur.2": {
-  "ox": 36.0,
-  "oy": 75.0
+  "ox": 38.0,
+  "oy": 76.0
  },
  "crypte_mur.3": {
-  "ox": 36.0,
-  "oy": 70.0
+  "ox": 38.0,
+  "oy": 69.0
  },
  "crypte_ossuaire": {
-  "ox": 38.0,
-  "oy": 75.0,
+  "ox": 39.0,
+  "oy": 76.0,
   "poids": 2
  },
  "crypte_ossuaire.1": {
   "ox": 39.0,
-  "oy": 75.0
+  "oy": 76.0,
+  "poids": 2
  },
  "crypte_os": {
-  "ox": 28.0,
-  "oy": 25.0
+  "ox": 29.0,
+  "oy": 27.0
  },
  "crypte_os.1": {
   "ox": 29.0,
   "oy": 25.0
  },
  "crypte_pilier": {
-  "ox": 26.0,
-  "oy": 70.0
+  "ox": 28.0,
+  "oy": 71.0
  },
  "crypte_tombeau": {
   "ox": 28.0,
-  "oy": 41.0
+  "oy": 42.0
  },
  "crypte_tombeau.1": {
   "ox": 28.0,
-  "oy": 41.0
+  "oy": 42.0
  },
  "crypte_linceul": {
   "ox": 25.0,
-  "oy": 33.0
+  "oy": 32.0
  },
  "crypte_linceul.1": {
   "ox": 25.0,
-  "oy": 33.0
+  "oy": 32.0
+ },
+ "crypte_sol": {
+  "ox": 35.0,
+  "oy": 19.0,
+  "poids": 3
+ },
+ "crypte_sol.1": {
+  "ox": 35.0,
+  "oy": 19.0,
+  "poids": 3
+ },
+ "crypte_sol.2": {
+  "ox": 35.0,
+  "oy": 19.0,
+  "poids": 2
+ },
+ "crypte_sol.3": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_sol.4": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_sol.5": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_sol_os": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_sol_os.1": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_sol_os.2": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_sol_os.3": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_cendre": {
+  "ox": 35.0,
+  "oy": 25.0
+ },
+ "crypte_pas_s": {
+  "ox": 35.0,
+  "oy": 26.0
+ },
+ "crypte_tombale": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_tombale.1": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_tombale.2": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_tombale.3": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_eau": {
+  "ox": 35.0,
+  "oy": 20.0
+ },
+ "crypte_eau.1": {
+  "ox": 35.0,
+  "oy": 20.0
+ },
+ "crypte_eau.2": {
+  "ox": 35.0,
+  "oy": 20.0
+ },
+ "crypte_eau.3": {
+  "ox": 35.0,
+  "oy": 20.0
+ },
+ "crypte_brut": {
+  "ox": 35.0,
+  "oy": 19.0,
+  "poids": 2
+ },
+ "crypte_roche": {
+  "ox": 36.0,
+  "oy": 32.0
+ },
+ "crypte_cendre.1": {
+  "ox": 40.0,
+  "oy": 26.0
+ },
+ "crypte_cendre.2": {
+  "ox": 35.0,
+  "oy": 22.0
+ },
+ "crypte_pas_o": {
+  "ox": 38.0,
+  "oy": 24.0
+ },
+ "crypte_brut.1": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_brut.2": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_brut.3": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_mur.4": {
+  "ox": 38.0,
+  "oy": 76.0,
+  "poids": 4
+ },
+ "crypte_mur_noye": {
+  "ox": 38.0,
+  "oy": 76.0,
+  "poids": 3
+ },
+ "crypte_mur_noye.1": {
+  "ox": 38.0,
+  "oy": 76.0
+ },
+ "crypte_escalier": {
+  "ox": 38.0,
+  "oy": 76.0
+ },
+ "crypte_niche": {
+  "ox": 38.0,
+  "oy": 76.0
+ },
+ "crypte_soupirail": {
+  "ox": 38.0,
+  "oy": 76.0
+ },
+ "crypte_torche": {
+  "ox": 38.0,
+  "oy": 76.0
+ },
+ "crypte_ossuaire.2": {
+  "ox": 39.0,
+  "oy": 76.0
+ },
+ "crypte_ossuaire_niche": {
+  "ox": 39.0,
+  "oy": 76.0
+ },
+ "crypte_pilier_noye": {
+  "ox": 28.0,
+  "oy": 71.0
+ },
+ "crypte_tombeau_helier": {
+  "ox": 34.0,
+  "oy": 34.0
+ },
+ "crypte_linceul_sergent": {
+  "ox": 29.0,
+  "oy": 28.0
+ },
+ "crypte_linceul_vide": {
+  "ox": 25.0,
+  "oy": 36.0
+ },
+ "crypte_herse": {
+  "ox": 30.0,
+  "oy": 32.0
+ },
+ "crypte_cierges": {
+  "ox": 14.0,
+  "oy": 20.0
+ },
+ "crypte_cierges.1": {
+  "ox": 14.0,
+  "oy": 20.0
+ },
+ "crypte_cierge_pascal": {
+  "ox": 13.0,
+  "oy": 50.0
+ },
+ "crypte_grille": {
+  "ox": 68.0,
+  "oy": 71.0
+ },
+ "crypte_grille_levee": {
+  "ox": 68.0,
+  "oy": 71.0
+ },
+ "lore_petite_caisse": {
+  "ox": 22.0,
+  "oy": 20.0
+ },
+ "lore_gisant_masse": {
+  "ox": 25.0,
+  "oy": 26.0
+ },
+ "lore_gisant_masse_lu": {
+  "ox": 25.0,
+  "oy": 26.0
+ },
+ "lore_cloche_crypte": {
+  "ox": 17.0,
+  "oy": 20.0
+ },
+ "lore_cloche_crypte_lu": {
+  "ox": 17.0,
+  "oy": 20.0
+ },
+ "crypte_mur_bas": {
+  "ox": 38.0,
+  "oy": 39.0
+ },
+ "crypte_mur_bas.1": {
+  "ox": 38.0,
+  "oy": 39.0
+ },
+ "crypte_mur_bas_noye": {
+  "ox": 38.0,
+  "oy": 39.0
  }
 }
