@@ -877,9 +877,10 @@ function renderBag() {
     ITEMS[id]?.usable ? `<button type="button" class="use" data-use-item="${id}">${ITEMS[id].usable}</button>` : '',
     LORE_ITEMS[id] ? `<button type="button" class="use" data-read="${id}">Lire</button>` : '',
     pile && g.w !== g.h ? '<button type="button" class="use" data-turn>Tourner</button>' : '',
+    pile && !ITEMS[id]?.quest ? '<button type="button" class="use" data-deposer title="Le poser à vos pieds : un tas que tous peuvent ramasser, jusqu’à la prochaine Veille">Déposer au sol</button>' : '',
   ].join('');
   const detail = id ? itemDetail(id, buttons, sel.slot ?? null)
-    : `<div class="detail hint">${TOUCH ? 'Touchez un objet pour le choisir, puis une case vide pour l’y poser, ou un emplacement du mannequin pour l’équiper.' : 'Clic droit sur un objet : l’équiper, le boire ou le lire (sur le mannequin : le ranger). Double-clic : équiper ou retirer. Glissez un objet pour le déplacer (clic droit ou R pendant le glissement : le tourner).'}</div>`;
+    : `<div class="detail hint">${TOUCH ? 'Touchez un objet pour le choisir, puis une case vide pour l’y poser, ou un emplacement du mannequin pour l’équiper.' : 'Clic droit sur un objet : l’équiper, le boire ou le lire (sur le mannequin : le ranger). Double-clic : équiper ou retirer. Glissez un objet pour le déplacer (clic droit ou R pendant le glissement : le tourner), ou hors du sac pour le poser au sol.'}</div>`;
   const focus = cleFocus($('#bag')); // rendu au même contrôle après le redessin (clavier : Tab, Entrée), ui-focus.js
   $('#bag').innerHTML = `<div class="bag-head"><b>Sac</b>${bourseHtml(c)}<button type="button" class="use sort" data-sort title="Regrouper les piles et ranger les grands objets d’abord">Ranger</button>${boutonFermerHtml()}</div>
     <div class="bag-corps"><div class="bag-mq">${mannequinHtml(c, game.stats, { sel: sel?.slot, porter: pile ? id : null })}</div>
@@ -939,6 +940,13 @@ $('#bag').addEventListener('click', (e) => {
   }
   const b = e.target.closest('[data-besace]');
   if (b) { game.bagSel = game.bagSel?.besace === b.dataset.besace ? null : { besace: b.dataset.besace }; return renderBag(); }
+  // Déposer au sol la pile choisie : un tas aux pieds du personnage (server/zone.js, dropOnGround).
+  if (e.target.closest('[data-deposer]') && game.bagSel?.id && game.bagSel.i != null) {
+    sonObjet('poser', game.bagSel.id);
+    net.send({ t: 'drop', item: game.bagSel.id, i: game.bagSel.i });
+    game.bagSel = null;
+    return renderBag();
+  }
   // Mannequin : Équiper / Retirer depuis le détail ; toucher un emplacement avec un objet du sac en main l'y équipe.
   if (e.target.closest('[data-equip]') && game.bagSel?.id && game.bagSel.i != null) {
     annoncerEquipement('equiper', game.bagSel.id);
