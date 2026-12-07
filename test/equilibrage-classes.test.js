@@ -1,6 +1,7 @@
 // Équilibrage des classes pour la crypte (lot 9, tools/simulation/crypte.mjs) : Arme spirituelle du clerc (sort du
 // 2e niveau du SRD 5.2.1), incantation des sorts à emplacement (le lanceur reste sur place un instant). Le Sort
-// mineur puissant de l'Évocateur est testé avec les autres sous-classes (test/niveau.test.js).
+// mineur puissant de l'Évocateur est testé avec les autres sous-classes (test/niveau.test.js). Lot 9 bis : le changement
+// d'armes du guerrier en combat, sur lequel compte le bot.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ABILITY_DEFS, ACTION_COOLDOWN, CLASSES, INCANTATION, abilityLocked, buildCharacter, mod } from '../shared/rules.js';
@@ -110,4 +111,24 @@ test('incantation : un sort à emplacement immobilise le lanceur un instant ; un
   assert.ok(m.hp < hp, 'le trait de feu est parti');
   assert.equal(p.incante, 0);
   assert.ok(p.x > x1, 'sans s’arrêter');
+});
+
+test('guerrier : l’arc court du sac se prend en plein combat, l’épée et le bouclier reviennent ensuite (bot de la crypte)', () => {
+  const guerrier = { name: 'Aldric', species: 'humain', cls: 'guerrier', background: 'soldat',
+    scores: { for: 15, dex: 13, con: 14, int: 8, sag: 10, cha: 12 }, bonus: { mode: 'deux', plus2: 'for', plus1: 'con' } };
+  const zone = new Zone('t', world, { onSave: () => {}, rng: seq(5), startHour: 10, isGM: () => true, acces: ['crypte'] });
+  const p = zone.addPlayer(buildCharacter(guerrier), () => {});
+  zone.handle(p, { t: 'chat', text: '/crypte' });
+  assert.ok(p.char.inventory.arc_court, 'l’arc court attend dans le sac');
+  const ca = p.stats.ac;
+  p.inCombatFor = 10; // en plein combat
+  zone.handle(p, { t: 'equip', item: 'arc_court', slot: 'distance' });
+  assert.equal(p.char.equipment.distance?.id, 'arc_court');
+  assert.ok(!p.char.equipment.main && !p.char.equipment.secondaire, 'l’arc se tient à deux mains');
+  assert.equal(p.stats.ac, ca - 2, 'sans le bouclier');
+  zone.handle(p, { t: 'equip', item: 'epee_longue', slot: 'main' });
+  zone.handle(p, { t: 'equip', item: 'bouclier', slot: 'secondaire' });
+  assert.equal(p.char.equipment.main?.id, 'epee_longue');
+  assert.equal(p.stats.ac, ca);
+  assert.ok(p.char.inventory.arc_court, 'l’arc est retourné au sac');
 });
