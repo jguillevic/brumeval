@@ -7,7 +7,7 @@ import { T, WALLS } from '../shared/map.js';
 import solUrl from './assets/prerendu/decor/sol.png';
 import objUrl from './assets/prerendu/decor/objets.png';
 import ATLAS from './assets/prerendu/decor/decor.json';
-import { propImage } from './prerendu-batiments.js';
+import { propImage, propFrame } from './prerendu-batiments.js';
 import { declare } from './textures.js';
 
 const TW = 64, TH = 32;
@@ -47,19 +47,69 @@ function rempartKey(x, y) {
   return `rempart_${ns + oe || 'n0'}_${phase}`;
 }
 
-// Crypte du Glas (carte `crypte`, shared/map.js buildCrypte) : objet rendu pour un mur ou une tombe.
-// Un mur entouré de sol sur trois ou quatre côtés est un élément isolé : pile d'os dans l'ossuaire, pilier ailleurs
-// (chapelle basse) ; les murs de l'ossuaire ont leurs niches de crânes ; les tombes de la salle des six sont des
-// linceuls, celles du caveau des tombeaux à gisant.
-const OSSUAIRE = (x, y) => x <= 14 && y >= 15 && y <= 29;
+// Crypte du Glas (carte `crypte`, shared/map.js buildCrypte ; rendus de tools/blender/crypte.py).
+// Habillage imposé (world.dressing : niches, soupiraux, escalier, herse, linceuls du sergent et du septième…), sinon
+// selon la salle de la case : la salle d'une case de mur est celle des cases ouvertes qui touchent ses faces vues
+// (sud, puis est), sinon de n'importe quelle voisine. Un mur sans aucune case ouverte autour (huit voisines) est du
+// remblai (crypte_roche) : massif sombre sans couronnement, pour que les murs des salles se détachent. Un mur entouré
+// de sol sur trois ou quatre côtés est isolé : pile d'os dans l'ossuaire, pilier ailleurs (noyé dans la chapelle).
+// Comme dans une vue en coupe, un mur qui ne montre aucune face à une salle (il la borde au sud ou à l'est : on n'en
+// verrait que le dos) est coupé bas (crypte_mur_bas), comme le remblai : rien ne cache le fond des salles.
+const ROOM = {
+  'Le narthex': 'narthex', 'L’ossuaire des frères': 'ossuaire', 'La chapelle basse': 'chapelle',
+  'Le caveau des abbés': 'caveau', 'La grille': 'antichambre', 'La salle des six linceuls': 'six',
+};
+const dressingOf = (w) => (w._dressing ??= new Map((w.dressing ?? []).map((d) => [d.y * w.W + d.x, d.key])));
+const openAt = (w, x, y) => x >= 0 && y >= 0 && x < w.W && y < w.H && w.tileAt(x, y) !== T.WALL;
+// Salle d'une case ouverte : celle de la région nommée, 'boyau' pour les couloirs (dont le passage de la grille).
+function roomAt(w, x, y) {
+  const r = ROOM[w.regionName(x + 0.5, y + 0.5)] ?? 'boyau';
+  // Les régions sont des rectangles : seules les cases de la salle elle-même comptent (pas le boyau qui la longe).
+  if (r === 'antichambre' && y < 47) return 'boyau';
+  if (r === 'six' && y < 55) return 'boyau';
+  if (r === 'narthex' && (y < 3 || x < 18 || x > 29)) return 'boyau';
+  if (r === 'ossuaire' && (y > 28 || x < 3)) return x < 3 && y >= 25 && y <= 27 ? 'ossuaire' : 'boyau';
+  return r;
+}
+function wallRoom(w, x, y) {
+  for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    if (openAt(w, x + dx, y + dy)) return roomAt(w, x + dx, y + dy);
+  }
+  return null;
+}
 function cryptKey(w, t, x, y) {
+  const forced = dressingOf(w).get(y * w.W + x);
+  if (forced) return forced;
   if (t === T.GRAVE) return y >= 52 ? 'crypte_linceul' : 'crypte_tombeau';
   if (t !== T.WALL) return null;
-  const open = (xx, yy) => xx >= 0 && yy >= 0 && xx < w.W && yy < w.H && w.tileAt(xx, yy) !== T.WALL;
-  const n = open(x - 1, y) + open(x + 1, y) + open(x, y - 1) + open(x, y + 1);
-  if (n >= 3 && OSSUAIRE(x, y)) return 'crypte_os';
-  if (n === 4) return 'crypte_pilier';
-  return OSSUAIRE(x, y) ? 'crypte_ossuaire' : 'crypte_mur';
+  const room = wallRoom(w, x, y);
+  if (!room) return 'crypte_roche';
+  const n = openAt(w, x - 1, y) + openAt(w, x + 1, y) + openAt(w, x, y - 1) + openAt(w, x, y + 1);
+  if (n >= 3 && room === 'ossuaire') return 'crypte_os';
+  if (n === 4) return room === 'chapelle' ? 'crypte_pilier_noye' : 'crypte_pilier';
+  // Mur dont aucune face vue (sud, est) ne donne sur une case ouverte : il est du côté de la caméra, coupé bas.
+  if (!openAt(w, x, y + 1) && !openAt(w, x + 1, y) && !openAt(w, x + 1, y + 1)) return room === 'chapelle' ? 'crypte_mur_bas_noye' : 'crypte_mur_bas';
+  return room === 'ossuaire' ? 'crypte_ossuaire' : room === 'chapelle' ? 'crypte_mur_noye' : 'crypte_mur';
+}
+// Le chemin des six dans la cendre du narthex : de l'escalier vers le sud, puis vers l'ouest (l'ossuaire).
+const PAS = new Map([
+  ...[4, 5, 6, 7].map((y) => [`23,${y}`, 'crypte_pas_s']),
+  ...[22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11].map((x) => [`${x},8`, 'crypte_pas_o']),
+  ...[9, 10, 11, 12, 13, 14, 15].map((y) => [`10,${y}`, 'crypte_pas_s']),
+]);
+// Sol d'une case de la crypte : clé d'objet rendu (variantes tirées par case).
+function cryptFloor(w, x, y) {
+  if (PAS.has(`${x},${y}`)) return PAS.get(`${x},${y}`);
+  const h = hash(x, y, 21);
+  switch (roomAt(w, x, y)) {
+    case 'narthex': return h < 0.55 ? 'crypte_cendre' : 'crypte_sol';
+    case 'ossuaire': return h < 0.75 ? 'crypte_sol_os' : 'crypte_sol';
+    case 'chapelle': return 'crypte_eau';
+    case 'caveau': return h < 0.4 ? 'crypte_tombale' : 'crypte_sol';
+    case 'antichambre': return 'crypte_sol';
+    case 'six': return h < 0.2 ? 'crypte_tombale' : h < 0.55 ? 'crypte_cendre' : 'crypte_sol';
+    default: return 'crypte_brut';
+  }
 }
 
 export class PrerenduDecor {
@@ -83,6 +133,11 @@ export class PrerenduDecor {
 
   // Sol : [texture, cadre] ou null.
   groundFrame(t, x, y) {
+    // Crypte : dallage rendu de la salle (cadre de l'atlas des objets, avec son point au sol).
+    if (this.world.id === 'crypte') {
+      const f = propFrame(this.world.tileAt(x, y) === T.WALL ? 'crypte_brut' : cryptFloor(this.world, x, y), x, y);
+      if (f) return [f.key, f.frame, f.ox, f.oy];
+    }
     if (t === T.BFLOOR && this.stoneFloor.has(`${x},${y}`)) return ['pr_sol', pick(range('church', 4), x, y, 1)];
     const list = GROUND[t];
     return list ? ['pr_sol', pick(list, x, y, t)] : null;
