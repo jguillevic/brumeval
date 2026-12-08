@@ -491,8 +491,8 @@ function buildEssai() {
 }
 
 // Habillage de la crypte (tools/blender/crypte.py, client/prerendu-decor.js) : objet rendu imposé sur une case (sinon le
-// client choisit selon la salle) et la lumière qui lui répond. Rien ici ne change la grille : un mur reste un mur, une
-// tombe une tombe, un objet posé au sol (cierges) se traverse. Les niches, soupiraux et torches sont dans les murs nord
+// client choisit selon la salle), sol imposé, et la lumière qui leur répond. Un mur reste un mur, une tombe une tombe,
+// un objet posé au sol (cierges, sols jonchés) se traverse ; seul le mobilier marqué `bloque` devient infranchissable. Les niches, soupiraux et torches sont dans les murs nord
 // et ouest des salles (seules faces vues par la caméra) ; leur lumière est posée devant la face, dans la salle.
 // light : { x, y, r (rayon en pixels), s (taille de la flamme), lumiere: true (pas de flamme du jeu : elle est rendue),
 // froid: true (jour pâle d'un soupirail : flaque bleutée au sol), z (hauteur de la flamme, pixels) }.
@@ -503,6 +503,62 @@ const niche = (x, y, face = 's', r = 130) => ({ x, y, key: 'crypte_niche',
 const soupirail = (x, y, face = 's', r = 130) => ({ x, y, key: 'crypte_soupirail',
   light: { x: face === 's' ? x + 0.5 : x + 1.3, y: face === 's' ? y + 1.3 : y + 0.5, r, lumiere: true, froid: true } });
 const cierges = (x, y, r = 100) => ({ x, y, key: 'crypte_cierges', light: { x: x + 0.5, y: y + 0.5, r, lumiere: true } });
+// Mobilier (lot 9, salles meublées) : un objet qui barre le passage (meuble : bloque, la case devient T.PROP dans
+// buildCrypte, vraie collision pour tous), un objet mural (mur : sur un mur, comme les niches), ou un sol imposé (sol :
+// plat, peint avec le dallage sous les pieds : cendre, éboulis d'os, traînées, armes tombées). Une case porte au plus un
+// objet et un sol. Les couloirs, les points d'apparition, les lieux nommés et l'aire du sergent restent libres
+// (test/crypte-habillage.test.js).
+const meuble = (x, y, key) => ({ x, y, key, bloque: true });
+// Dans un enfoncement du mur : la case de mur est creusée et porte le meuble (le sol de la salle ne change pas).
+const alcove = (x, y, key) => ({ x, y, key, bloque: true, alcove: true });
+const meubles = (key, ...cases) => cases.map(([x, y]) => meuble(x, y, key));
+const mur = (key, ...cases) => cases.map(([x, y]) => ({ x, y, key }));
+const sols = (sol, ...cases) => cases.map(([x, y]) => ({ x, y, sol }));
+const MOBILIER = [
+  // 1. Narthex : le bénitier sec à côté de l'escalier et des bancs de pierre, dans des enfoncements creusés dans les
+  // murs (alcove : la case de mur devient le meuble) ; le sol de la salle reste libre pour reculer devant les deux Levés
+  // (au bot, le moindre meuble au milieu coinçait le joueur). Des ex-voto aux murs, la cendre au pied de l'escalier.
+  ...sols('crypte_cendre_tas', [22, 3], [23, 3], [24, 3], [22, 4], [24, 4]),
+  alcove(21, 2, 'crypte_benitier'),
+  alcove(27, 2, 'crypte_banc_n'), alcove(28, 2, 'crypte_banc_n'), alcove(17, 4, 'crypte_banc_o'), alcove(17, 5, 'crypte_banc_o'),
+  ...mur('crypte_exvoto', [19, 2], [22, 2], [25, 2], [29, 2], [17, 9], [17, 10]),
+  ...sols('crypte_debris', [28, 11], [18, 11], [21, 11], [26, 11], [18, 4]),
+  // 2. Ossuaire : les os débordent des murs (tas adossés, éboulis), murets de crânes, fagots de fémurs, la croix de
+  // procession et un chandelier renversés au milieu ; le renfoncement de la petite caisse reste propre, à l'écart.
+  ...meubles('crypte_os_mur_n', [3, 16], [4, 16], [7, 16], [11, 16], [14, 16]),
+  ...meubles('crypte_os_mur_o', [3, 18], [3, 19], [3, 22]),
+  ...sols('crypte_os_eboulis', [6, 16], [8, 16], [12, 16], [5, 17], [13, 17], [3, 17], [3, 21], [3, 23], [4, 18], [8, 19], [10, 24], [5, 24], [13, 25]),
+  ...meubles('crypte_muret_x', [4, 21], [5, 21], [12, 21], [13, 21]),
+  ...meubles('crypte_femurs', [14, 24], [14, 25], [12, 28], [13, 28], [14, 28]),
+  ...sols('crypte_croix_tombee', [10, 22]),
+  ...sols('crypte_chandelier_tombe', [12, 17], [6, 26]),
+  // 3. Chapelle basse : le maître-autel au fond (sud), son retable effondré à côté, une sainte tombée dans l'eau, les
+  // bancs renversés ; l'éclat luit seul derrière les piliers et la cloison.
+  meuble(39, 27, 'crypte_autel_o'), meuble(40, 27, 'crypte_autel_e'),
+  meuble(38, 27, 'crypte_retable'), meuble(35, 26, 'crypte_statue_tombee'),
+  ...meubles('crypte_banc_renverse', [35, 18], [38, 17], [42, 17], [43, 20], [35, 23]),
+  // 4. Caveau des abbés : enfeus et plaques en rangées dans les murs nord et ouest, gisants qui doublent les rangs de
+  // tombeaux ; l'allée du milieu, le gisant à la masse et le tombeau vide d'Hélier restent dégagés.
+  ...mur('crypte_enfeu', [15, 32], [17, 32], [19, 32], [20, 32], [23, 32], [24, 32], [26, 32], [27, 32], [29, 32], [13, 35], [13, 36], [13, 40], [13, 41]),
+  ...mur('crypte_plaques', [14, 32], [18, 32], [21, 32], [25, 32], [28, 32], [13, 34], [13, 37], [13, 39], [13, 42]),
+  ...meubles('crypte_gisant', [20, 35], [24, 35], [28, 35]),
+  // 5. Antichambre : râteliers vides le long du mur nord, coffres forcés, débris, et la traînée des six vers le sud.
+  ...meubles('crypte_ratelier_vide', [18, 47], [19, 47], [20, 47], [25, 47]),
+  ...meubles('crypte_coffre_force', [19, 51], [27, 51]),
+  ...sols('crypte_debris', [18, 48], [19, 49], [24, 51], [26, 50], [21, 48]),
+  ...sols('crypte_trainee_s', [22, 47], [22, 48], [22, 49], [22, 50], [22, 51]),
+  // 6. Les six linceuls : un dortoir de soldats. Lits de pierre et coffres le long des murs, râteliers garnis et
+  // l'étendard du dauphin au nord, bannières en lambeaux aux murs, armes tombées dans la cendre ; les sept linceuls au
+  // cœur, et tout le milieu libre pour le sergent et le Rassemblement.
+  meuble(16, 55, 'crypte_etendard'),
+  ...meubles('crypte_ratelier_n', [17, 55], [18, 55], [20, 55], [25, 55], [26, 55], [29, 55], [30, 55]),
+  ...meubles('crypte_coffre', [28, 55], [31, 55], [15, 58], [15, 64], [15, 68], [23, 68], [31, 68], [32, 58], [32, 62]),
+  ...meubles('crypte_lit_o', [15, 57], [15, 59], [15, 63], [15, 65], [15, 67]),
+  ...meubles('crypte_lit_s', [17, 68], [19, 68], [21, 68], [25, 68], [27, 68], [29, 68]),
+  ...meubles('crypte_lit_e', [32, 57], [32, 59], [32, 61], [32, 63], [32, 66]),
+  ...mur('crypte_banniere', [17, 54], [24, 54], [30, 54], [14, 57], [14, 65]),
+  ...sols('crypte_armes_sol', [20, 57], [28, 57], [17, 62], [30, 62], [20, 66], [27, 67]),
+];
 export const CRYPTE_DRESSING = [
   // 1. Narthex : l'escalier, deux niches qui l'encadrent, une niche à la sortie vers l'ossuaire (le chemin des six).
   { x: 23, y: 2, key: 'crypte_escalier' },
@@ -534,6 +590,14 @@ export const CRYPTE_DRESSING = [
   { x: 15, y: 55, key: 'crypte_cierge_pascal', light: { x: 15.5, y: 55.5, r: 125, s: 0.32, z: 46 } },
   { x: 32, y: 55, key: 'crypte_cierge_pascal', light: { x: 32.5, y: 55.5, r: 125, s: 0.32, z: 46 } },
   niche(19, 54, 's', 120), niche(27, 54, 's', 120), niche(14, 61, 'e', 110),
+  // L'autel de la chapelle : un cierge encore allumé sur la table (sa lueur tombe devant l'autel, dans l'eau).
+  { x: 40, y: 27, light: { x: 40.5, y: 26.35, r: 110, lumiere: true } },
+  // Lueurs du mobilier : le cierge allumé des ex-voto, des cierges au pied des gisants et entre les lits du dortoir,
+  // pour que les salles meublées se lisent dans le noir.
+  { x: 25, y: 2, light: { x: 25.5, y: 3.2, r: 90, lumiere: true } }, { x: 17, y: 9, light: { x: 18.2, y: 9.5, r: 90, lumiere: true } },
+  cierges(25, 33, 95), cierges(19, 41, 95), cierges(34, 27, 100),
+  cierges(16, 58, 100), cierges(16, 66, 100), cierges(31, 67, 100), cierges(24, 56, 90),
+  ...MOBILIER,
 ];
 
 // --- La crypte du Glas (carte grise) -----------------------------------------------------------
@@ -578,9 +642,17 @@ function buildCrypte() {
   rect(22, 52, 23, 54);
   rect(15, 55, 32, 68);
   for (const [x, y] of [[18, 59], [22, 59], [26, 59], [30, 59], [18, 64], [22, 64], [26, 64], [30, 64]]) cell(x, y, T.GRAVE);
+  // Mobilier qui barre le passage (CRYPTE_DRESSING, meuble) : vraie collision, le dallage reste dessous (propGround).
+  const propGround = new Map();
+  for (const d of CRYPTE_DRESSING) if (d.bloque) {
+    if (d.alcove && tiles[d.y * W + d.x] === T.WALL) tiles[d.y * W + d.x] = T.FLOOR;
+    if (tiles[d.y * W + d.x] !== T.FLOOR) throw new Error(`crypte : meuble ${d.key} hors du sol (${d.x}, ${d.y})`);
+    propGround.set(d.y * W + d.x, T.FLOOR);
+    tiles[d.y * W + d.x] = T.PROP;
+  }
   const linceul = (n, x, y) => ({ id: `crypte_linceul_${n}`, type: 'leve_dauphin', x, y, count: 1, radius: 0, dormant: true, squad: 'six' });
   return makeWorld({
-    id: 'crypte', name: 'Crypte du Glas', W, H, tiles, underground: true,
+    id: 'crypte', name: 'Crypte du Glas', W, H, tiles, propGround, underground: true,
     places: PLACES_BY_MAP.crypte, respawn: at('arrivee', 'crypte'),
     spawns: [
       { id: 'crypte_narthex', type: 'zombie', x: 23, y: 8, count: 2, radius: 2 },
@@ -594,8 +666,8 @@ function buildCrypte() {
     ],
     // La grille : on l'ouvre depuis l'antichambre (inner), on la voit fermée depuis le raccourci (outer).
     gates: [{ id: 'grille', name: 'La grille', flag: 'grille_crypte', cells: [[28, 48], [28, 49]], inner: { x: 27, y: 48 }, outer: { x: 29, y: 48 } }],
-    // Habillage (purement visuel, aucune case ne change) et lumières qui en découlent : voir CRYPTE_DRESSING.
-    dressing: CRYPTE_DRESSING.map(({ light, ...d }) => d),
+    // Habillage et lumières qui en découlent : voir CRYPTE_DRESSING (seul le mobilier `bloque` change des cases).
+    dressing: CRYPTE_DRESSING.filter((d) => d.key || d.sol).map(({ light, ...d }) => d),
     fires: CRYPTE_DRESSING.filter((d) => d.light).map((d) => ({ ...d.light, from: d.key })),
     regions: [
       { name: 'Le narthex', test: (x, y) => y < 12 && x >= 17 && x <= 30 },
@@ -621,7 +693,7 @@ export const MAPS = {
   cendrefort: { name: 'Cendrefort et ses terres', version: 2, build: () => buildCendrefort(1337) },
   essai: { name: 'Salle d’essai', version: 1, debug: true, build: buildEssai },
   // Carte grise, fermée au public : on n'y descend que si la partie ouvre l'accès « crypte » (Zone, option acces).
-  crypte: { name: 'Crypte du Glas', version: 1, build: buildCrypte },
+  crypte: { name: 'Crypte du Glas', version: 2, build: buildCrypte }, // v2 : salles meublées (collisions)
 };
 // Version de la carte du monde ouvert.
 export const MAP_VERSION = MAPS.cendrefort.version;

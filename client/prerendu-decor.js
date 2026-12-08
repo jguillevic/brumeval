@@ -59,7 +59,9 @@ const ROOM = {
   'Le narthex': 'narthex', 'L’ossuaire des frères': 'ossuaire', 'La chapelle basse': 'chapelle',
   'Le caveau des abbés': 'caveau', 'La grille': 'antichambre', 'La salle des six linceuls': 'six',
 };
-const dressingOf = (w) => (w._dressing ??= new Map((w.dressing ?? []).map((d) => [d.y * w.W + d.x, d.key])));
+const dressingOf = (w) => (w._dressing ??= new Map((w.dressing ?? []).filter((d) => d.key).map((d) => [d.y * w.W + d.x, d.key])));
+// Sols imposés (cendre au pied de l'escalier, éboulis d'os, traînées, armes tombées) : peints avec le dallage.
+const floorDressingOf = (w) => (w._solDressing ??= new Map((w.dressing ?? []).filter((d) => d.sol).map((d) => [d.y * w.W + d.x, d.sol])));
 const openAt = (w, x, y) => x >= 0 && y >= 0 && x < w.W && y < w.H && w.tileAt(x, y) !== T.WALL;
 // Salle d'une case ouverte : celle de la région nommée, 'boyau' pour les couloirs (dont le passage de la grille).
 function roomAt(w, x, y) {
@@ -67,7 +69,7 @@ function roomAt(w, x, y) {
   // Les régions sont des rectangles : seules les cases de la salle elle-même comptent (pas le boyau qui la longe).
   if (r === 'antichambre' && y < 47) return 'boyau';
   if (r === 'six' && y < 55) return 'boyau';
-  if (r === 'narthex' && (y < 3 || x < 18 || x > 29)) return 'boyau';
+  if (r === 'narthex' && (y < 3 || x < 18 || x > 29) && w.tileAt(x, y) !== T.PROP) return 'boyau'; // sauf les enfoncements meublés
   if (r === 'ossuaire' && (y > 28 || x < 3)) return x < 3 && y >= 25 && y <= 27 ? 'ossuaire' : 'boyau';
   return r;
 }
@@ -99,7 +101,11 @@ const PAS = new Map([
 ]);
 // Sol d'une case de la crypte : clé d'objet rendu (variantes tirées par case).
 function cryptFloor(w, x, y) {
+  const forced = floorDressingOf(w).get(y * w.W + x);
+  if (forced) return forced;
   if (PAS.has(`${x},${y}`)) return PAS.get(`${x},${y}`);
+  // Le renfoncement de la petite caisse : dallage propre, à l'écart des os des frères.
+  if (x < 3 && y >= 25 && y <= 27) return 'crypte_sol';
   const h = hash(x, y, 21);
   switch (roomAt(w, x, y)) {
     case 'narthex': return h < 0.55 ? 'crypte_cendre' : 'crypte_sol';

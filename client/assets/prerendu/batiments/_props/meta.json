@@ -916,5 +916,237 @@
  "crypte_mur_bas_noye": {
   "ox": 38.0,
   "oy": 39.0
+ },
+ "crypte_cendre_tas": {
+  "ox": 47.0,
+  "oy": 19.0
+ },
+ "crypte_cendre_tas.1": {
+  "ox": 43.0,
+  "oy": 19.0
+ },
+ "crypte_cendre_tas.2": {
+  "ox": 35.0,
+  "oy": 21.0
+ },
+ "crypte_os_eboulis": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_os_eboulis.1": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_os_eboulis.2": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_croix_tombee": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_chandelier_tombe": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_debris": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_debris.1": {
+  "ox": 38.0,
+  "oy": 19.0
+ },
+ "crypte_trainee_s": {
+  "ox": 39.0,
+  "oy": 19.0
+ },
+ "crypte_trainee_s.1": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_trainee_e": {
+  "ox": 35.0,
+  "oy": 19.0
+ },
+ "crypte_armes_sol": {
+  "ox": 36.0,
+  "oy": 23.0
+ },
+ "crypte_armes_sol.1": {
+  "ox": 35.0,
+  "oy": 29.0
+ },
+ "crypte_benitier": {
+  "ox": 26.0,
+  "oy": 43.0
+ },
+ "crypte_exvoto": {
+  "ox": 38.0,
+  "oy": 76.0
+ },
+ "crypte_banc_n": {
+  "ox": 17.0,
+  "oy": 33.0
+ },
+ "crypte_banc_n.1": {
+  "ox": 17.0,
+  "oy": 33.0
+ },
+ "crypte_banc_o": {
+  "ox": 33.0,
+  "oy": 33.0
+ },
+ "crypte_banc_o.1": {
+  "ox": 36.0,
+  "oy": 33.0
+ },
+ "crypte_banc_s": {
+  "ox": 33.0,
+  "oy": 25.0
+ },
+ "crypte_banc_renverse": {
+  "ox": 29.0,
+  "oy": 30.0
+ },
+ "crypte_banc_renverse.1": {
+  "ox": 32.0,
+  "oy": 30.0
+ },
+ "crypte_os_mur_n": {
+  "ox": 29.0,
+  "oy": 38.0
+ },
+ "crypte_os_mur_n.1": {
+  "ox": 26.0,
+  "oy": 37.0
+ },
+ "crypte_os_mur_o": {
+  "ox": 36.0,
+  "oy": 38.0
+ },
+ "crypte_os_mur_o.1": {
+  "ox": 36.0,
+  "oy": 37.0
+ },
+ "crypte_muret_x": {
+  "ox": 27.0,
+  "oy": 36.0
+ },
+ "crypte_muret_y": {
+  "ox": 27.0,
+  "oy": 36.0
+ },
+ "crypte_femurs": {
+  "ox": 22.0,
+  "oy": 22.0
+ },
+ "crypte_femurs.1": {
+  "ox": 23.0,
+  "oy": 22.0
+ },
+ "crypte_autel_o": {
+  "ox": 32.0,
+  "oy": 41.0
+ },
+ "crypte_autel_e": {
+  "ox": 33.0,
+  "oy": 42.0
+ },
+ "crypte_retable": {
+  "ox": 31.0,
+  "oy": 27.0
+ },
+ "crypte_statue_tombee": {
+  "ox": 28.0,
+  "oy": 20.0
+ },
+ "crypte_enfeu": {
+  "ox": 40.0,
+  "oy": 76.0
+ },
+ "crypte_enfeu.1": {
+  "ox": 40.0,
+  "oy": 76.0
+ },
+ "crypte_plaques": {
+  "ox": 38.0,
+  "oy": 76.0
+ },
+ "crypte_gisant": {
+  "ox": 28.0,
+  "oy": 26.0
+ },
+ "crypte_gisant.1": {
+  "ox": 25.0,
+  "oy": 26.0
+ },
+ "crypte_ratelier_vide": {
+  "ox": 26.0,
+  "oy": 55.0
+ },
+ "crypte_ratelier_vide_o": {
+  "ox": 34.0,
+  "oy": 55.0
+ },
+ "crypte_ratelier_n": {
+  "ox": 13.0,
+  "oy": 59.0
+ },
+ "crypte_ratelier_o": {
+  "ox": 34.0,
+  "oy": 59.0
+ },
+ "crypte_coffre_force": {
+  "ox": 23.0,
+  "oy": 43.0
+ },
+ "crypte_coffre": {
+  "ox": 22.0,
+  "oy": 28.0
+ },
+ "crypte_coffre.1": {
+  "ox": 25.0,
+  "oy": 28.0
+ },
+ "crypte_lit_o": {
+  "ox": 34.0,
+  "oy": 33.0
+ },
+ "crypte_lit_o.1": {
+  "ox": 34.0,
+  "oy": 33.0
+ },
+ "crypte_lit_o.2": {
+  "ox": 35.0,
+  "oy": 33.0
+ },
+ "crypte_lit_s": {
+  "ox": 34.0,
+  "oy": 26.0
+ },
+ "crypte_lit_s.1": {
+  "ox": 34.0,
+  "oy": 26.0
+ },
+ "crypte_lit_s.2": {
+  "ox": 34.0,
+  "oy": 26.0
+ },
+ "crypte_lit_e": {
+  "ox": 21.0,
+  "oy": 26.0
+ },
+ "crypte_lit_e.1": {
+  "ox": 22.0,
+  "oy": 25.0
+ },
+ "crypte_banniere": {
+  "ox": 38.0,
+  "oy": 76.0
+ },
+ "crypte_etendard": {
+  "ox": 25.0,
+  "oy": 61.0
  }
 }
