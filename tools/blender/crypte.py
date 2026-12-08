@@ -980,6 +980,697 @@ def eclat(M, lu=False):
     point_light('lueur_eclat', 0.5, 0.5, 0.15, 4.0, (1.0, 0.65, 0.3), 0.05)
 
 
+# ---------------------------------------------------------------------------- mobilier (lot 9 : salles meublées)
+# Objets posés au sol d'une case (CRYPTE_DRESSING de shared/map.js) : `bloque` → la case devient infranchissable, sinon
+# ils sont plats et peints avec le sol (clés de sol : cendre_tas, os_eboulis, croix_tombee, chandelier_tombe, debris,
+# trainee_*, armes_sol). Un objet adossé est modelé contre le mur nord (u le long du mur, v en s'en éloignant) puis
+# posé contre le mur `cote` de sa case (n, s, o, e) par Pose ; rien ne dépasse de la case.
+class Pose:
+    def __init__(self, cote='n'):
+        self.c = cote
+
+    def xy(self, u, v):
+        return {'n': (u, v), 's': (1 - u, 1 - v), 'o': (v, u), 'e': (1 - v, 1 - u)}[self.c]
+
+    def p(self, u, v, z):
+        x, y = self.xy(u, v)
+        return (x, y, z)
+
+    def d(self, du, dv):
+        """Direction (du, dv) dans le repère de la case."""
+        return {'n': (du, dv), 's': (-du, -dv), 'o': (dv, du), 'e': (-dv, -du)}[self.c]
+
+    def box(self, name, u0, v0, z0, u1, v1, z1, mat, bev=0.012):
+        x0, y0 = self.xy(u0, v0)
+        x1, y1 = self.xy(u1, v1)
+        return box(name, x0, y0, z0, x1, y1, z1, mat, bev)
+
+    def blob(self, name, u, v, z, r, mat, seed=0, rough=0.25, su=1.0, sv=1.0, sz=1.0):
+        x, y = self.xy(u, v)
+        sx, sy = (sv, su) if self.c in ('o', 'e') else (su, sv)
+        return L.blob(name, x, y, z, r, mat, seed=seed, rough=rough, sx=sx, sy=sy, sz=sz)
+
+    def cyl(self, name, u, v, z0, z1, r, mat, n=10, r1=None):
+        x, y = self.xy(u, v)
+        return cylinder(name, x, y, z0, z1, r, mat, n, r1=r1)
+
+    def rod(self, name, a, b, r, mat, n=6):
+        return rod(name, self.p(*a), self.p(*b), r, mat, n)
+
+    def plank(self, name, a, b, side, w, t, mat):
+        return plank(name, self.p(*a), self.p(*b), (*self.d(*side[:2]), side[2]), w, t, mat)
+
+    def skull(self, M, u, v, z, r=0.05, facing=(0, 1), mat=None):
+        return skull(M, self.p(u, v, z), r, facing=self.d(*facing), mat=mat)
+
+    def bone(self, M, a, b, r=0.02, mat=None):
+        return bone(M, self.p(*a), self.p(*b), r, mat)
+
+    def frame(self, u, v, nu, nv):
+        """Repère d'une face verticale passant par (u, v), de normale (nu, nv) : fr(a, h, d)."""
+        nx, ny = self.d(nu, nv)
+        return frame(self.p(u, v, 0.0), (ny, -nx), (nx, ny))
+
+
+def _axes(p0, p1, side):
+    (x0, y0, z0), (x1, y1, z1) = p0, p1
+    dx, dy, dz = x1 - x0, y1 - y0, z1 - z0
+    ln = math.sqrt(dx * dx + dy * dy + dz * dz) or 1.0
+    ux, uy, uz = dx / ln, dy / ln, dz / ln
+    sx, sy, sz = side
+    k = sx * ux + sy * uy + sz * uz
+    sx, sy, sz = sx - k * ux, sy - k * uy, sz - k * uz
+    sl = math.sqrt(sx * sx + sy * sy + sz * sz) or 1.0
+    sx, sy, sz = sx / sl, sy / sl, sz / sl
+    nx, ny, nz = uy * sz - uz * sy, uz * sx - ux * sz, ux * sy - uy * sx
+    return (ux, uy, uz), (sx, sy, sz), (nx, ny, nz)
+
+
+def rod(name, p0, p1, r, mat, n=6):
+    """Barre ronde (hampe, manche, tige) de p0 à p1."""
+    u, s, nn = _axes(p0, p1, (0, 0, 1) if abs(p1[2] - p0[2]) < 0.9 * math.dist(p0, p1) else (1, 0, 0))
+    verts = []
+    for c in (p0, p1):
+        for i in range(n):
+            a = math.tau * i / n
+            ca, sa = math.cos(a) * r, math.sin(a) * r
+            verts.append(tuple(c[j] + s[j] * ca + nn[j] * sa for j in range(3)))
+    fcs = [tuple(range(n)), tuple(range(n, 2 * n))[::-1]] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    return poly(name, verts, fcs, mat, smooth=True)
+
+
+def plank(name, p0, p1, side, w, t, mat, bev=0.004):
+    """Planche de p0 à p1, large de w dans la direction `side`, épaisse de t."""
+    u, s, nn = _axes(p0, p1, side)
+    c = []
+    for a in (p0, p1):
+        for (ks, kn) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            c.append(tuple(a[j] + s[j] * ks * w / 2 + nn[j] * kn * t / 2 for j in range(3)))
+    # hexa : 0-3 à p0, 4-7 à p1
+    return L.hexa(name, c, mat, bev)
+
+
+def flat(name, cx, cy, z0, z1, ln, w, ang, mat, bev=0.004):
+    """Pavé couché dans le plan du sol, tourné de `ang`."""
+    ca, sa = math.cos(ang), math.sin(ang)
+    pts = [(cx + ca * a - sa * b, cy + sa * a + ca * b) for a, b in ((-ln / 2, -w / 2), (ln / 2, -w / 2), (ln / 2, w / 2), (-ln / 2, w / 2))]
+    return L.hexa(name, [(x, y, z0) for x, y in pts] + [(x, y, z1) for x, y in pts], mat, bev)
+
+
+class Mobilier:
+    """Matériaux du mobilier, créés une fois par rendu."""
+    def __init__(self):
+        self.marbre = E.mat_plain('marbre_crypte', (0.42, 0.40, 0.36), rough=0.5, noise=0.4)
+        self.paille = E.mat_plain('paille_pourrie', (0.22, 0.17, 0.09), rough=1.0, noise=0.6)
+        self.laine = E.mat_plain('laine_grise', (0.10, 0.10, 0.12), rough=1.0, noise=0.5)
+        self.azur = E.mat_plain('azur_passe', (0.045, 0.07, 0.17), rough=0.95, noise=0.45)
+        self.or_ = E.mat_plain('or_passe', (0.36, 0.26, 0.08), rough=0.9, noise=0.45)
+        self.dore = E.mat_plain('dorure', (0.40, 0.29, 0.10), rough=0.4, metal=0.7, noise=0.5)
+        self.pourpre = E.mat_plain('pourpre_pourri', (0.13, 0.03, 0.03), rough=1.0, noise=0.6)
+        self.noye = E.mat_plain('bois_noye', (0.08, 0.055, 0.035), rough=0.45, noise=0.5)
+        self.bois = E.mat_plain('bois_coffre', (0.16, 0.10, 0.06), rough=0.85, noise=0.5)
+        self.cuir = E.mat_plain('cuir_crypte', (0.12, 0.07, 0.04), rough=0.8, noise=0.5)
+        self.trace = E.mat_plain('traine', (0.075, 0.07, 0.065), rough=1.0, noise=0.4)
+
+
+MB = {}
+
+
+def mb():
+    """Matériaux du mobilier de la scène en cours (recréés après L.reset, qui les efface)."""
+    try:
+        ok = 'm' in MB and MB['m'].marbre.name in L.bpy.data.materials
+    except ReferenceError:
+        ok = False
+    if not ok:
+        MB['m'] = Mobilier()
+    return MB['m']
+
+
+# --- narthex
+def benitier(M):
+    """Bénitier sec : pied octogonal, vasque fendue, fond de poussière et de cendre, la laisse de l'eau évaporée."""
+    cylinder('base', 0.5, 0.5, 0.0, 0.08, 0.17, M.dress, 8)
+    cylinder('fut', 0.5, 0.5, 0.08, 0.5, 0.075, M.stone, 8)
+    cylinder('noeud', 0.5, 0.5, 0.5, 0.56, 0.1, M.dress, 8)
+    cylinder('vasque', 0.5, 0.5, 0.56, 0.74, 0.12, M.dress, 12, r1=0.25)
+    cylinder('levre', 0.5, 0.5, 0.74, 0.77, 0.255, M.dress, 12)
+    cylinder('creux', 0.5, 0.5, 0.75, 0.772, 0.215, M.joint, 12)
+    L.blob('fond_sec', 0.5, 0.5, 0.772, 0.17, M.dust, seed=3, rough=0.3, sz=0.08)
+    L.blob('cendre_vasque', 0.44, 0.55, 0.775, 0.08, M.ash, seed=4, rough=0.3, sz=0.15)
+    n = 24
+    for i in range(n):   # la laisse de l'eau, blanchâtre
+        a0, a1 = i / n * math.tau, (i + 1) / n * math.tau
+        segment('laisse', (0.5 + math.cos(a0) * 0.2, 0.5 + math.sin(a0) * 0.2), (0.5 + math.cos(a1) * 0.2, 0.5 + math.sin(a1) * 0.2),
+                0.01, 0.773, M.salt, 0.001)
+    segment('fente', (0.69, 0.56), (0.75, 0.6), 0.012, 0.771, M.black, 0.002)
+    box('eclat_levre', 0.73, 0.55, 0.0, 0.8, 0.62, 0.03, M.dress, 0.01)   # morceau de lèvre tombé
+    for i in range(3):
+        L.blob('cendre', 0.3 + i * 0.2, 0.82 - (i % 2) * 0.6, 0.0, 0.08, M.ash, seed=10 + i, sz=0.15, rough=0.3)
+
+
+def banc_pierre(M, cote='n', seed=1):
+    """Banc de pierre adossé, deux pieds et une assise ; cendre sur l'assise, une écuelle oubliée."""
+    P = Pose(cote)
+    rnd = random.Random(seed)
+    for u0 in (0.12, 0.74):
+        P.box('pied', u0, 0.1, 0.0, u0 + 0.14, 0.38, 0.3, M.stone)
+    broken = seed % 2 == 0
+    P.box('assise', 0.04, 0.06, 0.3, 0.72 if broken else 0.96, 0.42, 0.36, M.dress)
+    if broken:   # un bout cassé, tombé au pied
+        P.plank('assise_tombee', (0.76, 0.2, 0.03), (0.95, 0.35, 0.14), (0, 1, 0), 0.32, 0.06, M.dress)
+        P.blob('eclat', 0.86, 0.6, 0.0, 0.05, M.dress, seed=5, sz=0.5)
+    P.blob('cendre', 0.4, 0.24, 0.36, 0.22, M.ash, seed=seed, rough=0.3, su=1.3, sv=0.5, sz=0.08)
+    if rnd.random() < 0.6:
+        x, y = P.xy(0.25, 0.25)
+        cylinder('ecuelle', x, y, 0.36, 0.4, 0.04, mb().bois, 10, r1=0.055)
+    else:
+        P.blob('ballot', 0.3, 0.24, 0.4, 0.07, mb().laine, seed=seed + 3, su=1.5, sz=0.6)
+
+
+def exvoto(M):
+    """Mur aux ex-voto : plaquettes de marbre gravées, membres et cœurs de cire, béquille, cierges sur une tablette."""
+    B = mb()
+    block(M, seed=13)
+    for o, u, n in faces():
+        fr = frame(o, u, n)
+        prism('tablette', fr, [(-0.42, 0.44), (0.42, 0.44), (0.42, 0.48), (-0.42, 0.48)], 0.0, 0.11, M.dress)
+        for k, (a0, a1, v0, v1) in enumerate(((-0.38, -0.14, 0.62, 0.84), (-0.08, 0.18, 0.64, 0.92), (0.24, 0.4, 0.56, 0.76),
+                                              (-0.32, -0.06, 0.92, 1.08), (0.1, 0.34, 0.98, 1.12))):
+            prism('plaque', fr, [(a0, v0), (a1, v0), (a1, v1), (a0, v1)], 0.0, 0.022, B.marbre)
+            for j in range(3 if v1 - v0 > 0.18 else 2):
+                vv = v1 - 0.05 - j * 0.04
+                prism('gravure', fr, [(a0 + 0.03, vv), (a1 - 0.03 - 0.02 * j, vv), (a1 - 0.03 - 0.02 * j, vv + 0.012), (a0 + 0.03, vv + 0.012)],
+                      0.022, 0.026, M.black)
+        for (a, v, r, s) in ((-0.26, 0.58, 0.03, 1.4), (0.05, 0.6, 0.028, 0.8), (0.3, 0.5, 0.025, 2.2), (-0.2, 0.88, 0.022, 1.0)):
+            x, y, z = fr(a, v, 0.035)
+            L.blob('cire_voeu', x, y, z, r, M.wax, seed=int(a * 100) + 7, rough=0.15, sz=s)
+        for k, a in enumerate((-0.3, -0.18, 0.12, 0.33)):   # bouts de cierges sur la tablette, un allumé
+            x, y, z = fr(a, 0.48, 0.06)
+            candle(M, x, y, z, (0.04, 0.07, 0.05, 0.1)[k], 0.016, lit=k == 2, light=2.0 if k == 2 else 0.0)
+        prism('coulure', fr, [(0.08, 0.2), (0.14, 0.2), (0.15, 0.44), (0.06, 0.44)], 0.0, 0.1, M.wax)
+        rod('bequille', fr(0.4, 0.0, 0.16), fr(0.36, 0.72, 0.04), 0.014, M.wood)
+        rod('bequille_t', fr(0.3, 0.72, 0.04), fr(0.43, 0.72, 0.04), 0.012, M.wood)
+
+
+def cendre_tas(M, seed):
+    """La cendre accumulée au pied de l'escalier : congères grises, pas enfoncés, flocons noirs."""
+    rnd = random.Random(seed)
+    cendre(M, seed)
+    for i in range(7):
+        L.blob('congere', rnd.uniform(0.1, 0.9), rnd.uniform(0.1, 0.9), 0.0, rnd.uniform(0.2, 0.34), M.ash,
+               seed=rnd.randint(0, 999), rough=0.3, sz=rnd.uniform(0.12, 0.26))
+    for i in range(10):
+        L.blob('flocon', rnd.uniform(0.1, 0.9), rnd.uniform(0.1, 0.9), 0.04, 0.012, M.black, seed=i, rough=0.4, sz=0.3)
+
+
+# --- ossuaire
+def os_mur(M, cote='n', seed=1):
+    """Ossements qui débordent du mur : un tas adossé, haut contre la paroi, qui coule sur les dalles ; crânes roulés."""
+    P = Pose(cote)
+    rnd = random.Random(seed)
+    P.blob('tas', 0.5, 0.26, 0.0, 0.44, M.bone_old, seed=seed, rough=0.2, su=1.0, sv=0.5, sz=0.9)
+    for i in range(8):   # os debout contre la paroi
+        u = rnd.uniform(0.08, 0.92)
+        P.bone(M, (u, 0.06, 0.02), (u + rnd.uniform(-0.15, 0.15), 0.05, rnd.uniform(0.35, 0.55)), 0.017, M.bone_old if i % 2 else M.bone)
+    for i in range(55):
+        u, v = rnd.uniform(0.08, 0.92), rnd.uniform(0.06, 0.78)
+        z = 0.48 * max(0.0, 1 - v / 0.72) ** 1.3 + rnd.uniform(0.0, 0.06)
+        b = rnd.uniform(0, math.pi)
+        ln = rnd.uniform(0.15, 0.28)
+        a = (u - math.cos(b) * ln / 2, v - math.sin(b) * ln / 2)
+        c = (u + math.cos(b) * ln / 2, v + math.sin(b) * ln / 2)
+        a = (min(max(a[0], 0.03), 0.97), min(max(a[1], 0.03), 0.97))
+        c = (min(max(c[0], 0.03), 0.97), min(max(c[1], 0.03), 0.97))
+        P.bone(M, (*a, z + 0.01), (*c, z + rnd.uniform(-0.03, 0.05)), 0.019, M.bone if i % 3 else M.bone_old)
+    for i in range(11):
+        u, v = rnd.uniform(0.12, 0.88), rnd.uniform(0.08, 0.6) if i < 8 else rnd.uniform(0.7, 0.88)
+        z = 0.48 * max(0.0, 1 - v / 0.72) ** 1.3 + 0.05
+        P.skull(M, u, v, z, 0.055, facing=(rnd.uniform(-0.5, 0.5), 1), mat=M.bone if i % 2 else M.bone_old)
+
+
+def os_eboulis(M, seed):
+    """Sol de l'ossuaire où les os ont coulé des murs : os longs, côtes, mâchoires, deux crânes."""
+    rnd = random.Random(seed)
+    sol_os(M, seed + 1)
+    for i in range(14):
+        x, y = rnd.uniform(0.15, 0.85), rnd.uniform(0.15, 0.85)
+        b = rnd.uniform(0, math.pi)
+        ln = rnd.uniform(0.12, 0.24)
+        bone(M, (x - math.cos(b) * ln / 2, y - math.sin(b) * ln / 2, 0.014), (x + math.cos(b) * ln / 2, y + math.sin(b) * ln / 2, 0.014),
+             0.012, M.bone if i % 3 else M.bone_old)
+    for i in range(2):
+        skull(M, (rnd.uniform(0.3, 0.7), rnd.uniform(0.3, 0.7), 0.035), 0.04, facing=(0.5, 0.85), mat=M.bone)
+
+
+def muret_cranes(M, axe='x'):
+    """Muret de crânes : assises de têtes de fémurs et rangées de crânes alternées, comme dans les ossuaires, sur un
+    socle de pierre ; une couronne de crânes au sommet. Tout du long de la case (axe x ou y)."""
+    P = Pose('n' if axe == 'x' else 'o')
+    P.box('socle', 0.0, 0.3, 0.0, 1.0, 0.7, 0.08, M.stone)
+    P.box('coeur', 0.02, 0.34, 0.08, 0.98, 0.66, 0.5, M.bone_old, 0.02)
+    for face_v, dv in ((0.68, 1), (0.32, -1)):
+        for z in (0.12, 0.17, 0.33, 0.38):   # têtes de fémurs, en bout
+            for k in range(13):
+                u = 0.05 + k * 0.075
+                P.blob('tete_femur', u, face_v, z, 0.024, M.bone if (k + int(z * 100)) % 3 else M.bone_old, seed=k, rough=0.15)
+        for z in (0.25, 0.46):   # crânes
+            for k in range(6):
+                u = 0.1 + k * 0.16
+                P.skull(M, u, face_v + dv * 0.02, z, 0.05, facing=(0, dv), mat=M.bone if k % 2 else M.bone_old)
+    for k in range(6):   # couronne
+        P.skull(M, 0.1 + k * 0.16, 0.5, 0.55, 0.05, facing=(0.2, 1), mat=M.bone)
+    for v in (0.4, 0.6):   # le bout de la rangée (vu à droite ou à gauche)
+        for z in (0.12, 0.2, 0.3, 0.38):
+            P.blob('tete_femur', 0.985, v, z, 0.024, M.bone, seed=int(z * 50), rough=0.15)
+
+
+def femurs(M, axe='x'):
+    """Tas de fémurs rangés en fagot, cinq rangs, deux crânes posés dessus, quelques os glissés au pied."""
+    P = Pose('n' if axe == 'x' else 'o')
+    rnd = random.Random(3 if axe == 'x' else 4)
+    for k in range(5):
+        cnt = 6 - k
+        for j in range(cnt):
+            v = 0.5 + (j - (cnt - 1) / 2) * 0.06
+            z = 0.025 + k * 0.045
+            P.bone(M, (0.14 + rnd.uniform(-0.03, 0.03), v, z), (0.86 + rnd.uniform(-0.03, 0.03), v, z), 0.021,
+                   M.bone if (j + k) % 3 else M.bone_old)
+    P.skull(M, 0.35, 0.5, 0.29, 0.055, facing=(0.3, 1))
+    P.skull(M, 0.65, 0.48, 0.28, 0.05, facing=(-0.2, 1), mat=M.bone_old)
+    for i in range(3):
+        u, v = rnd.uniform(0.15, 0.85), rnd.choice((0.18, 0.82))
+        P.bone(M, (u - 0.1, v, 0.015), (u + 0.1, v + rnd.uniform(-0.05, 0.05), 0.015), 0.018, M.bone_old)
+
+
+def croix_tombee(M, seed=1):
+    """Sol de l'ossuaire : la croix de procession renversée, hampe brisée, et ses deux chandeliers couchés."""
+    sol_os(M, seed + 7)
+    I = M.iron
+    rod('hampe', (0.12, 0.8, 0.02), (0.62, 0.42, 0.02), 0.014, M.oak)
+    rod('hampe_bris', (0.66, 0.4, 0.02), (0.78, 0.31, 0.02), 0.013, M.oak)
+    # la croix, de bronze noirci, couchée à plat
+    cx, cy = 0.8, 0.26
+    rod('croix_v', (cx - 0.16, cy + 0.12, 0.025), (cx + 0.08, cy - 0.06, 0.025), 0.017, mb().dore)
+    rod('croix_h', (cx - 0.1, cy - 0.06, 0.025), (cx + 0.02, cy + 0.1, 0.025), 0.017, mb().dore)
+    for (x, y) in ((0.3, 0.3), (0.62, 0.78)):
+        rod('chandelier', (x - 0.12, y, 0.025), (x + 0.12, y + 0.05, 0.025), 0.012, I)
+        L.blob('pied', x - 0.13, y, 0.03, 0.05, I, seed=2, rough=0.1, sz=0.5)
+        cylinder('bobeche', x + 0.13, y + 0.05, 0.0, 0.05, 0.035, I, 8)
+        rod('cierge_brise', (x + 0.16, y + 0.07, 0.02), (x + 0.24, y + 0.12, 0.02), 0.016, M.wax)
+    L.blob('cire', 0.4, 0.6, 0.0, 0.08, M.wax, seed=9, rough=0.3, sz=0.05)
+
+
+def chandelier_tombe(M, seed=1):
+    """Sol de l'ossuaire : un grand chandelier de fer à trois branches renversé dans les os, ses cierges épars."""
+    sol_os(M, seed + 11)
+    I = M.iron
+    rod('tige', (0.2, 0.25, 0.03), (0.75, 0.62, 0.03), 0.016, I)
+    for k in range(3):
+        L.blob('pied', 0.18 + k * 0.03, 0.22 + (k - 1) * 0.07, 0.02, 0.03, I, seed=k, rough=0.1, sz=0.6)
+    for d in (-1, 0, 1):   # les trois branches et leurs bobèches
+        tip = (0.82 + d * 0.06, 0.62 - d * 0.1 + 0.05, 0.03)
+        rod('branche', (0.7, 0.58, 0.03), tip, 0.011, I)
+        cylinder('bobeche', tip[0], tip[1], 0.0, 0.045, 0.03, I, 8)
+    rnd = random.Random(seed)
+    for i in range(3):
+        x, y = rnd.uniform(0.25, 0.8), rnd.uniform(0.6, 0.85)
+        rod('cierge', (x, y, 0.02), (x + 0.1, y - 0.04, 0.02), 0.017, M.wax)
+    for i in range(4):
+        bone(M, (0.2 + i * 0.15, 0.82, 0.014), (0.28 + i * 0.15, 0.72, 0.014), 0.011, M.bone_old)
+
+
+# --- chapelle basse
+def autel(M, part='o'):
+    """Maître-autel de la chapelle noyée, sur deux cases (part o : ouest, e : est) : pied mouillé, arcatures, nappe
+    d'autel pourrie qui pend, un chandelier tombé, un missel gonflé d'eau et un cierge allumé (part e)."""
+    B = mb()
+    x0, x1 = (0.1, 1.0) if part == 'o' else (0.0, 0.9)
+    box('marche', max(x0 - 0.06, 0.0), 0.12, 0.0, min(x1 + 0.06, 1.0), 0.88, 0.1, M.dress, 0.01)
+    box('corps', x0, 0.22, 0.1, x1, 0.78, 0.55, M.stone, 0.01)
+    box('table', max(x0 - 0.04, 0.0), 0.18, 0.55, min(x1 + 0.04, 1.0), 0.82, 0.61, M.dress, 0.01)
+    box('mouille', max(x0 - 0.062, 0.0), 0.118, 0.0, min(x1 + 0.062, 1.0), 0.882, 0.14, M.wet, 0.01)
+    fr = frame((0.5, 0.78, 0.0), (1, 0), (0, 1))
+    for a in ((-0.25, 0.1, 0.42) if part == 'o' else (-0.42, -0.1, 0.25)):
+        prism('arcature', fr, [(aa + a, vv + 0.16) for aa, vv in lancet(0.14, 0.18)], -0.02, 0.004, M.black)
+    for k in range(3):
+        a = -0.4 + k * 0.4 + random.Random(k).uniform(-0.05, 0.05)
+        prism('algue', fr, [(a - 0.04, 0.12), (a + 0.05, 0.12), (a + 0.02, 0.34), (a - 0.01, 0.32)], 0.0, 0.006, M.algae)
+    # la nappe, pourpre et pourrie, qui pend sur la face vue, déchirée en bas
+    if part == 'o':
+        prof = [(-0.4, 0.6), (0.5, 0.6), (0.5, 0.36), (0.4, 0.3), (0.3, 0.4), (0.18, 0.26), (0.05, 0.38), (-0.08, 0.3), (-0.2, 0.42), (-0.32, 0.33), (-0.4, 0.4)]
+    else:
+        prof = [(-0.5, 0.6), (0.1, 0.6), (0.06, 0.48), (0.0, 0.52), (-0.08, 0.36), (-0.2, 0.42), (-0.3, 0.3), (-0.42, 0.38), (-0.5, 0.34)]
+    prism('nappe', fr, prof, 0.03, 0.04, B.pourpre)
+    if part == 'o':
+        rod('chandelier', (0.3, 0.45, 0.63), (0.75, 0.6, 0.63), 0.014, M.iron)
+        cylinder('pied', 0.28, 0.44, 0.61, 0.64, 0.06, M.iron, 10)
+        L.blob('cire', 0.5, 0.4, 0.61, 0.08, M.wax, seed=3, rough=0.3, sz=0.08)
+    else:
+        box('missel', 0.15, 0.32, 0.61, 0.45, 0.6, 0.67, B.cuir, 0.012)
+        L.blob('gonfle', 0.3, 0.46, 0.67, 0.12, B.cuir, seed=4, rough=0.15, sz=0.18)
+        candle(M, 0.62, 0.42, 0.61, 0.2, 0.025, light=8.0)
+        candle(M, 0.72, 0.62, 0.61, 0.07, 0.02, lit=False)
+
+
+def retable(M):
+    """Le retable effondré : son panneau sculpté (trois arcs, trois saints, reste de dorure) a basculé de son socle
+    brisé et plonge dans l'eau ; des morceaux de pinacles flottent autour."""
+    B = mb()
+    box('socle_brise', 0.1, 0.62, 0.0, 0.9, 0.92, 0.2, M.dress, 0.012)
+    for i in range(4):
+        L.blob('cassure', 0.18 + i * 0.2, 0.66, 0.2, 0.06, M.dress, seed=30 + i, rough=0.4, sz=0.6)
+    box('mouille', 0.098, 0.618, 0.0, 0.902, 0.922, 0.1, M.wet, 0.01)
+    # panneau incliné : bas posé sur le socle (y = 0.86), haut dans l'eau (y = 0.08)
+    A, Bc, C, D = (0.12, 0.86, 0.26), (0.88, 0.86, 0.26), (0.88, 0.08, 0.02), (0.12, 0.08, 0.02)
+    t = 0.07
+    L.hexa('panneau', [(p[0], p[1], p[2] - t) for p in (A, Bc, C, D)] + [A, Bc, C, D], M.dress, 0.01)
+
+    def surf(s, r, dz=0.004):
+        """Point du dessus du panneau : s de gauche à droite, r du bas (socle) vers le haut (eau)."""
+        x = A[0] + (Bc[0] - A[0]) * s
+        y = A[1] + (D[1] - A[1]) * r
+        z = A[2] + (D[2] - A[2]) * r + dz
+        return (x, y, z)
+    for k in range(3):   # trois niches en arc brisé, un saint dans chacune
+        s0 = 0.08 + k * 0.3
+        for j in range(6):
+            r0, r1 = 0.1 + j * 0.11, 0.1 + (j + 1) * 0.11
+            for s in (s0, s0 + 0.24):
+                rod('montant', surf(s, r0, 0.008), surf(s, r1, 0.008), 0.012, B.dore)
+        rod('arc', surf(s0, 0.76, 0.008), surf(s0 + 0.12, 0.88, 0.008), 0.012, B.dore)
+        rod('arc', surf(s0 + 0.24, 0.76, 0.008), surf(s0 + 0.12, 0.88, 0.008), 0.012, B.dore)
+        x, y, z = surf(s0 + 0.12, 0.42, 0.03)
+        L.blob('saint', x, y, z, 0.2, M.gisant, seed=40 + k, rough=0.08, sx=0.35, sy=1.0, sz=0.3)
+        x, y, z = surf(s0 + 0.12, 0.68, 0.04)
+        L.blob('tete', x, y, z, 0.045, M.gisant, seed=50 + k, rough=0.05)
+    for i, (x, y) in enumerate(((0.92, 0.3), (0.06, 0.5), (0.55, 0.04))):
+        L.blob('pinacle', x, y, 0.03, 0.04, M.dress, seed=60 + i, rough=0.3, sz=1.3)
+
+
+def statue_tombee(M):
+    """Une sainte tombée de sa console, couchée dans l'eau, la tête roulée à part ; la console brisée."""
+    g = M.gisant
+    L.blob('corps', 0.52, 0.52, 0.06, 0.34, g, seed=71, rough=0.05, sx=1.0, sy=0.33, sz=0.32)
+    L.blob('voile', 0.25, 0.5, 0.1, 0.1, g, seed=72, rough=0.05, sx=1.0, sz=0.7)
+    L.blob('mains', 0.42, 0.5, 0.17, 0.05, g, seed=73, rough=0.05, sz=1.4)
+    for k in range(4):
+        x = 0.5 + k * 0.08
+        segment('pli', (x, 0.42), (x + 0.03, 0.6), 0.01, 0.15, M.joint, 0.006)
+    L.blob('tete', 0.14, 0.76, 0.05, 0.065, g, seed=74, rough=0.05)
+    box('console', 0.74, 0.08, 0.0, 0.94, 0.34, 0.22, M.dress, 0.01)
+    for i in range(3):
+        L.blob('cassure', 0.78 + i * 0.06, 0.2, 0.22, 0.05, M.dress, seed=75 + i, rough=0.4, sz=0.7)
+    box('mouille', 0.738, 0.078, 0.0, 0.942, 0.342, 0.1, M.wet, 0.01)
+    for i in range(3):
+        L.blob('algue', 0.3 + i * 0.2, 0.68, 0.04, 0.04, M.algae, seed=i, sz=0.5)
+
+
+def banc_renverse(M, seed=1):
+    """Banc de chêne renversé, à demi dans l'eau : dossier à plat, assise debout, pieds en l'air."""
+    B = mb()
+    P = Pose('n' if seed == 1 else 'o')
+    W = B.noye
+    P.box('dossier', 0.05, 0.46, 0.0, 0.95, 0.82, 0.04, W, 0.006)
+    P.box('assise', 0.05, 0.42, 0.0, 0.95, 0.47, 0.34, W, 0.006)
+    for u0 in ((0.1, 0.84) if seed == 1 else (0.1,)):
+        P.box('pied', u0, 0.1, 0.27, u0 + 0.06, 0.42, 0.33, W, 0.005)
+    P.box('entretoise', 0.1, 0.22, 0.28, 0.9, 0.26, 0.32, W, 0.004)
+    if seed != 1:   # le second pied, arraché, flotte
+        P.plank('pied_flotte', (0.7, 0.12, 0.04), (0.95, 0.2, 0.04), (0, 0, 1), 0.06, 0.05, W)
+    for i in range(3):
+        P.blob('algue', 0.2 + i * 0.3, 0.84, 0.03, 0.03, M.algae, seed=i, sz=0.5)
+
+
+# --- caveau des abbés
+def enfeu(M, seed=0):
+    """Enfeu : arc surbaissé creusé dans le mur, sarcophage à arcatures et gisant (ou un mort sous son linceul, seed 1),
+    bandeau d'épitaphe au-dessus."""
+    block(M, seed=14 + seed)
+    for o, u, n in faces():
+        fr = frame(o, u, n)
+        niche(M, fr, -0.42, 0.42, 0.14, 0.62)
+        prism('sarcophage', fr, [(-0.38, 0.14), (0.38, 0.14), (0.38, 0.38), (-0.38, 0.38)], 0.03, 0.11, M.dress)
+        for a in (-0.24, 0.0, 0.24):
+            prism('arcature', fr, [(aa + a, vv + 0.18) for aa, vv in lancet(0.1, 0.08)], 0.11, 0.114, M.black)
+        along = (1.1, 0.3) if u[0] else (0.3, 1.1)
+        if seed == 0:
+            x, y, z = fr(0.04, 0.42, 0.07)
+            L.blob('gisant', x, y, z, 0.28, M.gisant, seed=80, rough=0.05, sx=along[0], sy=along[1], sz=0.16)
+            x, y, z = fr(-0.27, 0.47, 0.07)
+            L.blob('tete', x, y, z, 0.05, M.gisant, seed=81, rough=0.05)
+            x, y, z = fr(-0.33, 0.46, 0.07)
+            L.blob('mitre', x, y, z, 0.04, M.gisant, seed=82, rough=0.05, sz=1.3)
+        else:
+            x, y, z = fr(0.02, 0.42, 0.07)
+            L.blob('linceul', x, y, z, 0.3, M.cloth, seed=83, rough=0.06, sx=along[0], sy=along[1], sz=0.15)
+            for a in (-0.18, 0.06, 0.24):
+                x0, y0, z0 = fr(a, 0.38, 0.06)
+                x1, y1, z1 = fr(a, 0.48, 0.06)
+                rod('lien', (x0, y0, z0), (x1, y1, z1 + 0.02), 0.008, M.cord)
+            skull(M, fr(0.33, 0.39, 0.12), 0.04, facing=n, mat=M.bone_old)
+        prism('bandeau', fr, [(-0.36, 0.76), (0.36, 0.76), (0.36, 0.86), (-0.36, 0.86)], 0.0, 0.02, mb().marbre)
+        for k in range(2):
+            prism('epitaphe', fr, [(-0.3, 0.785 + k * 0.035), (0.28 - k * 0.1, 0.785 + k * 0.035), (0.28 - k * 0.1, 0.797 + k * 0.035),
+                                   (-0.3, 0.797 + k * 0.035)], 0.02, 0.024, M.black)
+
+
+def plaques(M):
+    """Plaques funéraires des abbés scellées dans le mur : épitaphes, une crosse gravée, une plaque fendue."""
+    B = mb()
+    block(M, seed=15)
+    for o, u, n in faces():
+        fr = frame(o, u, n)
+        for k, (a0, a1, v0, v1) in enumerate(((-0.4, -0.06, 0.3, 0.62), (0.02, 0.4, 0.36, 0.66), (-0.34, -0.02, 0.72, 1.02),
+                                              (0.06, 0.36, 0.76, 1.06))):
+            prism('plaque', fr, [(a0, v0), (a1, v0), (a1, v1), (a0, v1)], 0.0, 0.024, B.marbre if k % 2 == 0 else M.dress)
+            prism('cadre', fr, [(a0 + 0.02, v1 - 0.03), (a1 - 0.02, v1 - 0.03), (a1 - 0.02, v1 - 0.02), (a0 + 0.02, v1 - 0.02)], 0.024, 0.028, M.black)
+            for j in range(4):
+                vv = v1 - 0.07 - j * 0.045
+                if vv > v0 + 0.03:
+                    prism('ligne', fr, [(a0 + 0.04, vv), (a1 - 0.04 - 0.03 * (j % 2), vv), (a1 - 0.04 - 0.03 * (j % 2), vv + 0.013), (a0 + 0.04, vv + 0.013)],
+                          0.024, 0.028, M.black)
+        prism('crosse', fr, [(0.205, 0.4), (0.225, 0.4), (0.225, 0.6), (0.205, 0.6)], 0.024, 0.03, M.black)
+        prism('fente', fr, [(-0.36, 0.95), (-0.3, 0.86), (-0.2, 0.83), (-0.12, 0.74), (-0.115, 0.745), (-0.195, 0.835), (-0.295, 0.865), (-0.355, 0.955)],
+              0.024, 0.03, M.black)
+
+
+def gisant_sol(M, seed=0):
+    """Gisant d'abbé sur une dalle basse, à même le sol : capuchon de moine, ou mitre et crosse (seed 1)."""
+    x0, x1 = 0.08, 0.92
+    box('dalle', x0, 0.27, 0.0, x1, 0.73, 0.14, M.dress, 0.015)
+    box('chanfrein', x0 + 0.02, 0.29, 0.14, x1 - 0.02, 0.71, 0.16, M.stone, 0.01)
+    gisant(M, x0 + 0.02, x1 - 0.02, 0.16, M.gisant, crosse=seed == 1, moine=seed != 1)
+    fr = frame((0.5, 0.73, 0.0), (1, 0), (0, 1))
+    for k in range(3):
+        prism('epitaphe', fr, [(-0.3, 0.03 + k * 0.03), (0.3 - k * 0.08, 0.03 + k * 0.03), (0.3 - k * 0.08, 0.042 + k * 0.03),
+                               (-0.3, 0.042 + k * 0.03)], 0.0, 0.004, M.black)
+    L.blob('poussiere', 0.5, 0.82, 0.0, 0.12, M.dust, seed=seed, sz=0.1, sx=2.0)
+
+
+# --- antichambre et salle des six
+def ratelier(M, cote='n', armes=False, seed=1):
+    """Râtelier d'armes adossé : deux montants, un auge, une barre percée. Vide (antichambre : une hampe brisée au
+    pied, la poussière marque la place des armes) ou garni (salle des six : piques, épées, l'écu du dauphin)."""
+    B = mb()
+    P = Pose(cote)
+    rnd = random.Random(seed)
+    W = B.bois
+    for u0 in (0.06, 0.88):
+        P.box('montant', u0, 0.05, 0.0, u0 + 0.06, 0.13, 0.92, W, 0.006)
+    P.box('auge', 0.04, 0.1, 0.0, 0.96, 0.3, 0.07, W, 0.006)
+    P.box('barre', 0.04, 0.05, 0.66, 0.96, 0.15, 0.71, W, 0.006)
+    P.box('barre_basse', 0.04, 0.12, 0.3, 0.96, 0.2, 0.34, W, 0.006)
+    slots = [0.2 + k * 0.12 for k in range(6)]
+    for u in slots:
+        P.box('trou', u - 0.018, 0.149, 0.672, u + 0.018, 0.152, 0.704, M.black, 0.0)
+    if not armes:
+        for u in slots:   # la place des armes, plus claire dans la poussière de l'auge
+            P.box('marque', u - 0.03, 0.14, 0.07, u + 0.03, 0.26, 0.072, M.dust, 0.0)
+        P.rod('hampe_brisee', (0.2, 0.55, 0.02), (0.75, 0.75, 0.02), 0.014, M.oak)
+        P.blob('fer', 0.78, 0.76, 0.02, 0.03, M.rust, seed=5, sz=0.5, su=1.8)
+        P.blob('poussiere', 0.5, 0.5, 0.0, 0.3, M.dust, seed=seed, sz=0.06, su=1.4)
+        return
+    for k, u in enumerate(slots):
+        if k in (1, 4):
+            continue
+        top = 1.0 + rnd.uniform(-0.04, 0.06)
+        P.rod('pique', (u, 0.2, 0.07), (u + rnd.uniform(-0.01, 0.01), 0.1, top), 0.012, M.oak)
+        x, y = P.xy(u, 0.1)
+        cylinder('fer_pique', x, y, top, top + 0.1, 0.018, M.iron, 6, r1=0.0)
+    for k, u in enumerate((0.35, 0.68)):   # épées, pointe dans l'auge, adossées
+        P.plank('lame', (u, 0.22, 0.07), (u + 0.02, 0.16, 0.6), (1, 0, 0), 0.035, 0.008, M.iron)
+        P.plank('garde', (u - 0.07, 0.16, 0.6), (u + 0.09, 0.16, 0.6), (0, 0, 1), 0.02, 0.02, M.iron)
+        P.rod('poignee', (u + 0.02, 0.16, 0.6), (u + 0.025, 0.15, 0.72), 0.013, B.cuir)
+    # l'écu du dauphin (écartelé : azur et or) posé contre l'auge
+    fr = P.frame(0.5, 0.33, 0, 1)
+    shield = [(-0.15, 0.36), (0.15, 0.36), (0.15, 0.16), (0.08, 0.06), (0.0, 0.02), (-0.08, 0.06), (-0.15, 0.16)]
+    prism('ecu', fr, shield, 0.0, 0.03, B.azur)
+    prism('quartier', fr, [(0.0, 0.36), (0.15, 0.36), (0.15, 0.2), (0.0, 0.2)], 0.03, 0.034, B.or_)
+    prism('quartier', fr, [(-0.15, 0.2), (0.0, 0.2), (0.0, 0.02), (-0.08, 0.06), (-0.15, 0.16)], 0.03, 0.034, B.or_)
+    prism('bordure', fr, [(-0.16, 0.37), (0.16, 0.37), (0.16, 0.345), (-0.16, 0.345)], 0.0, 0.036, M.iron)
+
+
+def coffre_bois(M, ouvert=False, axe='x', seed=1):
+    """Coffre de soldat : bois, ferrures, moraillon. Ouvert (antichambre) : couvercle forcé rabattu, serrure arrachée,
+    vide. Fermé (salle des six) : un manteau roulé, un chapel de fer dessus."""
+    B = mb()
+    P = Pose('n' if axe == 'x' else 'o')
+    W = B.bois
+    P.box('caisse', 0.18, 0.3, 0.0, 0.82, 0.7, 0.3, W, 0.01)
+    for u in (0.24, 0.76):
+        P.box('ferrure', u - 0.02, 0.29, 0.0, u + 0.02, 0.71, 0.305, M.iron, 0.004)
+    if ouvert:
+        P.box('vide', 0.21, 0.33, 0.22, 0.79, 0.67, 0.302, M.black, 0.0)
+        P.plank('couvercle', (0.18, 0.22, 0.51), (0.82, 0.22, 0.51), (0, -0.35, 1), 0.42, 0.04, W)
+        P.box('moraillon', 0.47, 0.7, 0.08, 0.53, 0.72, 0.16, M.rust, 0.003)
+        for i in range(4):
+            P.blob('echarde', 0.3 + i * 0.14, 0.8, 0.0, 0.02, W, seed=i, sz=0.4, su=2.0)
+        P.blob('chiffon', 0.62, 0.84, 0.0, 0.07, B.laine, seed=seed, sz=0.2, su=1.4)
+        return
+    P.box('couvercle', 0.17, 0.29, 0.3, 0.83, 0.71, 0.36, W, 0.012)
+    P.box('serrure', 0.46, 0.7, 0.18, 0.54, 0.72, 0.28, M.iron, 0.003)
+    if seed % 2:
+        P.blob('manteau', 0.45, 0.5, 0.4, 0.2, B.azur, seed=seed, rough=0.15, su=1.4, sv=0.45, sz=0.25)
+    else:
+        P.blob('chapel', 0.4, 0.5, 0.36, 0.08, M.iron, seed=seed, rough=0.05, sz=0.7)
+        x, y = P.xy(0.4, 0.5)
+        cylinder('bord', x, y, 0.36, 0.375, 0.12, M.iron, 14)
+    P.blob('poussiere', 0.5, 0.5, 0.36, 0.25, M.dust, seed=seed + 1, sz=0.03, su=1.2)
+
+
+def lit(M, cote='o', seed=1):
+    """Lit de pierre du dortoir : banquette basse, chevet de pierre, paillasse pourrie, couverture pliée ; au pied, un
+    chapel de fer, une paire de bottes ou une écuelle."""
+    B = mb()
+    P = Pose(cote)
+    P.box('banquette', 0.05, 0.06, 0.0, 0.95, 0.52, 0.26, M.stone)
+    P.box('dessus', 0.03, 0.04, 0.26, 0.97, 0.54, 0.3, M.dress)
+    P.box('chevet', 0.04, 0.06, 0.3, 0.16, 0.52, 0.37, M.dress)
+    P.blob('paillasse', 0.56, 0.29, 0.3, 0.38, B.paille, seed=seed, rough=0.18, su=1.05, sv=0.55, sz=0.12)
+    if seed % 3 != 2:
+        P.box('couverture', 0.72, 0.08, 0.33, 0.92, 0.5, 0.38, B.laine, 0.015)
+    else:
+        P.blob('couverture', 0.6, 0.62, 0.0, 0.16, B.laine, seed=seed + 5, rough=0.2, su=1.5, sz=0.25)
+    if seed % 3 == 0:
+        P.blob('chapel', 0.2, 0.74, 0.0, 0.08, M.iron, seed=seed, rough=0.05, sz=0.7)
+        x, y = P.xy(0.2, 0.74)
+        cylinder('bord', x, y, 0.0, 0.015, 0.12, M.iron, 14)
+    elif seed % 3 == 1:
+        for u in (0.72, 0.84):
+            P.box('botte', u, 0.62, 0.0, u + 0.07, 0.82, 0.04, B.cuir, 0.01)
+            P.box('tige', u, 0.62, 0.0, u + 0.07, 0.7, 0.18, B.cuir, 0.01)
+    else:
+        x, y = P.xy(0.3, 0.74)
+        cylinder('ecuelle', x, y, 0.0, 0.04, 0.04, B.bois, 10, r1=0.06)
+
+
+def banniere(M, seed=0):
+    """Bannière du dauphin en lambeaux, pendue à une tringle de fer : écartelé d'azur et d'or, déchirée, trouée,
+    tachée de suie."""
+    B = mb()
+    block(M, seed=16 + seed)
+    for o, u, n in faces():
+        fr = frame(o, u, n)
+        rod('tringle', fr(-0.36, 1.12, 0.06), fr(0.36, 1.12, 0.06), 0.012, M.iron)
+        for a in (-0.3, 0.3):
+            rod('crochet', fr(a, 1.12, 0.0), fr(a, 1.12, 0.06), 0.008, M.iron)
+        bot = [(0.3, 0.52), (0.22, 0.36), (0.15, 0.5), (0.07, 0.3), (0.0, 0.44), (-0.08, 0.28), (-0.15, 0.48), (-0.23, 0.38), (-0.3, 0.55)]
+        prism('drap', fr, [(-0.3, 1.1), (0.3, 1.1)] + bot, 0.05, 0.06, B.azur)
+        prism('or', fr, [(0.0, 1.09), (0.29, 1.09), (0.29, 0.8), (0.0, 0.8)], 0.06, 0.063, B.or_)
+        prism('or', fr, [(-0.29, 0.8), (0.0, 0.8), (0.0, 0.5), (-0.08, 0.32), (-0.15, 0.5), (-0.23, 0.4), (-0.29, 0.56)], 0.06, 0.063, B.or_)
+        for (a, v) in ((-0.2, 1.0), (-0.1, 0.92), (-0.2, 0.86), (0.18, 0.66), (0.1, 0.58)):   # fleurs de lys
+            x, y, z = fr(a, v, 0.065)
+            L.blob('lys', x, y, z, 0.018, B.or_, seed=int(a * 100), rough=0.2)
+        for (a, v) in ((0.14, 0.95), (-0.15, 0.66)):   # dauphins
+            x, y, z = fr(a, v, 0.066)
+            along = (1.6, 0.5) if u[0] else (0.5, 1.6)
+            L.blob('dauphin', x, y, z, 0.04, B.azur, seed=int(v * 100), rough=0.1, sx=along[0], sy=along[1], sz=0.8)
+        for (a, v, r) in ((-0.05, 0.75, 0.04), (0.2, 0.86, 0.03), (-0.22, 0.62, 0.035)):   # trous, la pierre au travers
+            prism('trou', fr, [(a - r, v - r), (a + r, v - r * 0.6), (a + r * 0.7, v + r), (a - r * 0.8, v + r * 0.7)], 0.064, 0.066, M.joint)
+        prism('suie', fr, [(-0.3, 1.1), (0.3, 1.1), (0.3, 0.96), (-0.3, 1.0)], 0.064, 0.066,
+              E.mat_plain('suie_drap', (0.03, 0.03, 0.035), rough=1.0))
+
+
+def etendard(M):
+    """L'étendard du dauphin, planté dans un socle de pierre au coin du dortoir : hampe, traverse, pennon écartelé
+    en lambeaux, fer de lance."""
+    B = mb()
+    box('socle', 0.3, 0.3, 0.0, 0.7, 0.7, 0.14, M.stone, 0.012)
+    cylinder('hampe', 0.5, 0.5, 0.14, 1.3, 0.02, M.oak, 8)
+    cylinder('fer', 0.5, 0.5, 1.3, 1.42, 0.025, M.iron, 6, r1=0.0)
+    rod('traverse', (0.24, 0.52, 1.22), (0.76, 0.52, 1.22), 0.012, M.iron)
+    fr = frame((0.5, 0.53, 0.0), (1, 0), (0, 1))
+    prism('pennon', fr, [(-0.24, 1.2), (0.24, 1.2), (0.24, 0.72), (0.15, 0.6), (0.08, 0.74), (0.0, 0.56), (-0.08, 0.7), (-0.16, 0.6), (-0.24, 0.74)],
+          0.0, 0.01, B.azur)
+    prism('or', fr, [(0.0, 1.19), (0.23, 1.19), (0.23, 0.95), (0.0, 0.95)], 0.01, 0.013, B.or_)
+    prism('or', fr, [(-0.23, 0.95), (0.0, 0.95), (0.0, 0.58), (-0.08, 0.7), (-0.16, 0.6), (-0.23, 0.74)], 0.01, 0.013, B.or_)
+    prism('trou', fr, [(0.06, 0.82), (0.12, 0.84), (0.1, 0.9), (0.05, 0.88)], 0.013, 0.015, M.black)
+    for i in range(3):
+        L.blob('cendre', 0.3 + i * 0.2, 0.78, 0.0, 0.07, M.ash, seed=i, sz=0.15)
+
+
+# --- sols jonchés
+def debris(M, seed):
+    """Sol jonché : gravats tombés de la voûte, planches cassées, ferraille, poussière."""
+    rnd = random.Random(seed)
+    sol(M, seed + 20)
+    for i in range(9):
+        L.blob('gravat', rnd.uniform(0.12, 0.88), rnd.uniform(0.12, 0.88), 0.01, rnd.uniform(0.02, 0.05), M.stone,
+               seed=rnd.randint(0, 999), rough=0.4, sz=0.7)
+    for i in range(2):
+        flat('planche', rnd.uniform(0.3, 0.7), rnd.uniform(0.3, 0.7), 0.0, 0.025, rnd.uniform(0.3, 0.5), 0.07,
+             rnd.uniform(0, math.pi), mb().bois)
+    L.blob('ferraille', rnd.uniform(0.3, 0.7), rnd.uniform(0.3, 0.7), 0.01, 0.03, M.rust, seed=seed, sz=0.4, sx=2.0)
+    dust(M, rnd, 3)
+
+
+def trainee(M, sens='s', seed=1):
+    """Traces dans la poussière : deux sillons traînés (des corps qu'on a tirés vers la salle des six) et des pas."""
+    rnd = random.Random(seed)
+    sol(M, seed + 30)
+    for i in range(4):
+        L.blob('poussiere', rnd.uniform(0.15, 0.85), rnd.uniform(0.15, 0.85), 0.0, rnd.uniform(0.22, 0.32), M.dust,
+               seed=rnd.randint(0, 999), rough=0.3, sz=0.05)
+    dx, dy = (0, 1) if sens == 's' else (1, 0)
+    tx, ty = -dy, dx
+    for off in (-0.1, 0.1):
+        p0 = (0.5 - dx * 0.55 + tx * off, 0.5 - dy * 0.55 + ty * off)
+        p1 = (0.5 + dx * 0.55 + tx * off, 0.5 + dy * 0.55 + ty * off)
+        segment('sillon', p0, p1, 0.045, 0.021, B_TRACE(M), 0.001)
+    for k in range(3):
+        f = 0.2 + k * 0.3
+        for s in (-0.28, 0.28):
+            cx, cy = 0.5 + dx * (f - 0.5) + tx * s, 0.5 + dy * (f - 0.5) + ty * s
+            L.blob('pas', cx, cy, 0.018, 0.03, M.joint, seed=k, rough=0.1, sx=1.0 if dx else 0.7, sy=1.0 if dy else 0.7, sz=0.05)
+
+
+def B_TRACE(M):
+    return mb().trace
+
+
+def armes_sol(M, seed=1):
+    """Sol du dortoir : cendre, une épée tombée, une pique brisée, un écu du dauphin couché, un chapel cabossé."""
+    rnd = random.Random(seed)
+    cendre(M, 220 + seed)
+    B = mb()
+    a = rnd.uniform(0, math.pi)
+    cx, cy = 0.4, 0.45
+    flat('lame', cx, cy, 0.01, 0.022, 0.42, 0.035, a, M.iron)
+    gx, gy = cx + math.cos(a) * 0.21, cy + math.sin(a) * 0.21
+    flat('garde', gx, gy, 0.01, 0.03, 0.14, 0.02, a + math.pi / 2, M.iron)
+    rod('poignee', (gx, gy, 0.022), (gx + math.cos(a) * 0.09, gy + math.sin(a) * 0.09, 0.022), 0.012, B.cuir)
+    if seed % 2:
+        rod('pique', (0.12, 0.85, 0.02), (0.6, 0.88, 0.02), 0.012, M.oak)
+        cylinder('ecu', 0.72, 0.66, 0.0, 0.03, 0.13, B.azur, 16)
+        flat('quartier', 0.76, 0.62, 0.03, 0.033, 0.12, 0.12, 0.3, B.or_, 0.0)
+        flat('quartier', 0.68, 0.7, 0.03, 0.033, 0.11, 0.11, 0.3, B.or_, 0.0)
+    else:
+        L.blob('chapel', 0.72, 0.7, 0.0, 0.08, M.iron, seed=seed, rough=0.15, sz=0.55)
+        cylinder('bord', 0.72, 0.7, 0.0, 0.015, 0.115, M.iron, 14)
+        rod('pique', (0.65, 0.12, 0.02), (0.88, 0.5, 0.02), 0.012, M.oak)
+
+
 def W(fn, *a, **k):
     return lambda M: fn(M, *a, **k)
 
@@ -1014,9 +1705,36 @@ ALL = {
     'crypte_grille': grille, 'crypte_grille_levee': W(grille, levee=True),
     'lore_petite_caisse': petite_caisse, 'lore_gisant_masse': gisant_masse, 'lore_gisant_masse_lu': W(gisant_masse, lu=True),
     'lore_cloche_crypte': eclat, 'lore_cloche_crypte_lu': W(eclat, lu=True),
+    # mobilier (lot 9) : sols jonchés, puis objets posés (bloquants pour la plupart, voir CRYPTE_DRESSING)
+    **{('crypte_cendre_tas' + ('' if i == 0 else f'.{i}')): W(cendre_tas, 230 + i) for i in range(3)},
+    **{('crypte_os_eboulis' + ('' if i == 0 else f'.{i}')): W(os_eboulis, 310 + i) for i in range(3)},
+    'crypte_croix_tombee': croix_tombee, 'crypte_chandelier_tombe': chandelier_tombe,
+    **{('crypte_debris' + ('' if i == 0 else f'.{i}')): W(debris, 700 + i) for i in range(2)},
+    'crypte_trainee_s': W(trainee, 's', 1), 'crypte_trainee_s.1': W(trainee, 's', 2), 'crypte_trainee_e': W(trainee, 'e', 3),
+    'crypte_armes_sol': W(armes_sol, 1), 'crypte_armes_sol.1': W(armes_sol, 2),
+    'crypte_benitier': benitier, 'crypte_exvoto': exvoto,
+    'crypte_banc_n': W(banc_pierre, 'n', 1), 'crypte_banc_n.1': W(banc_pierre, 'n', 2),
+    'crypte_banc_o': W(banc_pierre, 'o', 3), 'crypte_banc_o.1': W(banc_pierre, 'o', 4), 'crypte_banc_s': W(banc_pierre, 's', 5),
+    'crypte_os_mur_n': W(os_mur, 'n', 1), 'crypte_os_mur_n.1': W(os_mur, 'n', 2),
+    'crypte_os_mur_o': W(os_mur, 'o', 3), 'crypte_os_mur_o.1': W(os_mur, 'o', 4),
+    'crypte_muret_x': W(muret_cranes, 'x'), 'crypte_muret_y': W(muret_cranes, 'y'),
+    'crypte_femurs': W(femurs, 'x'), 'crypte_femurs.1': W(femurs, 'y'),
+    'crypte_autel_o': W(autel, 'o'), 'crypte_autel_e': W(autel, 'e'), 'crypte_retable': retable,
+    'crypte_statue_tombee': statue_tombee, 'crypte_banc_renverse': W(banc_renverse, 1), 'crypte_banc_renverse.1': W(banc_renverse, 2),
+    'crypte_enfeu': W(enfeu, 0), 'crypte_enfeu.1': W(enfeu, 1), 'crypte_plaques': plaques,
+    'crypte_gisant': W(gisant_sol, 0), 'crypte_gisant.1': W(gisant_sol, 1),
+    'crypte_ratelier_vide': W(ratelier, 'n', False, 1), 'crypte_ratelier_vide_o': W(ratelier, 'o', False, 2),
+    'crypte_ratelier_n': W(ratelier, 'n', True, 3), 'crypte_ratelier_o': W(ratelier, 'o', True, 4),
+    'crypte_coffre_force': W(coffre_bois, True), 'crypte_coffre': W(coffre_bois, False, 'x', 1), 'crypte_coffre.1': W(coffre_bois, False, 'y', 2),
+    'crypte_lit_o': W(lit, 'o', 1), 'crypte_lit_o.1': W(lit, 'o', 2), 'crypte_lit_o.2': W(lit, 'o', 3),
+    'crypte_lit_s': W(lit, 's', 4), 'crypte_lit_s.1': W(lit, 's', 5), 'crypte_lit_s.2': W(lit, 's', 6),
+    'crypte_lit_e': W(lit, 'e', 7), 'crypte_lit_e.1': W(lit, 'e', 8),
+    'crypte_banniere': W(banniere, 0), 'crypte_etendard': etendard,
 }
-FLOOR = ('crypte_sol', 'crypte_cendre', 'crypte_pas_', 'crypte_tombale', 'crypte_eau', 'crypte_brut')
-FULL = ('crypte_mur', 'crypte_mur_bas', 'crypte_ossuaire', 'crypte_roche', 'crypte_escalier', 'crypte_niche', 'crypte_soupirail', 'crypte_torche')
+FLOOR = ('crypte_sol', 'crypte_cendre', 'crypte_pas_', 'crypte_tombale', 'crypte_eau', 'crypte_brut', 'crypte_os_eboulis',
+         'crypte_croix_tombee', 'crypte_chandelier_tombe', 'crypte_debris', 'crypte_trainee', 'crypte_armes_sol')
+FULL = ('crypte_mur', 'crypte_mur_bas', 'crypte_ossuaire', 'crypte_roche', 'crypte_escalier', 'crypte_niche', 'crypte_soupirail', 'crypte_torche',
+        'crypte_exvoto', 'crypte_enfeu', 'crypte_plaques', 'crypte_banniere')
 
 
 def is_floor(key):
