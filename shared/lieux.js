@@ -41,15 +41,15 @@ export const PLACES_BY_MAP = {
   essai: { arrivee: { x: 4.5, y: 11.5 }, centre: { x: 6.5, y: 6.5 } },
   // La crypte du Glas (shared/map.js, buildCrypte ; docs/niveaux/crypte.md, section 2), en carte grise.
   crypte: {
-    arrivee: { x: 23.5, y: 4.5 },          // au pied de l'escalier, dans le narthex
-    narthex: { x: 23.5, y: 7.5 },
-    ossuaire: { x: 8.5, y: 22.5 }, caisse: { x: 1.5, y: 26.5 }, // la petite caisse, dans le renfoncement
-    chapelle: { x: 39.5, y: 21.5 }, eclat_chapelle: { x: 44.5, y: 27.5 }, // derrière les piliers, au fond
-    caveau: { x: 22.5, y: 37.5 }, gisant_masse: { x: 15.5, y: 34.5 }, tombeau_helier: { x: 29.5, y: 40.5 },
-    antichambre: { x: 22.5, y: 49.5 },
-    grille: { x: 27.5, y: 48.5 },          // côté boss, devant la grille (on l'ouvre de là)
-    raccourci: { x: 29.5, y: 48.5 },       // derrière la grille, au bout du couloir qui descend du narthex
-    linceuls: { x: 23.5, y: 61.5 }, septieme_linceul: { x: 30.5, y: 65.5 },
+    arrivee: { x: 19.5, y: 4.5 },          // au pied de l'escalier, dans le narthex
+    narthex: { x: 19.5, y: 7.5 },
+    ossuaire: { x: 7.5, y: 17.5 }, caisse: { x: 1.5, y: 18.5 }, // la petite caisse, dans le renfoncement
+    chapelle: { x: 33.5, y: 14.5 }, eclat_chapelle: { x: 37.5, y: 19.5 }, // derrière les piliers et la cloison, au fond
+    caveau: { x: 18.5, y: 26.5 }, gisant_masse: { x: 12.5, y: 23.5 }, tombeau_helier: { x: 24.5, y: 29.5 },
+    antichambre: { x: 17.5, y: 36.5 },
+    grille: { x: 21.5, y: 35.5 },          // côté boss, devant la grille (on l'ouvre de là)
+    raccourci: { x: 23.5, y: 35.5 },       // derrière la grille, au bout du couloir qui descend du narthex
+    linceuls: { x: 18.5, y: 45.5 }, septieme_linceul: { x: 23.5, y: 50.5 },
   },
 };
 

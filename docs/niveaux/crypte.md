@@ -117,3 +117,24 @@ Dans la voix de la bible (vouvoiement, ellipses, apostrophes courbes, accords pa
    - la révélation n'est accessible qu'ici ;
    - le chapitre II s'ouvre au retour à la Veille.
 5. **Porte finale** : ton playtest de toute la tranche verticale.
+
+## 9. Salles resserrées (lot 9, 9 décembre 2026)
+
+Le mobilier flottait dans des salles trop grandes. Les salles sont resserrées pour qu'il les remplisse ; la suite des salles, la grille et le raccourci, la petite caisse dans son renfoncement, l'éclat derrière les piliers, le gisant à la masse et le tombeau d'Hélier restent à leur place dans le récit. Carte `crypte` en **version 3**, 40 × 53 cases (avant 50 × 70) ; les identifiants des apparitions ne changent pas.
+
+| Salle | Avant (cases de sol) | Après | Ce qui la remplit |
+|---|---|---|---|
+| 1. Narthex | 108 | 77 | bénitier, lutrin, bancs dans des enfoncements, ex-voto, braséro, cendre et pas des six |
+| 2. Ossuaire | 156 | 68 | tas d'os, deux piles de crânes, murets, fémurs, éboulis ; renfoncement de la caisse à l'ouest |
+| 3. Chapelle basse | 132 | 65 | autel, retable, sainte, lutrin, bancs renversés, ex-voto au-dessus de l'eau |
+| 4. Caveau des abbés | 160 | 140 | presque inchangé : enfeus, plaques, gisants, allée centrale |
+| 5. Antichambre | 50 | 32 | râteliers vides, coffres forcés, caisses, traînée des six |
+| 6. Les six linceuls | 252 | 165 | dortoir tout autour (lits, coffres, râteliers, étendard, bannières), deux rangées de quatre tombes au milieu |
+
+- **Les salles sont décrites une fois** dans `CRYPTE_SALLES` (`shared/map.js`) : la carte les creuse, et `world.rooms` dit au client quel sol et quels murs poser (`roomAt` de `client/prerendu-decor.js`, plus de coordonnées en dur).
+- **Couloirs** plus courts. Le chemin par les salles fait 66 cases de l'escalier à la grille ; le raccourci en fait 42.
+- **Le boss** se bat **entre les rangées** : le sergent dort en (18, 47), au milieu des huit tombes ; ses cinq Levés dorment dans les linceuls des deux rangées. L'aire `CRYPTE_AIRE_SERGENT` (12..24 × 42..50) ne porte aucun meuble. Les tombes font des piliers bas autour desquels on recule sans s'acculer.
+- **Le narthex** (la première image en bas de l'escalier) : un jour froid tombe de l'escalier ; il y a deux niches de cierges de part et d'autre des marches, un braséro de braises au coin sud-ouest, des cierges aux quatre coins et un soupirail à l'est. On lit la salle entière et les deux Levés qui attendent dans la cendre. Les pas des six vont de l'escalier vers l'ouest.
+- **Nouveaux rendus** (`tools/blender/crypte.py`, section « salles resserrées ») : `crypte_lutrin`, `crypte_brasero`, `crypte_cranes_pile`, `crypte_caisses`.
+- **Équilibrage** vérifié au bot (300 parties par classe et par cas). Monstres, Soins du clerc et masse de frère sont inchangés. Le détail et les chiffres sont dans `docs/ETAT.md` (lot 9, salles resserrées).
+- **Captures** en jeu, avant et après, à la vraie échelle (arrivée) et dézoomées (salles) : `docs/captures/crypte-resserree/`.

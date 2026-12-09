@@ -369,7 +369,10 @@ export class Zone {
         const x = Number(msg.x), y = Number(msg.y);
         const n = Math.hypot(x, y);
         if (!Number.isFinite(n) || n < 1e-6) { p.dir = null; break; }
-        p.dir = { x: x / n, y: y / n };
+        // Une composante négligeable (cos(π/2) d'un joystick ou d'un angle calculé) vaut zéro : la direction reste
+        // dans l'axe, et moveDir peut recentrer le joueur pour s'engager dans un passage au lieu de buter sur son coin.
+        const ax = Math.abs(x / n) < 1e-6 ? 0 : x / n, ay = Math.abs(y / n) < 1e-6 ? 0 : y / n;
+        p.dir = { x: ax, y: ay };
         // Marcher interrompt l'attaque, la conversation, la lecture ou le ramassage en cours.
         p.target = null; p.pendingPickup = null; p.pendingTalk = null; p.pendingRead = null; p.pendingDoor = null; p.path = [];
         break;

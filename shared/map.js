@@ -514,134 +514,166 @@ const alcove = (x, y, key) => ({ x, y, key, bloque: true, alcove: true });
 const meubles = (key, ...cases) => cases.map(([x, y]) => meuble(x, y, key));
 const mur = (key, ...cases) => cases.map(([x, y]) => ({ x, y, key }));
 const sols = (sol, ...cases) => cases.map(([x, y]) => ({ x, y, sol }));
+// Salles resserrées (lot 9, 9 décembre 2026) : le mobilier remplit des salles à sa taille. Chaque salle est un
+// rectangle (CRYPTE_SALLES) ; le client y lit le sol et les murs de la salle (client/prerendu-decor.js), le reste est
+// du boyau. Les couloirs, les points d'apparition, les lieux nommés et l'aire du sergent restent libres
+// (test/crypte-habillage.test.js).
+export const CRYPTE_SALLES = [
+  { room: 'narthex', x0: 14, y0: 3, x1: 24, y1: 9 },
+  { room: 'ossuaire', x0: 3, y0: 13, x1: 11, y1: 20 },
+  { room: 'ossuaire', x0: 1, y0: 17, x1: 2, y1: 19, renfoncement: true }, // la petite caisse, à l'écart des os
+  { room: 'chapelle', x0: 29, y0: 12, x1: 37, y1: 19 },
+  { room: 'caveau', x0: 11, y0: 22, x1: 24, y1: 31 },
+  { room: 'antichambre', x0: 14, y0: 34, x1: 21, y1: 37 },
+  { room: 'six', x0: 11, y0: 41, x1: 25, y1: 51 },
+];
+// L'aire du sergent et du Rassemblement : le cœur de la salle des six, sans autre obstacle que les huit tombes.
+export const CRYPTE_AIRE_SERGENT = { x0: 12, y0: 42, x1: 24, y1: 50 };
 const MOBILIER = [
-  // 1. Narthex : le bénitier sec à côté de l'escalier et des bancs de pierre, dans des enfoncements creusés dans les
-  // murs (alcove : la case de mur devient le meuble) ; le sol de la salle reste libre pour reculer devant les deux Levés
-  // (au bot, le moindre meuble au milieu coinçait le joueur). Des ex-voto aux murs, la cendre au pied de l'escalier.
-  ...sols('crypte_cendre_tas', [22, 3], [23, 3], [24, 3], [22, 4], [24, 4]),
-  alcove(21, 2, 'crypte_benitier'),
-  alcove(27, 2, 'crypte_banc_n'), alcove(28, 2, 'crypte_banc_n'), alcove(17, 4, 'crypte_banc_o'), alcove(17, 5, 'crypte_banc_o'),
-  ...mur('crypte_exvoto', [19, 2], [22, 2], [25, 2], [29, 2], [17, 9], [17, 10]),
-  ...sols('crypte_debris', [28, 11], [18, 11], [21, 11], [26, 11], [18, 4]),
-  // 2. Ossuaire : les os débordent des murs (tas adossés, éboulis), murets de crânes, fagots de fémurs, la croix de
-  // procession et un chandelier renversés au milieu ; le renfoncement de la petite caisse reste propre, à l'écart.
-  ...meubles('crypte_os_mur_n', [3, 16], [4, 16], [7, 16], [11, 16], [14, 16]),
-  ...meubles('crypte_os_mur_o', [3, 18], [3, 19], [3, 22]),
-  ...sols('crypte_os_eboulis', [6, 16], [8, 16], [12, 16], [5, 17], [13, 17], [3, 17], [3, 21], [3, 23], [4, 18], [8, 19], [10, 24], [5, 24], [13, 25]),
-  ...meubles('crypte_muret_x', [4, 21], [5, 21], [12, 21], [13, 21]),
-  ...meubles('crypte_femurs', [14, 24], [14, 25], [12, 28], [13, 28], [14, 28]),
-  ...sols('crypte_croix_tombee', [10, 22]),
-  ...sols('crypte_chandelier_tombe', [12, 17], [6, 26]),
-  // 3. Chapelle basse : le maître-autel au fond (sud), son retable effondré à côté, une sainte tombée dans l'eau, les
-  // bancs renversés ; l'éclat luit seul derrière les piliers et la cloison.
-  meuble(39, 27, 'crypte_autel_o'), meuble(40, 27, 'crypte_autel_e'),
-  meuble(38, 27, 'crypte_retable'), meuble(35, 26, 'crypte_statue_tombee'),
-  ...meubles('crypte_banc_renverse', [35, 18], [38, 17], [42, 17], [43, 20], [35, 23]),
+  // 1. Narthex : le bénitier sec à côté de l'escalier, le lutrin du registre des morts et des bancs de pierre, dans
+  // des enfoncements creusés dans les murs (alcove : la case de mur devient le meuble) ; un brasero mourant dans l'angle
+  // sud-ouest, vers l'ossuaire. Rien d'autre ne fait saillie : le sol reste libre pour reculer devant les deux Levés
+  // (au bot, un meuble ou un angle de plus coince le joueur). Des ex-voto, la cendre au pied de l'escalier, et les
+  // pas des six qui partent vers l'ouest (l'ossuaire).
+  ...sols('crypte_cendre_tas', [18, 3], [19, 3], [20, 3], [18, 4], [20, 4]),
+  ...sols('crypte_pas_s', [19, 4], [19, 5], [19, 6]),
+  ...sols('crypte_pas_o', [18, 7], [17, 7], [16, 7], [15, 7], [14, 7], [13, 7], [12, 7], [11, 7], [10, 7]),
+  ...sols('crypte_pas_s', [9, 8], [9, 9], [9, 10], [9, 11], [9, 12]),
+  alcove(18, 2, 'crypte_benitier'), alcove(22, 2, 'crypte_lutrin'),
+  alcove(16, 2, 'crypte_banc_n'), alcove(23, 2, 'crypte_banc_n'),
+  alcove(13, 4, 'crypte_banc_o'), alcove(13, 8, 'crypte_banc_o'),
+  ...mur('crypte_exvoto', [14, 2], [15, 2], [20, 2], [24, 2], [13, 3], [13, 9]),
+  meuble(14, 9, 'crypte_brasero'),
+  ...sols('crypte_debris', [16, 9], [22, 9], [24, 7], [15, 4], [24, 5], [21, 8]),
+  // 2. Ossuaire : les os débordent des murs (tas adossés, éboulis), deux murets de crânes prolongent les piles en une
+  // barrière percée au milieu, des fagots de fémurs et des pyramides de crânes au sud et à l'est, la croix de
+  // procession et un chandelier renversés ; le renfoncement de la petite caisse reste propre, à l'écart.
+  ...meubles('crypte_os_mur_n', [3, 13], [4, 13], [6, 13], [10, 13], [11, 13]),
+  ...meubles('crypte_os_mur_o', [3, 15], [3, 20]),
+  ...meubles('crypte_muret_x', [4, 16], [11, 16]),
+  ...meubles('crypte_cranes_pile', [11, 14], [11, 18]),
+  ...meubles('crypte_femurs', [8, 20], [9, 20], [11, 20], [11, 19]),
+  ...sols('crypte_os_eboulis', [7, 13], [5, 13], [3, 14], [3, 16], [5, 15], [10, 15], [6, 17], [4, 19], [10, 17], [7, 20], [10, 20], [5, 20], [9, 14], [3, 19]),
+  ...sols('crypte_croix_tombee', [7, 18]),
+  ...sols('crypte_chandelier_tombe', [5, 14], [9, 19]),
+  ...sols('crypte_sol', [1, 17], [2, 17], [1, 18], [2, 18], [1, 19], [2, 19]), // le renfoncement : dallage propre
+  // 3. Chapelle basse : le maître-autel au fond (sud), son retable effondré à côté, une sainte tombée dans l'eau, le
+  // lutrin noyé, les bancs renversés, des ex-voto aux murs au-dessus de l'eau ; l'éclat luit seul derrière les piliers
+  // et la cloison.
+  meuble(32, 19, 'crypte_autel_o'), meuble(33, 19, 'crypte_autel_e'),
+  meuble(31, 19, 'crypte_retable'), meuble(29, 18, 'crypte_statue_tombee'), meuble(29, 13, 'crypte_lutrin'),
+  ...meubles('crypte_banc_renverse', [30, 13], [36, 13], [33, 15], [29, 16], [34, 17]),
+  ...mur('crypte_exvoto', [29, 11], [34, 11], [37, 11], [28, 13], [28, 18]),
   // 4. Caveau des abbés : enfeus et plaques en rangées dans les murs nord et ouest, gisants qui doublent les rangs de
   // tombeaux ; l'allée du milieu, le gisant à la masse et le tombeau vide d'Hélier restent dégagés.
-  ...mur('crypte_enfeu', [15, 32], [17, 32], [19, 32], [20, 32], [23, 32], [24, 32], [26, 32], [27, 32], [29, 32], [13, 35], [13, 36], [13, 40], [13, 41]),
-  ...mur('crypte_plaques', [14, 32], [18, 32], [21, 32], [25, 32], [28, 32], [13, 34], [13, 37], [13, 39], [13, 42]),
-  ...meubles('crypte_gisant', [20, 35], [24, 35], [28, 35]),
-  // 5. Antichambre : râteliers vides le long du mur nord, coffres forcés, débris, et la traînée des six vers le sud.
-  ...meubles('crypte_ratelier_vide', [18, 47], [19, 47], [20, 47], [25, 47]),
-  ...meubles('crypte_coffre_force', [19, 51], [27, 51]),
-  ...sols('crypte_debris', [18, 48], [19, 49], [24, 51], [26, 50], [21, 48]),
-  ...sols('crypte_trainee_s', [22, 47], [22, 48], [22, 49], [22, 50], [22, 51]),
+  ...mur('crypte_enfeu', [11, 21], [13, 21], [14, 21], [16, 21], [17, 21], [19, 21], [21, 21], [22, 21], [24, 21], [10, 23], [10, 24], [10, 27]),
+  ...mur('crypte_plaques', [15, 21], [20, 21], [23, 21], [10, 22], [10, 26], [10, 28]),
+  ...meubles('crypte_gisant', [16, 24], [22, 24], [22, 28]),
+  ...sols('crypte_debris', [12, 28], [13, 26], [20, 30], [12, 31], [23, 26], [20, 23], [14, 30], [23, 23]),
+  // 5. Antichambre : râteliers vides le long du mur nord, coffres forcés, caisses éventrées, débris, et la traînée
+  // des six vers le sud ; le devant de la grille reste libre.
+  ...meubles('crypte_ratelier_vide', [14, 34], [15, 34], [16, 34], [20, 34]),
+  ...meubles('crypte_coffre_force', [14, 37], [20, 37]),
+  meuble(14, 36, 'crypte_caisses'),
+  ...sols('crypte_debris', [15, 35], [16, 37], [19, 35], [21, 37]),
+  ...sols('crypte_trainee_s', [18, 34], [18, 35], [18, 36], [18, 37], [18, 38], [18, 39]),
   // 6. Les six linceuls : un dortoir de soldats. Lits de pierre et coffres le long des murs, râteliers garnis et
   // l'étendard du dauphin au nord, bannières en lambeaux aux murs, armes tombées dans la cendre ; les sept linceuls au
   // cœur, et tout le milieu libre pour le sergent et le Rassemblement.
-  meuble(16, 55, 'crypte_etendard'),
-  ...meubles('crypte_ratelier_n', [17, 55], [18, 55], [20, 55], [25, 55], [26, 55], [29, 55], [30, 55]),
-  ...meubles('crypte_coffre', [28, 55], [31, 55], [15, 58], [15, 64], [15, 68], [23, 68], [31, 68], [32, 58], [32, 62]),
-  ...meubles('crypte_lit_o', [15, 57], [15, 59], [15, 63], [15, 65], [15, 67]),
-  ...meubles('crypte_lit_s', [17, 68], [19, 68], [21, 68], [25, 68], [27, 68], [29, 68]),
-  ...meubles('crypte_lit_e', [32, 57], [32, 59], [32, 61], [32, 63], [32, 66]),
-  ...mur('crypte_banniere', [17, 54], [24, 54], [30, 54], [14, 57], [14, 65]),
-  ...sols('crypte_armes_sol', [20, 57], [28, 57], [17, 62], [30, 62], [20, 66], [27, 67]),
+  meuble(12, 41, 'crypte_etendard'),
+  ...meubles('crypte_ratelier_n', [13, 41], [14, 41], [20, 41], [22, 41], [23, 41]),
+  ...meubles('crypte_coffre', [16, 41], [19, 41], [24, 41], [11, 42], [11, 51], [25, 51], [25, 43]),
+  ...meubles('crypte_lit_o', [11, 43], [11, 44], [11, 48], [11, 49]),
+  ...meubles('crypte_lit_s', [13, 51], [15, 51], [17, 51], [19, 51], [21, 51], [23, 51]),
+  ...meubles('crypte_lit_e', [25, 42], [25, 45], [25, 46], [25, 48], [25, 49]),
+  ...mur('crypte_banniere', [13, 40], [20, 40], [23, 40], [10, 43], [10, 48]),
+  ...sols('crypte_armes_sol', [14, 43], [21, 44], [12, 47], [19, 50], [15, 47], [22, 42], [24, 50]),
 ];
 export const CRYPTE_DRESSING = [
-  // 1. Narthex : l'escalier, deux niches qui l'encadrent, une niche à la sortie vers l'ossuaire (le chemin des six).
-  { x: 23, y: 2, key: 'crypte_escalier' },
-  niche(20, 2), niche(26, 2), niche(17, 6, 'e', 120),
-  soupirail(34, 8, 's', 120),                                // le couloir de la chapelle : un jour froid au bout
+  // 1. Narthex : la première image en bas. Le jour gris de l'escalier tombe sur la cendre et les pas, deux niches
+  // l'encadrent, le brasero mourant rougeoie dans l'angle de la sortie vers l'ossuaire (le chemin des six), un cierge
+  // pascal veille dans l'angle opposé, des cierges dans les deux autres et le long du mur sud : les quatre coins et le
+  // fond de la salle se lisent, les deux Levés se découpent sur la lueur.
+  { x: 19, y: 2, key: 'crypte_escalier' },
+  { x: 19, y: 3, light: { x: 19.5, y: 3.7, r: 150, lumiere: true, froid: true } },
+  niche(17, 2, 's', 140), niche(21, 2, 's', 140), niche(13, 5, 'e', 120),
+  { x: 14, y: 9, light: { x: 14.5, y: 9.5, r: 200, s: 0.9, z: 24 } },
+  { x: 24, y: 3, key: 'crypte_cierge_pascal', light: { x: 24.5, y: 3.5, r: 130, s: 0.32, z: 46 } },
+  cierges(14, 3, 100), cierges(24, 9, 110), cierges(17, 9, 115), cierges(21, 9, 115),
+  soupirail(27, 4, 's', 115),                                // le couloir de la chapelle : un jour froid au bout
   // 2. Ossuaire : crâne et cierges dans les niches nord, jour froid sur la petite caisse, cierges à la sortie sud.
-  { x: 5, y: 15, key: 'crypte_ossuaire_niche', light: { x: 5.5, y: 16.2, r: 125, lumiere: true } },
-  { x: 13, y: 15, key: 'crypte_ossuaire_niche', light: { x: 13.5, y: 16.2, r: 125, lumiere: true } },
-  { x: 2, y: 20, key: 'crypte_ossuaire_niche', light: { x: 3.2, y: 20.5, r: 110, lumiere: true } },
-  soupirail(1, 24, 's', 110),
-  cierges(6, 28),
+  { x: 5, y: 12, key: 'crypte_ossuaire_niche', light: { x: 5.5, y: 13.2, r: 120, lumiere: true } },
+  { x: 7, y: 12, key: 'crypte_ossuaire_niche', light: { x: 7.5, y: 13.2, r: 120, lumiere: true } },
+  { x: 2, y: 14, key: 'crypte_ossuaire_niche', light: { x: 3.2, y: 14.5, r: 105, lumiere: true } },
+  soupirail(1, 16, 's', 110),
+  cierges(6, 20, 95),
   // Le boyau : un soupirail à mi-chemin, une niche au coude.
-  soupirail(3, 36, 'e', 110), niche(10, 43, 's', 120),
+  soupirail(3, 25, 'e', 110), niche(8, 32, 's', 115),
   // 3. Chapelle basse : deux soupiraux au nord sur l'eau noire, une niche à l'ouest ; l'éclat luit seul au fond.
-  soupirail(36, 15, 's', 145), soupirail(43, 15, 's', 125), niche(33, 21, 'e', 105),
+  soupirail(31, 11, 's', 140), soupirail(36, 11, 's', 120), niche(28, 15, 'e', 105),
   // 4. Caveau : niches au nord (l'une au-dessus du gisant à la masse), le tombeau vide d'Hélier, cierges à la sortie.
-  niche(16, 32, 's', 130), niche(22, 32, 's', 125), niche(13, 38, 'e', 110),
-  { x: 29, y: 41, key: 'crypte_tombeau_helier', light: { x: 29.4, y: 41.2, r: 100, lumiere: true } },
-  cierges(23, 42, 95),
+  niche(12, 21, 's', 130), niche(18, 21, 's', 125), niche(10, 25, 'e', 110),
+  { x: 24, y: 30, key: 'crypte_tombeau_helier', light: { x: 24.4, y: 30.2, r: 100, lumiere: true } },
+  cierges(19, 31, 95),
   // Le raccourci : un soupirail, et la torche de l'autre côté de la grille.
-  soupirail(30, 24, 'e', 110), soupirail(30, 38, 'e', 105),
+  soupirail(25, 17, 'e', 110), soupirail(25, 28, 'e', 105),
   // 5. Antichambre : une torche à côté de la grille (le repos), une niche à l'ouest.
-  { x: 27, y: 46, key: 'crypte_torche', light: { x: 27.75, y: 47.06, r: 160, s: 0.45, z: 40 } },
-  niche(17, 49, 'e', 110),
+  { x: 21, y: 33, key: 'crypte_torche', light: { x: 21.75, y: 34.06, r: 155, s: 0.45, z: 40 } },
+  niche(13, 35, 'e', 105),
   // 6. Les six linceuls : la herse de cierges, deux grands cierges aux angles, niches au nord, le septième sous un cierge.
-  { x: 30, y: 59, key: 'crypte_herse', light: { x: 30.5, y: 59.5, r: 175, lumiere: true } },
-  { x: 26, y: 64, key: 'crypte_linceul_sergent' },
-  { x: 30, y: 64, key: 'crypte_linceul_vide', light: { x: 30.2, y: 64.4, r: 95, lumiere: true } },
-  { x: 15, y: 55, key: 'crypte_cierge_pascal', light: { x: 15.5, y: 55.5, r: 125, s: 0.32, z: 46 } },
-  { x: 32, y: 55, key: 'crypte_cierge_pascal', light: { x: 32.5, y: 55.5, r: 125, s: 0.32, z: 46 } },
-  niche(19, 54, 's', 120), niche(27, 54, 's', 120), niche(14, 61, 'e', 110),
+  { x: 23, y: 45, key: 'crypte_herse', light: { x: 23.5, y: 45.5, r: 170, lumiere: true } },
+  { x: 20, y: 49, key: 'crypte_linceul_sergent' },
+  { x: 23, y: 49, key: 'crypte_linceul_vide', light: { x: 23.2, y: 49.4, r: 95, lumiere: true } },
+  { x: 11, y: 41, key: 'crypte_cierge_pascal', light: { x: 11.5, y: 41.5, r: 125, s: 0.32, z: 46 } },
+  { x: 21, y: 41, key: 'crypte_cierge_pascal', light: { x: 21.5, y: 41.5, r: 125, s: 0.32, z: 46 } },
+  niche(15, 40, 's', 115), niche(25, 40, 's', 110), niche(10, 46, 'e', 105),
   // L'autel de la chapelle : un cierge encore allumé sur la table (sa lueur tombe devant l'autel, dans l'eau).
-  { x: 40, y: 27, light: { x: 40.5, y: 26.35, r: 110, lumiere: true } },
+  { x: 33, y: 19, light: { x: 33.5, y: 18.35, r: 105, lumiere: true } },
   // Lueurs du mobilier : le cierge allumé des ex-voto, des cierges au pied des gisants et entre les lits du dortoir,
   // pour que les salles meublées se lisent dans le noir.
-  { x: 25, y: 2, light: { x: 25.5, y: 3.2, r: 90, lumiere: true } }, { x: 17, y: 9, light: { x: 18.2, y: 9.5, r: 90, lumiere: true } },
-  cierges(25, 33, 95), cierges(19, 41, 95), cierges(34, 27, 100),
-  cierges(16, 58, 100), cierges(16, 66, 100), cierges(31, 67, 100), cierges(24, 56, 90),
+  { x: 20, y: 2, light: { x: 20.5, y: 3.2, r: 90, lumiere: true } },
+  cierges(17, 26, 90), cierges(34, 19, 95),
+  cierges(12, 46, 95), cierges(24, 44, 95), cierges(22, 50, 90),
   ...MOBILIER,
 ];
 
-// --- La crypte du Glas (carte grise) -----------------------------------------------------------
-// docs/niveaux/crypte.md, section 2 : six salles sous l'abbaye, murs et sols génériques (l'habillage viendra après le
-// playtest). Du haut vers le bas : 1. le narthex (escalier qui remonte aux ruines), 2. l'ossuaire à l'ouest (la petite
-// caisse dans un renfoncement), 3. la chapelle basse à l'est (facultative, l'éclat d'Ossanne au fond), 4. le caveau des
-// abbés, 5. l'antichambre de la grille, 6. la salle des six linceuls (le boss). La grille (world.gates) ferme un long
-// couloir qui remonte au narthex par l'est : on l'ouvre côté boss, une fois pour toutes, par personnage (drapeau
-// grille_crypte). Les cinq Levés du dauphin dorment dans leurs linceuls (spawn.dormant) jusqu'au réveil du sergent.
+// --- La crypte du Glas -------------------------------------------------------------------------------------------------
+// docs/niveaux/crypte.md, section 2 : six salles sous l'abbaye. Du haut vers le bas : 1. le narthex (escalier qui remonte
+// aux ruines), 2. l'ossuaire à l'ouest (la petite caisse dans un renfoncement), 3. la chapelle basse à l'est
+// (facultative, l'éclat d'Ossanne au fond), 4. le caveau des abbés, 5. l'antichambre de la grille, 6. la salle des six
+// linceuls (le boss). La grille (world.gates) ferme un couloir qui remonte au narthex par l'est, entre le caveau et la
+// chapelle : on l'ouvre côté boss, une fois pour toutes, par personnage (drapeau grille_crypte). Les cinq Levés du
+// dauphin dorment dans leurs linceuls (spawn.dormant) jusqu'au réveil du sergent.
 // Fermée au public : le passage des ruines porte gate: 'crypte' (Zone, option acces).
 function buildCrypte() {
-  const W = 50, H = 70;
+  const W = 40, H = 53;
   const tiles = new Uint8Array(W * H).fill(T.WALL);
   const rect = (x0, y0, x1, y1, t = T.FLOOR) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) tiles[y * W + x] = t; };
   const cell = (x, y, t) => { tiles[y * W + x] = t; };
+  for (const s of CRYPTE_SALLES) rect(s.x0, s.y0, s.x1, s.y1);
   // 1. Narthex, et l'escalier qui remonte (case de porte dans le mur du haut).
-  rect(18, 3, 29, 11);
-  cell(23, 2, T.DOOR);
+  cell(19, 2, T.DOOR);
   // Vers l'ossuaire (ouest) et vers la chapelle (est).
-  rect(9, 7, 17, 8); rect(9, 9, 10, 15);
-  rect(30, 9, 39, 10); rect(39, 11, 40, 15);
-  // 2. Ossuaire : quatre piles d'os, et le renfoncement de la petite caisse, à l'écart.
-  rect(3, 16, 14, 28);
-  for (const [x, y] of [[6, 19], [7, 19], [11, 19], [12, 19], [6, 24], [7, 24], [11, 24], [12, 24]]) cell(x, y, T.WALL);
-  rect(1, 25, 2, 27);
-  // 3. Chapelle basse : quatre piliers, et un recoin derrière une cloison, où dort l'éclat.
-  rect(34, 16, 44, 27);
-  for (const [x, y] of [[37, 19], [41, 19], [37, 24], [41, 24], [42, 25], [43, 25], [42, 26], [42, 27]]) cell(x, y, T.WALL);
-  // Vers le caveau : un long boyau qui part du fond de l'ossuaire et entre dans le caveau par le sud-ouest. (La
-  // chapelle est un détour : on en revient par le narthex.)
-  rect(4, 29, 5, 45); rect(6, 44, 15, 45); rect(14, 43, 15, 43);
+  rect(8, 6, 13, 7); rect(8, 8, 9, 12);
+  rect(25, 5, 33, 6); rect(32, 7, 33, 11);
+  // 2. Ossuaire : deux piles d'os ; le renfoncement de la petite caisse est une salle à part (CRYPTE_SALLES).
+  for (const [x, y] of [[5, 16], [6, 16], [9, 16], [10, 16]]) cell(x, y, T.WALL);
+  // 3. Chapelle basse : trois piliers, et un recoin derrière une cloison, où dort l'éclat.
+  for (const [x, y] of [[31, 14], [35, 14], [31, 17], [35, 17], [36, 17], [35, 18], [35, 19]]) cell(x, y, T.WALL);
+  // Vers le caveau : un boyau qui part du fond de l'ossuaire, descend plus bas que le caveau et y remonte par son coin
+  // sud-ouest. (La chapelle est un détour : on en revient par le narthex.)
+  rect(4, 21, 5, 34); rect(6, 33, 12, 34); rect(11, 32, 12, 32);
   // 4. Caveau des abbés : quatre tombeaux (le tombeau vide d'Hélier fait écho à la surface).
-  rect(14, 33, 29, 42);
-  for (const [x, y] of [[18, 35], [18, 39], [26, 35], [26, 39], [29, 41]]) cell(x, y, T.GRAVE);
+  for (const [x, y] of [[15, 24], [15, 28], [21, 24], [21, 28], [24, 30]]) cell(x, y, T.GRAVE);
   // 5. Antichambre de la grille. La grille est dans son mur est ; derrière, le raccourci remonte tout droit au
-  // narthex (son coin sud-est), entre le caveau et la chapelle : deux fois plus court que le chemin des salles.
-  rect(22, 43, 23, 46);
-  rect(18, 47, 27, 51);
-  rect(28, 48, 28, 49); // les deux cases de la grille (fermées par world.gates, pas par le sol)
-  rect(29, 48, 32, 49); rect(31, 14, 32, 47); rect(28, 12, 32, 13);
-  // 6. La salle des six linceuls : deux rangées, comme dans l'église de la Veille ; le septième est vide.
-  rect(22, 52, 23, 54);
-  rect(15, 55, 32, 68);
-  for (const [x, y] of [[18, 59], [22, 59], [26, 59], [30, 59], [18, 64], [22, 64], [26, 64], [30, 64]]) cell(x, y, T.GRAVE);
+  // narthex (sous son coin sud-est), entre le caveau et la chapelle.
+  rect(17, 32, 18, 33);
+  rect(22, 35, 22, 36); // les deux cases de la grille (fermées par world.gates, pas par le sol)
+  rect(23, 35, 27, 36); rect(26, 12, 27, 34); rect(23, 10, 27, 11);
+  // 6. La salle des six linceuls : deux rangées de part et d'autre d'une allée, comme dans l'église de la Veille, dans
+  // la moitié sud (le sergent compte ses hommes devant elles, face à la porte) ; le septième est vide.
+  rect(17, 38, 18, 40);
+  for (const [x, y] of [[13, 45], [16, 45], [20, 45], [23, 45], [13, 49], [16, 49], [20, 49], [23, 49]]) cell(x, y, T.GRAVE);
   // Mobilier qui barre le passage (CRYPTE_DRESSING, meuble) : vraie collision, le dallage reste dessous (propGround).
   const propGround = new Map();
   for (const d of CRYPTE_DRESSING) if (d.bloque) {
@@ -652,34 +684,34 @@ function buildCrypte() {
   }
   const linceul = (n, x, y) => ({ id: `crypte_linceul_${n}`, type: 'leve_dauphin', x, y, count: 1, radius: 0, dormant: true, squad: 'six' });
   return makeWorld({
-    id: 'crypte', name: 'Crypte du Glas', W, H, tiles, propGround, underground: true,
+    id: 'crypte', name: 'Crypte du Glas', W, H, tiles, propGround, underground: true, rooms: CRYPTE_SALLES,
     places: PLACES_BY_MAP.crypte, respawn: at('arrivee', 'crypte'),
     spawns: [
-      { id: 'crypte_narthex', type: 'zombie', x: 23, y: 8, count: 2, radius: 2 },
-      { id: 'crypte_ossuaire_a', type: 'squelette', x: 9, y: 18, count: 2, radius: 1 },
-      { id: 'crypte_ossuaire_b', type: 'squelette', x: 9, y: 26, count: 1, radius: 1 },
-      { id: 'crypte_chapelle', type: 'zombie', x: 39, y: 22, count: 1, radius: 2 },
-      { id: 'crypte_caveau_goule', type: 'goule_crypte', x: 22, y: 37, count: 1, radius: 1 },
-      { id: 'crypte_caveau_leves', type: 'zombie', x: 22, y: 40, count: 1, radius: 1 },
-      { id: 'crypte_sergent', type: 'sergent', x: 24, y: 62, count: 1, radius: 0, squad: 'six', boss: true },
-      linceul(1, 18, 60), linceul(2, 22, 60), linceul(3, 26, 60), linceul(4, 18, 65), linceul(5, 22, 65),
+      { id: 'crypte_narthex', type: 'zombie', x: 19, y: 8, count: 2, radius: 2 },
+      { id: 'crypte_ossuaire_a', type: 'squelette', x: 5, y: 18, count: 2, radius: 1 },
+      { id: 'crypte_ossuaire_b', type: 'squelette', x: 10, y: 19, count: 1, radius: 1 },
+      { id: 'crypte_chapelle', type: 'zombie', x: 33, y: 16, count: 1, radius: 2 },
+      { id: 'crypte_caveau_goule', type: 'goule_crypte', x: 18, y: 26, count: 1, radius: 1 },
+      { id: 'crypte_caveau_leves', type: 'zombie', x: 18, y: 29, count: 1, radius: 1 },
+      { id: 'crypte_sergent', type: 'sergent', x: 18, y: 47, count: 1, radius: 0, squad: 'six', boss: true },
+      linceul(1, 13, 46), linceul(2, 16, 46), linceul(3, 20, 46), linceul(4, 13, 50), linceul(5, 16, 50),
     ],
     // La grille : on l'ouvre depuis l'antichambre (inner), on la voit fermée depuis le raccourci (outer).
-    gates: [{ id: 'grille', name: 'La grille', flag: 'grille_crypte', cells: [[28, 48], [28, 49]], inner: { x: 27, y: 48 }, outer: { x: 29, y: 48 } }],
+    gates: [{ id: 'grille', name: 'La grille', flag: 'grille_crypte', cells: [[22, 35], [22, 36]], inner: { x: 21, y: 35 }, outer: { x: 23, y: 35 } }],
     // Habillage et lumières qui en découlent : voir CRYPTE_DRESSING (seul le mobilier `bloque` change des cases).
     dressing: CRYPTE_DRESSING.filter((d) => d.key || d.sol).map(({ light, ...d }) => d),
     fires: CRYPTE_DRESSING.filter((d) => d.light).map((d) => ({ ...d.light, from: d.key })),
     regions: [
-      { name: 'Le narthex', test: (x, y) => y < 12 && x >= 17 && x <= 30 },
-      { name: 'L’ossuaire des frères', test: (x, y) => x < 15 && y >= 16 && y <= 28 },
-      { name: 'La chapelle basse', test: (x, y) => x >= 33 && x <= 45 && y >= 16 && y <= 28 },
-      { name: 'Le caveau des abbés', test: (x, y) => y >= 33 && y <= 42 && x >= 14 && x <= 30 },
-      { name: 'La grille', test: (x, y) => y >= 43 && y <= 51 && x <= 28 },
-      { name: 'La salle des six linceuls', test: (x, y) => y >= 52 },
-      { name: 'Le passage de la grille', test: (x, y) => x >= 28 && x <= 33 && y >= 12 && y <= 50 },
+      { name: 'Le narthex', test: (x, y) => y < 10 && x >= 13 && x < 25 },
+      { name: 'L’ossuaire des frères', test: (x, y) => x < 12 && y >= 13 && y < 21 },
+      { name: 'La chapelle basse', test: (x, y) => x >= 28 && y >= 12 && y < 20 },
+      { name: 'Le caveau des abbés', test: (x, y) => y >= 21 && y < 32 && x >= 10 && x < 25 },
+      { name: 'La grille', test: (x, y) => y >= 32 && y < 38 && x >= 13 && x < 23 },
+      { name: 'La salle des six linceuls', test: (x, y) => y >= 38 },
+      { name: 'Le passage de la grille', test: (x, y) => x >= 23 && x < 28 && y >= 10 && y < 37 },
     ],
     // look 'baie' : on vise la baie de l'escalier rendu dans le mur (crypte_escalier), cernée au survol comme une porte.
-    passages: [{ id: 'crypte_sortie', name: 'Remonter aux ruines du Glas', look: 'baie', x: 23, y: 2, entry: { x: 23, y: 3 },
+    passages: [{ id: 'crypte_sortie', name: 'Remonter aux ruines du Glas', look: 'baie', x: 19, y: 2, entry: { x: 19, y: 3 },
       to: { map: MAIN_MAP, place: 'crypte_mausolee' } }],
   });
 }
@@ -693,7 +725,7 @@ export const MAPS = {
   cendrefort: { name: 'Cendrefort et ses terres', version: 2, build: () => buildCendrefort(1337) },
   essai: { name: 'Salle d’essai', version: 1, debug: true, build: buildEssai },
   // Carte grise, fermée au public : on n'y descend que si la partie ouvre l'accès « crypte » (Zone, option acces).
-  crypte: { name: 'Crypte du Glas', version: 2, build: buildCrypte }, // v2 : salles meublées (collisions)
+  crypte: { name: 'Crypte du Glas', version: 3, build: buildCrypte }, // v2 : salles meublées (collisions) ; v3 : salles resserrées
 };
 // Version de la carte du monde ouvert.
 export const MAP_VERSION = MAPS.cendrefort.version;
@@ -764,6 +796,7 @@ function makeWorld(o) {
     id: o.id, name: o.name, W, H, tiles, spawns: o.spawns ?? [], safeZone, places: { ...(o.places ?? {}) },
     patrols: o.patrols ?? [], work: o.work ?? {}, sounds: o.sounds ?? {}, fires: o.fires ?? [], decor: o.decor ?? [],
     dressing: o.dressing ?? [], // habillage purement visuel (crypte) : { x, y, key }
+    rooms: o.rooms ?? [], // salles rectangulaires de la carte (crypte : sol et murs propres à chaque salle, côté client)
     propGround: o.propGround ?? new Map(), buildings: o.buildings ?? [], doors: o.doors ?? [], passages, regions,
     underground: !!o.underground, // sous terre : ni météo, ni ciel
     respawn: o.respawn, temple: o.temple ?? null,
