@@ -55,23 +55,20 @@ function rempartKey(x, y) {
 // de sol sur trois ou quatre côtés est isolé : pile d'os dans l'ossuaire, pilier ailleurs (noyé dans la chapelle).
 // Comme dans une vue en coupe, un mur qui ne montre aucune face à une salle (il la borde au sud ou à l'est : on n'en
 // verrait que le dos) est coupé bas (crypte_mur_bas), comme le remblai : rien ne cache le fond des salles.
-const ROOM = {
-  'Le narthex': 'narthex', 'L’ossuaire des frères': 'ossuaire', 'La chapelle basse': 'chapelle',
-  'Le caveau des abbés': 'caveau', 'La grille': 'antichambre', 'La salle des six linceuls': 'six',
-};
 const dressingOf = (w) => (w._dressing ??= new Map((w.dressing ?? []).filter((d) => d.key).map((d) => [d.y * w.W + d.x, d.key])));
-// Sols imposés (cendre au pied de l'escalier, éboulis d'os, traînées, armes tombées) : peints avec le dallage.
+// Sols imposés (cendre au pied de l'escalier, pas des six, éboulis d'os, traînées, armes tombées, dallage propre du
+// renfoncement de la petite caisse) : peints avec le dallage.
 const floorDressingOf = (w) => (w._solDressing ??= new Map((w.dressing ?? []).filter((d) => d.sol).map((d) => [d.y * w.W + d.x, d.sol])));
 const openAt = (w, x, y) => x >= 0 && y >= 0 && x < w.W && y < w.H && w.tileAt(x, y) !== T.WALL;
-// Salle d'une case ouverte : celle de la région nommée, 'boyau' pour les couloirs (dont le passage de la grille).
+// Salle d'une case ouverte : celle du rectangle de salle qui la contient (world.rooms, CRYPTE_SALLES de shared/map.js),
+// 'boyau' pour les couloirs (dont le passage de la grille). Un meuble creusé dans un mur (alcôve) prend la salle sur
+// laquelle il donne.
+const roomOfRect = (w, x, y) => (w.rooms ?? []).find((r) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1)?.room;
 function roomAt(w, x, y) {
-  const r = ROOM[w.regionName(x + 0.5, y + 0.5)] ?? 'boyau';
-  // Les régions sont des rectangles : seules les cases de la salle elle-même comptent (pas le boyau qui la longe).
-  if (r === 'antichambre' && y < 47) return 'boyau';
-  if (r === 'six' && y < 55) return 'boyau';
-  if (r === 'narthex' && (y < 3 || x < 18 || x > 29) && w.tileAt(x, y) !== T.PROP) return 'boyau'; // sauf les enfoncements meublés
-  if (r === 'ossuaire' && (y > 28 || x < 3)) return x < 3 && y >= 25 && y <= 27 ? 'ossuaire' : 'boyau';
-  return r;
+  const r = roomOfRect(w, x, y);
+  if (r) return r;
+  if (w.tileAt(x, y) === T.PROP) for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const q = roomOfRect(w, x + dx, y + dy); if (q) return q; }
+  return 'boyau';
 }
 function wallRoom(w, x, y) {
   for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
@@ -82,7 +79,7 @@ function wallRoom(w, x, y) {
 function cryptKey(w, t, x, y) {
   const forced = dressingOf(w).get(y * w.W + x);
   if (forced) return forced;
-  if (t === T.GRAVE) return y >= 52 ? 'crypte_linceul' : 'crypte_tombeau';
+  if (t === T.GRAVE) return roomAt(w, x, y) === 'six' ? 'crypte_linceul' : 'crypte_tombeau';
   if (t !== T.WALL) return null;
   const room = wallRoom(w, x, y);
   if (!room) return 'crypte_roche';
@@ -93,19 +90,10 @@ function cryptKey(w, t, x, y) {
   if (!openAt(w, x, y + 1) && !openAt(w, x + 1, y) && !openAt(w, x + 1, y + 1)) return room === 'chapelle' ? 'crypte_mur_bas_noye' : 'crypte_mur_bas';
   return room === 'ossuaire' ? 'crypte_ossuaire' : room === 'chapelle' ? 'crypte_mur_noye' : 'crypte_mur';
 }
-// Le chemin des six dans la cendre du narthex : de l'escalier vers le sud, puis vers l'ouest (l'ossuaire).
-const PAS = new Map([
-  ...[4, 5, 6, 7].map((y) => [`23,${y}`, 'crypte_pas_s']),
-  ...[22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11].map((x) => [`${x},8`, 'crypte_pas_o']),
-  ...[9, 10, 11, 12, 13, 14, 15].map((y) => [`10,${y}`, 'crypte_pas_s']),
-]);
 // Sol d'une case de la crypte : clé d'objet rendu (variantes tirées par case).
 function cryptFloor(w, x, y) {
   const forced = floorDressingOf(w).get(y * w.W + x);
   if (forced) return forced;
-  if (PAS.has(`${x},${y}`)) return PAS.get(`${x},${y}`);
-  // Le renfoncement de la petite caisse : dallage propre, à l'écart des os des frères.
-  if (x < 3 && y >= 25 && y <= 27) return 'crypte_sol';
   const h = hash(x, y, 21);
   switch (roomAt(w, x, y)) {
     case 'narthex': return h < 0.55 ? 'crypte_cendre' : 'crypte_sol';

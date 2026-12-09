@@ -51,16 +51,16 @@ const C = (name) => at(name, 'crypte');
 // caisse, le caveau et sa masse, l'antichambre, la grille, les linceuls.
 // { lire } : examiner un écrit (la caisse, le gisant et sa masse, l'éclat) ; 'grille' : l'ouvrir.
 const ROUTE = [
-  C('narthex'), { x: 34.5, y: 9.5 }, { x: 39.5, y: 13 }, C('chapelle'), { x: 43.5, y: 23 }, { lire: 'cloche_crypte' },
-  { x: 39.5, y: 13 }, { x: 31.5, y: 9.5 }, { x: 17.5, y: 8 }, { x: 9.5, y: 14 }, { x: 9.5, y: 19.5 }, { x: 9.5, y: 25.5 },
-  { lire: 'petite_caisse' }, { x: 4.5, y: 31 }, { x: 4.5, y: 44.5 }, { x: 14.5, y: 44.5 }, { x: 14.5, y: 41 }, C('caveau'),
+  C('narthex'), { x: 26.5, y: 5.5 }, { x: 32.5, y: 10 }, C('chapelle'), { x: 36.5, y: 16.5 }, { lire: 'cloche_crypte' },
+  { x: 32.5, y: 10 }, { x: 24.5, y: 5.5 }, { x: 14.5, y: 6.5 }, { x: 8.5, y: 11 }, { x: 8.5, y: 14.5 }, { x: 7.5, y: 19.5 },
+  { lire: 'petite_caisse' }, { x: 4.5, y: 22 }, { x: 4.5, y: 33.5 }, { x: 11.5, y: 33.5 }, { x: 11.5, y: 31 }, C('caveau'),
   { lire: 'gisant_masse' },
-  { x: 22.5, y: 40.5 }, { x: 22.5, y: 44 }, C('antichambre'), 'grille', { x: 22.5, y: 53.5 }, C('linceuls'),
+  { x: 17.5, y: 30.5 }, { x: 17.5, y: 33 }, C('antichambre'), 'grille', { x: 17.5, y: 39.5 }, C('linceuls'),
 ];
-const BOSS_ROUTE = [C('antichambre'), { x: 22.5, y: 53.5 }, C('linceuls')];
-// Le retour par le raccourci, après un repos à la Veille : le narthex (ses Levés se sont relevés), le long couloir
-// de la grille ouverte, l'antichambre, les linceuls.
-const RACCOURCI = [C('narthex'), { x: 29, y: 12.5 }, { x: 31.5, y: 15 }, { x: 31.5, y: 46 }, C('raccourci'), C('antichambre'), { x: 22.5, y: 53.5 }, C('linceuls')];
+const BOSS_ROUTE = [C('antichambre'), { x: 17.5, y: 39.5 }, C('linceuls')];
+// Le retour par le raccourci, après un repos à la Veille : le narthex (ses Levés se sont relevés), le couloir de la
+// grille ouverte, l'antichambre, les linceuls.
+const RACCOURCI = [C('narthex'), { x: 24.5, y: 10.5 }, { x: 26.5, y: 13 }, { x: 26.5, y: 34 }, C('raccourci'), C('antichambre'), { x: 17.5, y: 39.5 }, C('linceuls')];
 
 function partie(cls, cas) {
   const zone = new Zone('bot', world, { onSave: () => {}, rng, startHour: 10, isGM: () => true, acces: ['crypte'] });

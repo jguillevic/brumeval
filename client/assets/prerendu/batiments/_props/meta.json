@@ -1148,5 +1148,21 @@
  "crypte_etendard": {
   "ox": 25.0,
   "oy": 61.0
+ },
+ "crypte_lutrin": {
+  "ox": 22.0,
+  "oy": 48.0
+ },
+ "crypte_brasero": {
+  "ox": 23.0,
+  "oy": 37.0
+ },
+ "crypte_cranes_pile": {
+  "ox": 36.0,
+  "oy": 30.0
+ },
+ "crypte_caisses": {
+  "ox": 25.0,
+  "oy": 38.0
  }
 }

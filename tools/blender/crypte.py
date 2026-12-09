@@ -38,6 +38,8 @@ Familles (le client choisit : client/prerendu-decor.js, cryptKey et cryptFloor ;
   objets : crypte_cierges (+ .1) cierges au sol, crypte_cierge_pascal (grand cierge sur pied, flamme du jeu)
            crypte_grille, crypte_grille_levee (deux cases le long d'une colonne, voir client/scene.js drawGates)
            lore_petite_caisse, lore_gisant_masse (+ _lu), lore_cloche_crypte (+ _lu) : objets à examiner
+  mobilier : voir la section « mobilier » ; salles resserrées (décembre 2026) : crypte_lutrin (registre des morts),
+           crypte_brasero (braises, flamme du jeu), crypte_cranes_pile (pyramide de crânes), crypte_caisses (vivres)
 """
 import json
 import math
@@ -1610,6 +1612,98 @@ def etendard(M):
         L.blob('cendre', 0.3 + i * 0.2, 0.78, 0.0, 0.07, M.ash, seed=i, sz=0.15)
 
 
+# --- salles resserrées (9 décembre 2026) : ce qui manquait pour des salles denses
+def lutrin(M):
+    """Lutrin de chêne (narthex : le registre des morts ; chapelle : l'antiphonaire noyé) : pied à trois griffes, fût
+    tourné, pupitre incliné vers le sud ; le grand livre ouvert, ses pages gondolées, un signet rouge, un moignon de
+    cierge éteint sur le rebord, la poussière."""
+    B = mb()
+    for k in range(3):
+        a = k * math.tau / 3 + 0.5
+        rod('griffe', (0.5 + math.cos(a) * 0.2, 0.5 + math.sin(a) * 0.2, 0.0), (0.5, 0.5, 0.12), 0.022, M.oak)
+    cylinder('fut', 0.5, 0.5, 0.1, 0.62, 0.035, M.oak, 10)
+    cylinder('noeud', 0.5, 0.5, 0.36, 0.42, 0.05, M.oak, 10)
+    # pupitre incliné : plus haut au nord (y petit), il présente le livre vers le sud
+    plank('pupitre', (0.27, 0.36, 0.78), (0.73, 0.36, 0.78), (0, 1, -0.6), 0.34, 0.03, M.oak)
+    plank('rebord', (0.27, 0.64, 0.62), (0.73, 0.64, 0.62), (0, 0, 1), 0.04, 0.03, M.oak)
+    # le livre ouvert : deux pages bombées, le dos, la tranche
+    for side, (u0, u1) in (('g', (0.29, 0.5)), ('d', (0.5, 0.71))):
+        plank('page_' + side, (u0, 0.37, 0.81), (u1, 0.37, 0.81 + (0.012 if side == 'g' else 0.008)), (0, 1, -0.6), 0.3, 0.022, M.linen)
+    plank('dos', (0.495, 0.37, 0.8), (0.505, 0.37, 0.8), (0, 1, -0.6), 0.31, 0.04, B.cuir)
+    plank('couverture', (0.27, 0.37, 0.795), (0.73, 0.37, 0.795), (0, 1, -0.6), 0.32, 0.008, B.cuir)
+    for i in range(6):   # lignes d'écriture : les noms des morts
+        for side, u0 in (('g', 0.31), ('d', 0.52)):
+            plank(f'ligne_{side}{i}', (u0, 0.41 + i * 0.035, 0.785 - i * 0.021 + 0.034), (u0 + 0.15, 0.41 + i * 0.035, 0.785 - i * 0.021 + 0.034),
+                  (0, 1, -0.6), 0.006, 0.002, M.black)
+    rod('signet', (0.5, 0.52, 0.72), (0.51, 0.66, 0.52), 0.006, B.pourpre)
+    cylinder('moignon', 0.68, 0.65, 0.635, 0.68, 0.016, M.wax, 8)
+    L.blob('poussiere', 0.5, 0.5, 0.0, 0.24, M.dust, seed=5, sz=0.05)
+
+
+def brasero(M):
+    """Brasero de fer sur trépied, presque mort : braises rougeoyantes sous la cendre (la flamme est celle du jeu),
+    cendre répandue au pied, un os calciné, la pince à feu appuyée."""
+    braise = E.mat_plain('braise', (0.25, 0.04, 0.01), rough=0.9, emis=(1.0, 0.22, 0.04), strength=5.0, noise=0.7)
+    for k in range(3):
+        a = k * math.tau / 3 + 0.3
+        rod('pied', (0.5 + math.cos(a) * 0.27, 0.5 + math.sin(a) * 0.27, 0.0), (0.5 + math.cos(a) * 0.15, 0.5 + math.sin(a) * 0.15, 0.48), 0.018, M.iron)
+        L.blob('griffe', 0.5 + math.cos(a) * 0.27, 0.5 + math.sin(a) * 0.27, 0.0, 0.03, M.iron, seed=k, sz=0.5)
+    cylinder('anneau', 0.5, 0.5, 0.3, 0.32, 0.2, M.iron, 16)
+    cylinder('vasque', 0.5, 0.5, 0.44, 0.6, 0.12, M.iron, 16, r1=0.26)
+    cylinder('levre', 0.5, 0.5, 0.6, 0.62, 0.27, M.rust, 16)
+    cylinder('creux', 0.5, 0.5, 0.58, 0.605, 0.235, M.black, 16)
+    rnd = random.Random(7)
+    L.blob('lit_de_cendre', 0.5, 0.5, 0.59, 0.21, M.ash, seed=2, rough=0.35, sz=0.18)
+    for i in range(9):
+        a, r = rnd.uniform(0, math.tau), rnd.uniform(0.0, 0.15)
+        L.blob('braise', 0.5 + math.cos(a) * r, 0.5 + math.sin(a) * r, 0.62, rnd.uniform(0.03, 0.05), braise, seed=10 + i, rough=0.4, sz=0.6)
+    L.blob('cendre_sol', 0.56, 0.62, 0.0, 0.2, M.ash, seed=4, rough=0.35, sz=0.12)
+    bone(M, (0.25, 0.74, 0.012), (0.42, 0.8, 0.02), 0.018, M.black)
+    rod('pince', (0.82, 0.38, 0.0), (0.68, 0.46, 0.55), 0.01, M.iron)
+    rod('pince2', (0.84, 0.42, 0.0), (0.69, 0.48, 0.55), 0.01, M.iron)
+
+
+def cranes_pile(M):
+    """Pyramide de crânes de l'ossuaire, montée par les frères sur un socle de fémurs : quatre lits de crânes, face au
+    sud, et la poussière d'os au pied."""
+    rnd = random.Random(3)
+    box('socle', 0.12, 0.12, 0.0, 0.88, 0.88, 0.05, M.dress, 0.01)
+    for i in range(7):   # lit de fémurs, en travers
+        y = 0.17 + i * 0.11
+        bone(M, (0.14, y, 0.075), (0.86, y + rnd.uniform(-0.02, 0.02), 0.075), 0.026, M.bone_old if i % 2 else M.bone)
+    z = 0.15
+    for n, r in ((4, 0.075), (3, 0.075), (2, 0.072), (1, 0.07)):
+        step = 0.17
+        o = 0.5 - step * (n - 1) / 2
+        for a in range(n):
+            for b in range(n):
+                skull(M, (o + a * step + rnd.uniform(-0.01, 0.01), o + b * step + rnd.uniform(-0.01, 0.01), z), r,
+                      facing=(0.3, 1) if (a + b) % 3 else (0, 1), mat=M.bone_old if (a * 3 + b) % 4 == 0 else None)
+        z += 0.125
+    L.blob('poussiere', 0.5, 0.5, 0.0, 0.46, M.dust, seed=8, sz=0.04)
+
+
+def caisses(M):
+    """Caisses de vivres des six, empilées contre le mur : deux en bas, une de travers dessus, l'une éventrée (paille
+    pourrie, un pain de munition noirci)."""
+    B = mb()
+    W = B.bois
+
+    def caisse(name, x0, y0, z0, x1, y1, z1, rompue=False):
+        box(name, x0, y0, z0, x1, y1, z1, W, 0.008)
+        for zz in (z0 + 0.03, z1 - 0.03):   # cerclage de planches
+            box(name + '_latte', x0 - 0.004, y0 - 0.004, zz - 0.015, x1 + 0.004, y1 + 0.004, zz + 0.015, B.noye, 0.003)
+        box(name + '_coin', x1 - 0.03, y1 - 0.03, z0, x1 + 0.004, y1 + 0.004, z1, M.iron, 0.002)
+        if rompue:
+            box(name + '_trou', x0 + 0.04, y1 - 0.004, z0 + 0.06, x1 - 0.05, y1 + 0.002, z1 - 0.06, M.black, 0.0)
+    caisse('bas_o', 0.12, 0.14, 0.0, 0.5, 0.52, 0.34)
+    caisse('bas_e', 0.52, 0.16, 0.0, 0.88, 0.5, 0.3, rompue=True)
+    caisse('haut', 0.2, 0.2, 0.34, 0.6, 0.48, 0.6)
+    L.blob('paille', 0.7, 0.62, 0.0, 0.14, B.paille, seed=4, rough=0.5, sz=0.25, sx=1.4)
+    L.blob('pain', 0.62, 0.7, 0.02, 0.06, M.black, seed=6, rough=0.2, sz=0.6)
+    plank('planche_tombee', (0.2, 0.72, 0.012), (0.48, 0.84, 0.012), (0, 0, 1), 0.06, 0.018, W)
+
+
 # --- sols jonchés
 def debris(M, seed):
     """Sol jonché : gravats tombés de la voûte, planches cassées, ferraille, poussière."""
@@ -1730,6 +1824,7 @@ ALL = {
     'crypte_lit_s': W(lit, 's', 4), 'crypte_lit_s.1': W(lit, 's', 5), 'crypte_lit_s.2': W(lit, 's', 6),
     'crypte_lit_e': W(lit, 'e', 7), 'crypte_lit_e.1': W(lit, 'e', 8),
     'crypte_banniere': W(banniere, 0), 'crypte_etendard': etendard,
+    'crypte_lutrin': lutrin, 'crypte_brasero': brasero, 'crypte_cranes_pile': cranes_pile, 'crypte_caisses': caisses,
 }
 FLOOR = ('crypte_sol', 'crypte_cendre', 'crypte_pas_', 'crypte_tombale', 'crypte_eau', 'crypte_brut', 'crypte_os_eboulis',
          'crypte_croix_tombee', 'crypte_chandelier_tombe', 'crypte_debris', 'crypte_trainee', 'crypte_armes_sol')

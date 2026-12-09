@@ -249,6 +249,25 @@ test('zone : déplacement au clavier, glissement contre un mur et arrêt net', (
   zone.handle(p, { t: 'dir', x: 0, y: 1 });
   assert.equal(p.pendingTalk, null);
   assert.equal(p.path.length, 0);
+  // Une composante infime (cos(π/2) ≈ 6e-17) compte pour zéro : la direction reste dans l'axe de la grille.
+  zone.handle(p, { t: 'dir', x: Math.cos(Math.PI / 2), y: -1 });
+  assert.deepEqual(p.dir, { x: 0, y: -1 });
+});
+
+test('zone : à reculons dans l’axe contre le coin d’un passage, on se recentre et l’on s’y engage', () => {
+  // La crypte : le couloir qui descend du narthex (x 8 à 9) débouche dans l'ossuaire ; le joueur, collé au montant
+  // ouest de la porte, recule vers le nord (une direction calculée, comme celle du bot de la crypte).
+  const zone = new Zone('t', buildWorld(), { onSave: () => {}, startHour: 12, isGM: () => true, acces: ['crypte'] });
+  const p = zone.addPlayer(buildCharacter(input), () => {});
+  zone.handle(p, { t: 'chat', text: '/crypte' });
+  const w = zone.worldOf(p);
+  zone.weather.effects.speed = 1;
+  for (const m of zone.monsters.values()) if (m.map === 'crypte') { m.dead = true; m.respawnAt = Infinity; }
+  assert.ok(!w.walkable(7, 12) && w.walkable(8, 12) && w.walkable(7, 13), 'un coin de mur au nord-ouest');
+  p.x = 8.05; p.y = 13.6; p.path = [];
+  zone.handle(p, { t: 'dir', x: Math.cos(-Math.PI / 2), y: Math.sin(-Math.PI / 2) });
+  for (let i = 0; i < 10; i++) zone.tick(0.1);
+  assert.ok(p.y < 12.5, `engagé dans le couloir (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`);
 });
 
 test('dialogue d’un villageois : la réplique ne répète pas son nom (déjà dans l’en-tête)', () => {
