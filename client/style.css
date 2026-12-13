@@ -253,10 +253,10 @@ h3 small { color: var(--ink-soft); font-weight: normal; font-family: var(--f-tex
 }
 .bonus-row { display: flex; gap: 8px 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; font-size: 15px; color: var(--ink-soft); }
 .bonus-row select { font: inherit; color: var(--ink); background: rgba(255, 249, 230, 0.55); border: 1px solid #7d5a2c; padding: 6px 8px; border-radius: 3px; min-height: 40px; }
-.scores { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 20px; }
+.scores { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 6px 20px; } /* « Constitution », deux boutons et « 15 (+1) +2 » sur une ligne */
 .score { display: flex; align-items: center; gap: 8px; padding: 2px 0; border-bottom: 1px dotted rgba(91, 67, 41, 0.35); }
-.score span.lbl { flex: 1; font-family: var(--f-title); font-weight: 600; font-size: 14px; color: var(--ink); }
-.score button { width: 42px; min-height: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; }
+.score span.lbl { flex: 1; min-width: 0; overflow-wrap: anywhere; font-family: var(--f-title); font-weight: 600; font-size: 14px; color: var(--ink); }
+.score button { flex: none; width: 42px; min-height: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; } /* jamais écrasés en ovale */
 .score .val { flex: none; min-width: 86px; white-space: nowrap; text-align: center; font-size: 16px; color: var(--ink); } /* « 15 (+1) +2 » sur une ligne */
 .score .val small { color: var(--ink-red); font-size: 12px; }
 .summary {
